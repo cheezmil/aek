@@ -47,6 +47,11 @@ allowBuilds:
   # protobufjs: postinstall only warns about a `versionScheme` scheme no
   # dependent sets; skipping it loses nothing — explicit `false`.
   protobufjs: false
+  # vue-demi (via vue3-virtual-scroller, aek-quick-prompt SPA): postinstall
+  # switches the published default Vue-3 build to the Vue-2 variant when
+  # vue@2 is installed. We pin Vue 3, so the shipped default is already
+  # correct and the script is a no-op — explicit `false`.
+  vue-demi: false
   sharp: false
 minimumReleaseAgeExclude:
   - '@cheezmil/encrypted-key-store@0.1.1 || 0.1.2'
