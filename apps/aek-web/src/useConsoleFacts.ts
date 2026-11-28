@@ -80,6 +80,11 @@ export interface PluginEntry {
   bucket?: PluginBucket
   /** Declared audience: A1 (public) / A2 (local only), empty when invalid. */
   distribution: 'A1' | 'A2' | ''
+  /**
+   * BQ19-7: host support declared in the manifest (`aek.hosts`). Absent on
+   * older hosts and on library / bundle rows.
+   */
+  hosts?: { webui: boolean; electron: boolean }
   /** Detected implementation languages, most source files first. */
   languages: string[]
   /** Main implementation language. */

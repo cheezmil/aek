@@ -1,0 +1,68 @@
+{
+  "name": "@cheezmil/aek-translate",
+  "description": "Host face of the aekqp LLM translate page: OpenAI-compatible translation runs HOST-SIDE (the user's API keys never reach a browser). Serves the ctx.translate in-process service + the /api/aek/translate REST routes consumed by the /ui/quick-prompt SPA and the aekt CLI.",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "license": "Apache-2.0",
+  "main": "lib/index.js",
+  "types": "lib/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./cli": {
+      "default": "./lib/cli.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "aekt": "bin/aekt.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@cheezmil/coraek": "workspace:*",
+    "yaml": "^2.9.1"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": ">=4.0.0"
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "^4.0.5",
+    "@types/node": "^24.0.0",
+    "tsx": "^4.23"
+  },
+  "aek": {
+    "type": "dual",
+    "cli": {
+      "name": "aekt",
+      "bin": "bin/aekt.js"
+    },
+    "distribution": "A2",
+    "localOnly": true,
+    "cordis": true,
+    "dsh": false,
+    "hosts": {
+      "webui": true,
+      "electron": true
+    },
+    "description": "A2 local-only plugin. It is deliberately excluded from every npm / release publish path; do not change its class without the user's explicit permission. Serves the LLM-translate REST API (/api/aek/translate) consumed by the /ui/quick-prompt SPA and the aekt CLI; the translation runs host-side so API keys stay out of the browser. Hosts: webui (REST + SPA) and electron (aux-window).",
+    "bucket": "plugins"
+  },
+  "files": [
+    "lib/",
+    "bin/",
+    "src/",
+    "NOTICE",
+    "package.json"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "clean": "rm -rf lib",
+    "test": "node --test tests/"
+  }
+}

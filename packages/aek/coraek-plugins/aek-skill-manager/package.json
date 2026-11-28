@@ -43,9 +43,13 @@
     },
     "cordis": true,
     "dsh": false,
-    "description": "Standalone skill-hub CLI (aeksm) + optional Cordis plugin for the aek web profile. CLI is the primary interface; the webui is the auxiliary face.",
+    "description": "Standalone skill-hub CLI (aeksm) + optional Cordis plugin for the aek web profile. CLI is the primary interface; the webui is the auxiliary face. Hosts: webui + electron (the in-process host service mounts in both).",
     "distribution": "A1",
-    "bucket": "plugins"
+    "bucket": "plugins",
+    "hosts": {
+      "webui": true,
+      "electron": true
+    }
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": ">=4.0.0"

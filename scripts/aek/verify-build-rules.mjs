@@ -18,6 +18,11 @@
  *               plus the runtime face: every `aek.runtime` block is legal
  *               (`isolate.bin` relative + shell-free, `share` keeps an
  *               in-process entry, never combined with `aek.external`)
+ *   - hosts     (BQ19) every coraek plugin declares `aek.hosts {webui,
+ *               electron}`; a plugin wired into the web profile must support
+ *               the webui; no plugin package ships sensitive user data
+ *               (API keys, prompt records, absolute user paths) — see
+ *               scripts/aek/verify-plugin-hosts.mjs
  *
  * SAFETY: no arguments = read-only check. `--json` for CI. `--only <gate>`
  * narrows the run. `--skip-signing` is ONLY for pure source compiles that
@@ -36,6 +41,7 @@ import { fileURLToPath } from 'node:url'
 import { checkExternalPackages, checkRuntimePackages, readPluginMeta } from '../../packages/aek/base/coraek/plugin-meta.mjs'
 import { runCheck, repoRoot } from './plugin-class.mjs'
 import { resolveSigningIdentity, setupGuide } from './signing-identity.mjs'
+import { checkPluginHosts } from './verify-plugin-hosts.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 
@@ -93,7 +99,7 @@ export function checkExternalGate(root = repoRoot()) {
 export function verifyBuildRules(options = {}) {
   const root = options.root ?? repoRoot()
   const requested = options.only === undefined
-    ? ['classes', 'signing', 'publish', 'external']
+    ? ['classes', 'signing', 'publish', 'external', 'hosts']
     : [options.only]
   /** @type {{ name: string, ok: boolean, problems: string[] }[]} */
   const gates = []
@@ -113,6 +119,16 @@ export function verifyBuildRules(options = {}) {
   if (requested.includes('external')) {
     const result = checkExternalGate(root)
     gates.push({ name: 'external', ok: result.ok, problems: result.problems })
+  }
+  if (requested.includes('hosts')) {
+    const result = checkPluginHosts(root)
+    // Flatten the three sub-gates (hosts / web-profile / sensitive) into one
+    // build gate: all problems from every sub-gate block the build.
+    gates.push({
+      name: 'hosts',
+      ok: result.ok,
+      problems: result.gates.flatMap(gate => gate.problems),
+    })
   }
   return { ok: gates.every(gate => gate.ok), gates, root }
 }

@@ -49,9 +49,13 @@
     "systemSkills": [
       "aek-websearch"
     ],
-    "description": "Standalone CLI for web search + optional Cordis plugin for dsh web profile",
+    "description": "Standalone CLI for web search + optional Cordis plugin for dsh web profile Hosts: webui + electron (the in-process host service mounts in both).",
     "distribution": "A1",
-    "bucket": "plugins"
+    "bucket": "plugins",
+    "hosts": {
+      "webui": true,
+      "electron": true
+    }
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": ">=4.0.0"

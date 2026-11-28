@@ -9,6 +9,7 @@ import { resolveAekHome } from '@cheezmil/coraek/home'
 import { bindHost, isSlot, resolveSlot, slotConfig, slotHome } from '@cheezmil/coraek/slots'
 import { readSlotLock, writeSlotLock, clearSlotLock, isPidAlive } from '@cheezmil/coraek/slot-lock'
 import log from 'electron-log/main'
+import { disposeAuxWindows, initAuxWindows, refreshAuxWindows } from './aux-windows.js'
 
 const APP_ROOT = join(fileURLToPath(import.meta.url), '../..')
 
@@ -1180,6 +1181,13 @@ app.whenReady().then(() => {
   if (existsSync(preloadPath)) {
     session.defaultSession.registerPreloadScript({ filePath: preloadPath, id: 'aek-shell-bridge', type: 'frame' })
   }
+  // BQ19-6: the `window.aekAux` bridge for plugin aux-windows (same session,
+  // so the main console frame also carries it — it simply never uses it;
+  // every channel resolves to the SENDING aux window, console sends are no-ops).
+  const auxPreloadPath = join(APP_ROOT, 'preload', 'aux.cjs')
+  if (existsSync(auxPreloadPath)) {
+    session.defaultSession.registerPreloadScript({ filePath: auxPreloadPath, id: 'aek-aux-bridge', type: 'frame' })
+  }
   // T round: the first log line of every boot — what this shell is, where it
   // points, and which channel built it. A white screen is read from here
   // forward: boot → backend probes → load events → renderer console.
@@ -1214,6 +1222,22 @@ app.whenReady().then(() => {
       createWindow()
     }
   })
+  // BQ19-6: materialize plugin-declared aux-windows (the aekqg hotkey window
+  // among them) from the host manifest. The first refresh races the backend
+  // boot (null-safe — a down backend simply keeps the previous state); the
+  // slow poll picks up hotkey / window option changes from the settings page
+  // without a shell restart.
+  const auxOpts = { canonicalUrl: CANONICAL_URL, slot: SLOT }
+  initAuxWindows(auxOpts)
+  void refreshAuxWindows(auxOpts)
+  setInterval(() => {
+    void refreshAuxWindows(auxOpts)
+  }, 30_000).unref()
+})
+
+app.on('will-quit', () => {
+  // BQ19-6: drop aux windows + their global shortcuts on the quit path.
+  disposeAuxWindows()
 })
 
 app.on('window-all-closed', () => {

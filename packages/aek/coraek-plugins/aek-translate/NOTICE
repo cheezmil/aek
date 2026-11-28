@@ -1,0 +1,18 @@
+NOTICE
+------
+
+@cheezmil/aek-translate — host face of the aekqp LLM translate page.
+
+The translation engine (sentinel prompt, sentinel/JSON parsing, expansion
+retry, chunking) is a host-side port of the aekqp application
+(`FE/src/pages/llm-translate/index.vue`, local project of the same
+author) and of its OpenAI-compatible provider workflow.
+
+Dependencies:
+  - @cheezmil/coraek (workspace) — slot data-root resolution
+  - yaml — config-llm.yml parsing
+  - @deepseek-ai/cordis (peer) — the host plugin runtime
+
+Sensitive data (provider API keys, prompt/translation history) lives ONLY
+in the per-user slot data directory (`<slotHome>/quick-prompt/`), never in
+this repository.

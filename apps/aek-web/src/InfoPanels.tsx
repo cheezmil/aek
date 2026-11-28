@@ -177,6 +177,23 @@ function OriginChip({ origin, t }: { origin: PluginOrigin; t: (key: string) => s
   return <Badge variant="outline" title={t(tipKey)}>{t(labelKey)}</Badge>
 }
 
+/**
+ * BQ19-7: the host-support chip — which of the two host environments the
+ * plugin is safe to use in, read straight from the manifest's `aek.hosts`
+ * declaration (never guessed). Absent (`hosts === undefined`) on older
+ * hosts and library / bundle rows, so the chip is hidden there. A plugin
+ * that is not webui-safe shows only `electron`, so the user sees at a
+ * glance that it must not be used in the webui.
+ */
+function HostChip({ hosts, t }: { hosts: { webui: boolean; electron: boolean } | undefined; t: (key: string) => string }): ReactNode {
+  if (hosts === undefined) return null
+  const supported = [hosts.webui ? 'webui' : null, hosts.electron ? 'electron' : null].filter(Boolean) as string[]
+  const label = supported.length > 0
+    ? supported.map(key => t(key === 'webui' ? 'about.hosts.label.webui' : 'about.hosts.label.electron')).join('+')
+    : t('about.hosts.none')
+  return <Badge variant="outline" title={t('about.hosts.tip')}>{label}</Badge>
+}
+
 const CARD_BODY = 'p-8'
 import { CapabilityTags, CopyButton, PanelCard, PanelSearch, Spinner, ToggleSwitch } from './ui-kit.tsx'
 import { useConsoleFacts } from './useConsoleFacts.ts'
@@ -1929,6 +1946,7 @@ export function PluginsPanel({ refreshSignal }: { refreshSignal: number }) {
                             <div className={FEATURE_TEXT}>
                               <Badge variant="secondary" className="tabular-nums">{plugin.version}</Badge>
                               <ClassChip distribution={plugin.distribution} t={t} />
+                              <HostChip hosts={plugin.hosts} t={t} />
                               {/* BQ11 round: the install-origin chip replaced the
                                   "只读组件" badge — the origin of the RUNNING HOST
                                   is what the user actually wants to see; the

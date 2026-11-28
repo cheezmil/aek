@@ -1,30 +1,92 @@
 /**
- * `@cheezmil/aek-quick-prompt` — A2 local-only plugin scaffold.
+ * `@cheezmil/aek-quick-prompt` — host face of the aekqp quick-prompt pages.
  *
- * This is intentionally an EMPTY Cordis-shaped plugin: named exports `name` /
- * `inject` / `apply`, no behaviour yet. It exists so the audience rule has a
- * real A2 member and so the quick-prompt work has a home.
+ * Filled-in version of the A2 scaffold: registers
+ *   - `ctx.quickPrompt` (the in-process config + prompt-file service,
+ *     `service.ts`), and
+ *   - the REST routes under `/api/aek/quick-prompt` (`routes.ts`), which the
+ *     plugin SPA (served at `/ui/quick-prompt` by the BQ19-4 SPA port) and
+ *     the desktop aux-window call.
  *
- * A2 means: completely local use. It is excluded from every npm / release
- * publish path (see `scripts/aek/plugin-class.mjs` and
- * `verify-build-rules.mjs`). `private: true` is a second, independent guard.
- * Changing A1 <-> A2 requires the user's explicit permission.
+ * This is a *function plugin*: named exports `name` / `inject` / `apply`,
+ * no default export. No `Config` export — the plugin has no host config
+ * schema; all data lives in the slot data root, not in the host config tree
+ * (the loader skips config validation when `Config` is absent).
  *
- * Not mounted in any `cordis.patch.yml` yet — a scaffold should not be loaded
- * into a running host. Wire it up when it gains real behaviour.
+ * A2 + `private: true`: completely local use, excluded from every npm /
+ * release publish path. Changing A1 <-> A2 requires the user's explicit
+ * permission (`scripts/aek/plugin-class.mjs`).
+ *
+ * Host support (`aek.hosts`): `webui: true` (the SPA + REST routes run in
+ * the webui shell), `electron: true` (the aux-window + trigger-click paste
+ * engine of `apps/aek-desktop` host the windowed workflow).
  *
  * @module @cheezmil/aek-quick-prompt
  */
 
+import type { Context } from '@deepseek-ai/cordis'
+import { registerQuickPromptApi } from './routes.js'
+import { registerQuickPromptWebUi } from './web-ui.js'
+import { declareQuickPromptAuxWindow } from './aux-window.js'
+import { QuickPromptService } from './service.js'
+
 /** Stable Coraek plugin name. */
 export const name = 'aek-quick-prompt'
 
-/** The scaffold consumes no host seam. */
-export const inject: string[] = []
+/**
+ * Seams consumed: `webServer` (REST routes) and `auxWindows` (desktop
+ * aux-window registry provided by coraek's `apply`). Both are structurally
+ * read inside their respective modules (headless → no-op when `webServer`
+ * is absent; the registry is present because coraek creates it
+ * unconditionally, so `auxWindows` is always available in a web
+ * composition). Declaring them in `inject` makes activation wait for
+ * both, so `apply` can call `declareQuickPromptAuxWindow` synchronously.
+ */
+export const inject: string[] = ['webServer', 'auxWindows']
+
+/** No Config export: the plugin has no host config schema. */
 
 /**
- * No-op entry point. The real quick-prompt service will be registered here.
+ * Register `ctx.quickPrompt` + the `/api/aek/quick-prompt` routes.
+ * @param ctx - the host plugin context.
+ * @param config - the host-resolved plugin config (v1: empty; no schema).
  */
-export function apply(): void {
-  // Deliberately empty: scaffold only.
+export function apply(ctx: Context, config: Record<string, never> = {}): void {
+  const service = new QuickPromptService(ctx, config)
+  service.ensureSeeded()
+  registerQuickPromptApi(ctx, service)
+  registerQuickPromptWebUi(ctx)
+  // BQ19-6: declare the desktop aux-window ("aekqg") on the host registry;
+  // the shell materializes it (global hotkey + floating window + aekAux
+  // bridge). No-op without coraek's registry; never fatal to boot.
+  declareQuickPromptAuxWindow(ctx, service)
 }
+
+/** Re-exported for host code + tests. */
+export { QuickPromptService } from './service.js'
+export { QuickPromptConfigStore, type SeedReport } from './config-store.js'
+export {
+  DEFAULT_QUICK_PROMPT_CONFIG,
+  DEFAULT_LLM_CONFIG,
+  type LlmConfig,
+  type LlmModel,
+  type LlmTranslateHistoryItem,
+  type QuickPromptConfig,
+} from './defaults.js'
+export {
+  PathEscapeError,
+  CODE_PATH_ESCAPE,
+  quickPromptDataRoot,
+  resolvePromptPath,
+} from './paths.js'
+export { registerQuickPromptApi, QUICK_PROMPT_API_PREFIX, QUICK_PROMPT_PROTOCOL } from './routes.js'
+export {
+  registerQuickPromptWebUi,
+  QUICK_PROMPT_WEB_UI_PATH,
+  distRootOf,
+} from './web-ui.js'
+export {
+  declareQuickPromptAuxWindow,
+  QUICK_PROMPT_AUX_ID,
+  QUICK_PROMPT_DEFAULT_HOTKEY,
+} from './aux-window.js'

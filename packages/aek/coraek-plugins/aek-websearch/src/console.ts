@@ -144,6 +144,16 @@ export interface PluginEntry {
   bucket: PluginBucket
   /** Declared audience: A1 (public) / A2 (local only), empty when invalid. */
   distribution: 'A1' | 'A2' | ''
+  /**
+   * BQ19-7: the host support declared in the manifest (`aek.hosts`): which
+   * of the two host environments (the webui / the desktop-electron shell)
+   * the plugin is safe to use in. A plugin with `webui: false` must not be
+   * used in the webui — the console shows this flag so the user (and the
+   * gate `scripts/aek/verify-plugin-hosts.mjs`) see the support level.
+   * Absent (`undefined`) when the manifest declares no `aek.hosts` yet
+   * (library / bundle rows).
+   */
+  hosts?: { webui: boolean; electron: boolean } | undefined
   /** Detected implementation languages, most source files first. */
   languages: string[]
   /** Main implementation language. */
@@ -553,6 +563,24 @@ function capabilitiesOf(manifest: Record<string, unknown>, id: string): { backen
 }
 
 /**
+ * BQ19-7: read the `aek.hosts` declaration (webui/electron booleans) from a
+ * manifest, or undefined when it is absent or malformed. Only a fully valid
+ * declaration is surfaced — a half-declared one must not masquerade as
+ * support the plugin does not actually have.
+ * @param manifest - parsed package.json.
+ * @returns the host support flags, or undefined.
+ */
+function hostsOf(manifest: Record<string, unknown>): { webui: boolean; electron: boolean } | undefined {
+  const aek = manifest.aek
+  if (aek === null || typeof aek !== 'object') return undefined
+  const hosts = (aek as Record<string, unknown>).hosts
+  if (hosts === null || typeof hosts !== 'object') return undefined
+  const h = hosts as Record<string, unknown>
+  if (typeof h.webui !== 'boolean' || typeof h.electron !== 'boolean') return undefined
+  return { webui: h.webui, electron: h.electron }
+}
+
+/**
  * Plugins that can never be switched off, with the reason.
  *
  * B2: the console UI is the static `@cheezmil/aek-web` app the host serves
@@ -772,6 +800,9 @@ function scanPlugins(): PluginEntry[] {
       switchable: aek !== null && typeof aek === 'object' && (aek as Record<string, unknown>).cordis === true,
       bucket,
       distribution: meta?.distribution.ok ? (meta.distribution.value === 'A2' ? 'A2' : 'A1') : '',
+      // BQ19-7: the manifest-declared host support (webui/electron), or
+      // undefined when the package does not declare any yet.
+      hosts: hostsOf(manifest),
       languages: meta?.languages.languages ?? [],
       primaryLanguage: meta?.languages.primary ?? 'unknown',
       origin: installOrigin(),

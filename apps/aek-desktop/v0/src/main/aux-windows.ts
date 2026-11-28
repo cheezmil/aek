@@ -1,0 +1,336 @@
+/**
+ * BQ19-6: the desktop shell's aux-window manager.
+ *
+ * The coraek host serves a merged manifest of plugin-declared auxiliary
+ * windows at `GET /api/aek/aux-windows` (seam:
+ * `@cheezmil/coraek` `AuxWindowRegistryService`, `aek-aux-windows/1`).
+ * The shell — a thin client on the host — materializes each declaration as
+ * a real native window:
+ *
+ *   - one floating `BrowserWindow` per declaration id (frameless, its own
+ *     `window.aekAux` bridge, close == hide — the app lives on in the main
+ *     console window);
+ *   - one `globalShortcut` accelerator per declaration (the user's original
+ *     aekqp hotkey, e.g. `Shift+Alt+D`) that toggles the window and pushes
+ *     `aek-aux:window-shown` so the SPA can re-route on reveal;
+ *   - per-window IPC for the `aekAux` bridge (window control, always-on-top,
+ *     clipboard, accessibility gating).
+ *
+ * The host declares WHAT to open; the shell decides HOW (seam contract).
+ * The uiohook auto-paste (trigger-click) engine is NOT wired in v1:
+ * `aek-aux:arm-trigger-click` logs and no-ops so the SPA degrades cleanly
+ * (the clipboard copy itself is done by the shell on `aek-aux:copy`).
+ *
+ * 插件声明要开什么窗（热键 / 尺寸 / 置顶），壳决定怎么开。触发点击
+ * （uiohook 自动粘贴）引擎 v1 未接：arm-trigger-click 记录日志并空操作。
+ */
+
+import {
+  BrowserWindow,
+  app,
+  clipboard,
+  globalShortcut,
+  ipcMain,
+  shell,
+  systemPreferences,
+} from 'electron'
+import log from 'electron-log/main'
+
+/** One host-declared aux window (structural mirror of the wire shape). */
+interface AuxWindowSpec {
+  id: string
+  title: string
+  hotkey: string
+  url: string
+  width?: number
+  height?: number
+  alwaysOnTop?: boolean
+  showOnStartup?: boolean
+  plugin?: string
+}
+
+/** The options captured at `initAuxWindows` time (kept circular-import-free). */
+export interface AuxWindowsOptions {
+  /** The host origin the SPA + manifest live on (`CANONICAL_URL`). */
+  canonicalUrl: string
+  /** The slot name for `aek-aux:shell-meta`. */
+  slot: string
+}
+
+interface AuxRuntime {
+  specs: Map<string, AuxWindowSpec>
+  windows: Map<string, BrowserWindow>
+  /** webContents.id -> aux id (sender resolution for the IPC below). */
+  senderIds: Map<number, string>
+  /** aux id -> currently-registered accelerator. */
+  hotkeys: Map<string, string>
+  quitting: boolean
+  refreshInFlight: boolean
+}
+
+const runtime: AuxRuntime = {
+  specs: new Map(),
+  windows: new Map(),
+  senderIds: new Map(),
+  hotkeys: new Map(),
+  quitting: false,
+  refreshInFlight: false,
+}
+
+function isAuxSpec(value: unknown): value is AuxWindowSpec {
+  if (typeof value !== 'object' || value === null) return false
+  const v = value as Record<string, unknown>
+  return typeof v.id === 'string'
+    && typeof v.hotkey === 'string'
+    && typeof v.url === 'string'
+    && v.id.trim() !== ''
+    && v.hotkey.trim() !== ''
+}
+
+/**
+ * Fetch the merged aux-window manifest. `null` = the backend is not
+ * answering (or the answer is unusable) — callers treat that as "try again
+ * later", never fatal.
+ */
+async function fetchAuxManifest(opts: AuxWindowsOptions): Promise<AuxWindowSpec[] | null> {
+  let body: unknown
+  try {
+    const response = await fetch(`${opts.canonicalUrl}/api/aek/aux-windows`, {
+      signal: AbortSignal.timeout(3000),
+    })
+    if (!response.ok) {
+      log.debug('aux-windows manifest not ready', { status: response.status })
+      return null
+    }
+    body = await response.json()
+  } catch (error) {
+    log.debug('aux-windows manifest fetch failed (backend down?)', String(error))
+    return null
+  }
+  const windows = (body as { windows?: unknown })?.windows
+  if (!Array.isArray(windows)) {
+    log.warn('aux-windows manifest has no windows[] list; ignoring')
+    return null
+  }
+  return windows.filter(isAuxSpec)
+}
+
+function auxWindowForSender(senderId: number): BrowserWindow | undefined {
+  const id = runtime.senderIds.get(senderId)
+  if (id === undefined) return undefined
+  const win = runtime.windows.get(id)
+  return win !== undefined && !win.isDestroyed() ? win : undefined
+}
+
+function toggleAux(id: string): void {
+  const win = runtime.windows.get(id)
+  if (win === undefined || win.isDestroyed()) return
+  if (win.isVisible()) {
+    win.hide()
+    return
+  }
+  if (win.isMinimized()) win.restore()
+  const spec = runtime.specs.get(id)
+  if (spec !== undefined && spec.alwaysOnTop !== false) win.setAlwaysOnTop(true, 'floating')
+  win.show()
+  win.focus()
+  win.webContents.send('aek-aux:window-shown', { reason: 'hotkey' })
+}
+
+function createAuxWindow(spec: AuxWindowSpec, opts: AuxWindowsOptions): void {
+  const win = new BrowserWindow({
+    width: spec.width ?? 560,
+    height: spec.height ?? 720,
+    frame: false,
+    show: false,
+    title: spec.title !== undefined && spec.title !== '' ? spec.title : spec.id,
+    webPreferences: { nodeIntegration: false, contextIsolation: true },
+  })
+  runtime.windows.set(spec.id, win)
+  runtime.specs.set(spec.id, spec)
+  runtime.senderIds.set(win.webContents.id, spec.id)
+  if (spec.alwaysOnTop !== false) win.setAlwaysOnTop(true, 'floating')
+  // Close == hide: the app lives on in the main console window; the hotkey
+  // re-reveals. On quit the `close` event fires with `quitting` set.
+  win.on('close', (event) => {
+    if (runtime.quitting) return
+    event.preventDefault()
+    win.hide()
+  })
+  win.on('closed', () => {
+    runtime.senderIds.delete(win.webContents.id)
+    const current = runtime.windows.get(spec.id)
+    if (current === win) runtime.windows.delete(spec.id)
+  })
+  const target = new URL(spec.url, opts.canonicalUrl).toString()
+  void win.loadURL(target).catch(() => { /* the host may be down; the window stays hidden */ })
+  if (spec.showOnStartup) {
+    win.show()
+    win.webContents.send('aek-aux:window-shown', { reason: 'startup' })
+  }
+}
+
+function registerHotkey(spec: AuxWindowSpec): void {
+  const previous = runtime.hotkeys.get(spec.id)
+  if (previous !== undefined && previous !== spec.hotkey) {
+    globalShortcut.unregister(previous)
+  }
+  if (runtime.hotkeys.get(spec.id) === spec.hotkey) return
+  const registered = globalShortcut.register(spec.hotkey, () => {
+    toggleAux(spec.id)
+  })
+  if (registered) {
+    runtime.hotkeys.set(spec.id, spec.hotkey)
+  } else {
+    // Another app owns the accelerator: the window still works through the
+    // tray-less shell; never crash boot over a hotkey collision.
+    log.warn('aux-window hotkey registration failed (in use elsewhere)', { id: spec.id, hotkey: spec.hotkey })
+  }
+}
+
+function unregisterHotkey(id: string): void {
+  const accelerator = runtime.hotkeys.get(id)
+  if (accelerator !== undefined) {
+    globalShortcut.unregister(accelerator)
+    runtime.hotkeys.delete(id)
+  }
+}
+
+/**
+ * Reconcile the live aux windows with the freshest manifest: new ids are
+ * created, gone ids are destroyed + de-registered, and changed hotkeys /
+ * URLs get a fresh window. Called on every backend down→up edge and once
+ * at boot.
+ */
+export async function refreshAuxWindows(opts: AuxWindowsOptions): Promise<void> {
+  if (runtime.refreshInFlight || runtime.quitting) return
+  runtime.refreshInFlight = true
+  try {
+    const specs = await fetchAuxManifest(opts)
+    if (specs === null) return
+    const wanted = new Set(specs.map(s => s.id))
+    // 1. Remove ids the manifest no longer declares.
+    for (const [id, win] of [...runtime.windows]) {
+      if (wanted.has(id)) continue
+      unregisterHotkey(id)
+      runtime.specs.delete(id)
+      if (!win.isDestroyed()) win.destroy()
+    }
+    // 2. Create / replace the declared ones.
+    for (const spec of specs) {
+      registerHotkey(spec)
+      const existing = runtime.windows.get(spec.id)
+      const current = runtime.specs.get(spec.id)
+      const urlChanged = current !== undefined && current.url !== spec.url
+      if (existing !== undefined && !existing.isDestroyed() && !urlChanged) continue
+      if (existing !== undefined && !existing.isDestroyed()) existing.destroy()
+      createAuxWindow(spec, opts)
+    }
+    log.info('aux-windows refreshed', { count: specs.length, ids: [...wanted] })
+  } finally {
+    runtime.refreshInFlight = false
+  }
+}
+
+/** Register the `aek-aux:*` IPC surface (call once, before any window). */
+export function initAuxWindows(opts: AuxWindowsOptions): void {
+  ipcMain.handle('aek-aux:shell-meta', () => ({
+    platform: process.platform,
+    slot: opts.slot,
+    version: app.getVersion(),
+  }))
+
+  ipcMain.handle('aek-aux:window-control', (event, cmd: unknown) => {
+    const win = auxWindowForSender(event.sender.id)
+    // Non-aux senders (the main console) and unknown commands are no-ops:
+    // the SPA bridge promises `void`, never a throw.
+    if (win === undefined) return
+    switch (cmd) {
+      case 'minimize':
+        win.minimize()
+        break
+      case 'maximize':
+        if (win.isMaximized()) win.unmaximize()
+        else win.maximize()
+        break
+      case 'close':
+      case 'hide':
+        // close == hide (the shell owns app lifetime; the hotkey re-reveals).
+        win.hide()
+        break
+    }
+  })
+
+  ipcMain.handle('aek-aux:set-always-on-top', (event, on: unknown) => {
+    const win = auxWindowForSender(event.sender.id)
+    if (win !== undefined) win.setAlwaysOnTop(Boolean(on), 'floating')
+  })
+
+  ipcMain.handle('aek-aux:copy', (event, text: unknown, options: unknown) => {
+    if (typeof text !== 'string') return false
+    const plainTextOnly = (options as { plainTextOnly?: boolean } | undefined)?.plainTextOnly === true
+    if (plainTextOnly) {
+      clipboard.writeText(text)
+    } else {
+      // Electron 44 typings type `write` as `ClipboardItem[]` only, but the
+      // runtime plain-object form (aekqp's non-plainTextOnly branch: writes
+      // the rich-text flavor some editors prefer on paste) still works.
+      ;(clipboard as unknown as { write(item: { text: string }): void }).write({ text })
+    }
+    return true
+  })
+
+  ipcMain.handle('aek-aux:arm-trigger-click', (_event, reason: unknown) => {
+    // v1: no uiohook paste engine in the shell yet (BQ19-6 optional
+    // degradation) — the SPA already copied to the clipboard on the same
+    // submit; logging keeps the arm observable.
+    log.info('arm-trigger-click (v1: paste engine not wired; no-op)', { reason })
+    return true
+  })
+
+  const accessibility = (): { trusted: boolean; platform: string } => ({
+    trusted: process.platform === 'darwin'
+      ? systemPreferences.isTrustedAccessibilityClient(false)
+      : true,
+    platform: process.platform,
+  })
+
+  ipcMain.handle('aek-aux:check-accessibility', () => accessibility())
+
+  ipcMain.handle('aek-aux:open-accessibility-settings', () => {
+    if (process.platform === 'darwin') {
+      void shell.openExternal(
+        'x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility',
+      )
+    }
+  })
+
+  // The aekqp "ensure accessibility for paste" gate, reworked WITHOUT any
+  // Electron native dialog (AGENTS §5): the OS-level trust prompt is the
+  // only system surface, and it is exactly what the main shell's
+  // registerAccessibility() already uses on boot.
+  ipcMain.handle('aek-aux:ensure-accessibility', () => {
+    if (process.platform !== 'darwin') return true
+    if (systemPreferences.isTrustedAccessibilityClient(false)) return true
+    const trusted = systemPreferences.isTrustedAccessibilityClient(true)
+    if (!trusted) {
+      void shell.openExternal(
+        'x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility',
+      )
+    }
+    return trusted
+  })
+}
+
+/** Close every aux window + drop every hotkey (app quit path). */
+export function disposeAuxWindows(): void {
+  runtime.quitting = true
+  for (const id of [...runtime.windows.keys()]) unregisterHotkey(id)
+  for (const win of [...runtime.windows.values()]) {
+    if (!win.isDestroyed()) win.destroy()
+  }
+  runtime.windows.clear()
+  runtime.specs.clear()
+  runtime.senderIds.clear()
+  globalShortcut.unregisterAll()
+}

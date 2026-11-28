@@ -1,22 +1,66 @@
 {
   "name": "@cheezmil/aek-quick-prompt",
-  "description": "Local-only quick-prompt plugin scaffold (A2). Never published to npm or a release.",
-  "version": "0.0.1",
+  "description": "Host face of the aekqp quick-prompt / translate / settings pages: slot-scoped config + prompt files + LLM backend config served over REST (/api/aek/quick-prompt) with the ctx.quickPrompt in-process service; the windowed workflow is hosted by the aek-desktop aux-window.",
+  "version": "0.1.0",
   "type": "module",
   "private": true,
   "license": "Apache-2.0",
+  "main": "lib/index.js",
+  "types": "lib/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib/",
+    "dist/",
+    "src/",
+    "NOTICE",
+    "package.json"
+  ],
+  "dependencies": {
+    "@cheezmil/coraek": "workspace:*",
+    "yaml": "^2.9.1"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": ">=4.0.0"
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "^4.0.5",
+    "@element-plus/icons-vue": "^2.3.2",
+    "@types/node": "^24.0.0",
+    "@vitejs/plugin-vue": "^5.0.4",
+    "element-plus": "^2.11.2",
+    "loglevel": "^1.9.2",
+    "monaco-editor": "^0.55.1",
+    "pinia": "^2.3.1",
+    "tsx": "^4.23",
+    "vite": "^5.1.6",
+    "vue": "^3.4.21",
+    "vue-router": "^4.5.0",
+    "vue3-virtual-scroller": "^0.2.3"
+  },
   "aek": {
     "type": "dual",
     "distribution": "A2",
     "localOnly": true,
     "cordis": true,
     "dsh": false,
-    "description": "A2 local-only plugin. It is deliberately excluded from every npm / release publish path; do not change its class without the user's explicit permission.",
+    "hosts": {
+      "webui": true,
+      "electron": true
+    },
+    "description": "A2 local-only plugin. It is deliberately excluded from every npm / release publish path; do not change its class without the user's explicit permission. Serves the quick-prompt config/prompt-file/LLM-backend REST API consumed by the /ui/quick-prompt SPA and the desktop aux-window. Hosts: webui (REST + SPA) and electron (aux-window + trigger-click paste engine).",
     "bucket": "plugins"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && vite build",
+    "build:web": "vite build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "clean": "rm -rf lib"
+    "clean": "rm -rf lib dist",
+    "test": "node --test tests/"
   }
 }

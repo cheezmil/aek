@@ -24,6 +24,10 @@
     "localOnly": true,
     "cordis": false,
     "dsh": false,
-    "description": "aekim — the icon manager: list / inspect / bulk-copy the AEK frontend icon registry (data/icons.json, generated from apps/aek-web/src/Icons.tsx) so a user can point the exact icons at an agent."
+    "description": "aekim — the icon manager: list / inspect / bulk-copy the AEK frontend icon registry (data/icons.json, generated from apps/aek-web/src/Icons.tsx) so a user can point the exact icons at an agent. (aekim CLI only; hosts: none — no webui/electron surface)",
+    "hosts": {
+      "webui": false,
+      "electron": false
+    }
   }
 }

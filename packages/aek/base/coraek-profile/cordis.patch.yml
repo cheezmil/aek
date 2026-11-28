@@ -37,7 +37,7 @@
 # node_modules for no benefit.
 - id: hmr
   config:
-    root: !!js "process.env.AEK_MODE === 'dev' ? ['node_modules/@cheezmil/coraek/lib', 'node_modules/@cheezmil/aek-web/dist', 'node_modules/@cheezmil/aek-websearch/lib', 'node_modules/@cheezmil/aek-skill-manager/lib', 'node_modules/@cheezmil/aek-ui-gallery/dist'] : []"
+    root: !!js "process.env.AEK_MODE === 'dev' ? ['node_modules/@cheezmil/coraek/lib', 'node_modules/@cheezmil/aek-web/dist', 'node_modules/@cheezmil/aek-websearch/lib', 'node_modules/@cheezmil/aek-skill-manager/lib', 'node_modules/@cheezmil/aek-ui-gallery/dist', 'node_modules/@cheezmil/aek-quick-prompt/lib', 'node_modules/@cheezmil/aek-translate/lib'] : []"
     debounce: 100
     ignored: ['**/*.map']
 
@@ -86,3 +86,19 @@
     # server exists and is a no-op in headless compositions.
     - id: aek-ui-gallery
       name: '@cheezmil/aek-ui-gallery'
+
+    # aek-quick-prompt (BQ19): the host face of the aekqp quick-prompt
+    # pages — `ctx.quickPrompt` service, the `/api/aek/quick-prompt` REST
+    # routes, the `/ui/quick-prompt` SPA route, and the aux-window
+    # declaration ("aekqg", the original aekqp hotkey window; the desktop
+    # shell materializes it from GET /api/aek/aux-windows). A2 local-only.
+    - id: aek-quick-prompt
+      name: '@cheezmil/aek-quick-prompt'
+
+    # aek-translate (BQ19): the host face of the aekqp LLM-translate page —
+    # `ctx.translate` service + `/api/aek/translate` REST routes; the
+    # translation runs HOST-side (OpenAI-compatible fetch) so provider API
+    # keys never reach the browser. Shares the quick-prompt data root.
+    # A2 local-only.
+    - id: aek-translate
+      name: '@cheezmil/aek-translate'

@@ -26,6 +26,7 @@ import { resolveAekHome } from '../home.mjs'
 import { registerCapabilityApi } from './capability-api.ts'
 import { registerRuntimeApi } from './runtime-api.ts'
 import { registerAiReleaseApi } from './ai-release-api.ts'
+import { AuxWindowRegistryService, registerAuxWindowsApi } from './aux-windows-api.ts'
 import { registerBuildFlagsApi } from './build-flags-api.ts'
 import { registerIconSetsApi } from './icon-sets-api.ts'
 
@@ -70,6 +71,11 @@ export function apply(ctx: Context): void {
   registerAiReleaseApi(ctx)
   registerBuildFlagsApi(ctx)
   registerIconSetsApi(ctx)
+  // The aux-window registry is created unconditionally (it needs no seam), so
+  // `ctx.auxWindows` exists even in headless compositions; only the merged
+  // GET /api/aek/aux-windows route is registered when the webServer seam is
+  // present (registerAuxWindowsApi no-ops otherwise).
+  registerAuxWindowsApi(ctx, { registry: new AuxWindowRegistryService(ctx) })
   ctx.inject(['connection'], (connectionCtx) => {
     if (ANNOUNCED_ROOTS.has(connectionCtx.root)) return
     const url = connectionCtx.connection.authenticatedUrl(ctx.webServer.getOrigin())
@@ -86,3 +92,13 @@ export * from './command-namespace.ts'
 
 // Coraek framework layer identity
 export * from './coraek.ts'
+
+// Aux-window seam (BQ19): plugins declare native windows the desktop shell
+// opens on a global hotkey; the merged manifest serves GET /api/aek/aux-windows.
+export {
+  AUX_WINDOWS_API_PATH,
+  AUX_WINDOWS_PROTOCOL,
+  AuxWindowRegistryService,
+  registerAuxWindowsApi,
+} from './aux-windows-api.ts'
+export type { AuxWindowDeclaration } from './aux-windows-api.ts'
