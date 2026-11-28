@@ -18,9 +18,38 @@
  */
 
 import type { Context } from '@deepseek-ai/cordis'
-import type { AuxWindowDeclaration } from '@cheezmil/coraek'
 import type { QuickPromptService } from './service.js'
 import { QUICK_PROMPT_WEB_UI_PATH } from './web-ui.js'
+
+/**
+ * Structural spelling of the coraek `AuxWindowDeclaration` (mirror of
+ * `packages/aek/base/coraek/src/aux-windows-api.ts`).  Kept local on
+ * purpose: in the frozen release tree coraek's `lib/types` backfill runs
+ * AFTER the plugin tsc builds, so importing the fresh type export from
+ * `@cheezmil/coraek` would fail on a cold stable checkout (TS2305) while
+ * the structural spelling always compiles.  The real declaration is still
+ * validated by the host registry at `declare()` time.
+ */
+export type AuxWindowDeclaration = {
+  /** Stable unique id, e.g. `'aekqg'`. Re-declaring replaces in place. */
+  id: string
+  /** Window title. */
+  title: string
+  /** Electron globalShortcut accelerator, e.g. `'Shift+Alt+D'`. */
+  hotkey: string
+  /** SPA path under the host origin, e.g. `'/ui/quick-prompt/'`. */
+  url: string
+  /** Initial width in DIP (default 560 when omitted). */
+  width?: number
+  /** Initial height in DIP (default 720 when omitted). */
+  height?: number
+  /** Floating always-on-top (macOS 'floating' level; default true). */
+  alwaysOnTop?: boolean
+  /** Whether the window is revealed on shell start (default false). */
+  showOnStartup?: boolean
+  /** Declaring plugin name, for shell diagnostics. */
+  plugin?: string
+}
 
 /** The stable aux-window id ("aekqg" — the original aekqp window). */
 export const QUICK_PROMPT_AUX_ID = 'aekqg'
