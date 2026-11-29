@@ -12,6 +12,11 @@ export interface AekAuxBridge {
   getShellMeta(): Promise<{ platform: string; slot: string; version: string }>
   windowControl(cmd: 'minimize' | 'maximize' | 'close' | 'hide'): Promise<void>
   setAlwaysOnTop(on: boolean): Promise<void>
+  /**
+   * BQ25-7: resize the live aux window to the user's size preset. Resolves to
+   * `false` when the caller is not an aux window (e.g. the webui).
+   */
+  setWindowSize(width: number, height: number): Promise<boolean>
   copyToClipboard(text: string, opts?: { plainTextOnly?: boolean }): Promise<void>
   hideWindow(): Promise<void>
   armTriggerClick(reason: string): Promise<void>

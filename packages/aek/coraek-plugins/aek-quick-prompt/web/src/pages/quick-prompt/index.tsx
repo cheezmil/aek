@@ -17,6 +17,7 @@ import {
 import { usePresetGroup, type PresetGroupConfig } from './usePresetGroup'
 import { loadMonaco, type MonacoModule } from './monaco-env'
 import { cn } from '@/lib/utils'
+import { SearchIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -305,8 +306,10 @@ export default function QuickPromptPage() {
   const [showHistoryItemEditor, setShowHistoryItemEditor] = useState(false)
   const historyListContainerRef = useRef<HTMLDivElement | null>(null)
 
-  // folder paths
-  const [newFolderPath, setNewFolderPath] = useState('')
+  // BQ25-3: the "输入文件夹绝对路径 / 仅显示文件夹名称" UI was removed; keep
+  // only the selected-folder state (drives `mainPromptReadonly` + the mount
+  // select-folder restore). `newFolderPath` is now always empty.
+  const [newFolderPath] = useState('')
   const [selectedFolderPath, setSelectedFolderPath] = useState<string | null>(null)
 
   // main prompt autosave
@@ -323,13 +326,9 @@ export default function QuickPromptPage() {
   const submitKeyLabel = formatHotkeyDisplay(swap ? s.editorCopyKey : s.editorSubmitKey, isMacEnv)
   const copyKeyLabel = formatHotkeyDisplay(swap ? s.editorSubmitKey : s.editorCopyKey, isMacEnv)
   const linebreakKeyLabel = formatHotkeyDisplay(s.editorLinebreakKey, isMacEnv)
-  const mainPromptReadonly = !s.fixedPromptDirEnabled && !selectedFolderPath && !newFolderPath.trim()
-  const showFolderNameOnly = s.showFolderNameOnly
-
-  const getFolderName = (path: string): string => {
-    const parts = path.replace(/\\/g, '/').split('/')
-    return parts[parts.length - 1] || parts[parts.length - 2] || ''
-  }
+  // BQ25-3: folder UI removed → `newFolderPath` is always '' and the readonly
+  // gate reduces to (not fixed-dir mode) AND no folder selected.
+  const mainPromptReadonly = !s.fixedPromptDirEnabled && !selectedFolderPath
 
   // ---- fixed-dir in-memory entries + parse ----
   const fixedPromptEntriesRef = useRef<{ ts: string; content: string }[]>([])
@@ -583,36 +582,7 @@ export default function QuickPromptPage() {
     saveConfig,
   ])
 
-  // ---- folder path add / remove / select ----
-  const addFolderPath = () => {
-    let path = newFolderPath.trim()
-    if ((path.startsWith('"') && path.endsWith('"')) || (path.startsWith("'") && path.endsWith("'"))) {
-      path = path.slice(1, -1).trim()
-    }
-    const normalizedForValidation = path.replace(/\//g, '\\')
-    if (s.autoExtractFolderPath) {
-      const fileExtensionRegex = /\.[a-zA-Z0-9]+$/
-      if (fileExtensionRegex.test(normalizedForValidation)) {
-        const lastBackslashIndex = normalizedForValidation.lastIndexOf('\\')
-        if (lastBackslashIndex > 0) path = normalizedForValidation.substring(0, lastBackslashIndex + 1)
-      }
-    }
-    const isValidPath = /^[a-zA-Z]:[\\/]/.test(normalizedForValidation)
-    if (path && isValidPath) {
-      app.set((prev) => {
-        if (!path || prev.folderPaths.some(p => p.path === path)) return {}
-        return { folderPaths: [{ id: Date.now(), path }, ...prev.folderPaths] }
-      })
-      setNewFolderPath('')
-    } else if (path) {
-      alert('请输入有效的文件夹绝对路径。')
-    }
-  }
-
-  const removeFolderPath = (id: number) => {
-    app.set(prev => ({ folderPaths: prev.folderPaths.filter(p => p.id !== id) }))
-  }
-
+  // BQ25-3: addFolderPath / removeFolderPath removed with the folder-input UI.
   const selectFolderPath = useCallback(
     async (path: string) => {
       if (newFolderPath.trim()) return
@@ -982,23 +952,29 @@ export default function QuickPromptPage() {
           </div>
         ) : (
           <div className="flex min-h-0 flex-1 flex-col gap-2">
-            <Input
-              placeholder="搜索已加载的列表（输入即过滤）"
-              className="h-6 text-xs"
-              value={historySearchKeyword}
-              onChange={e => setHistorySearchKeyword(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'ArrowUp') {
-                  e.preventDefault()
-                  e.stopPropagation()
-                  handleHistoryListArrow(-1)
-                } else if (e.key === 'ArrowDown') {
-                  e.preventDefault()
-                  e.stopPropagation()
-                  handleHistoryListArrow(1)
-                }
-              }}
-            />
+            <div className="relative">
+              <SearchIcon
+                className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
+                aria-hidden
+              />
+              <Input
+                aria-label="搜索已加载的列表（输入即过滤）"
+                className="h-6 pl-7 text-xs"
+                value={historySearchKeyword}
+                onChange={e => setHistorySearchKeyword(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowUp') {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    handleHistoryListArrow(-1)
+                  } else if (e.key === 'ArrowDown') {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    handleHistoryListArrow(1)
+                  }
+                }}
+              />
+            </div>
             <div className="min-h-0 flex-1 overflow-y-auto">
               <div ref={historyListContainerRef} tabIndex={0} className="outline-none" onMouseDown={focusHistoryListContainer}>
                 {filteredHistoryItems.map((item, index) => (
@@ -1034,7 +1010,7 @@ export default function QuickPromptPage() {
 
       {isHistoryVisible && (
         <div
-          className="h-full w-0.5 shrink-0 cursor-col-resize bg-border hover:bg-primary/40"
+          className="h-full w-px shrink-0 cursor-col-resize bg-border/50 transition-colors hover:bg-primary/40"
           onMouseDown={(e) => {
             const startX = e.clientX
             const startWidth = app.getState().quickPromptHistoryPanelWidth
@@ -1055,71 +1031,54 @@ export default function QuickPromptPage() {
 
       <main className={cn('flex min-w-0 flex-1 flex-col gap-2 overflow-hidden p-5', isHistoryVisible && 'border-l border-border')}>
         <div className="flex flex-col gap-2">
-          {!s.fixedPromptDirEnabled && (
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center gap-2">
-                <Input
-                  placeholder="输入文件夹绝对路径"
-                  value={newFolderPath}
-                  onChange={e => setNewFolderPath(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') addFolderPath()
-                  }}
-                />
-                <Label className="shrink-0 cursor-pointer text-xs">
-                  <Checkbox checked={showFolderNameOnly} onCheckedChange={v => app.set({ showFolderNameOnly: v === true })} />
-                  仅显示文件夹名称
-                </Label>
-              </div>
-              <div className="flex max-h-40 flex-col gap-1 overflow-y-auto">
-                {s.folderPaths.map(folder => (
-                  <div
-                    key={folder.id}
-                    className={cn(
-                      'flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1 text-xs',
-                      selectedFolderPath === folder.path ? 'bg-accent text-accent-foreground' : 'hover:bg-muted',
-                      newFolderPath.trim() && 'pointer-events-none opacity-50',
-                    )}
-                    onClick={() => void selectFolderPath(folder.path)}
-                    title={folder.path}
-                  >
-                    <span className="truncate">{showFolderNameOnly ? getFolderName(folder.path) : folder.path}</span>
-                    <button
-                      type="button"
-                      className="shrink-0 text-xs text-destructive hover:opacity-70"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        removeFolderPath(folder.id)
-                      }}
-                    >
-                      ✕
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+          {/* BQ25-3: folder-path input / list removed (no longer surfaced). */}
 
           {presetGroups.map(n => (
             <PresetGroupView key={n} n={n} monacoModule={monacoModuleRef.current} s={s} order={presetGroups} onMove={movePresetGroup} />
           ))}
 
-          <div className="flex gap-1.5">
-            {/* BQ24: 按钮标签/行为全部跟随 config（swap 只交换提交/复制角色；显示按平台格式化） */}
-            <Button variant="outline" size="sm" onClick={() => void handleEnter('submit')} title={`提交（${submitKeyLabel}）`}>
-              {submitKeyLabel}
+          {/* BQ25-2: one auto-width row — action name + hotkey label, hover
+              tooltip on every button; the "load temporary main-prompt" action
+              lives here too (no more full-width standalone button). */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button
+              variant="outline"
+              size="sm"
+              className="shrink-0"
+              onClick={() => void handleEnter('submit')}
+              title={`提交：保存记录，并把「已启用预设 + 当前内容」复制到剪贴板（快捷键 ${submitKeyLabel}）`}
+            >
+              提交 <span className="ml-0.5 text-[11px] text-muted-foreground">{submitKeyLabel}</span>
             </Button>
-            <Button variant="outline" size="sm" onClick={() => void handleEnter('copy')} title={`复制（${copyKeyLabel}）`}>
-              {copyKeyLabel}
+            <Button
+              variant="outline"
+              size="sm"
+              className="shrink-0"
+              onClick={() => void handleEnter('copy')}
+              title={`复制：保存记录，并只把「当前内容」复制到剪贴板（不带预设正文；快捷键 ${copyKeyLabel}）`}
+            >
+              复制 <span className="ml-0.5 text-[11px] text-muted-foreground">{copyKeyLabel}</span>
             </Button>
-            <Button variant="outline" size="sm" onClick={triggerLinebreak} disabled={mainPromptReadonly} title={`换行（${linebreakKeyLabel}）`}>
-              {linebreakKeyLabel}
+            <Button
+              variant="outline"
+              size="sm"
+              className="shrink-0"
+              onClick={triggerLinebreak}
+              disabled={mainPromptReadonly}
+              title={`换行：在光标处插入一个换行（快捷键 ${linebreakKeyLabel}）`}
+            >
+              换行 <span className="ml-0.5 text-[11px] text-muted-foreground">{linebreakKeyLabel}</span>
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="shrink-0"
+              onClick={() => void loadMainPrompt()}
+              title="加载临时保存的 main-prompt：把 prompts/main-prompt.md 的内容读回编辑器"
+            >
+              加载临时保存
             </Button>
           </div>
-
-          <Button variant="secondary" size="sm" className="w-full" onClick={() => void loadMainPrompt()}>
-            加载临时保存的 main-prompt
-          </Button>
 
           <div
             ref={monacoContainerRef}

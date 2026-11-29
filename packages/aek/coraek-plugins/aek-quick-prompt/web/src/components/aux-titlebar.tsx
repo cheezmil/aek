@@ -19,9 +19,11 @@
  * 返回 null。
  */
 import { useEffect, useState } from 'react'
+import { Maximize2, PanelLeft } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { aekAux } from '@/types/host'
-import { useAppStore } from '@/store'
+import host from '@/api/host-api'
+import { app, useAppStore } from '@/store'
 
 interface AuxMeta {
   platform: string
@@ -58,15 +60,58 @@ export function AuxTitleBar() {
     void aux.windowControl(cmd).catch(() => undefined)
   }
 
+  /**
+   * BQ25-6: toggle the editor's sidebar (history) container. The state lives
+   * in the store (`quickPromptHistoryPanelVisible`), so the editor page and
+   * the settings page stay in sync with this icon.
+   */
+  const toggleHistoryPanel = (): void => {
+    app.set({ quickPromptHistoryPanelVisible: !app.getState().quickPromptHistoryPanelVisible })
+  }
+
+  /**
+   * BQ25-7: apply the "快速窗口尺寸预设" (config `quickResizePreset`) to the
+   * live aux window via the shell IPC (`aek-aux:set-window-size`). No-op in
+   * the webui (the bridge is absent).
+   */
+  const applyQuickResizePreset = (): void => {
+    const st = app.getState()
+    void host.setWindowSize(st.quickResizeWidth, st.quickResizeHeight)
+  }
+
+  /** BQ25-6/7: the right-side icon cluster, on every platform. */
+  const rightCluster = (
+    <div className="aek-aux-titlebar-ctrls flex h-full items-stretch">
+      <button
+        type="button"
+        className="aek-aux-titlebar-ctrl aek-aux-titlebar-btn"
+        title={`应用快速窗口尺寸预设（${s.quickResizeWidth}×${s.quickResizeHeight}）`}
+        aria-label="应用快速窗口尺寸预设"
+        onClick={applyQuickResizePreset}
+      >
+        <Maximize2 className="size-3.5" aria-hidden />
+      </button>
+      <button
+        type="button"
+        className="aek-aux-titlebar-ctrl aek-aux-titlebar-btn"
+        title={s.quickPromptHistoryPanelVisible ? '隐藏侧边栏' : '显示侧边栏'}
+        aria-label="显示或隐藏侧边栏"
+        onClick={toggleHistoryPanel}
+      >
+        <PanelLeft className="size-3.5" aria-hidden />
+      </button>
+    </div>
+  )
+
   return (
     <header
       className={cn(
-        // The whole bar is a drag grip; the button cluster below opts out.
+        // The whole bar is a drag grip; the button clusters opt out.
         'aek-aux-titlebar flex shrink-0 items-center justify-between border-b border-border bg-background text-foreground',
       )}
       data-platform={meta.platform}
     >
-      {darwin ? null : (
+      {!darwin ? (
         <div className="aek-aux-titlebar-ctrls flex h-full items-stretch">
           <button
             type="button"
@@ -92,6 +137,8 @@ export function AuxTitleBar() {
             </svg>
           </button>
         </div>
+      ) : (
+        <div className="w-20" aria-hidden />
       )}
       {/* The bar shows the window title only when enabled; on darwin it is
           kept empty on the left so it does not collide with the native
@@ -104,6 +151,7 @@ export function AuxTitleBar() {
       >
         {s.showTitleText ? '快捷提示词' : ''}
       </span>
+      {rightCluster}
     </header>
   )
 }

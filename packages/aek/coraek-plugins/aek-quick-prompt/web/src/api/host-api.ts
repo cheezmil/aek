@@ -302,10 +302,16 @@ const host = {
   hideWindow: (): Promise<void> => aekAux()?.hideWindow() ?? Promise.resolve(),
   setAlwaysOnTop: (on: boolean): Promise<void> =>
     aekAux()?.setAlwaysOnTop(on) ?? Promise.resolve(),
-  /** Not part of AekAuxBridge: the size is persisted in config only. */
-  setWindowSize: async (_w?: number, _h?: number): Promise<void> => {
-    /* no-op — window size stays in the config document (宿主窗口尺寸仅存于配置) */
-  },
+  /**
+   * BQ25-7: apply the "快速窗口尺寸预设" to the live aux window via the shell
+   * IPC. In webui mode (no bridge) this is a no-op — the size stays in config.
+   * / 通过壳 IPC 把尺寸预设应用到弹出的 aux 窗口；webui 下无桥，no-op。
+   */
+  setWindowSize: (w?: number, h?: number): Promise<void> =>
+    aekAux()?.setWindowSize(w ?? 0, h ?? 0).then(
+      () => undefined,
+      () => undefined,
+    ) ?? Promise.resolve(),
 
   // ----- trigger / accessibility: bridge only; no-op in webui -----
   armTriggerClick: (reason?: string): Promise<void> =>

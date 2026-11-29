@@ -261,12 +261,14 @@ const initialState: AppState = {
   activePresetIndex: 0,
   presetCount: 10,
   presetFavorites: [],
-  isPreset2PromptEnabled: false,
+  isPreset2PromptEnabled: true,
   preset2Prompt: '',
   activePreset2Index: 0,
   preset2Count: 10,
   preset2Favorites: [],
-  isPreset3PromptEnabled: false,
+  // BQ25-4: by default only the first three preset groups are enabled
+  // (groups 1-3 on, 4-6 off); stored config still wins over these defaults.
+  isPreset3PromptEnabled: true,
   preset3Prompt: '',
   activePreset3Index: 0,
   preset3Count: 10,

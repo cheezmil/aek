@@ -292,6 +292,19 @@ export function initAuxWindows(opts: AuxWindowsOptions): void {
     if (win !== undefined) win.setAlwaysOnTop(Boolean(on), 'floating')
   })
 
+  // BQ25-7: apply the "快速窗口尺寸预设" (config `quickResizePreset`) to the
+  // live aux window. The SPA titlebar icon calls this with the user's stored
+  // width/height. No-op when the sender is not an aux window (e.g. the webui).
+  ipcMain.handle('aek-aux:set-window-size', (event, w: unknown, h: unknown) => {
+    const win = auxWindowForSender(event.sender.id)
+    const width = typeof w === 'number' && Number.isFinite(w) ? Math.max(240, Math.round(w)) : undefined
+    const height = typeof h === 'number' && Number.isFinite(h) ? Math.max(200, Math.round(h)) : undefined
+    if (win === undefined || (width === undefined && height === undefined)) return false
+    const [cw, chh] = win.getSize()
+    win.setSize(width ?? cw, height ?? chh)
+    return true
+  })
+
   ipcMain.handle('aek-aux:copy', (event, text: unknown, options: unknown) => {
     if (typeof text !== 'string') return false
     const plainTextOnly = (options as { plainTextOnly?: boolean } | undefined)?.plainTextOnly === true

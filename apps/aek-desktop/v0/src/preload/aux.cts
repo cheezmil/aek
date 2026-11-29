@@ -41,6 +41,12 @@ contextBridge.exposeInMainWorld('aekAux', {
     ipcRenderer.invoke('aek-aux:window-control', cmd),
   setAlwaysOnTop: (on: boolean): Promise<void> =>
     ipcRenderer.invoke('aek-aux:set-always-on-top', on),
+  /**
+   * BQ25-7: resize the live aux window to the user's "快速窗口尺寸预设".
+   * Resolves to `false` when the sender is not an aux window (webui).
+   */
+  setWindowSize: (width: number, height: number): Promise<boolean> =>
+    ipcRenderer.invoke('aek-aux:set-window-size', width, height),
   copyToClipboard: (text: string, options?: { plainTextOnly?: boolean }): Promise<boolean> =>
     ipcRenderer.invoke('aek-aux:copy', text, options),
   /** Hide the aux window (the hotkey re-reveals it). */
