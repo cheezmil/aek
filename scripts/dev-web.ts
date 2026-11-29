@@ -41,6 +41,16 @@
  * upstream open-browser behavior: a server-facing host has no shell to debug
  * against.
  *
+ * V6b-2: the tsdown watch stage runs in an isolated child process, because
+ * its rolldown native arena and sourcemap footprint are what spike the loop's
+ * memory on rebuild storms. The main loop spawns a second `dev-web.ts` with
+ * `AEK_DEV_WEB_WATCH_CHILD=1`; that child re-runs the discovery, drives the
+ * tsdown watch in its own process, writes the `AEK_DEV_WEB_READY_FILE` marker
+ * once its initial build completes, and then parks. The main loop waits for
+ * the marker before starting the later stages, so vite's first build still
+ * reads current lib bundles. A child that dies on its own is a stale stage
+ * like any other and stops the loop.
+ *
  * Shutdown: Ctrl+C reaches every stage through the terminal's process group, so
  * the script only waits for them and escalates survivors; SIGTERM is addressed
  * to this process alone and is forwarded once. The exit code is 130 after
@@ -50,7 +60,8 @@
  * `watch` through API-level inline config (tsdown workspace mode fills inline
  * keys under each package's file config, and no package config defines it).
  */
-import { globSync, readFileSync } from 'node:fs'
+import { existsSync, globSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { execa } from 'execa'
@@ -107,6 +118,15 @@ export interface DevWebArguments {
 
 /** Polling interval selected by a bare `--poll`. */
 const DEFAULT_POLL_INTERVAL = 500
+
+/** V6b-2: env var marking this dev-web.ts run as the isolated tsdown watch child. */
+const WATCH_CHILD_ENV = 'AEK_DEV_WEB_WATCH_CHILD'
+/** V6b-2: env var carrying the ready-marker path the watch child writes after its initial build. */
+const WATCH_READY_FILE_ENV = 'AEK_DEV_WEB_READY_FILE'
+/** V6b-2: env var carrying the parent's polling interval for the watch child. */
+const WATCH_POLL_ENV = 'AEK_DEV_WEB_POLL'
+/** How long the main loop waits for the watch child's ready marker before giving up. */
+const WATCH_READY_TIMEOUT_MS = 15 * 60_000
 
 /**
  * Parse the script's command line. `--skip-build`, `--no-serve`, `--no-shell`,
@@ -323,6 +343,108 @@ export async function watchClientPlugins(
   return bundles
 }
 
+/**
+ * Discover and validate the two watch sets at once.
+ * @param root - repository root containing the grouped package directories.
+ * @returns the plugin and library directories, or null when either set is
+ * empty (the reason is logged).
+ */
+export function resolveWatchDirs(root = repoRoot): { pluginDirs: string[]; libraryDirs: string[] } | null {
+  const pluginDirs = discoverPluginDirs(root)
+  const libraryDirs = discoverLibraryDirs(root)
+  if (pluginDirs.length === 0) {
+    console.error('dev-web: no dsh.client (platform "web") packages found under packages/')
+    return null
+  }
+  if (libraryDirs.length === 0) {
+    console.error('dev-web: no client-preset library packages found under packages/ — the compile shell links their lib products, so an empty set means the discovery predicate is stale')
+    return null
+  }
+  return { pluginDirs, libraryDirs }
+}
+
+/**
+ * V6b-2: the environment hand-off from the main loop to the isolated tsdown
+ * watch child. The child re-runs discovery and {@link watchClientPlugins}
+ * itself, writes the ready marker once its initial build completes, and then
+ * parks — so its rolldown native arena and sourcemap memory stay out of the
+ * main loop.
+ * @param readyFile - marker the child writes after its initial build.
+ * @param pollInterval - optional source-watcher polling interval forwarded to the child.
+ * @returns the environment entries that mark and configure the child mode.
+ */
+export function watchChildEnvironment(readyFile: string, pollInterval?: number): NodeJS.ProcessEnv {
+  return {
+    [WATCH_CHILD_ENV]: '1',
+    [WATCH_READY_FILE_ENV]: readyFile,
+    ...(pollInterval !== undefined ? { [WATCH_POLL_ENV]: String(pollInterval) } : {}),
+  }
+}
+
+/**
+ * V6b-2: the main loop's gate on the watch child's initial build. The later
+ * stages must not start until every tsdown watcher has finished its initial
+ * build, so vite's first build reads current lib bundles.
+ * @param readyFile - marker the child writes after its initial build.
+ * @param abort - returns true once a stop was requested, ending the wait.
+ * @param timeoutMs - how long to wait for a child that never reports ready.
+ * @param pollMs - gap between marker checks.
+ * @returns true when the marker appeared, false when the wait was aborted or timed out.
+ */
+export async function waitWatchReady(
+  readyFile: string,
+  abort: () => boolean,
+  timeoutMs = WATCH_READY_TIMEOUT_MS,
+  pollMs = 500,
+): Promise<boolean> {
+  const deadline = Date.now() + timeoutMs
+  while (!existsSync(readyFile)) {
+    if (abort()) return false
+    if (Date.now() >= deadline) return false
+    await new Promise(resolve => setTimeout(resolve, pollMs))
+  }
+  return true
+}
+
+/**
+ * V6b-2: the watch child's entry. It re-runs the discovery the main loop
+ * performed, drives the tsdown watch in-process (the isolation is the child
+ * itself), writes the ready marker, and parks until signaled: when the
+ * tsdown watcher stops, the event loop drains and the child exits on its
+ * own, which the main loop's supervisor reports as a stale stage.
+ */
+async function runWatchChild(): Promise<void> {
+  const pollRaw = process.env[WATCH_POLL_ENV]
+  let pollInterval: number | undefined
+  if (pollRaw !== undefined && pollRaw !== '') {
+    pollInterval = Number(pollRaw)
+    if (!Number.isInteger(pollInterval) || pollInterval <= 0) {
+      console.error(`dev-web: invalid ${WATCH_POLL_ENV} interval "${pollRaw}"`)
+      process.exit(1)
+    }
+  }
+  const readyFile = process.env[WATCH_READY_FILE_ENV]
+  const dirs = resolveWatchDirs()
+  if (dirs === null) process.exit(1)
+  const bundles = await watchClientPlugins(repoRoot, [...dirs.pluginDirs, ...dirs.libraryDirs], pollInterval)
+  if (readyFile !== undefined && readyFile !== '') writeFileSync(readyFile, String(Date.now()))
+  let finishing = false
+  const finish = async (code: number): Promise<void> => {
+    if (finishing) return
+    finishing = true
+    for (const bundle of bundles) await bundle[Symbol.asyncDispose]()
+    process.exit(code)
+  }
+  // The child receives the terminal's SIGINT through the process group and
+  // SIGTERM from the main loop's escalation; both dispose the bundles first.
+  process.on('SIGINT', () => { void finish(130) })
+  process.on('SIGTERM', () => { void finish(0) })
+  console.log(`dev-web: tsdown watch isolated in child pid ${String(process.pid)}; parking until signaled`)
+  // Park: the tsdown watchers hold the event loop; once they stop, the loop
+  // drains and this child exits by itself.
+  await new Promise<never>(() => { /* never settles; the child exits by drain or signal */ })
+}
+
 /** One long-lived stage process as the supervisor observes it. */
 export interface StageHandle {
   /** Command label used in diagnostics. */
@@ -410,6 +532,7 @@ const STOP_GRACE_MS = 6_000
  * @param command - executable, resolved from the workspace bins when `local` is set.
  * @param args - command arguments.
  * @param local - whether to resolve `command` from the workspace's installed bins.
+ * @param env - extra environment entries merged over the inherited process environment.
  */
 function spawnStage(
   supervisor: StageSupervisor,
@@ -417,12 +540,14 @@ function spawnStage(
   command: string,
   args: readonly string[],
   local: boolean,
+  env: NodeJS.ProcessEnv = {},
 ): void {
   const child = execa(command, [...args], {
     cwd: repoRoot,
     stdio: 'inherit',
     preferLocal: local,
     reject: false,
+    env,
   })
   supervisor.add({
     name,
@@ -445,7 +570,11 @@ async function runBuild(): Promise<number | null> {
 
 const invokedPath = process.argv[1]
 const isMain = invokedPath !== undefined && import.meta.url === pathToFileURL(resolve(invokedPath)).href
-if (isMain) {
+if (isMain && process.env[WATCH_CHILD_ENV] === '1') {
+  // V6b-2: this run is the isolated tsdown watch child spawned by the main
+  // loop, not a user entry.
+  void runWatchChild()
+} else if (isMain) {
   let options: DevWebArguments
   try {
     options = parseDevWebArguments(process.argv.slice(2))
@@ -501,16 +630,9 @@ if (isMain) {
     if (name.startsWith('DSH_CLIENT_') && value !== undefined) process.env[name] = value
   }
 
-  const pluginDirs = discoverPluginDirs()
-  const libraryDirs = discoverLibraryDirs()
-  if (pluginDirs.length === 0) {
-    console.error('dev-web: no dsh.client (platform "web") packages found under packages/')
-    process.exit(1)
-  }
-  if (libraryDirs.length === 0) {
-    console.error('dev-web: no client-preset library packages found under packages/ — the compile shell links their lib products, so an empty set means the discovery predicate is stale')
-    process.exit(1)
-  }
+  const watchDirs = resolveWatchDirs()
+  if (watchDirs === null) process.exit(1)
+  const { pluginDirs, libraryDirs } = watchDirs
 
   // tsc has no polling interval flag, so `--poll` selects its fixed-interval
   // watchers rather than an interval. Dropping that translation leaves tsc
@@ -524,53 +646,72 @@ if (isMain) {
       : [],
   ], true)
 
-  // tsdown's initial builds are awaited before the dist watcher starts so vite's
-  // first build reads current lib bundles rather than whatever the last full
-  // build left. Its own watch then covers later lib rewrites — those files are
-  // in its module graph.
-  const bundles = await watchClientPlugins(repoRoot, [...pluginDirs, ...libraryDirs], options.pollInterval)
+  // The tsdown initial build must finish before the dist watcher starts so
+  // vite's first build reads current lib bundles rather than whatever the
+  // last full build left. That watch now runs in an isolated child process
+  // (V6b-2): its rolldown native arena and sourcemap footprint stay out of
+  // this loop, and the child writes a ready marker once its initial build
+  // completes. Its own watch then covers later lib rewrites.
+  const readyFile = join(tmpdir(), `aek-dev-web-watch-ready-${String(process.pid)}`)
+  rmSync(readyFile, { force: true })
+  spawnStage(
+    supervisor,
+    'tsdown watch',
+    process.execPath,
+    ['--import', 'tsx/esm', join(repoRoot, 'scripts', 'dev-web.ts')],
+    false,
+    watchChildEnvironment(readyFile, options.pollInterval),
+  )
   if (!shutdownRequested()) {
-    // Through the console app's own `watch` script rather than vite's API: vite is
-    // not a repository-root dependency, and more importantly the vite root is its
-    // working directory — `resolve.dedupe` resolves react from that root, so
-    // running vite from anywhere but apps/aek-web silently switches which react
-    // copy the bundle gets.
-    spawnStage(supervisor, 'vite build --watch', 'pnpm', ['--filter', CONSOLE_PACKAGE, 'run', 'watch'], false)
-    // The same launch vector as the `aek web` command, so the served Host runs
-    // from source exactly as `aek web` would.
-    if (options.serve) {
-      // U round: the debug flow's host never opens the system browser — but only
-      // for the dev slot. A prod-slot host (`AEK_SLOT=aek`) serves a server
-      // deployment where the default browser IS the debug surface, so it keeps
-      // the upstream open behavior.
-      const shellSlot = process.env.AEK_SLOT ?? 'next'
-      const hostArgs = shellSlot === 'next' ? devWebHostArgs(options.appArgs) : options.appArgs
-      spawnStage(supervisor, 'aek web', process.execPath, [
-        '--import', 'tsx/esm', 'apps/cli/src/bin.ts', 'web', ...hostArgs,
-      ], false)
-      if (shellSlot === 'next') {
-        // Reuse or launch the slot's dev shell without blocking the loop:
-        // watchers and host keep serving while this polls.
-        const shared = await import('./aek/shared-logic.mjs')
-        const slot = shared.SLOTS.next
-        if (slot !== undefined) {
-          void manageDevShell({ slot: 'next', webPort: slot.webPort, cdpPort: slot.cdpPort, noShell: options.noShell })
+    const ready = await waitWatchReady(readyFile, shutdownRequested)
+    if (ready) {
+      // Through the console app's own `watch` script rather than vite's API: vite is
+      // not a repository-root dependency, and more importantly the vite root is its
+      // working directory — `resolve.dedupe` resolves react from that root, so
+      // running vite from anywhere but apps/aek-web silently switches which react
+      // copy the bundle gets.
+      spawnStage(supervisor, 'vite build --watch', 'pnpm', ['--filter', CONSOLE_PACKAGE, 'run', 'watch'], false)
+      // The same launch vector as the `aek web` command, so the served Host runs
+      // from source exactly as `aek web` would.
+      if (options.serve) {
+        // U round: the debug flow's host never opens the system browser — but only
+        // for the dev slot. A prod-slot host (`AEK_SLOT=aek`) serves a server
+        // deployment where the default browser IS the debug surface, so it keeps
+        // the upstream open behavior.
+        const shellSlot = process.env.AEK_SLOT ?? 'next'
+        const hostArgs = shellSlot === 'next' ? devWebHostArgs(options.appArgs) : options.appArgs
+        spawnStage(supervisor, 'aek web', process.execPath, [
+          '--import', 'tsx/esm', 'apps/cli/src/bin.ts', 'web', ...hostArgs,
+        ], false)
+        if (shellSlot === 'next') {
+          // Reuse or launch the slot's dev shell without blocking the loop:
+          // watchers and host keep serving while this polls.
+          const shared = await import('./aek/shared-logic.mjs')
+          const slot = shared.SLOTS.next
+          if (slot !== undefined) {
+            void manageDevShell({ slot: 'next', webPort: slot.webPort, cdpPort: slot.cdpPort, noShell: options.noShell })
+          }
         }
       }
+      console.log(
+        `dev-web: watching ${String(pluginDirs.length)} client plugin packages`
+        + ` and ${String(libraryDirs.length)} statically linked library packages`
+        + (options.pollInterval !== undefined ? ` (polling ${String(options.pollInterval)}ms)` : '')
+        + `, plus tsc -b ${CLIENT_TYPE_PROGRAM} and the ${CONSOLE_PACKAGE} dist build`
+        + (options.serve ? ', serving through aek web' : '')
+        + ':\n  '
+        + [...pluginDirs, ...libraryDirs].join('\n  '),
+      )
+    } else if (!shutdownRequested()) {
+      // The watch child died before reporting ready, or the wait timed out:
+      // stop the loop the way a stale stage would.
+      console.error('dev-web: the tsdown watch child did not report ready within the deadline; stopping the loop')
+      requestShutdown(1, 'SIGTERM')
     }
-    console.log(
-      `dev-web: watching ${String(pluginDirs.length)} client plugin packages`
-      + ` and ${String(libraryDirs.length)} statically linked library packages`
-      + (options.pollInterval !== undefined ? ` (polling ${String(options.pollInterval)}ms)` : '')
-      + `, plus tsc -b ${CLIENT_TYPE_PROGRAM} and the ${CONSOLE_PACKAGE} dist build`
-      + (options.serve ? ', serving through aek web' : '')
-      + ':\n  '
-      + [...pluginDirs, ...libraryDirs].join('\n  '),
-    )
   }
 
   const exitCode = await shutdown.promise
   await supervisor.stop({ signal: requested.signal, graceMs: STOP_GRACE_MS })
-  for (const bundle of bundles) await bundle[Symbol.asyncDispose]()
+  rmSync(readyFile, { force: true })
   process.exit(exitCode)
 }

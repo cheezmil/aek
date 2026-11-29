@@ -11,8 +11,11 @@ import {
   discoverPluginDirs,
   isDesktopEnvironment,
   parseDevWebArguments,
+  resolveWatchDirs,
   StageSupervisor,
+  watchChildEnvironment,
   watchClientPlugins,
+  waitWatchReady,
 } from './dev-web.ts'
 import type { StageHandle } from './dev-web.ts'
 
@@ -227,6 +230,80 @@ it('discovers client-preset packages the shell links, excluding loader-delivered
   } finally {
     await rm(root, { recursive: true, force: true })
   }
+})
+
+describe('resolveWatchDirs (V6b-2: the shared discovery of the main loop and the watch child)', () => {
+  it('returns null, logging why, when either set is empty', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'dsh-dev-web-rawd-'))
+    try {
+      const current = join(root, 'packages', 'client', 'current')
+      await mkdir(current, { recursive: true })
+      await writeFile(join(current, 'package.json'), JSON.stringify({
+        dsh: { bundle: { patch: './cordis.patch.yml' }, client: { platform: 'web' }, profile: { bundles: [] } },
+      }))
+      expect(resolveWatchDirs(root)).toBeNull()
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
+  it('returns both sets when both are present', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'dsh-dev-web-rawdirs-'))
+    try {
+      const current = join(root, 'packages', 'client', 'current')
+      const linked = join(root, 'packages', 'client', 'linked')
+      await mkdir(current, { recursive: true })
+      await writeFile(join(current, 'package.json'), JSON.stringify({
+        dsh: { bundle: { patch: './cordis.patch.yml' }, client: { platform: 'web' }, profile: { bundles: [] } },
+      }))
+      await mkdir(linked, { recursive: true })
+      await writeFile(join(linked, 'package.json'), JSON.stringify({}))
+      await writeFile(join(linked, 'tsdown.config.ts'),
+        "import { clientLibrary } from '../tsdown.client.ts'\nexport default clientLibrary(import.meta.dirname, [])\n")
+      expect(resolveWatchDirs(root)).toEqual({
+        pluginDirs: ['packages/client/current'],
+        libraryDirs: ['packages/client/linked'],
+      })
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('watchChildEnvironment + waitWatchReady (V6b-2: the main-loop gate on the watch child)', () => {
+  it('hands the child its mode flag, ready file, and poll interval', () => {
+    expect(watchChildEnvironment('/tmp/ready')).toEqual({ AEK_DEV_WEB_WATCH_CHILD: '1', AEK_DEV_WEB_READY_FILE: '/tmp/ready' })
+    expect(watchChildEnvironment('/tmp/ready', 250)).toEqual({ AEK_DEV_WEB_WATCH_CHILD: '1', AEK_DEV_WEB_READY_FILE: '/tmp/ready', AEK_DEV_WEB_POLL: '250' })
+  })
+
+  it('resolves true once the marker appears, false when the wait is aborted', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'dsh-dev-web-ready-'))
+    try {
+      const readyFile = join(root, 'ready')
+      const appearing = waitWatchReady(readyFile, () => false, 5000, 20)
+      await new Promise(resolve => setTimeout(resolve, 60))
+      await writeFile(readyFile, 'now')
+      expect(await appearing).toBe(true)
+
+      let abortNow = false
+      const aborted = waitWatchReady(join(root, 'never'), () => abortNow, 5000, 20)
+      abortNow = true
+      expect(await aborted).toBe(false)
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
+  it('resolves false when the child never reports ready within the deadline', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'dsh-dev-web-readyto-'))
+    try {
+      const started = Date.now()
+      expect(await waitWatchReady(join(root, 'never'), () => false, 150, 20)).toBe(false)
+      expect(Date.now() - started).toBeLessThan(1500)
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
 })
 
 it('rebuilds a client-plugin bundle after its source changes', async () => {
