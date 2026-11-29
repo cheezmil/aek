@@ -14,10 +14,16 @@
  * never kills with SIGKILL, and never touches ports owned by unrelated apps —
  * a listener is only stopped when its command line belongs to this repository.
  *
- * Options: `--port N` (default 1690), `--json`.
+ * `--selftest` runs deterministic checks of the pure judgment layer (the
+ * `isOurInstance` / `findProjectRoot` helpers and the "down when unreachable"
+ * classification against a port with no listener) and exits 0 / 1. It needs no
+ * live web profile.
+ *
+ * Options: `--port N` (default 1690), `--json`, `--selftest`.
  */
 import { execFileSync, spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
+import { createServer } from 'node:net'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -211,8 +217,61 @@ function start(port) {
   })
 }
 
+/**
+ * A TCP port with no listener, used to exercise the "down" classification
+ * without needing a live web profile.
+ * @returns {Promise<number>}
+ */
+async function freePort() {
+  return await new Promise((resolve, reject) => {
+    const server = createServer()
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address()
+      server.close(() => resolve(port))
+    })
+  })
+}
+
+/**
+ * `--selftest`: deterministic checks of the pure judgment layer. No live web
+ * profile is required — the "down" path is exercised against a port with no
+ * listener, and the `isOurInstance` / `findProjectRoot` helpers are asserted
+ * directly.
+ * @returns {Promise<number>} the number of failed checks.
+ */
+async function selfTest() {
+  let failed = 0
+  const one = (name, condition) => {
+    if (condition) console.log(`  ok   ${name}`)
+    else { console.error(`  FAIL ${name}`); failed += 1 }
+  }
+
+  one('our aek.mjs web listener is classified ours', isOurInstance('node /x/packages/aek/base/coraek/bin/aek.mjs web --port 1690') === true)
+  one('our apps/cli launcher is classified ours', isOurInstance('node /x/node_modules/.bin/apps/cli/lib/bin.js') === true)
+  one('an unrelated command is not ours', isOurInstance('java -jar some-app.jar') === false)
+  one('an empty command is not ours', isOurInstance('') === false)
+  one('findProjectRoot resolves to a directory', typeof findProjectRoot(HERE) === 'string')
+
+  const deadPort = await freePort()
+  const down = await check(deadPort)
+  one('an unreachable port classifies as down (ok=false)', down.ok === false)
+  one('the down result records an index error', typeof down.index.error === 'string' && down.index.error.length > 0)
+  one('the down result records an api error', typeof down.api.error === 'string' && down.api.error.length > 0)
+  return failed
+}
+
 async function main() {
   const args = process.argv.slice(2)
+  if (args.includes('--selftest')) {
+    const failed = await selfTest()
+    if (failed > 0) {
+      console.error(`verify-web-ui self-test: ${failed} check(s) failed`)
+      process.exit(1)
+    }
+    console.log('verify-web-ui self-test: all checks passed')
+    return
+  }
   const asJson = args.includes('--json')
   const portArg = args.indexOf('--port')
   const port = portArg >= 0 && args[portArg + 1] !== undefined

@@ -107,7 +107,7 @@ export interface InventorySnapshot {
  * @param name - package id.
  * @returns its section, or undefined when the package must stay hidden.
  */
-function groupOf(name: string): InventoryGroup | undefined {
+export function groupOf(name: string): InventoryGroup | undefined {
   if (HIDDEN_PACKAGES.has(name)) return undefined
   if (BASE_PACKAGES.has(name)) return 'base'
   if (name.startsWith(`${AEK_SCOPE}aek-`)) return 'plugin'
@@ -135,7 +135,7 @@ function manifestOf(file: string): { name?: string; version?: string } | undefin
  * @param path - a package directory or file path.
  * @returns the install kind.
  */
-function installKindOf(path: string): InstallKind {
+export function installKindOf(path: string): InstallKind {
   let resolved = path
   try {
     resolved = realpathSync(path)
@@ -159,7 +159,7 @@ function installKindOf(path: string): InstallKind {
  * @param start - directory to start from.
  * @returns the workspace root, or undefined for an npm-only install.
  */
-function findWorkspaceRoot(start: string): string | undefined {
+export function findWorkspaceRoot(start: string): string | undefined {
   let dir = start
   for (let i = 0; i < 12; i++) {
     if (existsSync(join(dir, 'pnpm-workspace.yaml')) && existsSync(join(dir, 'packages', 'aek'))) {
