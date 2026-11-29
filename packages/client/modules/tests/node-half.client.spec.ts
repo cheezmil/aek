@@ -236,8 +236,18 @@ function injectedFacade(graph: WebBootGraph): { html: string; target: ClientModu
   )
   const source = /<head><script>([\s\S]*?)<\/script>/.exec(html)?.[1]
   if (source === undefined) throw new Error('missing injected ModuleLoader facade script')
-  const window: { __ModuleLoader__?: ClientModuleLoaderTarget } = {}
-  runInNewContext(source, { window })
+  // Minimal browser stand-in for the emitted facade. The [aek-boot] diagnostics
+  // arm a script-error listener and a 5 s boot watchdog: a real page provides
+  // both. The listener is a no-op here (no script errors are injected) and the
+  // timer is a no-op too — arming a real 5 s timer whose callback reads
+  // `document` would be an out-of-scope browser runtime side effect.
+  const window: {
+    __ModuleLoader__?: ClientModuleLoaderTarget
+    addEventListener: (type: string, listener: (event: { target: unknown }) => void, capture?: boolean) => void
+  } = {
+    addEventListener: () => {},
+  }
+  runInNewContext(source, { window, console, performance, setTimeout: () => 0 })
   if (window.__ModuleLoader__ === undefined) throw new Error('facade script did not install __ModuleLoader__')
   return { html, target: window.__ModuleLoader__ }
 }

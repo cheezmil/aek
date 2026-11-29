@@ -24,6 +24,20 @@ packages:
 # -r task graph reports as a cycle. Their build tasks are independent (each
 # bundles from source), so run them in arbitrary order instead of failing.
 ignoreWorkspaceCycles: true
+# Vendored dependency patches (identical to the upstream dsh set): pnpm only
+# applies a patches/<name>.patch file when it is wired up here. The baseline
+# merge carried the patch files and the specs that depend on their behavior
+# (e.g. the exceljs rel-type part dispatch behind the doc-preview OPC tests)
+# but lost this block, leaving all 8 patches dormant.
+patchedDependencies:
+  '@earendil-works/pi-ai@1.1.0': patches/@earendil-works__pi-ai@1.1.0.patch
+  '@electron/osx-sign@1.3.3': patches/@electron__osx-sign@1.3.3.patch
+  '@fortune-sheet/core@1.0.4': patches/@fortune-sheet__core@1.0.4.patch
+  '@fortune-sheet/react@1.0.4': patches/@fortune-sheet__react@1.0.4.patch
+  '@yao-pkg/pkg@6.21.0': patches/@yao-pkg__pkg@6.21.0.patch
+  app-builder-lib@26.17.0: patches/app-builder-lib@26.17.0.patch
+  exceljs@4.4.0: patches/exceljs@4.4.0.patch
+  node-pty@1.2.0-beta.15: patches/node-pty@1.2.0-beta.15.patch
 allowBuilds:
   # @google/genai (via @earendil-works/pi-ai, vendor/timer): the published
   # tarball ships no `scripts/prepare.js` (its `prepare` entry is publish-only),
