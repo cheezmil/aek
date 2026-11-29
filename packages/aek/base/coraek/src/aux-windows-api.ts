@@ -63,12 +63,14 @@ export interface AuxWindowDeclaration {
   /** Whether the window is revealed on shell start (default false). */
   showOnStartup?: boolean
   /**
-   * Shared top-bar chrome (BQ22-2): `true` (or omitted) — the shell wraps the
-   * SPA in the host-served shared top bar (`/aux-shell.html`: drag region +
-   * title + minimize/hide buttons over the `window.aekAux` bridge); `false` —
-   * the plugin draws its own window chrome and the shell loads the SPA URL
-   * directly. Every plugin that declares an aux window must state this field
-   * explicitly; absence is tolerated and defaults to the shared top bar.
+   * Top-bar chrome declaration (BQ23-3): `true` (or omitted — old hosts) =
+   * the plugin's SPA draws the shared top bar (drag region + minimize/hide)
+   * over `titleBarStyle: 'hidden'`; `false` = the plugin draws its own
+   * window chrome. Either way the shell loads the SPA URL directly as the
+   * top-level document (never an iframe wrapper), so `window.aekAux` is
+   * always defined. Every plugin that declares an aux window must state
+   * this field explicitly; absence is tolerated and defaults to the SPA
+   * drawn top bar.
    */
   topBar?: boolean
   /** Declaring plugin name, for shell diagnostics. */

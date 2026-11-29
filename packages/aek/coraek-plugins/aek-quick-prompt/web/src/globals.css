@@ -172,3 +172,35 @@
   box-shadow: inset 0 0 0 1px #3c3c3c;
   background: #1e1e1e;
 }
+
+/* BQ23-3：桌面 aux 窗自绘标题栏（镜像主窗 ShellTitleBar 平台策略）。
+   整条是窗口拖动条（-webkit-app-region: drag），按钮组 no-drag 例外。
+   在壳里由 SPA 顶层文档承载（壳 auxLoadUrl 直载 SPA URL，顶层 window.aekAux
+   恒定义）；webui iframe 桥缺席时组件返回 null，这些规则不生效。 */
+.aek-aux-titlebar {
+  height: 36px;
+  -webkit-app-region: drag;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.aek-aux-titlebar-ctrl,
+.aek-aux-titlebar-btn {
+  -webkit-app-region: no-drag;
+}
+.aek-aux-titlebar-btn {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 36px;
+  color: var(--muted-foreground);
+  cursor: default;
+  transition: background 120ms ease, color 120ms ease;
+}
+.aek-aux-titlebar-btn:hover {
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
+  color: var(--foreground);
+}
+.aek-aux-titlebar-hide:hover {
+  background: var(--destructive);
+  color: #ffffff;
+}

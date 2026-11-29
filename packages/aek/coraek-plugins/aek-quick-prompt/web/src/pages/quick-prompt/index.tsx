@@ -6,7 +6,13 @@ import type * as monacoNs from 'monaco-editor'
 // host bridge: config/files/dirs via host REST, window/clipboard/trigger via aekAux (degrades in webui)
 import host from '@/api/host-api'
 import log from '@/utils/loglevel'
-import { app, useAppStore, isMac, type AppState } from '@/store'
+import { app, useAppStore, type AppState } from '@/store'
+import {
+  parseAccelerator,
+  descriptorMatches,
+  descriptorFromMonacoEvent,
+  acceleratorMatches,
+} from '@/lib/keymatch'
 import { usePresetGroup, type PresetGroupConfig } from './usePresetGroup'
 import { loadMonaco, type MonacoModule } from './monaco-env'
 import { cn } from '@/lib/utils'
@@ -620,11 +626,9 @@ export default function QuickPromptPage() {
     [newFolderPath, selectedFolderPath, loadPromptHistoryFromPromptsDir],
   )
 
-  // ---- submit (Enter / Ctrl+Enter) ----
+  // ---- submit（BQ23-2：编辑器快捷键全部由 config 驱动，mode 分流） ----
   const handleEnter = useCallback(
-    async (event: { shiftKey?: boolean; ctrlKey?: boolean; altKey?: boolean }) => {
-      if (event.shiftKey) return
-      const isCtrlEnter = !!event.ctrlKey
+    async (mode: 'submit' | 'copy' | 'newfile') => {
       const st = app.getState()
       const contentToSave = st.newContent
       const isMainEmpty = !contentToSave.trim()
@@ -642,7 +646,7 @@ export default function QuickPromptPage() {
           await loadPromptHistoryFromPromptsDir()
         } else {
           const formattedContent = `\`\`\`plaintext\n${contentToSave}\n\`\`\``
-          const shouldCreateNewFile = !!event.altKey
+          const shouldCreateNewFile = mode === 'newfile'
           if (shouldCreateNewFile) {
             const nextFilename = await host.getNextFilename(promptsDir)
             if (nextFilename) await host.writeFile(nextFilename, formattedContent)
@@ -658,10 +662,10 @@ export default function QuickPromptPage() {
         }
       }
 
-      // Build combined text. / 组合文本
+      // Build combined text. / 组合文本（copy 模式不带预设正文）
       let combinedText = ''
       const parts: string[] = []
-      if (!isCtrlEnter) {
+      if (mode !== 'copy') {
         if (st.isPresetPromptEnabled && st.presetPrompt) parts.push(st.presetPrompt)
         if (st.isPreset2PromptEnabled && st.preset2Prompt) parts.push(st.preset2Prompt)
         if (st.isPreset3PromptEnabled && st.preset3Prompt) parts.push(st.preset3Prompt)
@@ -696,15 +700,16 @@ export default function QuickPromptPage() {
   )
 
   const triggerEnter = useCallback(async () => {
-    await handleEnter({ shiftKey: false, altKey: false, ctrlKey: false })
+    await handleEnter('submit')
   }, [handleEnter])
 
   const triggerCtrlEnter = useCallback(async () => {
-    await handleEnter({ shiftKey: false, altKey: false, ctrlKey: true })
+    await handleEnter('copy')
   }, [handleEnter])
 
-  const triggerShiftEnter = useCallback(() => {
-    if (mainPromptReadonly) return
+  /** 换行（BQ23-2：由 config.editorLinebreakKey 触发的动作）。 */
+  const triggerLinebreak = useCallback(() => {
+    if (mainPromptReadonlyRef.current) return
     const ed = mainEditorRef.current
     if (!ed) {
       app.set(prev => ({ newContent: `${prev.newContent}\n` }))
@@ -715,9 +720,9 @@ export default function QuickPromptPage() {
       app.set(prev => ({ newContent: `${prev.newContent}\n` }))
       return
     }
-    ed.executeEdits('shift-enter-button', [{ range: selection, text: '\n', forceMoveMarkers: true }])
+    ed.executeEdits('linebreak-key', [{ range: selection, text: '\n', forceMoveMarkers: true }])
     ed.focus()
-  }, [mainPromptReadonly])
+  }, [])
 
   // ---- main monaco editor ----
   const mainPromptReadonlyRef = useRef(mainPromptReadonly)
@@ -765,16 +770,40 @@ export default function QuickPromptPage() {
         const ed = monaco.editor.create(monacoContainerRef.current, monacoBaseOptions(st, st.newContent))
         mainEditorRef.current = ed
         ed.onKeyDown((e) => {
-          const monacoKeyCodeEnter = monaco.KeyCode?.Enter
-          if (!monacoKeyCodeEnter) return
-          if (e.keyCode !== monacoKeyCodeEnter) return
-          if (e.shiftKey) return
-          e.preventDefault()
-          e.stopPropagation()
-          const modifierPressed = !!(e.ctrlKey || e.metaKey)
-          const swp = app.getState().quickPromptEnterCtrlEnterSwap
-          if (modifierPressed) void (swp ? triggerEnter() : triggerCtrlEnter())
-          else void (swp ? triggerCtrlEnter() : triggerEnter())
+          // BQ23-2: 编辑器快捷键全部由 config 驱动（settings 页可自定义，按键捕获录入）。
+          // monaco 事件无 e.key，只有 e.code，经 descriptorFromMonacoEvent 映射后精确匹配。
+          // 修饰键集合完全一致才命中（多按 / 少按都不触发）。
+          const st = app.getState()
+          const d = descriptorFromMonacoEvent(e)
+          const swp = st.quickPromptEnterCtrlEnterSwap
+          // swap 选项只交换 提交/复制 两个键的角色（保留旧行为；键本身都可自定义）
+          const submitKey = parseAccelerator(swp ? st.editorCopyKey : st.editorSubmitKey)
+          const copyKey = parseAccelerator(swp ? st.editorSubmitKey : st.editorCopyKey)
+          const newFileKey = parseAccelerator(st.editorNewFileKey)
+          const linebreakKey = parseAccelerator(st.editorLinebreakKey)
+          if (newFileKey && descriptorMatches(newFileKey, d)) {
+            e.preventDefault()
+            e.stopPropagation()
+            void handleEnter('newfile')
+            return
+          }
+          if (linebreakKey && descriptorMatches(linebreakKey, d)) {
+            e.preventDefault()
+            e.stopPropagation()
+            triggerLinebreak()
+            return
+          }
+          if (submitKey && descriptorMatches(submitKey, d)) {
+            e.preventDefault()
+            e.stopPropagation()
+            void handleEnter('submit')
+            return
+          }
+          if (copyKey && descriptorMatches(copyKey, d)) {
+            e.preventDefault()
+            e.stopPropagation()
+            void handleEnter('copy')
+          }
         })
         ed.onDidChangeModelContent(() => {
           const cur = mainEditorRef.current
@@ -874,7 +903,9 @@ export default function QuickPromptPage() {
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key === 's') {
+      // BQ23-2: 保存快捷键由 config.editorSaveKey 驱动（settings 页可自定义）
+      const saveKey = app.getState().editorSaveKey
+      if (acceleratorMatches(saveKey, event)) {
         event.preventDefault()
         void saveMainPrompt()
       }
@@ -1069,14 +1100,15 @@ export default function QuickPromptPage() {
           ))}
 
           <div className="flex gap-1.5">
-            <Button variant="outline" size="sm" onClick={() => void (swap ? triggerCtrlEnter() : triggerEnter())} title="Enter">
-              ⏎
+            {/* BQ23-2: 按钮标签/行为全部跟随 config（swap 只交换提交/复制角色） */}
+            <Button variant="outline" size="sm" onClick={() => void handleEnter('submit')} title={`提交（${swap ? s.editorCopyKey : s.editorSubmitKey}）`}>
+              {swap ? s.editorCopyKey : s.editorSubmitKey}
             </Button>
-            <Button variant="outline" size="sm" onClick={() => void (swap ? triggerEnter() : triggerCtrlEnter())} title={isMac ? 'Cmd+Enter' : 'Ctrl+Enter'}>
-              {isMac ? '⌘⏎' : 'Ctrl⏎'}
+            <Button variant="outline" size="sm" onClick={() => void handleEnter('copy')} title={`复制（${swap ? s.editorSubmitKey : s.editorCopyKey}）`}>
+              {swap ? s.editorSubmitKey : s.editorCopyKey}
             </Button>
-            <Button variant="outline" size="sm" onClick={triggerShiftEnter} disabled={mainPromptReadonly} title="Shift+Enter">
-              ⇧⏎
+            <Button variant="outline" size="sm" onClick={triggerLinebreak} disabled={mainPromptReadonly} title={`换行（${s.editorLinebreakKey}）`}>
+              {s.editorLinebreakKey}
             </Button>
           </div>
 

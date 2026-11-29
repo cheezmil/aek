@@ -5,6 +5,8 @@ import host from '@/api/host-api'
 import { aekAux } from '@/types/host'
 import { app, actions, useAppStore } from '@/store'
 import { useHashRouter } from '@/router'
+import { cn } from '@/lib/utils'
+import { AuxTitleBar } from '@/components/aux-titlebar'
 import QuickPromptPage from '@/pages/quick-prompt'
 import HomePage from '@/pages/home'
 import SettingsPage from '@/pages/settings'
@@ -99,11 +101,19 @@ export default function App() {
     }
   }, [s.sidebarHoverModeEnabled])
 
+  // BQ23-3: inside the desktop aux window the SPA is the top-level document
+  // (the shell loads the SPA URL directly), so `window.aekAux` is defined and
+  // we draw the window's own title bar (drag + minimize/hide) above the page
+  // content — mirroring the main window's `ShellTitleBar` platform policy.
+  // In the webui console iframe the bridge is absent and the view is full-bleed.
   return (
-    <div className="h-full w-full">
-      {path === '/'
-        ? isAuxWindow ? <QuickPromptPage /> : <HomePage />
-        : path === '/settings' ? <SettingsPage /> : path === '/llm-translate' ? <TranslatePage /> : isAuxWindow ? <QuickPromptPage /> : <HomePage />}
+    <div className={cn('w-full', isAuxWindow ? 'flex h-full flex-col' : 'h-full')}>
+      {isAuxWindow && <AuxTitleBar />}
+      <div className={isAuxWindow ? 'min-h-0 flex-1' : 'h-full'}>
+        {path === '/'
+          ? isAuxWindow ? <QuickPromptPage /> : <HomePage />
+          : path === '/settings' ? <SettingsPage /> : path === '/llm-translate' ? <TranslatePage /> : isAuxWindow ? <QuickPromptPage /> : <HomePage />}
+      </div>
     </div>
   )
 }

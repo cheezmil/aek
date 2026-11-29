@@ -47,9 +47,11 @@ interface AuxWindowSpec {
   alwaysOnTop?: boolean
   showOnStartup?: boolean
   /**
-   * BQ22-2 shared top-bar declaration: `true` (or absent — old hosts) = wrap
-   * the SPA in the host-served shared top bar (`/aux-shell.html`); `false` =
-   * the plugin draws its own chrome and the shell loads the SPA URL directly.
+   * BQ22-2 → BQ23-3: top-bar declaration. `true` (or absent) = the plugin's
+   * SPA renders the public top bar (drag region + minimize/hide). `false` =
+   * the plugin draws its own chrome; the shell still loads the SPA URL
+   * directly with `titleBarStyle: 'hidden'` (the SPA controls all chrome).
+   * The shell behavior is uniform: load SPA URL + `titleBarStyle: 'hidden'`.
    */
   topBar?: boolean
   plugin?: string
@@ -144,29 +146,28 @@ function toggleAux(id: string): void {
 }
 
 /**
- * BQ22-2: the URL the aux BrowserWindow loads. Shared top bar
- * (`topBar !== false`, the default for every plugin) = the host-served
- * `aux-shell.html` wrapper (drag region + title + minimize/hide over the
- * `aekAux` bridge) with the SPA embedded in its iframe; `topBar: false` =
- * the plugin draws its own chrome and the shell loads the SPA directly.
+ * BQ23-3: the URL the aux BrowserWindow loads — always the SPA URL directly
+ * (top-level document, so `window.aekAux` is defined → `isAuxWindow` true →
+ * the editor renders, not the home card). The native caption is hidden via
+ * `titleBarStyle: 'hidden'`; the SPA draws its own top bar (drag region +
+ * minimize/hide) when `topBar !== false`.
  */
 function auxLoadUrl(spec: AuxWindowSpec, opts: AuxWindowsOptions): string {
-  if (spec.topBar === false) {
-    return new URL(spec.url, opts.canonicalUrl).toString()
-  }
-  const bar = new URL('aux-shell.html', opts.canonicalUrl)
-  bar.searchParams.set('url', spec.url)
-  bar.searchParams.set('title', spec.title !== undefined && spec.title !== '' ? spec.title : spec.id)
-  return bar.toString()
+  return new URL(spec.url, opts.canonicalUrl).toString()
 }
 
 function createAuxWindow(spec: AuxWindowSpec, opts: AuxWindowsOptions): void {
+  // BQ23-3: mirror the main window's title-bar policy (index.ts:935
+  // `titleBarStyle: 'hidden'`) — the native caption is hidden on every
+  // platform; macOS keeps its traffic lights in the top-left, Windows /
+  // Linux get no OS control strip. The SPA draws its own top bar (drag
+  // region + minimize/hide buttons) when `topBar !== false`.
   const win = new BrowserWindow({
     width: spec.width ?? 560,
     height: spec.height ?? 720,
-    frame: false,
     show: false,
     title: spec.title !== undefined && spec.title !== '' ? spec.title : spec.id,
+    titleBarStyle: 'hidden',
     webPreferences: { nodeIntegration: false, contextIsolation: true },
   })
   runtime.windows.set(spec.id, win)
@@ -244,12 +245,9 @@ export async function refreshAuxWindows(opts: AuxWindowsOptions): Promise<void> 
       registerHotkey(spec)
       const existing = runtime.windows.get(spec.id)
       const current = runtime.specs.get(spec.id)
-      // BQ22-2: the load URL also depends on title + topBar (the aux-shell
-      // wrapper embeds both), so a change to any of them rebuilds the window.
-      const urlChanged = current !== undefined
-        && (current.url !== spec.url
-          || current.topBar !== spec.topBar
-          || current.title !== spec.title)
+      // BQ23-3: the load URL is always `spec.url` directly (top-level SPA
+      // document), so only a change to `spec.url` rebuilds the window.
+      const urlChanged = current !== undefined && current.url !== spec.url
       if (existing !== undefined && !existing.isDestroyed() && !urlChanged) continue
       if (existing !== undefined && !existing.isDestroyed()) existing.destroy()
       createAuxWindow(spec, opts)

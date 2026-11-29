@@ -29,6 +29,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { KeyCapture } from '@/components/key-capture'
 
 // BQ22-1：Base UI Select 冷启动（弹窗未展开过）时 SelectValue 无法解析受控 value
 // 对应的 item 文本，会回落显示原始 value（如 `__last__` 被 w-56 截成 "last_"）。
@@ -201,6 +202,12 @@ export default function SettingsPage() {
         }
       }
       if (typeof config.quickPromptHistoryPanelVisible === 'boolean') patch.quickPromptHistoryPanelVisible = config.quickPromptHistoryPanelVisible
+      // BQ23-2: 可自定义的编辑器快捷键（accelerator 字符串）
+      take('editorSubmitKey')
+      take('editorNewFileKey')
+      take('editorLinebreakKey')
+      take('editorCopyKey')
+      take('editorSaveKey')
       app.set(patch)
     })
   }, [])
@@ -253,6 +260,12 @@ export default function SettingsPage() {
     config.isPreset6PromptEnabled = st.isPreset6PromptEnabled
     config.quickPromptHistoryPanelVisible = st.quickPromptHistoryPanelVisible
     config.quickPromptHistoryPageSize = st.quickPromptHistoryPageSize
+    // BQ23-2: 可自定义的编辑器快捷键
+    config.editorSubmitKey = st.editorSubmitKey
+    config.editorNewFileKey = st.editorNewFileKey
+    config.editorLinebreakKey = st.editorLinebreakKey
+    config.editorCopyKey = st.editorCopyKey
+    config.editorSaveKey = st.editorSaveKey
     await host.setConfig(config)
   }
 
@@ -279,6 +292,31 @@ export default function SettingsPage() {
     <div className="h-full overflow-y-auto">
       <div className="mx-auto max-w-3xl p-6 pb-12 text-foreground">
         <h2 className="mb-5 text-lg font-semibold text-foreground">快捷提示词设置</h2>
+
+        {/* 快捷键（BQ23-2：置顶 + 全部可自定义 + 按键捕获） */}
+        <Section
+          title="快捷键"
+          hint="所有快捷键都可自定义：点按下方按键框后按下组合键即可捕获（需至少含 Ctrl / Alt / Cmd / Shift 之一，Esc 取消）。"
+        >
+          <Field label="全局快捷键" hint="显示 / 隐藏快捷提示词窗口。">
+            <KeyCapture value={s.shortcut} onChange={setShortcut} />
+          </Field>
+          <Field label="编辑器 · 提交" hint="在最新的文件顶部添加提示词并复制到剪贴板。">
+            <KeyCapture value={s.editorSubmitKey} onChange={v => set('editorSubmitKey', v)} />
+          </Field>
+          <Field label="编辑器 · 新建文件" hint="创建新文件并添加提示词。">
+            <KeyCapture value={s.editorNewFileKey} onChange={v => set('editorNewFileKey', v)} />
+          </Field>
+          <Field label="编辑器 · 换行" hint="在输入框中换行。">
+            <KeyCapture value={s.editorLinebreakKey} onChange={v => set('editorLinebreakKey', v)} />
+          </Field>
+          <Field label="编辑器 · 组合复制" hint="组合预设和当前内容到剪贴板（不带预设正文）。">
+            <KeyCapture value={s.editorCopyKey} onChange={v => set('editorCopyKey', v)} />
+          </Field>
+          <Field label="编辑器 · 保存" hint="保存当前输入内容，以便之后加载。">
+            <KeyCapture value={s.editorSaveKey} onChange={v => set('editorSaveKey', v)} />
+          </Field>
+        </Section>
 
         {/* 存储 */}
         <Section title="存储" hint="提示词、历史与配置都保存在数据目录里（宿主按当前槽位解析）。">
@@ -351,15 +389,6 @@ export default function SettingsPage() {
 
         {/* 窗口 */}
         <Section title="窗口">
-          <Field label="全局快捷键" hint="弹出 / 隐藏快捷提示词窗口。">
-            <Input
-              className="w-56"
-              value={s.shortcut}
-              placeholder="e.g., Alt+Shift+G"
-              onChange={e => setShortcut(e.target.value)}
-              onBlur={() => void saveConfig()}
-            />
-          </Field>
           <Field label="显示窗口默认页面">
             <Select value={s.defaultPageOnShow} onValueChange={value => set('defaultPageOnShow', String(value ?? s.defaultPageOnShow))}>
               <SelectTrigger className="w-56">
@@ -654,38 +683,6 @@ export default function SettingsPage() {
               onChange={e => set('tripleClickTimeoutMs', Number(e.target.value))}
             />
           </Field>
-        </Section>
-
-        {/* 快捷键说明 */}
-        <Section title="快捷键说明">
-          <table className="w-full border-separate border-spacing-y-1.5 text-sm">
-            <tbody>
-              <tr>
-                <td className="w-44 py-1.5 pr-4 font-medium text-foreground">全局快捷键（可自定义）</td>
-                <td className="py-1.5 text-muted-foreground">显示 / 隐藏窗口</td>
-              </tr>
-              <tr>
-                <td className="w-44 py-1.5 pr-4 font-medium text-foreground">Enter</td>
-                <td className="py-1.5 text-muted-foreground">在最新的文件中顶部添加提示词</td>
-              </tr>
-              <tr>
-                <td className="w-44 py-1.5 pr-4 font-medium text-foreground">Alt + Enter</td>
-                <td className="py-1.5 text-muted-foreground">创建新文件并添加提示词</td>
-              </tr>
-              <tr>
-                <td className="w-44 py-1.5 pr-4 font-medium text-foreground">Shift + Enter</td>
-                <td className="py-1.5 text-muted-foreground">在输入框中换行</td>
-              </tr>
-              <tr>
-                <td className="w-44 py-1.5 pr-4 font-medium text-foreground">Ctrl + Enter</td>
-                <td className="py-1.5 text-muted-foreground">组合预设和当前内容到剪贴板</td>
-              </tr>
-              <tr>
-                <td className="w-44 py-1.5 pr-4 font-medium text-foreground">Ctrl + S</td>
-                <td className="py-1.5 text-muted-foreground">保存当前输入内容，以便之后加载</td>
-              </tr>
-            </tbody>
-          </table>
         </Section>
       </div>
     </div>

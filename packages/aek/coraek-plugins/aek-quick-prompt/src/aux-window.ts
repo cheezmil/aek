@@ -108,8 +108,9 @@ export function declareQuickPromptAuxWindow(ctx: Context, service: QuickPromptSe
     height: cfg.window?.height,
     alwaysOnTop: cfg.isAlwaysOnTop,
     showOnStartup: false,
-    // BQ22-2：插件必须明确声明是否需要顶部栏——快捷提示词用公用顶栏
-    // （壳包一层 /aux-shell.html：拖拽区 + 标题 + 最小化/隐藏按钮）。
+    // BQ23-3：插件必须明确声明是否需要顶部栏——快捷提示词 = 顶栏由 SPA 自绘
+    // （壳 titleBarStyle:'hidden' 原生隐藏标题栏，SPA 顶层文档直载，
+    // 顶栏 = 拖拽区 + 最小化/隐藏按钮，镜像主窗 ShellTitleBar 平台策略）。
     topBar: true,
     plugin: 'aek-quick-prompt',
   })

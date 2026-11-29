@@ -160,6 +160,13 @@ export interface AppState {
   quickPromptPresetPromptHeight: number
   // Quick prompt: preset number buttons row max height in px. / 预设数字按钮行最大高度（px）
   quickPromptPresetButtonsRowHeight: number
+  // 可自定义的编辑器快捷键（BQ23-2）：accelerator 风格字符串（如 "Ctrl+Enter"）。
+  // 编辑器内 5 个快捷键全部可自定义，缺省值即历史默认行为。
+  editorSubmitKey: string
+  editorNewFileKey: string
+  editorLinebreakKey: string
+  editorCopyKey: string
+  editorSaveKey: string
 }
 
 const DEFAULT_CODEX_CLIPBOARD_SPACE_COUNT = 2
@@ -269,6 +276,12 @@ const initialState: AppState = {
   quickPromptHistoryPanelVisible: true,
   quickPromptPresetPromptHeight: 140,
   quickPromptPresetButtonsRowHeight: 120,
+  // 编辑器快捷键缺省 = 历史默认行为（BQ23-2）
+  editorSubmitKey: 'Enter',
+  editorNewFileKey: 'Alt+Enter',
+  editorLinebreakKey: 'Shift+Enter',
+  editorCopyKey: 'Ctrl+Enter',
+  editorSaveKey: 'Ctrl+S',
 }
 
 // ── external store core ─────────────────────────────────────────────────────
@@ -638,6 +651,22 @@ export const actions = {
         // Preset buttons row max height (px) / 预设数字按钮行最大高度
         if (typeof config.quickPromptPresetButtonsRowHeight === 'number' && Number.isFinite(config.quickPromptPresetButtonsRowHeight)) {
           patch.quickPromptPresetButtonsRowHeight = Math.max(20, Math.floor(config.quickPromptPresetButtonsRowHeight))
+        }
+
+        // 编辑器快捷键（BQ23-2）：accelerator 字符串，非空才覆盖缺省。
+        // Editor keybindings: accelerator strings; only override when non-empty.
+        const editorKeyFields: Array<keyof AppState> = [
+          'editorSubmitKey',
+          'editorNewFileKey',
+          'editorLinebreakKey',
+          'editorCopyKey',
+          'editorSaveKey',
+        ]
+        for (const field of editorKeyFields) {
+          const val = (config as Record<string, unknown>)[field]
+          if (typeof val === 'string' && val.trim() !== '') {
+            ;(patch as Record<string, unknown>)[field] = val
+          }
         }
 
         if (typeof config.quickPromptEnterCtrlEnterSwap === 'boolean') {

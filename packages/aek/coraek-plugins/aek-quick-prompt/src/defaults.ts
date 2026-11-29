@@ -75,6 +75,12 @@ export interface QuickPromptConfig {
   presetCount?: number
   /** Display order of the six preset groups (user-reorderable; default [1,2,3,4,5,6]). */
   presetGroupOrder?: number[]
+  /** 可自定义的编辑器快捷键（accelerator 字符串，BQ23-2）。缺省时前端用历史默认值。 */
+  editorSubmitKey?: string
+  editorNewFileKey?: string
+  editorLinebreakKey?: string
+  editorCopyKey?: string
+  editorSaveKey?: string
 }
 
 /** One LLM translation history record (user prompt data — never committed). */
