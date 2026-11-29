@@ -127,9 +127,15 @@ export function createElectronBuilderConfig(slot = resolveSlot()) {
         // self-signed dev identity.
         identity: buildIdentity.identity,
         forceCodeSigning: !ciUnsigned,
-        // X5: both architectures for the cloud release (a plain `--mac`
-        // build now yields two DMGs; local deep-signing still works
-        // per-arch — the local `--arm64` CLI flag restricts it).
+        // X5 + BQ16-1: arch is conditional on the CI-unsigned profile.
+        // Cloud release (AEK_CI_UNSIGNED=1) ships BOTH architectures —
+        // the x64 half is the GitHub Actions job's business and the local
+        // deep-signing pipeline must never pay for it (~10 min of x64
+        // signing + a darwin-x64.zip the cache lookup never provisions,
+        // i.e. the 定案 56 bad-artifact path). A plain `--arm64` CLI flag
+        // does NOT override this `arch` array (empirically the x64 DMG
+        // still landed in dist — the 26.x target schema wins), so the
+        // restriction lives HERE, not on the command line.
         //
         // Per-arch artifact names come from the `dmg` section below
         // (target entries only accept `{ target, arch }` — the 26.17
@@ -137,7 +143,7 @@ export function createElectronBuilderConfig(slot = resolveSlot()) {
         // lives on the per-target-type section, not on the target).
         target: {
           target: 'dmg',
-          arch: ['x64', 'arm64'],
+          arch: ciUnsigned ? ['x64', 'arm64'] : ['arm64'],
         },
       },
     } : {}),
