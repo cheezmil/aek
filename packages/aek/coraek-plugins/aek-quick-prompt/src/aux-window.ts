@@ -103,6 +103,23 @@ export function toElectronAccelerator(hotkey: string): string {
   return out.join('+')
 }
 
+/** 纯修饰键（mod/meta/ctrl/control/alt/option/shift）集合，用于判断是否缺主键。 */
+const MODIFIER_TOKENS = new Set(['mod', 'meta', 'ctrl', 'control', 'alt', 'option', 'shift'])
+
+/**
+ * 该快捷键是否含至少一个「主键」（非纯修饰键）。纯修饰键值（如 "shift+shift" /
+ * "ctrl+alt"）没有可触发的主键，`globalShortcut.register` 会静默失败 → 快捷键死掉。
+ * BQ24-BUGFIX：捕获逻辑曾产出这类垃圾值并落进 config，故宿主侧必须拦下。
+ */
+export function hasPrimaryKey(hotkey: string): boolean {
+  return hotkey
+    .toLowerCase()
+    .split('+')
+    .map(t => t.trim())
+    .filter(Boolean)
+    .some(t => !MODIFIER_TOKENS.has(t))
+}
+
 /**
  * The structural spelling of the coraek `auxWindows` registry that this
  * plugin consumes.  The real service (`AuxWindowRegistryService`) extends
@@ -135,10 +152,17 @@ export function declareQuickPromptAuxWindow(ctx: Context, service: QuickPromptSe
   const registry = (ctx as unknown as { auxWindows?: AuxWindowsRegistry }).auxWindows
   if (registry === undefined) return
   const cfg = service.getConfig()
-  const hotkey =
+  // BQ24-BUGFIX：捕获 bug 曾把「纯修饰键、无主键」的垃圾值（如 "Shift+Shift"）
+  // 存进 config.shortcut。这类值转成 electron accelerator 后没有主键，
+  // globalShortcut.register 会静默失败 → 快捷键整体失效。故声明前用
+  // hasPrimaryKey 拦下：缺主键就回落到默认快捷键，绝不让垃圾值进注册表。
+  const candidate =
     typeof cfg.shortcut === 'string' && cfg.shortcut.trim() !== ''
-      ? toElectronAccelerator(cfg.shortcut.trim())
-      : toElectronAccelerator(QUICK_PROMPT_DEFAULT_HOTKEY)
+      ? cfg.shortcut.trim()
+      : QUICK_PROMPT_DEFAULT_HOTKEY
+  const hotkey = hasPrimaryKey(candidate)
+    ? toElectronAccelerator(candidate)
+    : toElectronAccelerator(QUICK_PROMPT_DEFAULT_HOTKEY)
   registry.declare({
     id: QUICK_PROMPT_AUX_ID,
     title: 'AEK Quick Prompt',

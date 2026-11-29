@@ -232,7 +232,11 @@ function displayKeyName(key: string, isMac: boolean): string {
 export function assembleHotkey(keys: Iterable<string>, primaryKey: string): string {
   const parts: string[] = []
   for (const k of keys) {
-    const alias = MOD_ALIAS[k]
+    // 框架 useRecordHotkeys(useKey=false) 存的是 code 形态（shiftleft/controlleft…），
+    // 而 MOD_ALIAS 只认规范名（shift/ctrl…）。先经 mapCode 归一（shiftleft→shift），
+    // 再查 MOD_ALIAS，否则按住的修饰键会被丢掉（BQ24 捕获 bug 根因）。
+    const norm = mapCode(k)
+    const alias = norm ? MOD_ALIAS[norm] : undefined
     if (alias && MOD_ORDER.includes(alias)) parts.push(alias)
   }
   parts.push(primaryKey)
