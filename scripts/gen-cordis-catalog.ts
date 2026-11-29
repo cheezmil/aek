@@ -23,7 +23,6 @@ import { dirname, resolve } from 'node:path'
 import {
   projectCordisCatalog,
   renderInheritedPage,
-  renderPageRegion,
   REGION_BEGIN,
   REGION_END,
 } from '@deepseek-ai/dsh-typert-generator'
@@ -37,7 +36,6 @@ import {
 import { rewriteTranslationLinkLocales } from './translation-links.ts'
 
 const root = resolve(import.meta.dirname, '..')
-const SUBSYSTEMS_DIR = 'docs/subsystems'
 const OUT_INHERITED = 'docs/cordis-api/inherited.md'
 const OUT_RUNTIME_API = 'packages/extensions/tool-cordis/src/api-catalog.ts'
 
@@ -1171,13 +1169,14 @@ export function walkPartitionProblems(input: WalkPartitionInput, maps: WalkParti
 }
 
 /**
- * Compute every generated artifact: the inherited-tier page, the model-facing
- * runtime API module, plus, per mapped subsystems page, the pair's two updated
- * documents with the injected region. Fail-loud partition checks live here: an
- * unmapped service/event scope, a mapping whose page file does not exist, a
- * curated entry whose key/scope the projection no longer discovers, a declared
- * Context key or Events member the projection cannot see without a named walk
- * exemption, and a mapped page missing its markers are all aggregated errors.
+ * Compute every generated artifact: the inherited-tier page and the
+ * model-facing runtime API module. The logical SERVICE_PAGE / EVENT_SCOPE_PAGE
+ * partition gate (walkPartitionProblems) runs here and fails loud: an unmapped
+ * service/event scope, a curated entry whose key/scope the projection no longer
+ * discovers, or a declared Context key / Events member the projection cannot see
+ * without a named walk exemption are all aggregated errors. (The per-page
+ * subsystems file-I/O layer was trimmed in BQ14-1; docs/subsystems is no longer
+ * tracked or regenerated.)
  * @returns `[repo-relative path, exact content]` for every generated artifact.
  */
 export function computeOutputs(): [string, string][] {
@@ -1209,38 +1208,10 @@ export function computeOutputs(): [string, string][] {
   })
   if (problems.length > 0) throw new Error(`gen-cordis-catalog: ${problems.length} partition violation(s):\n${problems.map(p => `  ${p}`).join('\n')}`)
 
-  const pages = [...new Set([...Object.values(SERVICE_PAGE), ...Object.values(EVENT_SCOPE_PAGE)])].sort()
   const outputs: [string, string][] = [
     [OUT_INHERITED, renderInheritedPage(CORDIS_CATALOG_POLICY)],
     [OUT_RUNTIME_API, projector.renderRuntimeApi(model)],
   ]
-  for (const page of pages) {
-    const region = renderPageRegion(
-      page,
-      services.filter(s => SERVICE_PAGE[s.key] === page),
-      events.filter(e => EVENT_SCOPE_PAGE[e.scope] === page),
-      CORDIS_CATALOG_POLICY,
-    )
-    for (const side of [page, page.replace(/\.md$/, '.zh.md')]) {
-      const rel = `${SUBSYSTEMS_DIR}/${side}`
-      const localizedRegion = localizePageRegion(region, rel)
-      let current: string
-      try {
-        current = readFileSync(resolve(root, rel), 'utf8')
-      } catch {
-        // Both pair sides must exist before a region can be injected; the
-        // pairing gate owns pair completeness, this generator names the miss.
-        problems.push(`${rel}: mapped subsystems page does not exist.`)
-        continue
-      }
-      try {
-        outputs.push([rel, spliceRegion(current, localizedRegion)])
-      } catch (error) {
-        problems.push(`${rel}: ${error instanceof Error ? error.message : String(error)}`)
-      }
-    }
-  }
-  if (problems.length > 0) throw new Error(`gen-cordis-catalog: ${problems.length} page violation(s):\n${problems.map(p => `  ${p}`).join('\n')}`)
   return outputs
 }
 
