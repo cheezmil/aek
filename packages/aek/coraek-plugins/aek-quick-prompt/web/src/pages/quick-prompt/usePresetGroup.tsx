@@ -200,6 +200,16 @@ export function usePresetGroup(opts: PresetGroupConfig) {
     setContextMenu(c => ({ ...c, visible: false }))
   }, [])
 
+  // Delete the LAST preset slot (count-1), the inverse of addPreset. No confirm
+  // dialog (native dialogs are forbidden); the user explicitly clicked "−".
+  // 删除最后一个预设槽位（count-1），addPreset 的逆操作。不用确认对话框（禁用原生弹窗）。
+  const removePreset = useCallback(async () => {
+    const st = app.getState()
+    const n = st[opts.countKey] as number
+    if (n <= 0) return
+    await deletePresetAt(n)
+  }, [opts, deletePresetAt])
+
   const openPresetContextMenu = useCallback((e: React.MouseEvent, index: number) => {
     // Offset 1px so an edge click doesn't immediately close via the document listener.
     // 偏移 1px，避免紧贴边缘的点击被文档级监听立即关闭
@@ -302,6 +312,7 @@ export function usePresetGroup(opts: PresetGroupConfig) {
     favorites,
     loadPresetFile,
     addPreset,
+    removePreset,
     deletePresetAt,
     confirmDeletePreset,
     openPresetContextMenu,

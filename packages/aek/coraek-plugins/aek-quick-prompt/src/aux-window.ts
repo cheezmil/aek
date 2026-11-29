@@ -47,6 +47,12 @@ export type AuxWindowDeclaration = {
   alwaysOnTop?: boolean
   /** Whether the window is revealed on shell start (default false). */
   showOnStartup?: boolean
+  /**
+   * Shared top-bar chrome (BQ22-2): `true` (or omitted) = the shell wraps the
+   * SPA in the host-served shared top bar; `false` = the plugin draws its own
+   * chrome and the shell loads the SPA URL directly.
+   */
+  topBar?: boolean
   /** Declaring plugin name, for shell diagnostics. */
   plugin?: string
 }
@@ -102,6 +108,9 @@ export function declareQuickPromptAuxWindow(ctx: Context, service: QuickPromptSe
     height: cfg.window?.height,
     alwaysOnTop: cfg.isAlwaysOnTop,
     showOnStartup: false,
+    // BQ22-2：插件必须明确声明是否需要顶部栏——快捷提示词用公用顶栏
+    // （壳包一层 /aux-shell.html：拖拽区 + 标题 + 最小化/隐藏按钮）。
+    topBar: true,
     plugin: 'aek-quick-prompt',
   })
 }

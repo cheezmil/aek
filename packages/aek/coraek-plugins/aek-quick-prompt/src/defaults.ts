@@ -18,9 +18,7 @@ export interface QuickPromptConfig {
   /** aux-window size/position (the desktop shell owns the window; bounds persisted here). */
   window?: { width?: number; height?: number; x?: number; y?: number }
   asideWidth?: number
-  filePromptPath?: string
   isPresetPromptEnabled?: boolean
-  isFilePromptEnabled?: boolean
   historyPanelWidth?: number
   isAlwaysOnTop?: boolean
   /** Global hotkey (e.g. `Alt+Shift+G`), registered by the desktop shell. */
@@ -75,6 +73,8 @@ export interface QuickPromptConfig {
   sidebarHideDelayMs?: number
   sidebarHideOnClick?: boolean
   presetCount?: number
+  /** Display order of the six preset groups (user-reorderable; default [1,2,3,4,5,6]). */
+  presetGroupOrder?: number[]
 }
 
 /** One LLM translation history record (user prompt data — never committed). */
@@ -120,9 +120,7 @@ export interface LlmModel {
 export const DEFAULT_QUICK_PROMPT_CONFIG: QuickPromptConfig = {
   window: { width: 500, height: 800 },
   asideWidth: 445,
-  filePromptPath: '',
   isPresetPromptEnabled: true,
-  isFilePromptEnabled: false,
   historyPanelWidth: 101,
   isAlwaysOnTop: true,
   shortcut: 'Alt+Shift+G',

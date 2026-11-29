@@ -140,7 +140,9 @@ function FollowStyleIframe({
     const iframe = ref.current
     if (iframe === null) return
     registerThemeIframe(iframe)
-    return () => unregisterThemeIframe(iframe)
+    return () => {
+      unregisterThemeIframe(iframe)
+    }
   }, [follow])
   return <iframe ref={ref} className={className} src={src} title={title} />
 }

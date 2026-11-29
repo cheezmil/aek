@@ -43,7 +43,6 @@ export interface AppState {
   history: HistoryItem[]
   folderPaths: FolderPath[]
   isPresetPromptEnabled: boolean
-  isFilePromptEnabled: boolean
   fixedPromptDirEnabled: boolean
   // 默认为空：由用户/宿主配置决定；禁止携带本机绝对路径默认值
   // default empty — the path comes from host config; never seed a local absolute path
@@ -151,6 +150,9 @@ export interface AppState {
   activePreset6Index: number
   preset6Count: number
   preset6Favorites: number[]
+  // Display order of the six preset groups (user-reorderable; default [1,2,3,4,5,6]).
+  // 六组预设的显示顺序（用户可调整，默认 [1,2,3,4,5,6]）
+  presetGroupOrder: number[]
   // Quick prompt: history list panel visibility (toggled from title bar).
   // 快捷提示词：历史列表侧边栏可见性
   quickPromptHistoryPanelVisible: boolean
@@ -183,7 +185,6 @@ const initialState: AppState = {
   history: [],
   folderPaths: [],
   isPresetPromptEnabled: true,
-  isFilePromptEnabled: false,
   fixedPromptDirEnabled: false,
   fixedPromptDirPath: '',
   showMainPromptAutoSaveNotification: false,
@@ -264,6 +265,7 @@ const initialState: AppState = {
   activePreset6Index: 0,
   preset6Count: 10,
   preset6Favorites: [],
+  presetGroupOrder: [1, 2, 3, 4, 5, 6],
   quickPromptHistoryPanelVisible: true,
   quickPromptPresetPromptHeight: 140,
   quickPromptPresetButtonsRowHeight: 120,
@@ -397,10 +399,6 @@ export const actions = {
         // 加载文件提示相关配置
         if (config.isPresetPromptEnabled !== undefined) {
           patch.isPresetPromptEnabled = config.isPresetPromptEnabled
-        }
-
-        if (config.isFilePromptEnabled !== undefined) {
-          patch.isFilePromptEnabled = config.isFilePromptEnabled
         }
 
         if (config.fixedPromptDirEnabled !== undefined) {
@@ -617,6 +615,16 @@ export const actions = {
               .filter((v: unknown) => typeof v === 'number')
               .map((v: number) => Math.floor(v))
           }
+        }
+
+        // Display order of the six preset groups / 六组预设的显示顺序
+        if (Array.isArray(config.presetGroupOrder)) {
+          const seen = new Set<number>()
+          const normalized = (config.presetGroupOrder as unknown[])
+            .filter((v): v is number => typeof v === 'number')
+            .map(v => Math.floor(v))
+            .filter(v => v >= 1 && v <= 6 && !seen.has(v) && seen.add(v))
+          if (normalized.length > 0) patch.presetGroupOrder = normalized
         }
 
         // Quick prompt history panel visibility / 快捷提示词历史面板可见性

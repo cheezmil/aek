@@ -46,6 +46,12 @@ interface AuxWindowSpec {
   height?: number
   alwaysOnTop?: boolean
   showOnStartup?: boolean
+  /**
+   * BQ22-2 shared top-bar declaration: `true` (or absent — old hosts) = wrap
+   * the SPA in the host-served shared top bar (`/aux-shell.html`); `false` =
+   * the plugin draws its own chrome and the shell loads the SPA URL directly.
+   */
+  topBar?: boolean
   plugin?: string
 }
 
@@ -137,6 +143,23 @@ function toggleAux(id: string): void {
   win.webContents.send('aek-aux:window-shown', { reason: 'hotkey' })
 }
 
+/**
+ * BQ22-2: the URL the aux BrowserWindow loads. Shared top bar
+ * (`topBar !== false`, the default for every plugin) = the host-served
+ * `aux-shell.html` wrapper (drag region + title + minimize/hide over the
+ * `aekAux` bridge) with the SPA embedded in its iframe; `topBar: false` =
+ * the plugin draws its own chrome and the shell loads the SPA directly.
+ */
+function auxLoadUrl(spec: AuxWindowSpec, opts: AuxWindowsOptions): string {
+  if (spec.topBar === false) {
+    return new URL(spec.url, opts.canonicalUrl).toString()
+  }
+  const bar = new URL('aux-shell.html', opts.canonicalUrl)
+  bar.searchParams.set('url', spec.url)
+  bar.searchParams.set('title', spec.title !== undefined && spec.title !== '' ? spec.title : spec.id)
+  return bar.toString()
+}
+
 function createAuxWindow(spec: AuxWindowSpec, opts: AuxWindowsOptions): void {
   const win = new BrowserWindow({
     width: spec.width ?? 560,
@@ -162,7 +185,7 @@ function createAuxWindow(spec: AuxWindowSpec, opts: AuxWindowsOptions): void {
     const current = runtime.windows.get(spec.id)
     if (current === win) runtime.windows.delete(spec.id)
   })
-  const target = new URL(spec.url, opts.canonicalUrl).toString()
+  const target = auxLoadUrl(spec, opts)
   void win.loadURL(target).catch(() => { /* the host may be down; the window stays hidden */ })
   if (spec.showOnStartup) {
     win.show()
@@ -221,7 +244,12 @@ export async function refreshAuxWindows(opts: AuxWindowsOptions): Promise<void> 
       registerHotkey(spec)
       const existing = runtime.windows.get(spec.id)
       const current = runtime.specs.get(spec.id)
-      const urlChanged = current !== undefined && current.url !== spec.url
+      // BQ22-2: the load URL also depends on title + topBar (the aux-shell
+      // wrapper embeds both), so a change to any of them rebuilds the window.
+      const urlChanged = current !== undefined
+        && (current.url !== spec.url
+          || current.topBar !== spec.topBar
+          || current.title !== spec.title)
       if (existing !== undefined && !existing.isDestroyed() && !urlChanged) continue
       if (existing !== undefined && !existing.isDestroyed()) existing.destroy()
       createAuxWindow(spec, opts)

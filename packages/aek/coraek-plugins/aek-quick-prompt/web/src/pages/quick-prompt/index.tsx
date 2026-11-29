@@ -153,9 +153,11 @@ interface PresetGroupViewProps {
   n: number
   monacoModule: MonacoModule | null
   s: AppState
+  order: number[]
+  onMove: (n: number, dir: -1 | 1) => void
 }
 
-function PresetGroupView({ n, monacoModule, s }: PresetGroupViewProps) {
+function PresetGroupView({ n, monacoModule, s, order, onMove }: PresetGroupViewProps) {
   const keys = PRESET_KEYS[n]
   const handle = usePresetGroup({
     group: n,
@@ -168,6 +170,9 @@ function PresetGroupView({ n, monacoModule, s }: PresetGroupViewProps) {
 
   const presetPromptHeight = s.quickPromptPresetPromptHeight
   const presetButtonsRowHeight = s.quickPromptPresetButtonsRowHeight
+  const orderIndex = order.indexOf(n)
+  const canMoveUp = orderIndex > 0
+  const canMoveDown = orderIndex >= 0 && orderIndex < order.length - 1
 
   // Mount the editor once monaco is ready and the group is enabled.
   // monaco 就绪且启用后挂载编辑器
@@ -200,13 +205,28 @@ function PresetGroupView({ n, monacoModule, s }: PresetGroupViewProps) {
         <Button variant="outline" size="xs" title={`新增预设${n}`} onClick={() => void handle.addPreset()}>
           +
         </Button>
+        <Button
+          variant="outline"
+          size="xs"
+          title={`删除预设${n}（最后一个）`}
+          disabled={handle.count <= 0}
+          onClick={() => void handle.removePreset()}
+        >
+          −
+        </Button>
+        <Button variant="outline" size="xs" title={`上移${presetLabel(n)}`} disabled={!canMoveUp} onClick={() => onMove(n, -1)}>
+          ↑
+        </Button>
+        <Button variant="outline" size="xs" title={`下移${presetLabel(n)}`} disabled={!canMoveDown} onClick={() => onMove(n, 1)}>
+          ↓
+        </Button>
       </div>
 
       {handle.enabled && (
         <>
           <div
             ref={handle.containerRef}
-            className="w-full overflow-hidden rounded-md border border-input bg-background"
+            className="monaco-prompt-editor w-full"
             style={{ height: `${presetPromptHeight}px` }}
           />
           <div
@@ -873,7 +893,36 @@ export default function QuickPromptPage() {
     }
   }, [loadPromptHistoryFromPromptsDir, selectFolderPath, saveMainPrompt])
 
-  const presetGroups = [1, 2, 3, 4, 5, 6]
+  // Preset groups render in the user-configurable display order (store.presetGroupOrder),
+  // normalized to a full 1..6 permutation (valid unique values first, missing appended).
+  // 预设组按用户可自定义的显示顺序渲染，规整为完整的 1..6 排列。
+  const presetGroups = useMemo(() => {
+    const base = s.presetGroupOrder ?? []
+    const seen = new Set<number>()
+    const valid = base.filter((v): v is number => typeof v === 'number').filter(v => v >= 1 && v <= 6 && !seen.has(v) && seen.add(v))
+    for (const n of [1, 2, 3, 4, 5, 6]) if (!seen.has(n)) valid.push(n)
+    return valid
+  }, [s.presetGroupOrder])
+
+  // Move a preset group up/down in the display order and persist.
+  // 上移/下移某个预设组并持久化
+  const movePresetGroup = useCallback((n: number, dir: -1 | 1) => {
+    const order = [...presetGroups]
+    const i = order.indexOf(n)
+    const j = i + dir
+    if (i < 0 || j < 0 || j >= order.length) return
+    ;[order[i], order[j]] = [order[j], order[i]]
+    app.set({ presetGroupOrder: order } as Partial<AppState>)
+    void (async () => {
+      try {
+        const config = await host.getConfig()
+        config.presetGroupOrder = order
+        await host.setConfig(config)
+      } catch (err) {
+        log.error('[preset-order] failed to persist order:', err)
+      }
+    })()
+  }, [presetGroups])
 
   return (
     <div
@@ -1016,7 +1065,7 @@ export default function QuickPromptPage() {
           )}
 
           {presetGroups.map(n => (
-            <PresetGroupView key={n} n={n} monacoModule={monacoModuleRef.current} s={s} />
+            <PresetGroupView key={n} n={n} monacoModule={monacoModuleRef.current} s={s} order={presetGroups} onMove={movePresetGroup} />
           ))}
 
           <div className="flex gap-1.5">
@@ -1038,7 +1087,7 @@ export default function QuickPromptPage() {
           <div
             ref={monacoContainerRef}
             className={cn(
-              'min-h-[300px] flex-1 overflow-hidden rounded-md border border-input bg-background',
+              'monaco-prompt-editor min-h-[300px] flex-1',
               mainPromptReadonly && 'opacity-70',
             )}
           />

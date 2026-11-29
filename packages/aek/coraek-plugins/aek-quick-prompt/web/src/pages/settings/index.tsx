@@ -8,8 +8,7 @@
 //   3) 「存储」节：数据目录（meta.dataRoot，宿主槽位感知）按宿主 pathStyle 展示
 //      缩写/完整 + 复制按钮（复制恒绝对路径）；「固定目录模式」记录存数据根内单一
 //      all.md，可选「记录子目录」相对数据根（留空 = 数据根本身）——不再让用户填
-//      外部绝对路径（旧的 /Users/xdx/MyDurio/.quick-prompt-records 是 standalone
-//      遗留，配置目录本就应是数据根）；
+//      外部绝对路径（旧 standalone 遗留的外部路径不再接受，配置目录本就应是数据根）；
 //   4) 全部既有设置项与 saveConfig 全量键位保持 1:1（约 45 键），不丢功能。
 import { useEffect, useState, type ReactNode } from 'react'
 import host, { type QuickPromptMeta } from '@/api/host-api'
@@ -30,6 +29,25 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+
+// BQ22-1：Base UI Select 冷启动（弹窗未展开过）时 SelectValue 无法解析受控 value
+// 对应的 item 文本，会回落显示原始 value（如 `__last__` 被 w-56 截成 "last_"）。
+// 修法：给 SelectValue 传函数 child，按 value 查中文 label 兜底，选中态恒显 label。
+const DEFAULT_PAGE_LABELS: Record<string, string> = {
+  '__last__': '上次打开的最后一个页面',
+  '/': '主页',
+  '/settings': '设置',
+  '/llm-translate': '翻译',
+}
+const MONACO_THEME_LABELS: Record<string, string> = {
+  light: 'Light (modern)',
+  dark: 'Dark',
+}
+const TRIGGER_CLICK_LABELS: Record<string, string> = {
+  '1': '单击',
+  '2': '双击',
+  '3': '三连击',
+}
 
 const normalizeCodexClipboardSpaceCount = (value: unknown): number => {
   const numericValue = Number(value)
@@ -88,7 +106,6 @@ function ToggleRow({
 
 export default function SettingsPage() {
   const s = useAppStore()
-  const [filePromptPath, setFilePromptPath] = useState('')
 
   // 宿主事实（数据目录 / home / platform）+ 宿主路径展示风格（aek-home.pathStyle，缺省 abbreviated）
   const [meta, setMeta] = useState<QuickPromptMeta | null>(null)
@@ -137,8 +154,6 @@ export default function SettingsPage() {
       const take = <K extends keyof AppState>(key: K): void => {
         if (config[key] !== undefined) patch[key] = config[key]
       }
-      if (config.filePromptPath) setFilePromptPath(config.filePromptPath)
-      if (config.isFilePromptEnabled !== undefined) patch.isFilePromptEnabled = config.isFilePromptEnabled
       if (config.shortcut) patch.shortcut = config.shortcut
       if (config.defaultPageOnShow) patch.defaultPageOnShow = config.defaultPageOnShow
       if (config.lastVisitedPage) patch.lastVisitedPage = config.lastVisitedPage
@@ -194,13 +209,11 @@ export default function SettingsPage() {
   const saveConfig = async () => {
     const st = app.getState()
     const config = await host.getConfig()
-    config.filePromptPath = filePromptPath
     config.shortcut = st.shortcut
     config.isAlwaysOnTop = st.isAlwaysOnTop
     config.defaultPageOnShow = st.defaultPageOnShow
     config.lastVisitedPage = st.lastVisitedPage
     config.isPresetPromptEnabled = st.isPresetPromptEnabled
-    config.isFilePromptEnabled = st.isFilePromptEnabled
     config.fixedPromptDirEnabled = st.fixedPromptDirEnabled
     config.fixedPromptDirPath = st.fixedPromptDirPath
     config.showMainPromptAutoSaveNotification = st.showMainPromptAutoSaveNotification
@@ -350,7 +363,7 @@ export default function SettingsPage() {
           <Field label="显示窗口默认页面">
             <Select value={s.defaultPageOnShow} onValueChange={value => set('defaultPageOnShow', String(value ?? s.defaultPageOnShow))}>
               <SelectTrigger className="w-56">
-                <SelectValue />
+                <SelectValue>{value => DEFAULT_PAGE_LABELS[String(value ?? '')] ?? String(value ?? '—')}</SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="__last__">上次打开的最后一个页面</SelectItem>
@@ -442,7 +455,7 @@ export default function SettingsPage() {
               onValueChange={value => set('quickPromptMonacoTheme', String(value ?? 'light') === 'dark' ? 'dark' : 'light')}
             >
               <SelectTrigger className="w-40">
-                <SelectValue />
+                <SelectValue>{value => MONACO_THEME_LABELS[String(value ?? 'light')] ?? String(value ?? '—')}</SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="light">Light (modern)</SelectItem>
@@ -549,7 +562,7 @@ export default function SettingsPage() {
               onValueChange={value => set('triggerClickCount', Number(value) === 2 ? 2 : Number(value) === 3 ? 3 : 1)}
             >
               <SelectTrigger className="w-28">
-                <SelectValue />
+                <SelectValue>{value => TRIGGER_CLICK_LABELS[String(value ?? '')] ?? String(value ?? '—')}</SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="1">单击</SelectItem>
@@ -641,26 +654,6 @@ export default function SettingsPage() {
               onChange={e => set('tripleClickTimeoutMs', Number(e.target.value))}
             />
           </Field>
-        </Section>
-
-        {/* 文件提示词 */}
-        <Section title="文件提示词">
-          <ToggleRow
-            label="启用文件提示词"
-            checked={s.isFilePromptEnabled}
-            onCheckedChange={v => set('isFilePromptEnabled', v)}
-          />
-          {s.isFilePromptEnabled && (
-            <Field label="文件提示词路径">
-              <Input
-                className="w-full max-w-md"
-                value={filePromptPath}
-                placeholder="例如：~/notes/prompts.md"
-                onChange={e => setFilePromptPath(e.target.value)}
-                onBlur={() => void saveConfig()}
-              />
-            </Field>
-          )}
         </Section>
 
         {/* 快捷键说明 */}
