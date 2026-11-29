@@ -19,7 +19,7 @@
  * @module @cheezmil/aek-web/src/Home
  */
 import type { CSSProperties } from 'react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CanonicalHostRedirect, isLegacyLoopback } from './CanonicalHost.tsx'
 import { I18nProvider, useI18n } from './i18n.tsx'
 import { useBaseTheme } from './base-theme.ts'
@@ -48,6 +48,12 @@ import { sidebarCssVars } from './settings-schema.ts'
 import { cn } from '@/lib/utils'
 import { useCurrentSlot } from './useRuntimeMode.ts'
 import { useConsoleFacts } from './useConsoleFacts.ts'
+import type { ConsolePanel } from './useConsoleFacts.ts'
+import {
+  declaredFamilyOf,
+  declaredPanelsOf,
+  panelLabelOf,
+} from './plugin-panels.ts'
 import { WebSearchPanel } from './WebSearchPanel.tsx'
 import { IconManagerPanel } from './IconManagerPanel.tsx'
 import { useWebsearchStatus } from './useWebsearchStatus.ts'
@@ -111,7 +117,35 @@ export interface AekHomeProps {
 
 /** The console body; separated so it can consume the i18n + prefs contexts. */
 function Console() {
-  const [panel, setPanel] = usePref<PanelId>(PREF_KEYS.panel, 'runtime', oneOf(PANEL_IDS))
+  // Host facts lifted to the top: the Web Search page needs them for the
+  // path display-style setting, and this keeps one shared fetch for every
+  // surface instead of one per panel mount.
+  const facts = useConsoleFacts()
+  // BQ20-4 (console seam): the plugin-declared console panels, host-aggregated
+  // from every plugin manifest's `aek.panels` (`ConsoleFacts.panels`).
+  // Everything below is data-driven — adding a first-class sidebar row is a
+  // manifest-only change on the owning plugin, never an edit in this file.
+  // Absent / empty on older hosts: no declared rows, zero console impact.
+  const declaredPanels = useMemo<readonly ConsolePanel[]>(
+    () => declaredPanelsOf(facts.facts?.panels),
+    [facts.facts?.panels],
+  )
+  const declaredIds = useMemo<string[]>(
+    () => declaredPanels.map(item => item.id),
+    [declaredPanels],
+  )
+  // Full-bleed pad: static overrides + every declared panel owns its layout
+  // (the plugin SPA scrolls on its own, like the style gallery).
+  const padOverrides = useMemo<Partial<Record<PanelId, 'none'>>>(() => {
+    const next: Partial<Record<PanelId, 'none'>> = { ...PANEL_PAD_OVERRIDES }
+    for (const item of declaredPanels) next[item.id as PanelId] = 'none'
+    return next
+  }, [declaredPanels])
+  const [panel, setPanel] = usePref<PanelId>(
+    PREF_KEYS.panel,
+    'runtime',
+    oneOf([...PANEL_IDS, ...declaredIds] as PanelId[]),
+  )
   const { prefs } = useSettings()
   const state = useWebsearchStatus()
   const currentSlot = useCurrentSlot()
@@ -228,10 +262,6 @@ function Console() {
     })
     return () => { cancelled = true; cancelAnimationFrame(request) }
   }, [panel])
-  // Host facts lifted to the root: the Web Search page needs them for the
-  // path display-style setting, and this keeps one shared fetch for every
-  // surface instead of one per panel mount.
-  const facts = useConsoleFacts()
   // The status hook lives at the app root, so it does not remount when the user
   // leaves and re-enters the panel. Reading it again on entry is what makes a
   // plugin switched off *from the plugin page* show up here as a banner instead
@@ -298,7 +328,11 @@ function Console() {
   // `aek-home.pluginRailLabelsHidden`). Both live in `nav-model.ts`.
   // 2026-11-18: hidden is a zero-width ANIMATION on the mounted rail, not a
   // conditional render (see the `railHidden` note below).
-  const family = panelFamilyOf(panel) as PanelId | undefined
+  // BQ20-4: a plugin-declared panel owns its family the same way a static
+  // root does — the static model knows nothing about it, so the declaration
+  // itself answers (`declaredFamilyOf`): a sub-route maps to its parent, a
+  // root that owns declared sub-routes is its own family.
+  const family = (panelFamilyOf(panel) ?? declaredFamilyOf(panel, declaredPanels)) as PanelId | undefined
   const [hiddenRails] = usePref<string>(RAIL_HIDDEN_KEY, '', parseCommaList)
   const [labelsHidden] = usePref<string>(RAIL_LABELS_HIDDEN_KEY, '', parseCommaList)
   // 2026-11-18 flicker fix: the rail stays MOUNTED for every family panel;
@@ -390,6 +424,22 @@ function Console() {
         />
       )
     }
+    // BQ20-4 (console seam): a plugin-declared panel embeds the plugin's OWN
+    // SPA full-bleed — the generic twin of the style-gallery branch above.
+    // The target comes from the panel declaration (host-aggregated
+    // `aek.panels`), so this branch is data-driven: a new plugin panel
+    // needs NO change in this file.
+    const declaredPanel = declaredPanels.find(item => item.id === renderId)
+    if (declaredPanel !== undefined) {
+      const { locale } = useI18n()
+      return (
+        <iframe
+          className="h-full w-full border-0 bg-background"
+          src={declaredPanel.url}
+          title={panelLabelOf(declaredPanel, locale)}
+        />
+      )
+    }
     // R2 round: the three plugin SETTINGS pages (skills / prompts / icons)
     // and 基础设置 / Web Search 设置 / 关于 all live in InfoPanels.
     // (The BQ11 社区插件管理 page was deleted in BQ13: its roster now
@@ -419,12 +469,13 @@ function Console() {
     // flex-1 chain below it has no definite height and the panel's `h-full`
     // collapses into content height (the document itself scrolls behind the
     // gallery, the user's 「父容器滚动」report).
-    <div className={cn('aek-root aek-app-shell flex bg-background text-text', noMotion && 'aek-no-motion', PANEL_PAD_OVERRIDES[panel] === 'none' && 'aek-app-art')} style={style}>
+    <div className={cn('aek-root aek-app-shell flex bg-background text-text', noMotion && 'aek-no-motion', padOverrides[panel] === 'none' && 'aek-app-art')} style={style}>
       <Sidebar
         active={panel}
         onSelect={handleRailSelect}
         currentSlot={currentSlot}
         onRefresh={requestRefresh}
+        panels={facts.facts?.panels}
       />
 
       <div className={cn('flex flex-1 flex-col min-w-0', family !== undefined && 'flex-row')}>
@@ -436,6 +487,7 @@ function Console() {
               labelsHidden={labelsCollapsed}
               hidden={railHidden}
               onRefresh={requestRefresh}
+              declaredPanels={declaredPanels}
             />
           )
           : null}
@@ -453,7 +505,7 @@ function Console() {
               `aek-home.contentPad` (index.css `.aek-content-main`, default 24px).
               Small screens keep a FIXED padding: the max-[860px] utilities on
               the same element beat the components-layer rule. */}
-          <main className="aek-content-main mx-auto min-h-0 flex-1 w-full max-[860px]:px-8 max-[860px]:py-10" data-pad={PANEL_PAD_OVERRIDES[panel] ?? 'default'}>
+          <main className="aek-content-main mx-auto min-h-0 flex-1 w-full max-[860px]:px-8 max-[860px]:py-10" data-pad={padOverrides[panel] ?? 'default'}>
             {/* EE round: keep-alive — every visited panel renders; only the
                 active one is visible. Hidden trees keep their state, so a
                 switch back never rebuilds the elements from nothing.
@@ -469,12 +521,14 @@ function Console() {
               // the content no longer receives `active` — only the display
               // gate uses it.
               const active = renderId === panelRenderIdOf(panel)
+              // BQ20-4: a plugin-declared panel is full-bleed like art/skills.
+              const fullBleed = renderId === 'art' || renderId === 'skills' || declaredIds.includes(renderId)
               return (
                 /* The art gallery AND the skills faces pin to the full content
                  height: their virtual list / grid stretches to the window
                  bottom instead of a fixed 420px, so main's bottom padding is
                  the only space left below the content (no dead band). */
-                <div key={renderId} className={renderId === 'art' || renderId === 'skills' ? 'h-full' : undefined} style={{ display: active ? 'block' : 'none' }}>
+                <div key={renderId} className={fullBleed ? 'h-full' : undefined} style={{ display: active ? 'block' : 'none' }}>
                   {renderPanelContent(renderId as PanelId)}
                 </div>
               )

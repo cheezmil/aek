@@ -1,0 +1,994 @@
+// Quick-prompt page (React port of quick-prompt-in-any-program.vue, 2232 lines).
+// 快捷提示词页面（quick-prompt-in-any-program.vue 的 React 移植版）。
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type * as monacoNs from 'monaco-editor'
+// 宿主桥：config/文件/prompt 目录走宿主 REST，窗口/剪贴板/布防走 aekAux（webui 缺省降级）
+// host bridge: config/files/dirs via host REST, window/clipboard/trigger via aekAux (degrades in webui)
+import host from '@/api/host-api'
+import log from '@/utils/loglevel'
+import { app, useAppStore, isMac, type AppState } from '@/store'
+import { usePresetGroup, type PresetGroupConfig } from './usePresetGroup'
+import { loadMonaco, type MonacoModule } from './monaco-env'
+import './quick-prompt.css'
+
+const promptsDir = 'prompts'
+const presetFilesDir = 'pages/quick-prompt-in-any-program/md'
+const presetDir = (n: number) => `pages/quick-prompt-in-any-program/md${n}`
+const ALL_MD_FILENAME = 'all.md'
+const MAIN_PROMPT_FILE = `${promptsDir}/main-prompt.md`
+
+// ---- Codex clipboard helpers (pure text, byte-identical to the Vue version) ----
+// 将剪贴板文本兼容 codex / Codex clipboard compat
+function makeClipboardTextCodexCompatible(text: string, mode: 'backslash_n' | 'space', spaceCount = 2): string {
+  const normalizedSpaceCount = Number.isFinite(spaceCount) ? Math.max(1, Math.min(100, Math.floor(spaceCount))) : 2
+  const suffix = mode === 'space' ? ' '.repeat(normalizedSpaceCount) : '\\n'
+  const normalizedText = (text ?? '').replace(/\r\n/g, '\n').replace(/\r/g, '\n')
+  return normalizedText
+    .split('\n')
+    .map(line => (line.length > 0 ? `${line}${suffix}` : line))
+    .join('\n')
+}
+
+// 将中文单、双引号替换为英文单、双引号 / Replace Chinese quotes with English quotes
+function replaceChineseQuotesWithEnglishQuotes(text: string): string {
+  return text
+    .replace(/[‘’‚‛＇]/g, "'")
+    .replace(/[“”„‟＂]/g, '"')
+    .replace(/[「」『』]/g, '"')
+}
+
+// ---- monaco base options (shared VSCode-style config) ----
+// 两个编辑器共用的 VSCode 风格配置
+function monacoBaseOptions(s: AppState, value: string): monacoNs.editor.IStandaloneEditorConstructionOptions {
+  const lineNumbers = s.quickPromptMonacoShowLineNumbers
+  return {
+    value: value ?? '',
+    language: 'markdown',
+    theme: s.quickPromptMonacoTheme === 'dark' ? 'xdx-dark-modern' : 'xdx-light-modern',
+    automaticLayout: true,
+    wordWrap: 'on',
+    minimap: { enabled: false },
+    scrollBeyondLastLine: false,
+    fontSize: 14,
+    lineNumbers: lineNumbers ? 'on' : 'off',
+    lineNumbersMinChars: lineNumbers ? 5 : 0,
+    lineDecorationsWidth: lineNumbers ? 10 : 0,
+    glyphMargin: false,
+    folding: false,
+    renderLineHighlight: 'none',
+    quickSuggestions: false,
+    suggestOnTriggerCharacters: false,
+    overviewRulerBorder: false,
+    overviewRulerLanes: 0,
+    hideCursorInOverviewRuler: true,
+    unicodeHighlight: { ambiguousCharacters: false, invisibleCharacters: false, nonBasicASCII: false },
+    padding: { top: 10, bottom: 10 },
+    scrollbar: { vertical: 'hidden', horizontal: 'hidden', useShadows: false, handleMouseWheel: true, alwaysConsumeMouseWheel: false },
+  }
+}
+
+// Preset store-field / config-key mapping per group.
+// 每组预设对应的 store 字段名与配置键（预设1 沿用旧键名以向后兼容）
+const PRESET_KEYS: Record<number, Omit<PresetGroupConfig, 'group' | 'label' | 'filesDir' | 'getMonacoModule' | 'monacoBaseOptions'>> = {
+  1: {
+    enabledKey: 'isPresetPromptEnabled',
+    promptKey: 'presetPrompt',
+    activeKey: 'activePresetIndex',
+    countKey: 'presetCount',
+    favoritesKey: 'presetFavorites',
+    configActiveKey: 'activePresetIndex',
+    configCountKey: 'presetCount',
+    configFavoritesKey: 'presetFavorites',
+  },
+  2: {
+    enabledKey: 'isPreset2PromptEnabled',
+    promptKey: 'preset2Prompt',
+    activeKey: 'activePreset2Index',
+    countKey: 'preset2Count',
+    favoritesKey: 'preset2Favorites',
+    configActiveKey: 'activePreset2Index',
+    configCountKey: 'preset2Count',
+    configFavoritesKey: 'preset2Favorites',
+  },
+  3: {
+    enabledKey: 'isPreset3PromptEnabled',
+    promptKey: 'preset3Prompt',
+    activeKey: 'activePreset3Index',
+    countKey: 'preset3Count',
+    favoritesKey: 'preset3Favorites',
+    configActiveKey: 'activePreset3Index',
+    configCountKey: 'preset3Count',
+    configFavoritesKey: 'preset3Favorites',
+  },
+  4: {
+    enabledKey: 'isPreset4PromptEnabled',
+    promptKey: 'preset4Prompt',
+    activeKey: 'activePreset4Index',
+    countKey: 'preset4Count',
+    favoritesKey: 'preset4Favorites',
+    configActiveKey: 'activePreset4Index',
+    configCountKey: 'preset4Count',
+    configFavoritesKey: 'preset4Favorites',
+  },
+  5: {
+    enabledKey: 'isPreset5PromptEnabled',
+    promptKey: 'preset5Prompt',
+    activeKey: 'activePreset5Index',
+    countKey: 'preset5Count',
+    favoritesKey: 'preset5Favorites',
+    configActiveKey: 'activePreset5Index',
+    configCountKey: 'preset5Count',
+    configFavoritesKey: 'preset5Favorites',
+  },
+  6: {
+    enabledKey: 'isPreset6PromptEnabled',
+    promptKey: 'preset6Prompt',
+    activeKey: 'activePreset6Index',
+    countKey: 'preset6Count',
+    favoritesKey: 'preset6Favorites',
+    configActiveKey: 'activePreset6Index',
+    configCountKey: 'preset6Count',
+    configFavoritesKey: 'preset6Favorites',
+  },
+}
+
+const presetLabel = (n: number) => `预设提示词${n}`
+const presetFiles = (n: number) => (n === 1 ? presetFilesDir : presetDir(n))
+
+interface PresetGroupViewProps {
+  n: number
+  monacoModule: MonacoModule | null
+  s: AppState
+}
+
+function PresetGroupView({ n, monacoModule, s }: PresetGroupViewProps) {
+  const keys = PRESET_KEYS[n]
+  const handle = usePresetGroup({
+    group: n,
+    label: presetLabel(n),
+    filesDir: presetFiles(n),
+    ...keys,
+    getMonacoModule: () => monacoModule,
+    monacoBaseOptions: v => monacoBaseOptions(app.getState(), v),
+  } as PresetGroupConfig)
+
+  const presetPromptHeight = s.quickPromptPresetPromptHeight
+  const presetButtonsRowHeight = s.quickPromptPresetButtonsRowHeight
+
+  // Mount the editor once monaco is ready and the group is enabled.
+  // monaco 就绪且启用后挂载编辑器
+  useEffect(() => {
+    if (monacoModule && handle.enabled) handle.mount()
+  }, [monacoModule, handle.enabled])
+
+  // Context menu rendered at document level.
+  const contextMenu = handle.contextMenu
+  useEffect(() => {
+    const closeAll = () => handle.closePresetContextMenu()
+    document.addEventListener('click', closeAll)
+    return () => document.removeEventListener('click', closeAll)
+  })
+
+  return (
+    <div className="qpp-preset-group">
+      <div className="qpp-inline-controls">
+        <label>
+          <input
+            type="checkbox"
+            checked={handle.enabled}
+            onChange={(e) => {
+              const next = e.target.checked
+              app.set({ [keys.enabledKey]: next } as Partial<AppState>)
+              if (next && monacoModule) handle.mount()
+            }}
+          />
+          启用{presetLabel(n)}
+        </label>
+        <button className="qpp-add-preset" title={`新增预设${n}`} onClick={() => void handle.addPreset()}>
+          +
+        </button>
+      </div>
+
+      {handle.enabled && (
+        <>
+          <div
+            ref={handle.containerRef}
+            className="qpp-prompt-textarea preset qpp-monaco-preset"
+            style={{ height: `${presetPromptHeight}px` }}
+          />
+          <div className="qpp-preset-buttons" style={{ maxHeight: `${presetButtonsRowHeight}px` }} ref={handle.buttonsRowRef}>
+            {Array.from({ length: handle.count }, (_, i) => i + 1).map(num => (
+              <div
+                key={num}
+                className={`qpp-preset-btn ${handle.activeIndex === num ? 'active' : ''}`}
+                onClick={() => void handle.loadPresetFile(num)}
+                onDoubleClick={(e) => {
+                  e.preventDefault()
+                  handle.toggleFavorite(num)
+                }}
+                onContextMenu={(e) => {
+                  e.preventDefault()
+                  handle.openPresetContextMenu(e, num)
+                }}
+              >
+                <span className="qpp-preset-num">{num}</span>
+                {handle.favorites.includes(num) && <span className="qpp-preset-star">⭐</span>}
+              </div>
+            ))}
+          </div>
+          {contextMenu.visible && (
+            <div className="qpp-context-menu" style={{ left: contextMenu.x, top: contextMenu.y }} onClick={e => e.stopPropagation()}>
+              <div className="qpp-context-item danger" onClick={() => void handle.confirmDeletePreset()}>
+                删除预设{n} {contextMenu.index}
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
+
+export default function QuickPromptPage() {
+  const s = useAppStore()
+  const monacoModuleRef = useRef<MonacoModule | null>(null)
+  const [, forceRender] = useState(0)
+  const monacoContainerRef = useRef<HTMLDivElement | null>(null)
+  const mainEditorRef = useRef<monacoNs.editor.IStandaloneCodeEditor | null>(null)
+  const suppressModelToStateSync = useRef(false)
+  const suppressStateToModelSync = useRef(false)
+
+  // history panel
+  const [historyHoverOpen, setHistoryHoverOpen] = useState(false)
+  const historyHoverHideTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [historySearchKeyword, setHistorySearchKeyword] = useState('')
+  const [selectedHistoryIndex, setSelectedHistoryIndex] = useState(-1)
+  const [selectedHistoryItemId, setSelectedHistoryItemId] = useState<number | null>(null)
+  const [selectedHistoryItem, setSelectedHistoryItem] = useState('')
+  const [showHistoryItemEditor, setShowHistoryItemEditor] = useState(false)
+  const historyListContainerRef = useRef<HTMLDivElement | null>(null)
+
+  // folder paths
+  const [newFolderPath, setNewFolderPath] = useState('')
+  const [selectedFolderPath, setSelectedFolderPath] = useState<string | null>(null)
+
+  // main prompt autosave
+  const lastSavedContent = useRef('')
+  const hasUnsavedChanges = useRef(false)
+  const autoSaveTimer = useRef<ReturnType<typeof setInterval> | null>(null)
+
+  const isHistoryVisible = s.quickPromptHistoryPanelVisible
+  const historyFloating = !isHistoryVisible && historyHoverOpen
+  const historyPanelShown = isHistoryVisible || historyHoverOpen
+  const swap = s.quickPromptEnterCtrlEnterSwap
+  const mainPromptReadonly = !s.fixedPromptDirEnabled && !selectedFolderPath && !newFolderPath.trim()
+  const showFolderNameOnly = s.showFolderNameOnly
+
+  const getFolderName = (path: string): string => {
+    const parts = path.replace(/\\/g, '/').split('/')
+    return parts[parts.length - 1] || parts[parts.length - 2] || ''
+  }
+
+  // ---- fixed-dir in-memory entries + parse ----
+  const fixedPromptEntriesRef = useRef<{ ts: string; content: string }[]>([])
+  const parseAllMd = (raw: string) => {
+    const entries: { ts: string; content: string }[] = []
+    const regex = /---(\d{8}_\d{6})_head---\n([\s\S]*?)\n---\d{8}_\d{6}_end---/g
+    let match: RegExpExecArray | null
+    while ((match = regex.exec(raw)) !== null) {
+      entries.push({ ts: match[1], content: match[2] })
+    }
+    return entries
+  }
+  const formatTsForDisplay = (ts: string): string => {
+    const m = ts.match(/^(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})$/)
+    if (!m) return ts
+    return `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}:${m[6]}`
+  }
+
+  const getHistoryItemDisplayText = (content: string): string => {
+    if (s.fixedPromptDirEnabled) return formatTsForDisplay(content)
+    return content.length > 100 ? content.substring(0, 100) + '...' : content
+  }
+
+  // ---- history filtering / pagination ----
+  const history = s.history
+  const historyAllItems = s.historyAllItems
+  const historyTotalCount = historyAllItems.length
+  const historyLoadedCount = history.length
+  const hasMoreHistory = historyLoadedCount < historyTotalCount
+  const loadMoreItems = useCallback(() => {
+    app.set(() => {
+      const st = app.getState()
+      const currentCount = st.history.length
+      const allItems = st.historyAllItems
+      if (currentCount >= allItems.length) return {}
+      const pageSize = st.quickPromptHistoryPageSize
+      const nextSlice = allItems.slice(currentCount, currentCount + pageSize)
+      const newItems = nextSlice.map((content, index) => ({ id: Date.now() + currentCount + index, content }))
+      return { history: [...st.history, ...newItems] }
+    })
+  }, [])
+
+  const normalizedKeyword = historySearchKeyword.trim().toLowerCase()
+  const filteredHistoryItems = useMemo(() => {
+    if (!normalizedKeyword) return history
+    if (!s.fixedPromptDirEnabled) return history.filter(item => item.content.toLowerCase().includes(normalizedKeyword))
+    const entries = fixedPromptEntriesRef.current
+    return history.filter((item) => {
+      const ts = item.content
+      const entry = entries.find(e => e.ts === ts)
+      if (!entry) return ts.toLowerCase().includes(normalizedKeyword)
+      return entry.ts.toLowerCase().includes(normalizedKeyword) || entry.content.toLowerCase().includes(normalizedKeyword)
+    })
+  }, [normalizedKeyword, history, s.fixedPromptDirEnabled])
+
+  const scrollHistoryItemIntoView = (index: number) => {
+    if (index < 0) return
+    const listContainer = historyListContainerRef.current
+    if (!listContainer) return
+    listContainer.querySelector<HTMLElement>(`[data-history-index="${index}"]`)?.scrollIntoView({ block: 'nearest' })
+  }
+
+  const setHistorySelectionByIndex = useCallback(
+    (index: number) => {
+      const items = filteredHistoryItems
+      if (!items.length) {
+        setSelectedHistoryIndex(-1)
+        setSelectedHistoryItemId(null)
+        return
+      }
+      const normalizedIndex = Math.max(0, Math.min(index, items.length - 1))
+      setSelectedHistoryIndex(normalizedIndex)
+      setSelectedHistoryItemId(items[normalizedIndex].id)
+      requestAnimationFrame(() => scrollHistoryItemIntoView(normalizedIndex))
+    },
+    [filteredHistoryItems],
+  )
+
+  const focusHistoryListContainer = () => {
+    historyListContainerRef.current?.focus()
+    if (selectedHistoryIndex < 0 && filteredHistoryItems.length > 0) setHistorySelectionByIndex(0)
+  }
+
+  const handleHistoryListArrow = (offset: number) => {
+    if (!filteredHistoryItems.length) return
+    if (selectedHistoryIndex < 0) {
+      const fallbackIndex = offset > 0 ? 0 : filteredHistoryItems.length - 1
+      setHistorySelectionByIndex(fallbackIndex)
+      const firstSelectedItem = filteredHistoryItems[filteredHistoryItems.length - 1]
+      if (firstSelectedItem) void copyHistoryItem(firstSelectedItem.content)
+      return
+    }
+    setHistorySelectionByIndex(selectedHistoryIndex + offset)
+    const selectedItem = filteredHistoryItems[selectedHistoryIndex]
+    if (selectedItem) void copyHistoryItem(selectedItem.content)
+  }
+
+  // Keep selection in sync when the filtered list changes.
+  useEffect(() => {
+    if (!filteredHistoryItems.length) {
+      setSelectedHistoryIndex(-1)
+      setSelectedHistoryItemId(null)
+      return
+    }
+    const matchedIndex =
+      selectedHistoryItemId == null ? -1 : filteredHistoryItems.findIndex(item => item.id === selectedHistoryItemId)
+    if (matchedIndex >= 0) {
+      setSelectedHistoryIndex(matchedIndex)
+      requestAnimationFrame(() => scrollHistoryItemIntoView(matchedIndex))
+      return
+    }
+    setHistorySelectionByIndex(0)
+  }, [filteredHistoryItems])
+
+  // ---- history hover helpers ----
+  const historyHoverCancelHide = () => {
+    if (historyHoverHideTimer.current) {
+      clearTimeout(historyHoverHideTimer.current)
+      historyHoverHideTimer.current = null
+    }
+  }
+  const historyHoverShow = () => {
+    historyHoverCancelHide()
+    setHistoryHoverOpen(true)
+  }
+  const historyHoverScheduleHide = () => {
+    if (isHistoryVisible) return
+    historyHoverCancelHide()
+    historyHoverHideTimer.current = setTimeout(() => {
+      setHistoryHoverOpen(false)
+      historyHoverHideTimer.current = null
+    }, s.sidebarHideDelayMs)
+  }
+  const hideFloatingHistoryIfOnClick = () => {
+    if (historyFloating && s.sidebarHideOnClick) {
+      historyHoverCancelHide()
+      setHistoryHoverOpen(false)
+    }
+  }
+  useEffect(() => {
+    if (isHistoryVisible) {
+      historyHoverCancelHide()
+      setHistoryHoverOpen(false)
+    }
+  }, [isHistoryVisible])
+  useEffect(() => {
+    return () => historyHoverCancelHide()
+  }, [])
+
+  // ---- prompt dir history load ----
+  const loadPromptHistoryFromPromptsDir = useCallback(async () => {
+    const st = app.getState()
+    if (st.fixedPromptDirEnabled) {
+      const allMdPath = `${st.fixedPromptDirPath}/${ALL_MD_FILENAME}`
+      const raw = await host.readFile(allMdPath)
+      fixedPromptEntriesRef.current = raw ? parseAllMd(raw).reverse() : []
+      app.set({ historyAllItems: fixedPromptEntriesRef.current.map(e => e.ts) })
+      // recompute paged history from the all-items
+      app.set((prev) => {
+        const items = prev.historyAllItems.slice(0, prev.quickPromptHistoryPageSize)
+        return {
+          history: items.map((content, index) => ({ id: Date.now() + index, content })),
+        }
+      })
+      return
+    }
+    fixedPromptEntriesRef.current = []
+    const files = await host.getFilesInDirectory(promptsDir)
+    files.sort((a, b) => {
+      const numA = parseInt(a.match(/(\d+)\.md$/)?.[1] || '0', 10)
+      const numB = parseInt(b.match(/(\d+)\.md$/)?.[1] || '0', 10)
+      return numB - numA
+    })
+    const historyItems: string[] = []
+    const BATCH_SIZE = 10
+    for (let i = 0; i < files.length; i += BATCH_SIZE) {
+      const batch = files.slice(i, i + BATCH_SIZE)
+      const contents = await Promise.all(batch.map(file => host.readFile(file)))
+      for (const content of contents) {
+        if (content) {
+          const items = content
+            .split('```plaintext')
+            .slice(1)
+            .map(item => item.split('```')[0].trim())
+            .filter(Boolean)
+          historyItems.push(...items)
+        }
+      }
+    }
+    app.set({
+      historyAllItems: historyItems,
+      history: historyItems.slice(0, st.quickPromptHistoryPageSize).map((content, index) => ({ id: Date.now() + index, content })),
+    })
+  }, [])
+
+  // ---- copy a history item into the main editor ----
+  const copyHistoryItem = useCallback((text: string) => {
+    const st = app.getState()
+    if (st.fixedPromptDirEnabled) {
+      const entry = fixedPromptEntriesRef.current.find(e => e.ts === text)
+      if (entry) app.set({ newContent: entry.content })
+      return
+    }
+    app.set({ newContent: text })
+  }, [])
+
+  const onHistoryItemClick = useCallback(
+    async (text: string, index: number) => {
+      setHistorySelectionByIndex(index)
+      await copyHistoryItem(text)
+      hideFloatingHistoryIfOnClick()
+    },
+    [setHistorySelectionByIndex, copyHistoryItem],
+  )
+
+  // ---- config persistence (subset touched by the quick-prompt page) ----
+  const saveConfig = useCallback(async () => {
+    const st = app.getState()
+    const config = await host.getConfig()
+    config.historyPanelWidth = st.quickPromptHistoryPanelWidth
+    config.isPresetPromptEnabled = st.isPresetPromptEnabled
+    config.isPreset2PromptEnabled = st.isPreset2PromptEnabled
+    config.isPreset3PromptEnabled = st.isPreset3PromptEnabled
+    config.isPreset4PromptEnabled = st.isPreset4PromptEnabled
+    config.isPreset5PromptEnabled = st.isPreset5PromptEnabled
+    config.isPreset6PromptEnabled = st.isPreset6PromptEnabled
+    config.quickPromptHistoryPanelVisible = st.quickPromptHistoryPanelVisible
+    config.quickPromptPresetPromptHeight = st.quickPromptPresetPromptHeight
+    config.quickPromptPresetButtonsRowHeight = st.quickPromptPresetButtonsRowHeight
+    config.showFolderNameOnly = st.showFolderNameOnly
+    config.folderPaths = st.folderPaths.map(p => p.path)
+    config.selectedFolderPath = selectedFolderPath
+    await host.setConfig(config)
+  }, [selectedFolderPath])
+
+  useEffect(() => {
+    void saveConfig()
+  }, [
+    s.isPresetPromptEnabled,
+    s.isPreset2PromptEnabled,
+    s.isPreset3PromptEnabled,
+    s.isPreset4PromptEnabled,
+    s.isPreset5PromptEnabled,
+    s.isPreset6PromptEnabled,
+    s.quickPromptHistoryPanelVisible,
+    s.quickPromptPresetPromptHeight,
+    s.quickPromptPresetButtonsRowHeight,
+    s.showFolderNameOnly,
+    s.folderPaths,
+    selectedFolderPath,
+    saveConfig,
+  ])
+
+  // ---- folder path add / remove / select ----
+  const addFolderPath = () => {
+    let path = newFolderPath.trim()
+    if ((path.startsWith('"') && path.endsWith('"')) || (path.startsWith("'") && path.endsWith("'"))) {
+      path = path.slice(1, -1).trim()
+    }
+    const normalizedForValidation = path.replace(/\//g, '\\')
+    if (s.autoExtractFolderPath) {
+      const fileExtensionRegex = /\.[a-zA-Z0-9]+$/
+      if (fileExtensionRegex.test(normalizedForValidation)) {
+        const lastBackslashIndex = normalizedForValidation.lastIndexOf('\\')
+        if (lastBackslashIndex > 0) path = normalizedForValidation.substring(0, lastBackslashIndex + 1)
+      }
+    }
+    const isValidPath = /^[a-zA-Z]:[\\/]/.test(normalizedForValidation)
+    if (path && isValidPath) {
+      app.set((prev) => {
+        if (!path || prev.folderPaths.some(p => p.path === path)) return {}
+        return { folderPaths: [{ id: Date.now(), path }, ...prev.folderPaths] }
+      })
+      setNewFolderPath('')
+    } else if (path) {
+      alert('请输入有效的文件夹绝对路径。')
+    }
+  }
+
+  const removeFolderPath = (id: number) => {
+    app.set(prev => ({ folderPaths: prev.folderPaths.filter(p => p.id !== id) }))
+  }
+
+  const selectFolderPath = useCallback(
+    async (path: string) => {
+      if (newFolderPath.trim()) return
+      const pathExists = await host.checkDirectoryExists(path)
+      if (!pathExists) {
+        const st = app.getState()
+        const folderToRemove = st.folderPaths.find(p => p.path === path)
+        if (folderToRemove) {
+          app.set(prev => ({ folderPaths: prev.folderPaths.filter(p => p.id !== folderToRemove.id) }))
+        }
+        if (selectedFolderPath === path) setSelectedFolderPath(null)
+        return
+      }
+      setSelectedFolderPath(path)
+      await loadPromptHistoryFromPromptsDir()
+    },
+    [newFolderPath, selectedFolderPath, loadPromptHistoryFromPromptsDir],
+  )
+
+  // ---- submit (Enter / Ctrl+Enter) ----
+  const handleEnter = useCallback(
+    async (event: { shiftKey?: boolean; ctrlKey?: boolean; altKey?: boolean }) => {
+      if (event.shiftKey) return
+      const isCtrlEnter = !!event.ctrlKey
+      const st = app.getState()
+      const contentToSave = st.newContent
+      const isMainEmpty = !contentToSave.trim()
+
+      if (!isMainEmpty) {
+        if (st.fixedPromptDirEnabled) {
+          const now = new Date()
+          const pad2 = (n: number) => String(n).padStart(2, '0')
+          const ts = `${now.getFullYear()}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}_${pad2(now.getHours())}${pad2(now.getMinutes())}${pad2(now.getSeconds())}`
+          const block = `\n---${ts}_head---\n${contentToSave}\n---${ts}_end---`
+          const allMdPath = `${st.fixedPromptDirPath}/${ALL_MD_FILENAME}`
+          const existing = (await host.readFile(allMdPath)) || ''
+          await host.writeFile(allMdPath, existing + block)
+          fixedPromptEntriesRef.current = [{ ts, content: contentToSave }, ...fixedPromptEntriesRef.current]
+          await loadPromptHistoryFromPromptsDir()
+        } else {
+          const formattedContent = `\`\`\`plaintext\n${contentToSave}\n\`\`\``
+          const shouldCreateNewFile = !!event.altKey
+          if (shouldCreateNewFile) {
+            const nextFilename = await host.getNextFilename(promptsDir)
+            if (nextFilename) await host.writeFile(nextFilename, formattedContent)
+          } else {
+            const latestFilename = await host.getLatestFilename(promptsDir)
+            if (latestFilename) {
+              const existingContent = (await host.readFile(latestFilename)) || ''
+              const newFileContent = formattedContent + (existingContent ? `\n${existingContent}` : '')
+              await host.writeFile(latestFilename, newFileContent)
+            }
+          }
+          await loadPromptHistoryFromPromptsDir()
+        }
+      }
+
+      // Build combined text. / 组合文本
+      let combinedText = ''
+      const parts: string[] = []
+      if (!isCtrlEnter) {
+        if (st.isPresetPromptEnabled && st.presetPrompt) parts.push(st.presetPrompt)
+        if (st.isPreset2PromptEnabled && st.preset2Prompt) parts.push(st.preset2Prompt)
+        if (st.isPreset3PromptEnabled && st.preset3Prompt) parts.push(st.preset3Prompt)
+        if (st.isPreset4PromptEnabled && st.preset4Prompt) parts.push(st.preset4Prompt)
+        if (st.isPreset5PromptEnabled && st.preset5Prompt) parts.push(st.preset5Prompt)
+        if (st.isPreset6PromptEnabled && st.preset6Prompt) parts.push(st.preset6Prompt)
+      }
+      parts.push(st.newContent)
+      combinedText = parts.join('\n')
+
+      if (st.codexClipboardCompatEnabled) {
+        if (st.codexClipboardCompatReplaceCnQuotesEnabled) {
+          combinedText = replaceChineseQuotesWithEnglishQuotes(combinedText)
+        }
+        const lineSuffixMode = st.codexClipboardCompatLineSuffixMode
+        const spaceCount = st.codexClipboardCompatSpaceCount
+        combinedText = makeClipboardTextCodexCompatible(combinedText, lineSuffixMode, spaceCount)
+      }
+
+      app.set({ newContent: '' })
+      if (!combinedText.trim()) {
+        await host.hideWindow()
+        return
+      }
+
+      await host.copyToClipboard(combinedText, { plainTextOnly: st.quickPromptPlainTextCopyEnabled })
+      await host.ensureAccessibilityForPaste().catch(() => true)
+      host.armTriggerClick('enter-hide')
+      await host.hideWindow()
+    },
+    [loadPromptHistoryFromPromptsDir],
+  )
+
+  const triggerEnter = useCallback(async () => {
+    await handleEnter({ shiftKey: false, altKey: false, ctrlKey: false })
+  }, [handleEnter])
+
+  const triggerCtrlEnter = useCallback(async () => {
+    await handleEnter({ shiftKey: false, altKey: false, ctrlKey: true })
+  }, [handleEnter])
+
+  const triggerShiftEnter = useCallback(() => {
+    if (mainPromptReadonly) return
+    const ed = mainEditorRef.current
+    if (!ed) {
+      app.set(prev => ({ newContent: `${prev.newContent}\n` }))
+      return
+    }
+    const selection = ed.getSelection()
+    if (!selection) {
+      app.set(prev => ({ newContent: `${prev.newContent}\n` }))
+      return
+    }
+    ed.executeEdits('shift-enter-button', [{ range: selection, text: '\n', forceMoveMarkers: true }])
+    ed.focus()
+  }, [mainPromptReadonly])
+
+  // ---- main monaco editor ----
+  const mainPromptReadonlyRef = useRef(mainPromptReadonly)
+  useEffect(() => {
+    mainPromptReadonlyRef.current = mainPromptReadonly
+  }, [mainPromptReadonly])
+  const syncEditorReadonly = useCallback(() => {
+    const ed = mainEditorRef.current
+    if (ed) ed.updateOptions({ readOnly: mainPromptReadonlyRef.current })
+  }, [])
+
+  const syncMonacoLineNumbers = useCallback(() => {
+    const st = app.getState()
+    const lineNumbers = st.quickPromptMonacoShowLineNumbers
+    const opts = {
+      lineNumbers: (lineNumbers ? 'on' : 'off') as monacoNs.editor.IEditorOptions['lineNumbers'],
+      lineNumbersMinChars: lineNumbers ? 5 : 0,
+      lineDecorationsWidth: lineNumbers ? 10 : 0,
+    }
+    mainEditorRef.current?.updateOptions(opts)
+  }, [])
+
+  const syncMonacoTheme = useCallback(() => {
+    const st = app.getState()
+    const monaco = monacoModuleRef.current
+    if (!monaco) return
+    monaco.editor.setTheme(st.quickPromptMonacoTheme === 'dark' ? 'xdx-dark-modern' : 'xdx-light-modern')
+  }, [])
+
+  const focusMainPromptEditor = useCallback(() => {
+    const ed = mainEditorRef.current
+    if (!ed) return
+    ed.layout?.()
+    ed.focus()
+  }, [])
+
+  // mount the main editor once monaco loads
+  useEffect(() => {
+    let disposed = false
+    void loadMonaco().then((monaco) => {
+      if (disposed) return
+      monacoModuleRef.current = monaco
+      if (monacoContainerRef.current && !mainEditorRef.current) {
+        const st = app.getState()
+        const ed = monaco.editor.create(monacoContainerRef.current, monacoBaseOptions(st, st.newContent))
+        mainEditorRef.current = ed
+        ed.onKeyDown((e) => {
+          const monacoKeyCodeEnter = monaco.KeyCode?.Enter
+          if (!monacoKeyCodeEnter) return
+          if (e.keyCode !== monacoKeyCodeEnter) return
+          if (e.shiftKey) return
+          e.preventDefault()
+          e.stopPropagation()
+          const modifierPressed = !!(e.ctrlKey || e.metaKey)
+          const swp = app.getState().quickPromptEnterCtrlEnterSwap
+          if (modifierPressed) void (swp ? triggerEnter() : triggerCtrlEnter())
+          else void (swp ? triggerCtrlEnter() : triggerEnter())
+        })
+        ed.onDidChangeModelContent(() => {
+          const cur = mainEditorRef.current
+          if (!cur || suppressModelToStateSync.current) return
+          suppressStateToModelSync.current = true
+          app.set({ newContent: cur.getValue() })
+          suppressStateToModelSync.current = false
+        })
+      }
+      // preset editors mount via their own components (monacoModule state)
+      forceRender(n => n + 1)
+      syncEditorReadonly()
+      syncMonacoTheme()
+      syncMonacoLineNumbers()
+    })
+    return () => {
+      disposed = true
+    }
+  }, [triggerEnter, triggerCtrlEnter, syncEditorReadonly, syncMonacoTheme, syncMonacoLineNumbers])
+
+  // sync main editor content from store (e.g. loadMainPrompt)
+  useEffect(() => {
+    const ed = mainEditorRef.current
+    if (!ed || suppressStateToModelSync.current) return
+    const nextValue = s.newContent ?? ''
+    if (ed.getValue() === nextValue) return
+    suppressModelToStateSync.current = true
+    ed.setValue(nextValue)
+    suppressModelToStateSync.current = false
+  }, [s.newContent])
+
+  useEffect(() => {
+    syncEditorReadonly()
+  }, [s.fixedPromptDirEnabled, selectedFolderPath, newFolderPath, syncEditorReadonly])
+
+  useEffect(() => {
+    syncMonacoLineNumbers()
+    syncMonacoTheme()
+  }, [s.quickPromptMonacoShowLineNumbers, s.quickPromptMonacoTheme, syncMonacoLineNumbers, syncMonacoTheme])
+
+  useEffect(() => {
+    if (s.quickPromptMainFocusRequestId > 0) focusMainPromptEditor()
+  }, [s.quickPromptMainFocusRequestId, focusMainPromptEditor])
+
+  // ---- main prompt autosave + Ctrl/Cmd+S + preset load-on-mount ----
+  const saveMainPrompt = useCallback(async (showNotification = false) => {
+    try {
+      if (!hasUnsavedChanges.current) return
+      const st = app.getState()
+      await host.writeFile(MAIN_PROMPT_FILE, st.newContent)
+      lastSavedContent.current = st.newContent
+      hasUnsavedChanges.current = false
+      if (showNotification && st.showMainPromptAutoSaveNotification) {
+        // small notification via console (element-plus notifications removed)
+        log.log('[quick-prompt] 提示词已自动保存')
+      }
+    } catch (error) {
+      log.error('Failed to save main prompt:', error)
+    }
+  }, [])
+
+  const loadMainPrompt = useCallback(async () => {
+    try {
+      const content = await host.readFile(MAIN_PROMPT_FILE)
+      app.set({ newContent: content ?? '' })
+      lastSavedContent.current = content ?? ''
+      hasUnsavedChanges.current = false
+    } catch (error) {
+      log.error('Failed to load main prompt:', error)
+    }
+  }, [])
+
+  // detect content changes on store newContent updates
+  useEffect(() => {
+    if (s.newContent !== lastSavedContent.current) hasUnsavedChanges.current = true
+  }, [s.newContent])
+
+  // on mount: load config (already done in App), load active presets, folder, autosave timer, Ctrl+S
+  useEffect(() => {
+    const st = app.getState()
+    if (st.fixedPromptDirEnabled) {
+      void loadPromptHistoryFromPromptsDir()
+    } else {
+      void host
+        .getConfig()
+        .then(c => c as Record<string, unknown>)
+        .then((c) => {
+          if (typeof c.selectedFolderPath === 'string' && app.getState().folderPaths.some(p => p.path === c.selectedFolderPath)) {
+            setSelectedFolderPath(c.selectedFolderPath)
+            void selectFolderPath(c.selectedFolderPath)
+          } else if (app.getState().folderPaths.length > 0) {
+            const first = app.getState().folderPaths[0].path
+            setSelectedFolderPath(first)
+            void selectFolderPath(first)
+          }
+        })
+    }
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key === 's') {
+        event.preventDefault()
+        void saveMainPrompt()
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    lastSavedContent.current = st.newContent
+    autoSaveTimer.current = setInterval(() => {
+      void saveMainPrompt(app.getState().showMainPromptAutoSaveNotification)
+    }, 30000)
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown)
+      if (autoSaveTimer.current) clearInterval(autoSaveTimer.current)
+      mainEditorRef.current?.dispose()
+      mainEditorRef.current = null
+      monacoModuleRef.current = null
+    }
+  }, [loadPromptHistoryFromPromptsDir, selectFolderPath, saveMainPrompt])
+
+  const presetGroups = [1, 2, 3, 4, 5, 6]
+
+  return (
+    <div className="qpp">
+      <div
+        className={`qpp-history-panel ${historyFloating ? 'is-overlay' : ''}`}
+        style={{ width: s.quickPromptHistoryPanelWidth, display: historyPanelShown ? undefined : 'none' }}
+        onMouseEnter={historyHoverCancelHide}
+        onMouseLeave={historyHoverScheduleHide}
+      >
+        {showHistoryItemEditor ? (
+          <div className="qpp-history-editor">
+            <button onClick={() => setShowHistoryItemEditor(false)}>Back</button>
+            <textarea value={selectedHistoryItem} onChange={e => setSelectedHistoryItem(e.target.value)} />
+          </div>
+        ) : (
+          <div className="qpp-history-list-content">
+            <input
+              className="qpp-history-search"
+              placeholder="搜索已加载的列表（输入即过滤）"
+              value={historySearchKeyword}
+              onChange={e => setHistorySearchKeyword(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowUp') {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  handleHistoryListArrow(-1)
+                } else if (e.key === 'ArrowDown') {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  handleHistoryListArrow(1)
+                }
+              }}
+            />
+            <div className="qpp-history-scroller">
+              <div
+                ref={historyListContainerRef}
+                className="qpp-history-focus"
+                tabIndex={0}
+                onMouseDown={focusHistoryListContainer}
+              >
+                {filteredHistoryItems.map((item, index) => (
+                  <div
+                    key={item.id}
+                    className={`qpp-history-item ${selectedHistoryIndex === index ? 'selected' : ''}`}
+                    data-history-index={index}
+                    onClick={() => void onHistoryItemClick(item.content, index)}
+                  >
+                    {getHistoryItemDisplayText(item.content)}
+                  </div>
+                ))}
+                {hasMoreHistory && (
+                  <div className="qpp-history-load-more" onClick={loadMoreItems}>
+                    加载更多... ({historyLoadedCount}/{historyTotalCount})
+                  </div>
+                )}
+                {!hasMoreHistory && historyTotalCount > 0 && <div className="qpp-history-count">{historyTotalCount} 条记录</div>}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {isHistoryVisible && (
+        <div
+          className="qpp-resizer"
+          onMouseDown={(e) => {
+            const startX = e.clientX
+            const startWidth = app.getState().quickPromptHistoryPanelWidth
+            const doDrag = (ev: MouseEvent) => {
+              const newWidth = startWidth + (ev.clientX - startX)
+              if (newWidth > 100) app.set({ quickPromptHistoryPanelWidth: newWidth })
+            }
+            const stopDrag = () => {
+              document.documentElement.removeEventListener('mousemove', doDrag, false)
+              document.documentElement.removeEventListener('mouseup', stopDrag, false)
+              void saveConfig()
+            }
+            document.documentElement.addEventListener('mousemove', doDrag, false)
+            document.documentElement.addEventListener('mouseup', stopDrag, false)
+          }}
+        />
+      )}
+
+      <main className={`qpp-main ${!isHistoryVisible ? 'panel-hidden' : ''}`}>
+        <div className="qpp-input-area">
+          {!s.fixedPromptDirEnabled && (
+            <div className="qpp-folder-mgmt">
+              <div className="qpp-folder-input-row">
+                <input
+                  className="qpp-folder-input"
+                  placeholder="输入文件夹绝对路径"
+                  value={newFolderPath}
+                  onChange={e => setNewFolderPath(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') addFolderPath()
+                  }}
+                />
+                <label>
+                  <input type="checkbox" checked={showFolderNameOnly} onChange={e => app.set({ showFolderNameOnly: e.target.checked })} />
+                  显示文件夹名称而不是绝对路径
+                </label>
+              </div>
+              <div className="qpp-folder-list">
+                {s.folderPaths.map(folder => (
+                  <div
+                    key={folder.id}
+                    className={`qpp-folder-item ${selectedFolderPath === folder.path ? 'selected' : ''} ${newFolderPath.trim() ? 'disabled' : ''}`}
+                    onClick={() => void selectFolderPath(folder.path)}
+                    title={folder.path}
+                  >
+                    <span className="qpp-folder-text">{showFolderNameOnly ? getFolderName(folder.path) : folder.path}</span>
+                    <button className="qpp-folder-remove" onClick={(e) => { e.stopPropagation(); removeFolderPath(folder.id) }}>
+                      ✕
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {presetGroups.map(n => (
+            <PresetGroupView key={n} n={n} monacoModule={monacoModuleRef.current} s={s} />
+          ))}
+
+          <div className="qpp-inline-controls">
+            <button onClick={() => void (swap ? triggerCtrlEnter() : triggerEnter())} title="Enter">⏎</button>
+            <button onClick={() => void (swap ? triggerEnter() : triggerCtrlEnter())} title={isMac ? 'Cmd+Enter' : 'Ctrl+Enter'}>
+              {isMac ? '⌘⏎' : 'Ctrl⏎'}
+            </button>
+            <button onClick={triggerShiftEnter} disabled={mainPromptReadonly} title="Shift+Enter">⇧⏎</button>
+          </div>
+
+          <div className="qpp-load-main-wrap">
+            <button className="qpp-load-main-full" onClick={() => void loadMainPrompt()}>
+              加载临时保存的main-prompt
+            </button>
+          </div>
+
+          <div ref={monacoContainerRef} className={`qpp-prompt-textarea main qpp-monaco-main ${mainPromptReadonly ? 'disabled' : ''}`} />
+        </div>
+      </main>
+
+      {!isHistoryVisible && (
+        <div className="qpp-history-hover-zone" onMouseEnter={historyHoverShow} onMouseLeave={historyHoverScheduleHide} />
+      )}
+    </div>
+  )
+}

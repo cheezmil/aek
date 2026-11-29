@@ -36,7 +36,7 @@ GET  /api/aek/quick-prompt/latest-filename?path=
 
 ### Web 面（BQ19-4，完成）
 
-`web/`（Vue3 + element-plus + monaco，1:1 移植 aekqp 页面）由 vite 构建到 `dist/`
+`web/`（React19 + monaco，1:1 移植 aekqp 页面；已剔除全部 Vue/Pinia/element-plus 依赖）由 vite 构建到 `dist/`
 （asset base `/ui/quick-prompt/`），`src/web-ui.ts` 的 `registerQuickPromptWebUi` 以
 PREFIX 路由 `/ui/quick-prompt` 托管（`aek-ui-gallery` 的 serveGallery 模式：
 MIME 表、越界 403、SPA 回退、非 GET/HEAD 405、裸前缀 302 → `/`；`dist/` 缺席时

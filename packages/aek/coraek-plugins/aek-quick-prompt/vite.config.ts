@@ -9,7 +9,7 @@
 import { fileURLToPath } from 'node:url'
 import { resolve } from 'node:path'
 import { defineConfig } from 'vite'
-import vue from '@vitejs/plugin-vue'
+import react from '@vitejs/plugin-react'
 
 const here = fileURLToPath(new URL('.', import.meta.url))
 const webDir = resolve(here, 'web')
@@ -17,7 +17,7 @@ const webDir = resolve(here, 'web')
 export default defineConfig({
   root: webDir,
   base: '/ui/quick-prompt/',
-  plugins: [vue()],
+  plugins: [react()],
   resolve: {
     alias: { '@': resolve(webDir, 'src') },
   },

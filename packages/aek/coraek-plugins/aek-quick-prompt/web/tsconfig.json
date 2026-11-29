@@ -11,8 +11,9 @@
     "useDefineForClassFields": true,
     "lib": ["es2022", "dom", "dom.iterable"],
     "types": ["vite/client"],
+    "jsx": "react-jsx",
     "noEmit": true,
     "paths": { "@/*": ["./src/*"] }
   },
-  "include": ["src/**/*.ts", "src/**/*.vue", "src/**/*.d.ts", "../vite.config.ts"]
+  "include": ["src/**/*.ts", "src/**/*.tsx", "src/**/*.d.ts", "../vite.config.ts"]
 }

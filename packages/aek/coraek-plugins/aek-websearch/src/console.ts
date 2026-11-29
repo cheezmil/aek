@@ -162,6 +162,37 @@ export interface PluginEntry {
   origin: PluginOrigin
 }
 
+/**
+ * One management-console panel a coraek plugin declares in its manifest
+ * (`aek.panels`). The host aggregates every plugin's declarations into
+ * `ConsoleFacts.panels`; the console renders them generically, so adding a
+ * new console panel is a MANIFEST-ONLY change — no console source edit.
+ *
+ * The label is carried as two explicit locales (`titleZh` / `titleEn`) so
+ * the console picks the right one from its live locale without ever needing
+ * a per-plugin i18n key (which would force an `i18n.tsx` source edit).
+ */
+export interface ConsolePanel {
+  /** The owning plugin's scanned package id (e.g. `aek-quick-prompt`). */
+  plugin: string
+  /** Stable panel id, unique across the whole console. */
+  id: string
+  /** Simplified-Chinese row label. */
+  titleZh: string
+  /** English row label. */
+  titleEn: string
+  /** Console icon name (a console `IconName`). */
+  icon: string
+  /** The URL the console embeds (the plugin's SPA route). */
+  url: string
+  /** Which drawer the row belongs to. */
+  group: 'plugins' | 'other'
+  /** Optional parent panel id (the row nests under it, like a family route). */
+  subOf?: string | undefined
+  /** Search-box aliases. */
+  keywords?: string[] | undefined
+}
+
 /** One slot's reachable endpoints. */
 export interface SlotEndpoint {
   /** Slot id. */
@@ -193,6 +224,13 @@ export interface ConsoleFacts {
   entries: AppEntry[]
   /** Everything under the AEK package tree, bucket-classified (T round). */
   plugins: PluginEntry[]
+  /**
+   * Console panels declared by plugins in their manifest (`aek.panels`),
+   * aggregated by the host so the console can render them generically.
+   * Adding a new panel is a manifest-only change on the owning plugin —
+   * no console source edit.
+   */
+  panels: ConsolePanel[]
   /** Absolute path of the scanned package tree root, resolved on the host (copyable). */
   pluginsDir: string
   /** Per-slot URLs and ports. */
@@ -581,6 +619,57 @@ function hostsOf(manifest: Record<string, unknown>): { webui: boolean; electron:
 }
 
 /**
+ * BQ19-8 (console seam): read the `aek.panels` declarations from one manifest.
+ * Each entry is validated field-by-field; a single malformed entry is
+ * skipped (never fatal, never surfaced as a panel the console cannot render).
+ * `id`, `titleZh`, `titleEn`, `icon`, `url` are required non-empty strings;
+ * `group` defaults to `'plugins'`; `subOf` / `keywords` are optional.
+ * @param manifest - parsed package.json.
+ * @param pluginId - the scanned package directory id (the owning plugin).
+ * @returns the validated panel declarations.
+ */
+function panelsOf(manifest: Record<string, unknown>, pluginId: string): ConsolePanel[] {
+  const aek = manifest.aek
+  if (aek === null || typeof aek !== 'object') return []
+  const raw = (aek as Record<string, unknown>).panels
+  if (raw === undefined) return []
+  if (!Array.isArray(raw)) return []
+  const out: ConsolePanel[] = []
+  for (const entry of raw) {
+    if (entry === null || typeof entry !== 'object') continue
+    const p = entry as Record<string, unknown>
+    const id = p.id
+    const titleZh = p.titleZh
+    const titleEn = p.titleEn
+    const icon = p.icon
+    const url = p.url
+    if (typeof id !== 'string' || id === '') continue
+    if (typeof titleZh !== 'string' || titleZh === '') continue
+    if (typeof titleEn !== 'string' || titleEn === '') continue
+    if (typeof icon !== 'string' || icon === '') continue
+    if (typeof url !== 'string' || !url.startsWith('/')) continue
+    const group = p.group === 'other' ? 'other' : 'plugins'
+    const subOf = typeof p.subOf === 'string' && p.subOf !== '' ? p.subOf : undefined
+    const keywords = Array.isArray(p.keywords)
+      ? (p.keywords.filter((k): k is string => typeof k === 'string') ?? undefined)
+      : undefined
+    out.push({ plugin: pluginId, id, titleZh, titleEn, icon, url, group, subOf, keywords })
+  }
+  return out
+}
+
+/**
+ * BQ19-8 (console seam): aggregate every plugin's `aek.panels` declarations
+ * into the console panel list. The console renders these generically, so
+ * adding a new first-class sidebar row is a manifest-only change on the
+ * owning plugin.
+ * @returns the panel list, plugin-id order.
+ */
+function scanPanels(): ConsolePanel[] {
+  return scanPackageDirs().flatMap(({ id, manifest }) => panelsOf(manifest, id))
+}
+
+/**
  * Plugins that can never be switched off, with the reason.
  *
  * B2: the console UI is the static `@cheezmil/aek-web` app the host serves
@@ -869,6 +958,8 @@ export async function readConsoleFacts(): Promise<ConsoleFacts> {
     home: homedir(),
     entries: await scanEntries(),
     plugins: scanPlugins(),
+    // BQ19-8: plugin-declared console panels (manifest-only registration).
+    panels: scanPanels(),
     pluginsDir: packageTreeRoot(),
     endpoints: endpoints(),
     skillPath: skillPath(),

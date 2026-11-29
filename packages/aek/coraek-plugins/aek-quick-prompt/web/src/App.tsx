@@ -1,0 +1,100 @@
+import { useEffect, useRef } from 'react'
+// 宿主桥：REST（config 文档）+ aekAux 窗口事件（BQ19-6；webui 缺省时降级）
+// host bridge: REST (config doc) + aekAux window events (BQ19-6; degrades in webui)
+import host from '@/api/host-api'
+import { app, actions, useAppStore } from '@/store'
+import { useHashRouter } from '@/router'
+import QuickPromptPage from '@/pages/quick-prompt'
+import SettingsPage from '@/pages/settings'
+import TranslatePage from '@/pages/translate'
+
+export default function App() {
+  const s = useAppStore()
+  const { path, navigate } = useHashRouter()
+
+  // 当前路径的 ref：onWindowShown 回调注册时不捕获旧值
+  const pathRef = useRef(path)
+  useEffect(() => {
+    pathRef.current = path
+  }, [path])
+
+  useEffect(() => {
+    let disposed = false
+    let hashListener: (() => void) | undefined
+
+    // 持久化最后访问的页面（宿主 merge-patch，无需先读整份配置）
+    // Persist the last visited page (host merge-patch; no full config read needed)
+    const persistLastVisitedPage = (nextPath: string) => {
+      app.set({ lastVisitedPage: nextPath })
+      host.setConfig({ lastVisitedPage: nextPath }).catch(() => {
+        // ignore
+      })
+    }
+
+    const onHashChange = () => {
+      pathRef.current = window.location.hash.replace(/^#/, '') || '/'
+      persistLastVisitedPage(pathRef.current)
+    }
+
+    // 在应用启动时加载配置 / load the config on startup
+    void actions.loadConfig().then(() => {
+      if (disposed) return
+      persistLastVisitedPage(pathRef.current)
+      hashListener = onHashChange
+      window.addEventListener('hashchange', onHashChange)
+
+      host.onWindowShown(async () => {
+        // 裁剪构建后仅剩三个页面；旧配置里的 defaultPageOnShow 可能指向已移除的页面，回退到翻译页
+        // After the selective build only 3 pages exist; fall back to translate if a stale config names a removed page
+        const knownPaths = ['/', '/settings', '/llm-translate']
+        const state = app.getState()
+        let targetPath = state.defaultPageOnShow || '/llm-translate'
+        const shouldKeepCurrentRoute = targetPath === '__last__'
+        if (!shouldKeepCurrentRoute && !knownPaths.includes(targetPath)) {
+          targetPath = '/llm-translate'
+        }
+
+        if (!shouldKeepCurrentRoute && pathRef.current !== targetPath) {
+          navigate(targetPath)
+          // 让 hashchange → 目标页挂载完成后再发聚焦请求
+          await new Promise((resolve) => {
+            setTimeout(resolve, 0)
+          })
+        }
+
+        const activePath = shouldKeepCurrentRoute ? pathRef.current : targetPath
+        if (activePath === '/llm-translate') {
+          actions.requestTranslateSourceFocus()
+        }
+        if (activePath === '/') {
+          actions.requestQuickPromptMainFocus()
+        }
+      })
+    })
+
+    return () => {
+      disposed = true
+      if (hashListener) window.removeEventListener('hashchange', hashListener)
+    }
+  }, [navigate])
+
+  // 设置全局字体大小（实时生效）/ Apply the global font size (live)
+  useEffect(() => {
+    const safeSizePx = Number.isFinite(s.appFontSizePx) ? s.appFontSizePx : 14
+    document.documentElement.style.setProperty('--app-font-size', `${Math.min(30, Math.max(10, safeSizePx))}px`)
+  }, [s.appFontSizePx])
+
+  // 退出悬停模式时重置临时状态（原 Pinia watch 等价）
+  useEffect(() => {
+    if (!s.sidebarHoverModeEnabled) {
+      actions.sidebarCancelHide()
+      app.set({ sidebarHoverOpen: false })
+    }
+  }, [s.sidebarHoverModeEnabled])
+
+  return (
+    <div className="sp-root">
+      {path === '/' ? <QuickPromptPage /> : path === '/settings' ? <SettingsPage /> : path === '/llm-translate' ? <TranslatePage /> : <QuickPromptPage />}
+    </div>
+  )
+}

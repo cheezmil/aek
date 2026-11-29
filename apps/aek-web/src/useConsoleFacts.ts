@@ -93,6 +93,35 @@ export interface PluginEntry {
   origin?: PluginOrigin
 }
 
+/**
+ * BQ19-8 (console seam): one management-console panel a coraek plugin
+ * declares in its manifest (`aek.panels`). The host aggregates every
+ * plugin's declarations into `ConsoleFacts.panels` and the console renders
+ * them generically — so adding a new first-class sidebar row is a
+ * MANIFEST-ONLY change on the owning plugin (no console source edit).
+ * Absent on older hosts.
+ */
+export interface ConsolePanel {
+  /** The owning plugin's scanned package id (e.g. `aek-quick-prompt`). */
+  plugin: string
+  /** Stable panel id, unique across the whole console. */
+  id: string
+  /** Simplified-Chinese row label. */
+  titleZh: string
+  /** English row label. */
+  titleEn: string
+  /** Console icon name (a console `IconName`; unknown names fall back to `puzzle`). */
+  icon: string
+  /** The URL the console embeds (the plugin's SPA route). */
+  url: string
+  /** Which drawer the row belongs to. */
+  group: 'plugins' | 'other'
+  /** Optional parent panel id (the row nests under it, like a family route). */
+  subOf?: string
+  /** Search-box aliases. */
+  keywords?: string[]
+}
+
 /** One slot's endpoints. */
 export interface SlotEndpoint {
   slot: string
@@ -111,6 +140,11 @@ export interface ConsoleFacts {
   home: string
   entries: AppEntry[]
   plugins: PluginEntry[]
+  /**
+   * BQ19-8: plugin-declared console panels (`aek.panels`), aggregated by the
+   * host. Absent on older hosts (the renderer treats this as an empty list).
+   */
+  panels?: ConsolePanel[]
   /** Absolute plugin directory path resolved on the host (copyable). */
   pluginsDir: string
   endpoints: SlotEndpoint[]

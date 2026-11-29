@@ -57,6 +57,8 @@ import {
 import type { PanelId } from './nav-model.ts'
 import { parseBoolean, usePref } from './preferences.tsx'
 import { ROW_ACTIONS_HIDE_GRACE_MS, RowActionsFloat } from './RowActionsFloat.tsx'
+import type { ConsolePanel } from './useConsoleFacts.ts'
+import { declaredFamilyOf, declaredSubEntriesOf, panelIconOf, panelLabelOf } from './plugin-panels.ts'
 import { cn } from '@/lib/utils'
 
 /** One route row of the plugin rail. */
@@ -94,6 +96,14 @@ export interface PluginSubNavProps {
    * button). Absent = no action box on this rail's rows.
    */
   onRefresh?: (id: PanelId) => void
+  /**
+   * BQ20-4 (console seam): the host-aggregated, plugin-declared panels
+   * (`ConsoleFacts.panels`). When the active panel belongs to a DECLARED
+   * family (unknown to the static nav model), this rail renders the
+   * declaration's own root + sub-routes — labels / icons are panel data,
+   * no per-plugin literal in this source.
+   */
+  declaredPanels?: readonly ConsolePanel[]
 }
 
 /** A round: the width a drag of the rail's right edge may reach (px). */
@@ -140,26 +150,48 @@ function parseAnimHoverGrace(raw: unknown): number | undefined {
  * @param props - active panel, selection and the label state.
  * @returns the rail, or `null` when the active panel has no family routes.
  */
-export function PluginSubNav({ active, onSelect, labelsHidden = false, hidden = false, onRefresh }: PluginSubNavProps) {
-  const { t, tf } = useI18n()
+export function PluginSubNav({ active, onSelect, labelsHidden = false, hidden = false, onRefresh, declaredPanels }: PluginSubNavProps) {
+  const { t, tf, locale } = useI18n()
   const { record } = useLastSubMemory()
   // `panelFamilyOf` returns the owning family as a plain string; every family
-  // it names is a NAV root, i.e. a valid PanelId.
-  const family = panelFamilyOf(active) as PanelId | undefined
+  // it names is a NAV root, i.e. a valid PanelId. BQ20-4: a panel declared by
+  // a plugin manifest is unknown to the static model, so the declaration
+  // itself supplies the family fallback.
+  const family = (panelFamilyOf(active) ?? declaredFamilyOf(active, declaredPanels ?? [])) as PanelId | undefined
   if (family === undefined) return null
   const parent = NAV.find(entry => entry.id === family)
-  if (parent === undefined) return null
-  // BQ11 round: the R2 home-row contract applies to coraek plugins only —
-  // a family flagged `noHome` (the icon manager, a plain CLI package) starts
-  // the rail at its first sub-route instead of a synthetic "{name}首页".
-  // BQ13 round: the built-in 插件与程序管理 family is noHome too — its
-  // second-level rows are the pages themselves, so there is no composed
-  // "home" page to point a home row at.
-  const homeRow: RouteRow | undefined = parent.noHome === true ? undefined : { id: family, icon: FAMILY_HOME_ICON, label: tf('nav.home', { name: t(parent.labelKey) }) }
-  const routes: RouteRow[] = [
-    ...(homeRow !== undefined ? [homeRow] : []),
-    ...subEntriesOf(family).map(sub => ({ id: sub.id, icon: sub.icon, label: t(sub.labelKey) })),
-  ]
+  let routes: RouteRow[]
+  if (parent !== undefined) {
+    // BQ11 round: the R2 home-row contract applies to coraek plugins only —
+    // a family flagged `noHome` (the icon manager, a plain CLI package) starts
+    // the rail at its first sub-route instead of a synthetic "{name}首页".
+    // BQ13 round: the built-in 插件与程序管理 family is noHome too — its
+    // second-level rows are the pages themselves, so there is no composed
+    // "home" page to point a home row at.
+    const homeRow: RouteRow | undefined = parent.noHome === true ? undefined : { id: family, icon: FAMILY_HOME_ICON, label: tf('nav.home', { name: t(parent.labelKey) }) }
+    routes = [
+      ...(homeRow !== undefined ? [homeRow] : []),
+      ...subEntriesOf(family).map(sub => ({ id: sub.id, icon: sub.icon, label: t(sub.labelKey) })),
+    ]
+  } else {
+    // BQ20-4 (console seam): a DECLARED family — the static nav model knows
+    // nothing about it, so the rail rows are the declaration's own root
+    // panel (its manifest title as the row label, the manifest icon as the
+    // row icon) plus its declared sub-routes. Data-driven: a new plugin
+    // family needs no edit in this file.
+    const declared = declaredPanels ?? []
+    const rootPanel = declared.find(item => item.id === family)
+    const rootRow: RouteRow[] = rootPanel === undefined
+      ? []
+      : [{ id: family, icon: panelIconOf(rootPanel), label: panelLabelOf(rootPanel, locale) }]
+    const subRows = declaredSubEntriesOf(family, declared).map(item => ({
+      id: item.id as PanelId,
+      icon: panelIconOf(item),
+      label: panelLabelOf(item, locale),
+    }))
+    routes = [...rootRow, ...subRows]
+    if (routes.length === 0) return null
+  }
 
   // A round: the dragged width. The pref (settings-schema row
   // `aek-home.pluginRailWidth`) feeds the CSS variable that owns the layout;

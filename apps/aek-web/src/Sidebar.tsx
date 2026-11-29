@@ -44,6 +44,8 @@ import { useI18n } from './i18n.tsx'
 import type { Locale } from './i18n.tsx'
 import { NAV, NAV_TOP, RAIL_HIDDEN_KEY, RAIL_LABELS_HIDDEN_KEY, parseCommaList, subEntriesOf, toggleInCommaList, useLastSubMemory } from './nav-model.ts'
 import type { NavEntry, PanelId } from './nav-model.ts'
+import { declaredPanelsOf, declaredSubEntriesOf, declaredTopPanels, panelIconOf, panelLabelOf } from './plugin-panels.ts'
+import type { ConsolePanel } from './useConsoleFacts.ts'
 import { parseBoolean, PREF_KEYS, usePrefLanded, usePref, useSettings } from './preferences.tsx'
 import { ROW_ACTIONS_HIDE_GRACE_MS, RowActionsFloat } from './RowActionsFloat.tsx'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
@@ -180,6 +182,14 @@ export interface SidebarProps {
    * already the active one.
    */
   onRefresh: (id: PanelId) => void
+  /**
+   * BQ20-4 (console seam): the host-aggregated, plugin-declared primary
+   * sidebar rows (`aek.panels` in each plugin manifest, via
+   * `ConsoleFacts.panels`). Rendered DATA-DRIVEN — this source carries no
+   * per-plugin literal; adding a row is a manifest-only change on the owning
+   * plugin. Absent / empty on older hosts: the rail simply shows no extra rows.
+   */
+  panels?: readonly ConsolePanel[] | undefined
 }
 
 /** @param raw - untrusted pref value. @returns a valid logo variant. */
@@ -224,7 +234,7 @@ function DrawerGroup({ label, open, onToggle, compact, children }: {
  * @param props - selection only; everything else comes from host settings.
  * @returns the sidebar.
  */
-export function Sidebar({ active, onSelect, currentSlot, onRefresh }: SidebarProps) {
+export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: SidebarProps) {
   const { t, locale, setLocale } = useI18n()
   const { prefs, set } = useSettings()
   const [collapsed, setCollapsed] = usePref<boolean>(PREF_KEYS.collapsed, false, parseBoolean)
@@ -340,21 +350,32 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh }: SidebarPro
     ? prefs[PINNED_KEY].split(',').filter(Boolean)
     : []), [prefs])
   /**
+   * BQ20-4 (console seam): the validated plugin-declared top rows. The host
+   * aggregates every plugin's `aek.panels` manifest entries; this module turns
+   * them into rail rows — labels / icons / nesting come from the DATA, never
+   * from a per-plugin literal in this file.
+   */
+  const declared = useMemo(() => declaredPanelsOf(panels), [panels])
+  const declaredTop = declaredTopPanels(declared)
+  /**
    * The complete row order. Stored ids that still exist come first in the
    * user's sequence; anything added since the order was saved is appended in
-   * the default order, so a new panel never disappears.
+   * the default order, so a new panel never disappears. BQ20-4: declared ids
+   * join the order too, so pin / drag persistence works across both kinds.
    */
   const orderIds = useMemo<PanelId[]>(() => {
     const stored = typeof prefs[ORDER_KEY] === 'string' ? prefs[ORDER_KEY].split(',').filter(Boolean) : []
-    const all = NAV.map(entry => entry.id)
-    const ordered = stored.filter((id): id is PanelId => (all as string[]).includes(id))
-    for (const id of all) if (!ordered.includes(id)) ordered.push(id)
+    const all: string[] = [...NAV.map(entry => entry.id), ...declaredTop.map(item => item.id)]
+    const ordered = stored.filter((id): id is PanelId => all.includes(id))
+    for (const id of all) if (!ordered.includes(id as PanelId)) ordered.push(id as PanelId)
     return ordered
-  }, [prefs])
+  }, [prefs, declaredTop])
   /** @param id - panel. @returns its position in the manual order. */
-  const rankOf = (id: PanelId): number => orderIds.indexOf(id)
+  const rankOf = (id: string): number => orderIds.indexOf(id as PanelId)
   /** Sort helper: applies the manual order to any row slice. */
   const byOrder = (a: NavEntry, b: NavEntry): number => rankOf(a.id) - rankOf(b.id)
+  /** BQ20-4: the same manual order applied to declared rows. */
+  const byOrderDeclared = (a: ConsolePanel, b: ConsolePanel): number => rankOf(a.id) - rankOf(b.id)
   /**
    * Z round: the per-plugin last-visited route memory (shared model,
    * `nav-model`). A family-row click in THIS rail re-opens the remembered
@@ -405,6 +426,24 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh }: SidebarPro
     const rowActive = active === entry.id || subIds.includes(active)
     if (!rowActive) return
     setRailHidden(current => toggleInCommaList(current, entry.id))
+  }
+  /**
+   * BQ20-4: the declared-row twin of {@link handleRowClick} — same semantics
+   * (plain rows select; folder rows re-open the remembered sub-route and
+   * toggle the plugin rail when the row is the lit one), data-driven.
+   * @param id - the declared panel id. @param subIds - its declared routes.
+   * @param active2 - the panel currently lit.
+   */
+  const handleDeclaredRowClick = (id: PanelId, subIds: readonly string[], active2: PanelId): void => {
+    if (subIds.length === 0) {
+      onSelect(id)
+      return
+    }
+    const remembered = lastSub.get(id)
+    onSelect(remembered ?? id)
+    const rowActive = active2 === id || subIds.includes(active2)
+    if (!rowActive) return
+    setRailHidden(current => toggleInCommaList(current, id))
   }
   /** X round: the base setting that restores the bottom horizontal scrollbar (default off). */
   const hScroll = prefs[H_SCROLL_KEY] === true
@@ -500,6 +539,17 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh }: SidebarPro
     ? NAV_TOP
     : NAV_TOP.filter((entry) => {
       const haystack = [t(entry.labelKey), entry.id, ...entry.keywords].join(' ').toLowerCase()
+      return haystack.includes(needle)
+    })
+  /**
+   * BQ20-4: the declared top rows through the SAME search. Labels / aliases
+   * come from the panel data (`titleZh` / `titleEn` by locale + `keywords`),
+   * never from a per-plugin literal here.
+   */
+  const filteredDeclared = needle.length === 0
+    ? declaredTop
+    : declaredTop.filter((item) => {
+      const haystack = [panelLabelOf(item, locale), item.id, ...(item.keywords ?? [])].join(' ').toLowerCase()
       return haystack.includes(needle)
     })
 
@@ -758,11 +808,135 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh }: SidebarPro
     )
   }
 
+  /**
+   * BQ20-4: one plugin-declared row. Structurally the twin of {@link
+   * renderRow} — same row chrome, same hover actions — with every value
+   * (label, icon, nesting, drawer group) taken from the panel declaration
+   * instead of the static nav model.
+   * @param panel - the declared panel. @param pinnedNow - whether it is pinned.
+   * @returns the row.
+   */
+  const renderDeclaredRow = (panel: ConsolePanel, pinnedNow: boolean): ReactNode => {
+    const id = panel.id as PanelId
+    const subIds = declaredSubEntriesOf(panel.id, declared).map(item => item.id)
+    const label = panelLabelOf(panel, locale)
+    const rowActive = active === id || subIds.includes(active)
+    const railNowHidden = railHidden.split(',').includes(panel.id)
+    return (
+      <li
+        key={panel.id}
+        data-panel={panel.id}
+        className={cn(
+          NAV_ROW,
+          dragId === panel.id && 'opacity-45',
+          dropMark?.before === panel.id && dragId !== undefined && NAV_ROW_DROP_BEFORE,
+          dropMark?.after === panel.id && dragId !== undefined && NAV_ROW_DROP_AFTER,
+        )}
+        draggable
+        onDragStart={(event) => { handleDragStart(event, id) }}
+        onDragEnd={() => { dragIdRef.current = undefined; dropAtRef.current = undefined; setDragId(undefined); setDropMark(undefined) }}
+      >
+        <button
+          type="button"
+          className={cn(
+            RAIL_ITEM,
+            compact ? RAIL_ITEM_GEOM_COMPACT : RAIL_ITEM_GEOM_EXPANDED,
+            rowActive && RAIL_ITEM_ACTIVE,
+            'grow shrink min-w-0',
+          )}
+          aria-current={rowActive ? 'page' : undefined}
+          onClick={() => { handleDeclaredRowClick(id, subIds, active) }}
+          title={`${label} · ${t('nav.dragHint')}`}
+        >
+          <span className='inline-flex shrink-0 items-center justify-center opacity-90'><Icon name={panelIconOf(panel)} size={18} /></span>
+          <span className={cn(LABEL_FADE, 'flex-1 min-w-0 max-w-50 text-ellipsis', compact && cn(LABEL_FADE_HIDDEN, 'max-w-0 p-0'))}>{label}</span>
+        </button>
+        <RowActionsFloat
+          graceMs={animHoverGrace}
+          rowId={panel.id}
+          name={compact || labelTrunc.has(panel.id) ? label : undefined}
+        >
+          <TooltipProvider delayDuration={300}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  className={cn(ROW_ICON_BUTTON, 'hover:rotate-90')}
+                  onClick={() => { onRefresh(id) }}
+                  aria-label={t('nav.refresh')}
+                >
+                  <Icon name="refresh" size={13} />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent>{t('nav.refresh')}</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+          <TooltipProvider delayDuration={300}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  className={cn(ROW_ICON_BUTTON, pinnedNow && 'text-primary')}
+                  onClick={() => { togglePin(id) }}
+                  aria-label={pinnedNow ? t('nav.unpin') : t('nav.pin')}
+                >
+                  <Icon name="pin" size={13} />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent>{pinnedNow ? t('nav.unpin') : t('nav.pin')}</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+          {subIds.length > 0 && (
+            <TooltipProvider delayDuration={300}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    className={cn(ROW_ICON_BUTTON, !railLabelsHidden.split(',').includes(panel.id) && 'text-primary')}
+                    onClick={() => { setRailLabelsHidden(current => toggleInCommaList(current, panel.id)) }}
+                    aria-label={t('nav.labelsToggle')}
+                  >
+                    <Icon name="type" size={13} />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>{t('nav.labelsToggle')}</TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          )}
+          {subIds.length > 0 && (
+            <TooltipProvider delayDuration={300}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    className={cn(ROW_ICON_BUTTON, 'relative')}
+                    onClick={() => { setRailHidden(current => toggleInCommaList(current, panel.id)) }}
+                    aria-label={railNowHidden ? t('nav.railExpand') : t('nav.railCollapse')}
+                  >
+                    <Icon name="columns" size={13} />
+                    {railNowHidden && (
+                      <span aria-hidden className="absolute right-0.5 top-0.5 size-1.5 rounded-full bg-destructive" />
+                    )}
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>{railNowHidden ? t('nav.railExpand') : t('nav.railCollapse')}</TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          )}
+        </RowActionsFloat>
+      </li>
+    )
+  }
+
   const pinnedRows = filtered
     .filter(entry => pinned.includes(entry.id) && entry.subOf === undefined)
     .sort(byOrder)
   const pluginRows = filtered.filter(entry => entry.group === 'plugins' && entry.subOf === undefined && !pinned.includes(entry.id)).sort(byOrder)
   const otherRows = filtered.filter(entry => entry.group === 'other' && !pinned.includes(entry.id)).sort(byOrder)
+  /** BQ20-4: the declared rows of each drawer, in the same manual order. */
+  const pinnedDeclared = filteredDeclared.filter(item => pinned.includes(item.id)).sort(byOrderDeclared)
+  const pluginDeclared = filteredDeclared.filter(item => item.group === 'plugins' && !pinned.includes(item.id)).sort(byOrderDeclared)
+  const otherDeclared = filteredDeclared.filter(item => item.group === 'other' && !pinned.includes(item.id)).sort(byOrderDeclared)
 
   /** @param next - locale chosen in the footer menu. */
   const chooseLocale = (next: Locale): void => {
@@ -871,6 +1045,11 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh }: SidebarPro
               if (event.key === 'Enter' && filtered.length > 0) {
                 onSelect(filtered[0].id)
                 setQuery('')
+              } else if (event.key === 'Enter' && filteredDeclared.length > 0) {
+                // BQ20-4: a hit among the plugin-declared rows — same
+                // select-and-clear behaviour, data-driven target.
+                onSelect(filteredDeclared[0].id as PanelId)
+                setQuery('')
               }
             }}
           />
@@ -880,23 +1059,26 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh }: SidebarPro
             see `prefLanded`. The search box and the rail's own box stay
             visible so nothing shifts. */}
         <div style={{ visibility: prefLanded ? 'visible' : 'hidden' }}>
-          {pinnedRows.length > 0
+          {(pinnedRows.length > 0 || pinnedDeclared.length > 0)
             ? (
               <DrawerGroup label={t('nav.group.pinned')} open={isOpen('pinned')} onToggle={() =>{  toggleGroup('pinned') }} compact={compact}>
                 {pinnedRows.map(entry => renderRow(entry, true))}
+                {pinnedDeclared.map(item => renderDeclaredRow(item, true))}
               </DrawerGroup>
             )
             : null}
 
           <DrawerGroup label={t('nav.group.plugins')} open={isOpen('plugins')} onToggle={() =>{  toggleGroup('plugins') }} compact={compact}>
             {pluginRows.map(entry => renderRow(entry, false))}
+            {pluginDeclared.map(item => renderDeclaredRow(item, false))}
           </DrawerGroup>
 
           <DrawerGroup label={t('nav.group.other')} open={isOpen('other')} onToggle={() =>{  toggleGroup('other') }} compact={compact}>
             {otherRows.map(entry => renderRow(entry, false))}
+            {otherDeclared.map(item => renderDeclaredRow(item, false))}
           </DrawerGroup>
 
-          {filtered.length === 0
+          {filtered.length === 0 && filteredDeclared.length === 0
             ? <div className={cn(NAV_NO_MATCH, compact && 'basis-0 w-0 max-w-0 p-0 overflow-hidden opacity-0 pointer-events-none')}>{t('nav.noMatch')}</div>
             : null}
         </div>

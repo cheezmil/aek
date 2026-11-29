@@ -30,18 +30,15 @@
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "^4.0.5",
-    "@element-plus/icons-vue": "^2.3.2",
     "@types/node": "^24.0.0",
-    "@vitejs/plugin-vue": "^5.0.4",
-    "element-plus": "^2.11.2",
-    "loglevel": "^1.9.2",
+    "@types/react": "19.2.2",
+    "@types/react-dom": "19.2.2",
+    "@vitejs/plugin-react": "^4.7.0",
     "monaco-editor": "^0.55.1",
-    "pinia": "^2.3.1",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
     "tsx": "^4.23",
-    "vite": "^5.1.6",
-    "vue": "^3.4.21",
-    "vue-router": "^4.5.0",
-    "vue3-virtual-scroller": "^0.2.3"
+    "vite": "^6.4.3"
   },
   "aek": {
     "type": "dual",
@@ -53,6 +50,55 @@
       "webui": true,
       "electron": true
     },
+    "panels": [
+      {
+        "id": "quickPrompt",
+        "titleZh": "快捷提示词",
+        "titleEn": "Quick Prompt",
+        "icon": "zap",
+        "url": "/ui/quick-prompt/",
+        "group": "plugins",
+        "keywords": [
+          "快捷",
+          "提示词",
+          "预设",
+          "剪贴板",
+          "clipboard",
+          "preset"
+        ]
+      },
+      {
+        "id": "quickPromptSettings",
+        "titleZh": "快捷提示词设置",
+        "titleEn": "Quick Prompt Settings",
+        "icon": "settings",
+        "url": "/ui/quick-prompt/#/settings",
+        "group": "plugins",
+        "subOf": "quickPrompt",
+        "keywords": [
+          "设置",
+          "快捷键",
+          "触发点击",
+          "settings",
+          "hotkey"
+        ]
+      },
+      {
+        "id": "translate",
+        "titleZh": "翻译",
+        "titleEn": "Translate",
+        "icon": "language",
+        "url": "/ui/quick-prompt/#/llm-translate",
+        "group": "plugins",
+        "keywords": [
+          "翻译",
+          "大小写",
+          "变体",
+          "translate",
+          "case"
+        ]
+      }
+    ],
     "description": "A2 local-only plugin. It is deliberately excluded from every npm / release publish path; do not change its class without the user's explicit permission. Serves the quick-prompt config/prompt-file/LLM-backend REST API consumed by the /ui/quick-prompt SPA and the desktop aux-window. Hosts: webui (REST + SPA) and electron (aux-window + trigger-click paste engine).",
     "bucket": "plugins"
   },
