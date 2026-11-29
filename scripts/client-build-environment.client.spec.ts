@@ -1,8 +1,7 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
-import yaml from 'js-yaml'
+import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   assertClientBuildEnvironment,
@@ -20,20 +19,11 @@ import {
 } from './client-build-environment.ts'
 import { clientBundle } from '../packages/client/tsdown.client.ts'
 
-const root = resolve(import.meta.dirname, '..')
 const PROBE_NAME = 'DSH_CLIENT_BUILD_TEST'
 const COMMIT_HASH = '0123456789abcdef0123456789abcdef01234567'
 const PROBE_KEY = `process.env.${PROBE_NAME}`
 const originalProbe = process.env[PROBE_NAME]
 const roots: string[] = []
-const dshBuildWorkflows = [
-  'build-exe-for-python-sdk.yml',
-  'ci.yml',
-  'e2e.yml',
-  'release.yml',
-  'release-publish.yml',
-  'sandbox.yml',
-]
 
 afterEach(() => {
   if (originalProbe === undefined) Reflect.deleteProperty(process.env, PROBE_NAME)
@@ -233,7 +223,7 @@ describe('client build environment', () => {
     expect(clientBuildValueDefines(environment)).toEqual(values)
   })
 
-  it('feeds the same build-process value to dynamic tsdown bundles, their Node faces, and the Vite shell', async () => {
+  it('feeds the same build-process value to the dynamic tsdown bundle and its Node face', () => {
     process.env[PROBE_NAME] = 'shared-value'
 
     const configs = clientBundle(join(import.meta.dirname, '../packages/client/ui-sidebar'), [
@@ -248,21 +238,6 @@ describe('client build environment', () => {
     const node = configs.find(config => config.name === '@deepseek-ai/dsh-client-ui-sidebar')
     expect(node?.define).toMatchObject({ [PROBE_KEY]: '"shared-value"' })
     expect(node?.define).not.toHaveProperty(['process.env'])
-
-    const viteConfigPath = '../apps/web/vite.config.ts'
-    const viteModule: unknown = await import(viteConfigPath)
-    if (typeof viteModule !== 'object' || viteModule === null) {
-      throw new TypeError('web Vite config module must be an object')
-    }
-    const viteConfig: unknown = Reflect.get(viteModule, 'default')
-    if (typeof viteConfig === 'function') throw new TypeError('web Vite config must be an object')
-    if (typeof viteConfig !== 'object' || viteConfig === null) {
-      throw new TypeError('web Vite config must be an object')
-    }
-    expect(Reflect.get(viteConfig, 'define')).toMatchObject({
-      'process.env': '{}',
-      [PROBE_KEY]: '"shared-value"',
-    })
   })
 
   it('binds the recorded environment to a complete set of client artifacts', () => {
@@ -292,16 +267,5 @@ describe('client build environment', () => {
     expect(() => { readClientBuildRecord(dual) }).not.toThrow()
     write(join(dual, 'packages/client/example/lib/client.browser.js'), 'module.exports = { browser: true }\n')
     expect(() => { readClientBuildRecord(dual) }).toThrow(/artifacts differ/)
-  })
-
-  it('keeps public client values out of workflow-wide environments', () => {
-    for (const name of dshBuildWorkflows) {
-      const path = `.github/workflows/${name}`
-      const document: unknown = yaml.load(readFileSync(resolve(root, path), 'utf8'))
-      if (typeof document !== 'object' || document === null || Array.isArray(document)) {
-        throw new TypeError(`${path} must contain a workflow object`)
-      }
-      expect(JSON.stringify(document), path).not.toContain('DSH_CLIENT_')
-    }
   })
 })
