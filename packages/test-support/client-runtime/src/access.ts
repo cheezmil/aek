@@ -44,10 +44,14 @@ const allowAllRemoteAccess: ClientRemoteAccess = { source: allowed }
  */
 export const allowAllAccessPlugin = {
   name: 'client-test-runtime:allow-all-access',
-  inject: ['slots'],
-  /** @param ctx - plugin Context with the Slot registry injected. */
+  /**
+   * `slots` is optional (mirrors the real remote-access mount): it exists only
+   * when the ui-renderer shell loads, so the allow-all service is always provided
+   * and the global-resource Hook is published only when `slots` is present.
+   * @param ctx - plugin Context with the allow-all access contribution.
+   */
   apply(ctx: Context): void {
     ctx.provide('remoteAccess', allowAllRemoteAccess)
-    ctx.slots.provideRoot({ keyedHooks: { remoteAccess: allowed } })
+    ctx.get('slots')?.provideRoot({ keyedHooks: { remoteAccess: allowed } })
   },
 }
