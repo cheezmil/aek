@@ -73,6 +73,12 @@ export interface QuickPromptConfig {
   sidebarHideDelayMs?: number
   sidebarHideOnClick?: boolean
   presetCount?: number
+  /** Per-group preset slot counts for groups 2–6 (group 1 = presetCount above). */
+  preset2Count?: number
+  preset3Count?: number
+  preset4Count?: number
+  preset5Count?: number
+  preset6Count?: number
   /** Display order of the six preset groups (user-reorderable; default [1,2,3,4,5,6]). */
   presetGroupOrder?: number[]
   /** 可自定义的编辑器快捷键（accelerator 字符串，BQ23-2）。缺省时前端用历史默认值。 */
@@ -137,16 +143,16 @@ export interface LlmModel {
 
 /** Clean first-run config (mirrors aekqp defaults; no user data). */
 export const DEFAULT_QUICK_PROMPT_CONFIG: QuickPromptConfig = {
-  window: { width: 500, height: 800 },
+  window: { width: 393, height: 800 },
   asideWidth: 445,
   isPresetPromptEnabled: true,
   historyPanelWidth: 101,
   isAlwaysOnTop: true,
-  shortcut: 'Alt+Shift+G',
+  shortcut: 'alt+shift+g',
   folderPaths: [],
   selectedFolderPath: null,
   autoExtractFolderPath: true,
-  llmTranslateSourceLang: 'Chinese',
+  llmTranslateSourceLang: 'auto',
   llmTranslateTargetLang: 'English',
   llmTranslateModelId: '',
   defaultPageOnShow: '__last__',
@@ -155,17 +161,16 @@ export const DEFAULT_QUICK_PROMPT_CONFIG: QuickPromptConfig = {
   showFolderNameOnly: true,
   quickResizePreset: { width: 500, height: 800 },
   lastVisitedPage: '/',
-  fixedPromptDirEnabled: false,
+  fixedPromptDirEnabled: true,
   fixedPromptDirPath: '',
   showMainPromptAutoSaveNotification: false,
   codexClipboardCompatEnabled: false,
   appFontSizePx: 12,
-  // aekqp runtime defaults (main.ts getTriggerClickCount / getTriggerClickIntervalMs):
-  triggerClickCount: 3,
-  tripleClickIntervalMs: 300,
+  triggerClickCount: 1,
+  tripleClickIntervalMs: 50,
   codexClipboardCompatLineSuffixMode: 'space',
-  tripleClickPasteToEnterDelayMs: 350,
-  tripleClickEnterToCtrlEnterDelayMs: 370,
+  tripleClickPasteToEnterDelayMs: 100,
+  tripleClickEnterToCtrlEnterDelayMs: 350,
   codexClipboardCompatReplaceCnQuotesEnabled: true,
   llmTranslateRequestOptions: { maxOutputTokens: 1000, temperature: 0.3 },
   llmTranslateHistory: [],
@@ -182,36 +187,35 @@ export const DEFAULT_QUICK_PROMPT_CONFIG: QuickPromptConfig = {
   quickPromptHistoryPageSize: 200,
   showTitleText: false,
   escBeforePasteEnabled: true,
-  escBeforePasteCount: 2,
+  escBeforePasteCount: 3,
   escIntervalMs: 10,
   activePresetIndex: 0,
-  quickPromptEnterCtrlEnterSwap: false,
+  quickPromptEnterCtrlEnterSwap: true,
   sidebarVisible: true,
   sidebarHoverModeEnabled: true,
   sidebarHideDelayMs: 500,
   sidebarHideOnClick: true,
-  presetCount: 1,
-  // Preset-group 2–6 enable flags + geometry: shipping base mirrors the store
-  // initial state (groups 1–3 on, 4–6 off; editor/panel geometry below).
-  // 预设组 2–6 开关 + 几何：发布基线镜像 store 初始态（组 1–3 开，4–6 关）。
+  presetCount: 91,
+  preset2Count: 30,
+  preset3Count: 10,
+  preset4Count: 10,
+  preset5Count: 10,
+  preset6Count: 10,
   isPreset2PromptEnabled: true,
-  isPreset3PromptEnabled: true,
+  isPreset3PromptEnabled: false,
   isPreset4PromptEnabled: false,
   isPreset5PromptEnabled: false,
   isPreset6PromptEnabled: false,
-  quickPromptHistoryPanelVisible: true,
-  quickPromptPresetPromptHeight: 140,
-  quickPromptPresetButtonsRowHeight: 120,
-  // Editor hotkeys (BQ23-2 / BQ24, react-hotkeys-hook framework format,
-  // lowercase + `+` + cross-platform `mod` alias). Mirrors the store's
-  // DEFAULT_HOTKEYS so the export script treats them as interface settings.
-  // 编辑器快捷键（框架格式），镜像 store 的 DEFAULT_HOTKEYS，供导出脚本识别。
+  quickPromptHistoryPanelVisible: false,
+  quickPromptPresetPromptHeight: 100,
+  quickPromptPresetButtonsRowHeight: 40,
   editorSubmitKey: 'enter',
   editorNewFileKey: 'alt+enter',
   editorLinebreakKey: 'shift+enter',
   editorCopyKey: 'ctrl+enter',
   editorSaveKey: 'ctrl+s',
 }
+
 
 /** The empty shipping `config-llm.yml` (structure only, no keys). */
 export const DEFAULT_LLM_CONFIG: LlmConfig = {

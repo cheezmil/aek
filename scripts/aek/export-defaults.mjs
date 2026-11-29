@@ -19,7 +19,7 @@ import { dirname, join, resolve } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { createRequire } from 'node:module'
-import { resolveAekHome } from '../../packages/aek/base/coraek/home.mjs'
+import { resolveAekRoot } from '../../packages/aek/base/coraek/home.mjs'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const pkgDir = join(repoRoot, 'packages/aek/coraek-plugins/aek-quick-prompt')
@@ -61,7 +61,7 @@ function cleanWindow(userWindow) {
 
 /** @returns {string} the current-slot quick-prompt data root (manifest-aware). */
 function resolveDataRoot() {
-  const container = resolveAekHome()
+  const container = resolveAekRoot()
   const aekYaml = join(container, 'aek.yaml')
   const doc = parse(readFileSync(aekYaml, 'utf8')) ?? {}
   const slot = doc.slots?.aek ?? 'current'
@@ -70,9 +70,23 @@ function resolveDataRoot() {
   return join(root, String(slot), String(dir))
 }
 
+/** Format a value as a TS literal matching the project's lint rules
+ *  (single-quoted strings, spaces inside object/array curly/bracket). */
 function tsLiteral(value) {
-  // Strings / numbers / booleans / arrays / plain objects → valid TS literal.
-  return JSON.stringify(value)
+  if (value === null || value === undefined) return String(value)
+  if (typeof value === 'string') return `'${value.replace(/'/g, "\\'")}'`
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value)
+  if (Array.isArray(value)) {
+    if (value.length === 0) return '[]'
+    return `[ ${value.map(tsLiteral).join(', ')} ]`
+  }
+  if (typeof value === 'object') {
+    const entries = Object.entries(value)
+    if (entries.length === 0) return '{}'
+    const body = entries.map(([k, v]) => `${k}: ${tsLiteral(v)}`).join(', ')
+    return `{ ${body} }`
+  }
+  return String(value)
 }
 
 /** Emit the full `DEFAULT_QUICK_PROMPT_CONFIG = { ... }` object body. */
