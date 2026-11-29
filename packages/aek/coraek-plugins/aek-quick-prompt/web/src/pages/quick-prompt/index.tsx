@@ -237,8 +237,9 @@ function PresetGroupView({ n, monacoModule, s, order, onMove }: PresetGroupViewP
             className="monaco-prompt-editor w-full"
             style={{ height: `${presetPromptHeight}px` }}
           />
+          {/* BQ26-5: more breathing room above/below the number-button row. */}
           <div
-            className="flex flex-wrap gap-[3px] overflow-y-auto"
+            className="my-2.5 flex flex-wrap gap-[3px] overflow-y-auto"
             style={{ maxHeight: `${presetButtonsRowHeight}px` }}
             ref={handle.buttonsRowRef}
           >
@@ -263,7 +264,13 @@ function PresetGroupView({ n, monacoModule, s, order, onMove }: PresetGroupViewP
                 }}
               >
                 <span>{num}</span>
-                {handle.favorites.includes(num) && <span className="absolute -right-1.5 -top-1.5 text-[7px]">⭐</span>}
+                {handle.favorites.includes(num) && (
+                  // BQ26-3: the favorite star sits INSIDE the button's top-right
+                  // corner (was outside at -right/-top) and is smaller (7px→5px).
+                  <span className="absolute right-px top-px text-[5px] leading-none" aria-hidden>
+                    ⭐
+                  </span>
+                )}
               </button>
             ))}
           </div>

@@ -107,6 +107,79 @@ function ToggleRow({
   )
 }
 
+/**
+ * BQ26-6: a number field that (a) clamps to [min, max] on commit — the user
+ * cannot exceed the valid range — and (b) allows clean backspace: while the
+ * field is focused the raw text (including empty / partial) is shown, and only
+ * on blur / Enter is it parsed + clamped. Empty reverts to the committed value.
+ * The old inline `onChange={Number(e.target.value)||default}` pattern forced the
+ * field back to a default the instant it was cleared, so it could not be wiped.
+ */
+function NumberField({
+  value,
+  min,
+  max,
+  step,
+  onCommit,
+  className,
+}: {
+  value: number
+  min?: number
+  max?: number
+  step?: number
+  onCommit: (n: number) => void
+  className?: string
+}) {
+  const [draft, setDraft] = useState<string>(String(value))
+  const [editing, setEditing] = useState(false)
+
+  // Keep the draft in sync with the committed value whenever it is not focused.
+  useEffect(() => {
+    if (!editing) setDraft(String(value))
+  }, [value, editing])
+
+  const clamp = (n: number): number => {
+    let c = Math.floor(n)
+    if (min !== undefined) c = Math.max(min, c)
+    if (max !== undefined) c = Math.min(max, c)
+    return c
+  }
+
+  const commit = (): void => {
+    setEditing(false)
+    const trimmed = draft.trim()
+    const parsed = Number(trimmed)
+    // Empty / not a number → revert to the last committed value.
+    if (trimmed === '' || !Number.isFinite(parsed)) {
+      setDraft(String(value))
+      return
+    }
+    const c = clamp(parsed)
+    onCommit(c)
+    setDraft(String(c))
+  }
+
+  return (
+    <Input
+      type="number"
+      min={min}
+      max={max}
+      step={step}
+      className={className}
+      value={editing ? draft : String(value)}
+      onFocus={() => {
+        setEditing(true)
+        setDraft(String(value))
+      }}
+      onChange={e => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') commit()
+      }}
+    />
+  )
+}
+
 export default function SettingsPage() {
   const s = useAppStore()
 
@@ -391,14 +464,13 @@ export default function SettingsPage() {
             </>
           )}
           <Field label="历史列表每次加载数量" hint="每次加载的列表项数量，越大越占内存。">
-            <Input
-              type="number"
+            <NumberField
+              value={s.quickPromptHistoryPageSize}
               min={10}
               max={5000}
               step={50}
               className="w-28"
-              value={s.quickPromptHistoryPageSize}
-              onChange={e => set('quickPromptHistoryPageSize', Math.max(10, Math.floor(Number(e.target.value) || 200)))}
+              onCommit={n => set('quickPromptHistoryPageSize', n)}
             />
           </Field>
         </Section>
@@ -437,14 +509,13 @@ export default function SettingsPage() {
           {s.sidebarHoverModeEnabled && (
             <>
               <Field label="指针离开后延迟隐藏（毫秒）" hint="将指针移到标题栏侧边栏图标上即自动展开。">
-                <Input
-                  type="number"
+                <NumberField
+                  value={s.sidebarHideDelayMs}
                   min={300}
                   max={10000}
                   step={100}
                   className="w-28"
-                  value={s.sidebarHideDelayMs}
-                  onChange={e => set('sidebarHideDelayMs', Math.max(300, Math.min(10000, Math.round(Number(e.target.value) || 2000))))}
+                  onCommit={n => set('sidebarHideDelayMs', n)}
                 />
               </Field>
               <ToggleRow
@@ -456,33 +527,30 @@ export default function SettingsPage() {
           )}
           <Field label="快速窗口尺寸预设（宽 x 高）">
             <div className="flex flex-wrap items-center gap-2">
-              <Input
-                type="number"
+              <NumberField
+                value={s.quickResizeWidth}
                 min={200}
                 max={4000}
                 className="w-28"
-                value={s.quickResizeWidth}
-                onChange={e => set('quickResizeWidth', Number(e.target.value))}
+                onCommit={n => set('quickResizeWidth', n)}
               />
               <span className="text-xs text-muted-foreground">×</span>
-              <Input
-                type="number"
+              <NumberField
+                value={s.quickResizeHeight}
                 min={200}
                 max={4000}
                 className="w-28"
-                value={s.quickResizeHeight}
-                onChange={e => set('quickResizeHeight', Number(e.target.value))}
+                onCommit={n => set('quickResizeHeight', n)}
               />
             </div>
           </Field>
           <Field label="软件字体大小（px）">
-            <Input
-              type="number"
+            <NumberField
+              value={s.appFontSizePx}
               min={10}
               max={30}
               className="w-24"
-              value={s.appFontSizePx}
-              onChange={e => set('appFontSizePx', Number(e.target.value))}
+              onCommit={n => set('appFontSizePx', n)}
             />
           </Field>
           <div className="px-3">
@@ -518,23 +586,21 @@ export default function SettingsPage() {
             onCheckedChange={v => set('quickPromptEnterCtrlEnterSwap', v)}
           />
           <Field label="预设提示词文本框高度（px）">
-            <Input
-              type="number"
+            <NumberField
+              value={s.quickPromptPresetPromptHeight}
               min={40}
               max={600}
               className="w-28"
-              value={s.quickPromptPresetPromptHeight}
-              onChange={e => set('quickPromptPresetPromptHeight', Math.max(40, Math.floor(Number(e.target.value) || 140)))}
+              onCommit={n => set('quickPromptPresetPromptHeight', n)}
             />
           </Field>
           <Field label="预设数字按钮行最大高度（px）">
-            <Input
-              type="number"
+            <NumberField
+              value={s.quickPromptPresetButtonsRowHeight}
               min={20}
               max={400}
               className="w-28"
-              value={s.quickPromptPresetButtonsRowHeight}
-              onChange={e => set('quickPromptPresetButtonsRowHeight', Math.max(20, Math.floor(Number(e.target.value) || 120)))}
+              onCommit={n => set('quickPromptPresetButtonsRowHeight', n)}
             />
           </Field>
           {([2, 3, 4, 5, 6] as const).map(n => (
@@ -579,14 +645,13 @@ export default function SettingsPage() {
               </Field>
               {s.codexClipboardCompatLineSuffixMode === 'space' && (
                 <Field label="空格数量">
-                  <Input
-                    type="number"
+                  <NumberField
+                    value={s.codexClipboardCompatSpaceCount}
                     min={1}
                     max={100}
                     step={1}
                     className="w-24"
-                    value={s.codexClipboardCompatSpaceCount}
-                    onChange={e => set('codexClipboardCompatSpaceCount', normalizeCodexClipboardSpaceCount(e.target.value))}
+                    onCommit={n => set('codexClipboardCompatSpaceCount', n)}
                   />
                 </Field>
               )}
@@ -620,33 +685,30 @@ export default function SettingsPage() {
             label={`${clickCountLabel}间隔（ms）`}
             hint={s.triggerClickCount === 1 ? '不适用（单击无间隔概念）' : '连续点击的最大时间间隔'}
           >
-            <Input
-              type="number"
+            <NumberField
+              value={s.tripleClickIntervalMs}
               min={50}
               max={1000}
               className="w-28"
-              value={s.tripleClickIntervalMs}
-              onChange={e => set('tripleClickIntervalMs', Number(e.target.value))}
+              onCommit={n => set('tripleClickIntervalMs', n)}
             />
           </Field>
           <Field label="动作间隔：粘贴 → Enter（ms）">
-            <Input
-              type="number"
+            <NumberField
+              value={s.tripleClickPasteToEnterDelayMs}
               min={0}
               max={2000}
               className="w-28"
-              value={s.tripleClickPasteToEnterDelayMs}
-              onChange={e => set('tripleClickPasteToEnterDelayMs', Number(e.target.value))}
+              onCommit={n => set('tripleClickPasteToEnterDelayMs', n)}
             />
           </Field>
           <Field label="动作间隔：Enter → Ctrl+Enter（ms）">
-            <Input
-              type="number"
+            <NumberField
+              value={s.tripleClickEnterToCtrlEnterDelayMs}
               min={0}
               max={2000}
               className="w-28"
-              value={s.tripleClickEnterToCtrlEnterDelayMs}
-              onChange={e => set('tripleClickEnterToCtrlEnterDelayMs', Number(e.target.value))}
+              onCommit={n => set('tripleClickEnterToCtrlEnterDelayMs', n)}
             />
           </Field>
           <ToggleRow
@@ -667,36 +729,33 @@ export default function SettingsPage() {
           {s.escBeforePasteEnabled && (
             <>
               <Field label="Esc 按键次数" hint="按 Esc 的次数（1-10）。">
-                <Input
-                  type="number"
+                <NumberField
+                  value={s.escBeforePasteCount}
                   min={1}
                   max={10}
                   className="w-24"
-                  value={s.escBeforePasteCount}
-                  onChange={e => set('escBeforePasteCount', Number(e.target.value))}
+                  onCommit={n => set('escBeforePasteCount', n)}
                 />
               </Field>
               <Field label="Esc 间隔（ms）" hint="每次 Esc 按键之间的间隔时间。">
-                <Input
-                  type="number"
+                <NumberField
+                  value={s.escIntervalMs}
                   min={10}
                   max={500}
                   className="w-24"
-                  value={s.escIntervalMs}
-                  onChange={e => set('escIntervalMs', Number(e.target.value))}
+                  onCommit={n => set('escIntervalMs', n)}
                 />
               </Field>
             </>
           )}
           <Field label="布防超时（ms）" hint="超过此时间未触发则自动取消布防。">
-            <Input
-              type="number"
+            <NumberField
+              value={s.tripleClickTimeoutMs}
               min={1000}
               max={60000}
               step={1000}
               className="w-32"
-              value={s.tripleClickTimeoutMs}
-              onChange={e => set('tripleClickTimeoutMs', Number(e.target.value))}
+              onCommit={n => set('tripleClickTimeoutMs', n)}
             />
           </Field>
         </Section>

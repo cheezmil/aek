@@ -79,18 +79,14 @@ export function AuxTitleBar() {
     void host.setWindowSize(st.quickResizeWidth, st.quickResizeHeight)
   }
 
-  /** BQ25-6/7: the right-side icon cluster, on every platform. */
-  const rightCluster = (
+  /**
+   * BQ26-2: the icon cluster now lives at the FAR LEFT of the bar (was right).
+   * The show/hide-sidebar icon is the leftmost one, per the user. On darwin the
+   * native traffic lights occupy the very top-left, so a spacer precedes the
+   * cluster; the cluster itself is [PanelLeft, Maximize2].
+   */
+  const iconCluster = (
     <div className="aek-aux-titlebar-ctrls flex h-full items-stretch">
-      <button
-        type="button"
-        className="aek-aux-titlebar-ctrl aek-aux-titlebar-btn"
-        title={`应用快速窗口尺寸预设（${s.quickResizeWidth}×${s.quickResizeHeight}）`}
-        aria-label="应用快速窗口尺寸预设"
-        onClick={applyQuickResizePreset}
-      >
-        <Maximize2 className="size-3.5" aria-hidden />
-      </button>
       <button
         type="button"
         className="aek-aux-titlebar-ctrl aek-aux-titlebar-btn"
@@ -100,6 +96,46 @@ export function AuxTitleBar() {
       >
         <PanelLeft className="size-3.5" aria-hidden />
       </button>
+      <button
+        type="button"
+        className="aek-aux-titlebar-ctrl aek-aux-titlebar-btn"
+        title={`应用快速窗口尺寸预设（${s.quickResizeWidth}×${s.quickResizeHeight}）`}
+        aria-label="应用快速窗口尺寸预设"
+        onClick={applyQuickResizePreset}
+      >
+        <Maximize2 className="size-3.5" aria-hidden />
+      </button>
+    </div>
+  )
+
+  /** BQ26-2: on win/linux the native control strip is gone, so we draw our own
+      minimize/hide — placed AFTER the feature icons so the sidebar toggle stays
+      leftmost, matching the user's priority. */
+  const winControls = darwin ? null : (
+    <div className="aek-aux-titlebar-ctrls flex h-full items-stretch">
+      <button
+        type="button"
+        className="aek-aux-titlebar-ctrl aek-aux-titlebar-btn"
+        title="最小化"
+        aria-label="最小化"
+        onClick={() => control('minimize')}
+      >
+        <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
+          <line x1="0" y1="9.5" x2="10" y2="9.5" stroke="currentColor" strokeWidth="1" />
+        </svg>
+      </button>
+      <button
+        type="button"
+        className="aek-aux-titlebar-ctrl aek-aux-titlebar-btn aek-aux-titlebar-hide"
+        title="隐藏"
+        aria-label="隐藏"
+        onClick={() => control('hide')}
+      >
+        <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
+          <line x1="0" y1="0" x2="10" y2="10" stroke="currentColor" strokeWidth="1" />
+          <line x1="10" y1="0" x2="0" y2="10" stroke="currentColor" strokeWidth="1" />
+        </svg>
+      </button>
     </div>
   )
 
@@ -107,51 +143,24 @@ export function AuxTitleBar() {
     <header
       className={cn(
         // The whole bar is a drag grip; the button clusters opt out.
-        'aek-aux-titlebar flex shrink-0 items-center justify-between border-b border-border bg-background text-foreground',
+        'aek-aux-titlebar flex shrink-0 items-center border-b border-border bg-background text-foreground',
       )}
       data-platform={meta.platform}
     >
-      {!darwin ? (
-        <div className="aek-aux-titlebar-ctrls flex h-full items-stretch">
-          <button
-            type="button"
-            className="aek-aux-titlebar-ctrl aek-aux-titlebar-btn"
-            title="最小化"
-            aria-label="最小化"
-            onClick={() => control('minimize')}
-          >
-            <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
-              <line x1="0" y1="9.5" x2="10" y2="9.5" stroke="currentColor" strokeWidth="1" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className="aek-aux-titlebar-ctrl aek-aux-titlebar-btn aek-aux-titlebar-hide"
-            title="隐藏"
-            aria-label="隐藏"
-            onClick={() => control('hide')}
-          >
-            <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
-              <line x1="0" y1="0" x2="10" y2="10" stroke="currentColor" strokeWidth="1" />
-              <line x1="10" y1="0" x2="0" y2="10" stroke="currentColor" strokeWidth="1" />
-            </svg>
-          </button>
-        </div>
-      ) : (
-        <div className="w-20" aria-hidden />
-      )}
-      {/* The bar shows the window title only when enabled; on darwin it is
-          kept empty on the left so it does not collide with the native
-          traffic lights. */}
+      {/* darwin: reserve the top-left for the native traffic lights. */}
+      {darwin && <div className="w-20 shrink-0" aria-hidden />}
+      {iconCluster}
+      {winControls}
       <span
         className={cn(
-          'truncate text-xs text-muted-foreground select-none',
+          'ml-2 truncate text-xs text-muted-foreground select-none',
           darwin && 'sr-only',
         )}
       >
         {s.showTitleText ? '快捷提示词' : ''}
       </span>
-      {rightCluster}
+      {/* Fill the remaining width; the bar is a pure window-move grip. */}
+      <span className="flex-1" />
     </header>
   )
 }
