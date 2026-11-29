@@ -212,8 +212,8 @@ export const DEFAULT_QUICK_PROMPT_CONFIG: QuickPromptConfig = {
   editorSubmitKey: 'enter',
   editorNewFileKey: 'alt+enter',
   editorLinebreakKey: 'shift+enter',
-  editorCopyKey: 'ctrl+enter',
-  editorSaveKey: 'ctrl+s',
+  editorCopyKey: 'mod+enter',
+  editorSaveKey: 'mod+s',
 }
 
 

@@ -131,23 +131,52 @@ export interface KeyLikeEvent {
   metaKey: boolean
 }
 
+/** 匹配时用到的「有效修饰键」（macOS 上 ctrl/meta/mod 归并为 command）。 */
+type EffMod = 'ctrl' | 'alt' | 'shift' | 'meta' | 'command'
+
+/**
+ * 把期望的修饰键集合归并到「有效修饰键」：
+ * - macOS：ctrl / meta / mod 三者都算「命令修饰键」，归并为单一 `command`
+ *   （这样无论用户存的是 'ctrl+enter' / 'meta+enter' / 'mod+enter'，
+ *   在 mac 上按 ⌘ 或 Ctrl 都命中；BQ31 弹窗 ⌘+回车 不识别的根因修复）。
+ * - 非 mac：mod 展开为 ctrl（框架语义），ctrl / meta(Win) 各自独立不混淆。
+ */
+function collapseCommand(modifiers: ReadonlySet<ModName>, isMac: boolean): Set<EffMod> {
+  const out = new Set<EffMod>()
+  for (const m of modifiers) {
+    if (isMac) {
+      if (m === 'ctrl' || m === 'meta' || m === 'mod') out.add('command')
+      else out.add(m)
+    } else {
+      out.add(m === 'mod' ? 'ctrl' : m)
+    }
+  }
+  return out
+}
+
+/** 把事件的修饰键布尔归并成「有效修饰键」集合（与 collapseCommand 对称）。 */
+function actualCommandModifiers(ev: { ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean }, isMac: boolean): Set<EffMod> {
+  const out = new Set<EffMod>()
+  if (isMac) {
+    if (ev.ctrlKey || ev.metaKey) out.add('command')
+  } else {
+    if (ev.ctrlKey) out.add('ctrl')
+    if (ev.metaKey) out.add('meta')
+  }
+  if (ev.altKey) out.add('alt')
+  if (ev.shiftKey) out.add('shift')
+  return out
+}
+
 /**
  * 精确匹配：主键一致 且 修饰键集合完全一致（多按 / 少按都不命中）。
- * `mod` 按平台解析：macOS → meta（⌘），其它 → ctrl。
+ * 修饰键按平台归并（macOS 上 ctrl/meta/mod 等价，见 collapseCommand）。
  */
 export function matchHotkey(parsed: ParsedHotkey, ev: KeyLikeEvent, isMac: boolean): boolean {
   const targetKey = mapCode(ev.code && ev.code !== 'Unidentified' ? ev.code : ev.key ?? '')
   if (targetKey !== parsed.key) return false
-  const expected = new Set<ModName>(parsed.modifiers)
-  if (expected.has('mod')) {
-    expected.delete('mod')
-    expected.add(isMac ? 'meta' : 'ctrl')
-  }
-  const actual = new Set<ModName>()
-  if (ev.ctrlKey) actual.add('ctrl')
-  if (ev.altKey) actual.add('alt')
-  if (ev.shiftKey) actual.add('shift')
-  if (ev.metaKey) actual.add('meta')
+  const expected = collapseCommand(parsed.modifiers, isMac)
+  const actual = actualCommandModifiers(ev, isMac)
   if (expected.size !== actual.size) return false
   for (const m of expected) if (!actual.has(m)) return false
   return true

@@ -29,8 +29,10 @@ export const DEFAULT_HOTKEYS = {
   editorSubmitKey: 'enter',
   editorNewFileKey: 'alt+enter',
   editorLinebreakKey: 'shift+enter',
-  editorCopyKey: 'ctrl+enter',
-  editorSaveKey: 'ctrl+s',
+  // mod = 跨平台命令修饰键（mac ⌘ / win·linux Ctrl）—— 旧 'ctrl+enter'/'ctrl+s'
+  // 在 mac 上要按物理 Ctrl 才命中，⌘+回车 不识别（BQ31）。改 mod 后两平台都对。
+  editorCopyKey: 'mod+enter',
+  editorSaveKey: 'mod+s',
 } as const
 
 export interface FolderPath {
