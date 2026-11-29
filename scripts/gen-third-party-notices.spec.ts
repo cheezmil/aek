@@ -122,7 +122,6 @@ describe('tierExternalDeps', () => {
       ['lint-tool', false],
       ['smoke-helper', false],
       ['test-lib', false],
-      ['site-tool', false],
       ['protocol-sdk', true],
       ['protocol-fixture-server', false],
       ['cli-lib', true],

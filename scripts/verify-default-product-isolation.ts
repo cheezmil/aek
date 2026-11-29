@@ -64,7 +64,7 @@ export function verifyDefaultProductIsolation(root: string): ProductIsolationRes
   const directories = new Map<string, Package>()
   const display = (path: string): string => relative(root, path).replaceAll('\\', '/')
   for (const path of globSync([
-    'apps/*/package.json', 'packages/*/*/package.json', 'vendor/*/package.json',
+    'apps/*/package.json', 'apps/*/*/package.json', 'packages/*/*/package.json', 'vendor/*/package.json',
     'native/system/packages/*/package.json', 'python/sdk-runtime/package.json',
   ], { cwd: root }).sort()) {
     const manifest = JSON.parse(readFileSync(resolve(root, path), 'utf8')) as Manifest
@@ -74,7 +74,7 @@ export function verifyDefaultProductIsolation(root: string): ProductIsolationRes
     packages.set(manifest.name, pkg)
     directories.set(pkg.directory, pkg)
   }
-  for (const path of ['apps/cli/package.json', 'apps/web/package.json', 'python/sdk-runtime/package.json']) {
+  for (const path of ['apps/cli/package.json', 'apps/aek-web/package.json', 'python/sdk-runtime/package.json']) {
     if (!existsSync(resolve(root, path))) failures.push(`missing default product root ${path}`)
   }
   const cli = directories.get(resolve(root, 'apps/cli'))
@@ -169,7 +169,7 @@ export function verifyDefaultProductIsolation(root: string): ProductIsolationRes
     for (const specifier of collectRuntimeSourceSpecifiers(path, source)) sourceReference(specifier, path)
     for (const specifier of runtimeLocalSpecifiers(path, source)) {
       const local = followLocal && specifier.startsWith('/')
-        ? resolve(root, 'apps/web', `.${specifier.replace(/[?#].*$/, '')}`)
+        ? resolve(root, 'apps/aek-web', `.${specifier.replace(/[?#].*$/, '')}`)
         : resolve(dirname(path), specifier.replace(/[?#].*$/, ''))
       const target = resolveSource(local)
       const resolved = target ?? local
@@ -266,12 +266,12 @@ export function verifyDefaultProductIsolation(root: string): ProductIsolationRes
   if (presets.length === 0) failures.push(`no shipped presets matched ${PRESET_PATTERN}`)
   for (const path of presets) scanConfig(resolve(root, path))
 
-  const html = resolve(root, 'apps/web/index.html')
+  const html = resolve(root, 'apps/aek-web/index.html')
   if (existsSync(html)) {
     const dom = new JSDOM(readFileSync(html, 'utf8'))
     try {
       const entries = [...dom.window.document.querySelectorAll('script[type="module"]')]
-      if (entries.length === 0) failures.push('apps/web/index.html: missing default module entry')
+      if (entries.length === 0) failures.push('apps/aek-web/index.html: missing default module entry')
       for (const [index, entry] of entries.entries()) {
         const src = entry.getAttribute('src')
         if (src === null) {
@@ -279,15 +279,15 @@ export function verifyDefaultProductIsolation(root: string): ProductIsolationRes
           continue
         }
         if (/^(?:https?:)?\/\//.test(src)) {
-          failures.push(`apps/web/index.html: external default module entry cannot be checked: ${src}`)
+          failures.push(`apps/aek-web/index.html: external default module entry cannot be checked: ${src}`)
           continue
         }
-        scanSource(resolve(root, 'apps/web', src.replace(/^\//, '')), true)
+        scanSource(resolve(root, 'apps/aek-web', src.replace(/^\//, '')), true)
       }
     } finally {
       dom.window.close()
     }
-  } else failures.push('missing default Web entry apps/web/index.html')
+  } else failures.push('missing default Web entry apps/aek-web/index.html')
 
   for (const pkg of queue) {
     const { manifest } = pkg
@@ -306,7 +306,7 @@ export function verifyDefaultProductIsolation(root: string): ProductIsolationRes
       if (files.length === 0) failures.push(`${display(treePath)}: declared config tree has no composition files`)
       for (const path of files) scanConfig(resolve(treePath, path))
     }
-    if (display(pkg.directory) === 'apps/web') continue
+    if (display(pkg.directory) === 'apps/aek-web') continue
     const files = globSync('src/**/*.{ts,tsx,mts,cts,js,mjs,cjs}', { cwd: pkg.directory,
       exclude: ['**/*.spec.*', '**/*.test.*', '**/*.d.ts', '**/tests/**', '**/__tests__/**', '**/node_modules/**'] })
     if (display(pkg.directory) === 'apps/cli' && files.length === 0) failures.push('apps/cli: no default runtime sources')

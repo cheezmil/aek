@@ -4,8 +4,7 @@
  * the explicit disposer contract.
  */
 
-import { homedir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
@@ -14,6 +13,7 @@ import { SESSION_FORMAT_VERSION } from '@deepseek-ai/dsh-session'
 import type { ToolExecution } from '@deepseek-ai/dsh-tools'
 import { ShellEnvRegistry } from '@deepseek-ai/dsh-shell-env'
 import * as BashEnvPlugin from '@deepseek-ai/dsh-shell-env'
+import { defaultDshHome } from '@deepseek-ai/dsh-home-paths'
 
 const testToolSignal = new AbortController().signal
 
@@ -77,7 +77,9 @@ describe('ShellEnvRegistry', () => {
 
     vi.stubEnv('DSH_HOME', undefined)
     const fromDefault = new ShellEnvRegistry(new Context())
-    expect(fromDefault.collect(execution()).DSH_HOME).toBe(join(homedir(), '.dsh'))
+    // AEK build: the user-home default is the coraek slot root (~/.aek/current
+    // by manifest, never a hardcoded ~/.dsh), declared by home-paths itself.
+    expect(fromDefault.collect(execution()).DSH_HOME).toBe(defaultDshHome())
   })
 
   it('collects declared contributor variables and omits unavailable values', () => {

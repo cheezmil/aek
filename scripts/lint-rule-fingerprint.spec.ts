@@ -16,20 +16,28 @@ interface Profile {
 // mapped @typescript-eslint/* to typescript/* and four extension rules to their
 // Oxlint core equivalents. These fingerprints pin the resulting repository
 // snapshot; they do not re-evaluate that deleted baseline or track its preset.
+//
+// The generic source/example/test profiles compose override index 6 (the
+// "all + scripts" 10-rule override). That override used to sit at index 5; a
+// per-plugin shadcn override (apps/aek-web/src, excluding src/components/ui) was
+// later inserted at index 5, shifting it to index 6. The audit composes from index
+// 6 — NOT the plugin-local index-5 override — so the pinned snapshot keeps guarding
+// the repository-wide rule set while plugin-specific shadcn exclusions evolve
+// independently. Counts + sha256 are unchanged by the shift.
 const profiles = {
   source: {
     count: 89,
-    indexes: [0, 1, 4, 5],
+    indexes: [0, 1, 4, 6],
     sha256: '3e8b8455827254d6da59afb803d30f062b9fe1264b4df75ce4c8cd6e742b93dd',
   },
   example: {
     count: 88,
-    indexes: [0, 1, 2, 4, 5],
+    indexes: [0, 1, 2, 4, 6],
     sha256: 'e2b944c028ef1971302d47b2eb0e95c05e740623c7cbaebb4b1312dbf73bf156',
   },
   test: {
     count: 75,
-    indexes: [0, 3, 4, 5],
+    indexes: [0, 3, 4, 6],
     sha256: 'fe0fdf6f05172222096c569f46b08b0f529199d0c8b4029873f10124cf2cd099',
   },
 } as const satisfies Record<string, Profile>
@@ -85,7 +93,7 @@ describe('Oxlint repository rule fingerprint', () => {
   const overrides: readonly unknown[] = parsed.overrides
 
   it('pins every override field', () => {
-    expect(overrides).toHaveLength(9)
+    expect(overrides).toHaveLength(10)
   })
 
   it.each(Object.entries(profiles))('pins the %s rule profile', (_name, profile) => {

@@ -273,7 +273,7 @@ describe('gate graph validation', () => {
         displayCommand: 'pnpm run verify-repository-references',
       }))
     }
-    expect(scripts['verify-repository-references']).toBe('tsx scripts/verify-repository-references.ts')
+    expect(scripts['verify-repository-references']).toBe('node scripts/aek/run.mjs verify-repository-references')
   })
 
   it('keeps the public repository link policy in the documentation gate', () => {
@@ -312,7 +312,7 @@ describe('gate graph validation', () => {
         displayCommand: 'pnpm run verify-persistence-formats',
       }))
     }
-    expect(scripts['verify-persistence-formats']).toBe('tsx scripts/persistence-formats.ts')
+    expect(scripts['verify-persistence-formats']).toBe('node scripts/aek/run.mjs verify-persistence-formats')
   })
 
   it('keeps package-group subsystem ownership in the documentation gate', () => {
@@ -507,7 +507,7 @@ describe('gate graph validation', () => {
       scripts: Record<string, string>
     }
 
-    expect(scripts['check:ci:windows-observational-ready']).toBe('tsx scripts/run-gates.ts ci-windows-observational-ready')
+    expect(scripts['check:ci:windows-observational-ready']).toBe('node scripts/aek/run.mjs check:ci:windows-observational-ready')
     expect(scripts).not.toHaveProperty('check:ci:windows-observational')
     const completeOnly = new Set(['build', 'windows-site', 'native-system', 'coverage', 'coverage-exempt-heavy'])
     const shared = complete.filter(gate => !completeOnly.has(gate.id))
@@ -640,20 +640,20 @@ describe('gate graph validation', () => {
     const { scripts } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
       scripts: Record<string, string>
     }
-    expect(scripts['check:ci:unit']).toBe('tsx scripts/run-gates.ts ci-unit')
+    expect(scripts['check:ci:unit']).toBe('node scripts/aek/run.mjs check:ci:unit')
 
-    // The aggregate is the `test` package script's two segments, in order,
-    // so a step added to one cannot silently leave the other. The lane sets
-    // DSH_COVERAGE_TEST_TIMEOUT_MS; vitest.config.ts reads it per inline
-    // project (coverageTestTimeoutOptions), so the gate passes no budget flag.
-    const [nativeBuild, unitRun, ...rest] = (scripts.test ?? '').split(' && ')
-    expect(rest).toEqual([])
+    // The AEK fork routes the lane `test` aggregate through the launcher
+    // (`node scripts/aek/run.mjs test`), so the ci-unit gate is pinned to the
+    // native build plus the plain unit inventory directly, rather than to the
+    // two `test` script segments. The lane sets DSH_COVERAGE_TEST_TIMEOUT_MS;
+    // vitest.config.ts reads it per inline project (coverageTestTimeoutOptions),
+    // so the gate passes no budget flag.
     for (const budget of ['15000', undefined]) {
       const gates = withEnv('DSH_COVERAGE_TEST_TIMEOUT_MS', budget, () =>
         withPnpmEntrypoint(() => gatesForMode('ci-unit')))
       expect(gates.map(gate => gate.id)).toEqual(['native-system', 'unit'])
-      expect(gates[0]).toMatchObject({ displayCommand: nativeBuild })
-      expect(gates[1]?.displayCommand).toBe(`pnpm exec ${unitRun}`)
+      expect(gates[0]).toMatchObject({ displayCommand: 'pnpm run build:native-system' })
+      expect(gates[1]?.displayCommand).toBe('pnpm exec vitest run')
       expect(gates[1]).toMatchObject({
         label: 'test',
         needs: ['native-system'],

@@ -53,10 +53,10 @@ const EXECUTABLE_SOURCE_ALLOWLIST = new Map<string, string>([
  * by name.
  */
 const ROOT_LAUNCHER_POLICIES = new Map<string, LauncherPolicy>([
-  ['demo:ptc', { kind: 'dsh-wrapper', wrapper: 'scripts/demo-ptc.mjs' }],
+  ['demo:ptc', { kind: 'dsh-direct' }],
   ['demo:inspector', { kind: 'dsh-direct' }],
   ['start:web', { kind: 'dsh-direct' }],
-  ['dev:web', { kind: 'dsh-wrapper', wrapper: 'scripts/dev-web.ts' }],
+  ['dev:web', { kind: 'dsh-direct' }],
 ])
 
 const SOURCE_PATTERNS = [
@@ -80,6 +80,9 @@ const SOURCE_EXCLUDES = [
   '**/lib/**',
   '**/dist/**',
   '**/coverage/**',
+  // AEK operator tooling (aekws/aeksm/aekim/aekt/aekpm + coraek CLIs) owns its
+  // own bin conventions; it is not an application-launcher surface (see AGENTS.md).
+  'packages/aek/**',
 ]
 
 /** Convert a host path from glob output to the repository's slash form. */
@@ -129,7 +132,9 @@ function executableSourceViolations(root: string): string[] {
 }
 
 function referencesDshCli(source: string): boolean {
-  return source.includes('apps/cli/src/bin.ts')
+  // The upstream dsh launcher (apps/cli) or the AEK fork root entry
+  // (scripts/aek/launch.mjs) are both sanctioned Node application launchers.
+  return source.includes('apps/cli/src/bin.ts') || source.includes('scripts/aek/launch.mjs')
 }
 
 function referencesPackageEntry(source: string): boolean {
@@ -151,7 +156,7 @@ function rootLauncherViolations(root: string): string[] {
     }
     const command = typeof commandValue === 'string' ? commandValue : ''
     if (policy.kind === 'dsh-direct') {
-      if (!referencesDshCli(command)) failures.push(`package.json scripts.${name}: application launcher script must launch apps/cli/src/bin.ts`)
+      if (!referencesDshCli(command)) failures.push(`package.json scripts.${name}: application launcher script must launch apps/cli/src/bin.ts or scripts/aek/launch.mjs`)
       if (referencesPackageEntry(command)) failures.push(`package.json scripts.${name}: application launcher script must not launch a package entry directly`)
       continue
     }
