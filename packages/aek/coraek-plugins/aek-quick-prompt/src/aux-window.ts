@@ -64,6 +64,46 @@ export const QUICK_PROMPT_AUX_ID = 'aekqg'
 export const QUICK_PROMPT_DEFAULT_HOTKEY = 'Alt+Shift+G'
 
 /**
+ * Convert the config-stored hotkey (react-hotkeys-hook framework format:
+ * lowercase, `+` separated, `mod`/`meta`/`ctrl`/`alt`/`shift` tokens) into
+ * an Electron `globalShortcut` accelerator.
+ * 把 config 里存的快捷键（react-hotkeys-hook 框架格式：小写、`+` 分隔）
+ * 转成 Electron globalShortcut accelerator：
+ * - `mod` → `CommandOrControl`（Electron 跨平台别名，等价「mod」语义）
+ * - `meta` → macOS `Command`（⌘ 在 Electron 里是 Command，不是 Meta）/ 其它平台 `Meta`
+ * - `ctrl`/`control` → `Control`；`alt`/`option` → `Alt`；`shift` → `Shift`
+ * - 主键原样大写（`enter`/`f5`/`g`/`5`…）
+ * 旧式 title-case（"Alt+Shift+G"）token 大小写不敏感，同样兼容。
+ */
+export function toElectronAccelerator(hotkey: string): string {
+  const isDarwin = process.platform === 'darwin'
+  const tokens = hotkey
+    .toLowerCase()
+    .split('+')
+    .map(t => t.trim())
+    .filter(Boolean)
+  const out = tokens.map((tok) => {
+    switch (tok) {
+      case 'mod':
+        return 'CommandOrControl'
+      case 'meta':
+        return isDarwin ? 'Command' : 'Meta'
+      case 'ctrl':
+      case 'control':
+        return 'Control'
+      case 'alt':
+      case 'option':
+        return 'Alt'
+      case 'shift':
+        return 'Shift'
+      default:
+        return tok.toUpperCase()
+    }
+  })
+  return out.join('+')
+}
+
+/**
  * The structural spelling of the coraek `auxWindows` registry that this
  * plugin consumes.  The real service (`AuxWindowRegistryService`) extends
  * cordis `Service` and self-registers as `ctx.auxWindows`; we only need
@@ -97,8 +137,8 @@ export function declareQuickPromptAuxWindow(ctx: Context, service: QuickPromptSe
   const cfg = service.getConfig()
   const hotkey =
     typeof cfg.shortcut === 'string' && cfg.shortcut.trim() !== ''
-      ? cfg.shortcut.trim()
-      : QUICK_PROMPT_DEFAULT_HOTKEY
+      ? toElectronAccelerator(cfg.shortcut.trim())
+      : toElectronAccelerator(QUICK_PROMPT_DEFAULT_HOTKEY)
   registry.declare({
     id: QUICK_PROMPT_AUX_ID,
     title: 'AEK Quick Prompt',

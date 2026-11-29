@@ -12,7 +12,7 @@
 //   4) 全部既有设置项与 saveConfig 全量键位保持 1:1（约 45 键），不丢功能。
 import { useEffect, useState, type ReactNode } from 'react'
 import host, { type QuickPromptMeta } from '@/api/host-api'
-import { app, useAppStore, actions, type AppState } from '@/store'
+import { app, useAppStore, actions, DEFAULT_HOTKEYS, type AppState } from '@/store'
 import { formatDisplayPath, parsePathStyle, type PathStyle } from '@/lib/paths'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -30,6 +30,8 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { KeyCapture } from '@/components/key-capture'
+// BQ24: 快捷键规范化（react-hotkeys-hook 框架格式）/ hotkey normalization (framework format)
+import { normalizeHotkey, parseHotkey } from '@/lib/keymatch'
 
 // BQ22-1：Base UI Select 冷启动（弹窗未展开过）时 SelectValue 无法解析受控 value
 // 对应的 item 文本，会回落显示原始 value（如 `__last__` 被 w-56 截成 "last_"）。
@@ -155,7 +157,11 @@ export default function SettingsPage() {
       const take = <K extends keyof AppState>(key: K): void => {
         if (config[key] !== undefined) patch[key] = config[key]
       }
-      if (config.shortcut) patch.shortcut = config.shortcut
+      // BQ24: 快捷键统一 react-hotkeys-hook 框架格式（旧值 "Alt+Shift+G" 规范化成 "alt+shift+g"）
+      if (typeof config.shortcut === 'string' && config.shortcut.trim() !== '') {
+        const normalizedShortcut = normalizeHotkey(config.shortcut)
+        if (normalizedShortcut !== '') patch.shortcut = normalizedShortcut
+      }
       if (config.defaultPageOnShow) patch.defaultPageOnShow = config.defaultPageOnShow
       if (config.lastVisitedPage) patch.lastVisitedPage = config.lastVisitedPage
       if (config.isAlwaysOnTop !== undefined) patch.isAlwaysOnTop = config.isAlwaysOnTop
@@ -202,12 +208,22 @@ export default function SettingsPage() {
         }
       }
       if (typeof config.quickPromptHistoryPanelVisible === 'boolean') patch.quickPromptHistoryPanelVisible = config.quickPromptHistoryPanelVisible
-      // BQ23-2: 可自定义的编辑器快捷键（accelerator 字符串）
-      take('editorSubmitKey')
-      take('editorNewFileKey')
-      take('editorLinebreakKey')
-      take('editorCopyKey')
-      take('editorSaveKey')
+      // BQ24: 编辑器快捷键（react-hotkeys-hook 框架格式；旧值规范化，解析失败回落缺省）
+      const editorKeyDefaults: Record<string, string> = {
+        editorSubmitKey: DEFAULT_HOTKEYS.editorSubmitKey,
+        editorNewFileKey: DEFAULT_HOTKEYS.editorNewFileKey,
+        editorLinebreakKey: DEFAULT_HOTKEYS.editorLinebreakKey,
+        editorCopyKey: DEFAULT_HOTKEYS.editorCopyKey,
+        editorSaveKey: DEFAULT_HOTKEYS.editorSaveKey,
+      }
+      for (const field of Object.keys(editorKeyDefaults)) {
+        const val = (config as Record<string, unknown>)[field]
+        if (typeof val === 'string' && val.trim() !== '') {
+          const normalized = normalizeHotkey(val)
+          ;(patch as Record<string, unknown>)[field] =
+            normalized !== '' && parseHotkey(normalized) !== null ? normalized : editorKeyDefaults[field]
+        }
+      }
       app.set(patch)
     })
   }, [])
@@ -293,28 +309,28 @@ export default function SettingsPage() {
       <div className="mx-auto max-w-3xl p-6 pb-12 text-foreground">
         <h2 className="mb-5 text-lg font-semibold text-foreground">快捷提示词设置</h2>
 
-        {/* 快捷键（BQ23-2：置顶 + 全部可自定义 + 按键捕获） */}
+        {/* 快捷键（BQ24：置顶 + 全部可自定义 + 按键捕获 + 恢复默认；react-hotkeys-hook 框架格式） */}
         <Section
           title="快捷键"
-          hint="所有快捷键都可自定义：点按下方按键框后按下组合键即可捕获（需至少含 Ctrl / Alt / Cmd / Shift 之一，Esc 取消）。"
+          hint="所有快捷键都可自定义：点按下方按键框后按下组合键即可捕获（Esc 取消）。被改过的项会出现「恢复默认」。"
         >
-          <Field label="全局快捷键" hint="显示 / 隐藏快捷提示词窗口。">
-            <KeyCapture value={s.shortcut} onChange={setShortcut} />
+          <Field label="快捷提示词 · 全局快捷键" hint="显示 / 隐藏快捷提示词窗口（系统全局热键，必须含修饰键）。">
+            <KeyCapture value={s.shortcut} onChange={setShortcut} requireModifier defaultValue={DEFAULT_HOTKEYS.shortcut} />
           </Field>
           <Field label="编辑器 · 提交" hint="在最新的文件顶部添加提示词并复制到剪贴板。">
-            <KeyCapture value={s.editorSubmitKey} onChange={v => set('editorSubmitKey', v)} />
+            <KeyCapture value={s.editorSubmitKey} onChange={v => set('editorSubmitKey', v)} defaultValue={DEFAULT_HOTKEYS.editorSubmitKey} />
           </Field>
           <Field label="编辑器 · 新建文件" hint="创建新文件并添加提示词。">
-            <KeyCapture value={s.editorNewFileKey} onChange={v => set('editorNewFileKey', v)} />
+            <KeyCapture value={s.editorNewFileKey} onChange={v => set('editorNewFileKey', v)} defaultValue={DEFAULT_HOTKEYS.editorNewFileKey} />
           </Field>
           <Field label="编辑器 · 换行" hint="在输入框中换行。">
-            <KeyCapture value={s.editorLinebreakKey} onChange={v => set('editorLinebreakKey', v)} />
+            <KeyCapture value={s.editorLinebreakKey} onChange={v => set('editorLinebreakKey', v)} defaultValue={DEFAULT_HOTKEYS.editorLinebreakKey} />
           </Field>
           <Field label="编辑器 · 组合复制" hint="组合预设和当前内容到剪贴板（不带预设正文）。">
-            <KeyCapture value={s.editorCopyKey} onChange={v => set('editorCopyKey', v)} />
+            <KeyCapture value={s.editorCopyKey} onChange={v => set('editorCopyKey', v)} defaultValue={DEFAULT_HOTKEYS.editorCopyKey} />
           </Field>
           <Field label="编辑器 · 保存" hint="保存当前输入内容，以便之后加载。">
-            <KeyCapture value={s.editorSaveKey} onChange={v => set('editorSaveKey', v)} />
+            <KeyCapture value={s.editorSaveKey} onChange={v => set('editorSaveKey', v)} defaultValue={DEFAULT_HOTKEYS.editorSaveKey} />
           </Field>
         </Section>
 

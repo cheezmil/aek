@@ -4,13 +4,13 @@
 // BQ23-1：首页不跳转到设置页（跳到设置就回不去首页了）—— 快捷键 / 数据目录
 // 均为纯展示，修改一律从侧边栏「快捷提示词设置」入口进。
 // 桌面弹窗窗口（window.aekAux 存在）里 '/' 路由仍是编辑器，该分流在 App.tsx 完成。
+// BQ24：快捷键显示按平台格式化（mac ⌘⌥⇧ 符号 / 其它 Ctrl/Alt/Shift 名）。
 import { useEffect, useState } from 'react'
 import { Keyboard } from 'lucide-react'
 import host, { type QuickPromptMeta } from '@/api/host-api'
-import { useAppStore } from '@/store'
+import { useAppStore, DEFAULT_HOTKEYS } from '@/store'
+import { formatHotkeyDisplay, isMacOS } from '@/lib/keymatch'
 import { formatDisplayPath, parsePathStyle } from '@/lib/paths'
-
-const FALLBACK_SHORTCUT = 'Alt+Shift+G'
 
 export default function HomePage() {
   const s = useAppStore()
@@ -40,7 +40,10 @@ export default function HomePage() {
     }
   }, [])
 
-  const shortcut = s.shortcut?.trim() || FALLBACK_SHORTCUT
+  // BQ24: 快捷键统一 react-hotkeys-hook 框架格式（小写 + mod 跨平台别名），
+  // 显示按平台格式化（mac ⌘⌥⇧ 符号 / 其它 Ctrl/Alt/Shift 名）
+  const shortcut = s.shortcut?.trim() || DEFAULT_HOTKEYS.shortcut
+  const shortcutLabel = formatHotkeyDisplay(shortcut, isMacOS())
   const dataRoot = meta?.dataRoot
 
   return (
@@ -63,7 +66,7 @@ export default function HomePage() {
             </p>
             <div className="flex items-center gap-2">
               <kbd className="rounded-md border border-border bg-muted px-3 py-1.5 font-mono text-sm font-semibold text-foreground">
-                {shortcut}
+                {shortcutLabel}
               </kbd>
             </div>
             <p className="text-xs text-muted-foreground">

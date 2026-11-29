@@ -1,68 +1,116 @@
-// 快捷键捕获组件（BQ23-2）。
-// 快捷键捕获：点击 / 聚焦后按下组合键即被记录成 Electron accelerator 风格字符串
-// （如 "Alt+Shift+G"）。取代旧的自由文本输入 —— 文本输入既不能识别真实按键、
-// 也常写出壳层 globalShortcut.register 解析不了的格式，导致快捷键注册失败。
-// 只接受带至少一个修饰键的组合（裸字母 / 裸功能键不捕获，防误触发）。
-// Esc = 取消捕获、恢复原值。
-import { useEffect, useRef, useState } from 'react'
-import { captureAccelerator } from '@/lib/keymatch'
+// 快捷键捕获组件（BQ24，框架版）。
+// 捕获生命周期由 react-hotkeys-hook（3.5k★，MIT）的 useRecordHotkeys 托管：
+// 录入态 / 按键防串（preventDefault + stopPropagation）/ 黑名单（Esc 取消不
+// 被吞）/ keys 集合累计都由框架做。本组件只补两件事：
+// 1. 提交时机——按下「主键」（非修饰键）的瞬间提交：此刻框架 keys 集合
+//    = 已按住的修饰键 ∪ 主键，拼出的就是完整组合。纯修饰键按下（单独按
+//    Ctrl 等）忽略，不产生 "Ctrl+Control" 这类垃圾值（BQ24 修捕获 bug）。
+// 2. 平台化显示——输入框展示 formatHotkeyDisplay（mac ⌃⌥⇧⌘ 符号 / 其它
+//    Ctrl/Alt/Shift 名），而非裸 accelerator 串。
+// Esc = 取消捕获（黑名单，框架不拦截，本组件监听并停止）。
+import { useEffect, useState } from 'react'
+import { useRecordHotkeys } from 'react-hotkeys-hook'
+import {
+  assembleHotkey,
+  formatHotkeyDisplay,
+  isMacOS,
+  isModifierKey,
+  mapCode,
+  normalizeHotkey,
+  parseHotkey,
+} from '@/lib/keymatch'
 
 interface KeyCaptureProps {
-  /** 当前 accelerator 值（如 "Alt+Shift+G"）。 */
+  /** 当前快捷键值（react-hotkeys-hook 格式，如 "alt+shift+g"）。 */
   value: string
-  /** 捕获到合法组合键时回传。 */
-  onChange: (accelerator: string) => void
+  /** 捕获到合法组合键时回传（规范化串）。 */
+  onChange: (hotkey: string) => void
+  /** 缺省值：非缺省时显示「恢复默认」；点击 = onChange(defaultValue 规范化)。 */
+  defaultValue?: string
+  /** 全局快捷键类 = true：必须含至少一个修饰键；编辑器内键（裸 Enter 合法）= false。 */
+  requireModifier?: boolean
   /** 捕获态提示文案。 */
   placeholder?: string
 }
 
-export function KeyCapture({ value, onChange, placeholder }: KeyCaptureProps) {
+export function KeyCapture({ value, onChange, defaultValue, requireModifier = false, placeholder }: KeyCaptureProps) {
   const [capturing, setCapturing] = useState(false)
   const [hint, setHint] = useState('')
-  const inputRef = useRef<HTMLInputElement>(null)
+  const [keys, { start, stop, isRecording }] = useRecordHotkeys(false, ['escape'])
 
+  // 提交 / 取消监听（捕获阶段，先于框架的 document 监听，保证 commit 后
+  // 框架 stop() 已生效、本次按键不重复入集合）。
   useEffect(() => {
     if (!capturing) return
-    const onKeyDown = (e: KeyboardEvent) => {
-      e.preventDefault()
-      e.stopPropagation()
+    const onDown = (e: KeyboardEvent) => {
+      const code = e.code ?? ''
       if (e.key === 'Escape') {
+        stop()
         setCapturing(false)
         setHint('')
         return
       }
-      const acc = captureAccelerator(e)
-      if (acc) {
-        onChange(acc)
-        setHint('')
-      } else {
-        setHint('需含 Ctrl / Alt / Cmd / Shift 之一')
+      // 纯修饰键按下：忽略（组合还没按完，等主键）
+      if (isModifierKey(code) || isModifierKey(e.key)) return
+      const primary = mapCode(code)
+      if (!primary) {
+        setHint('无效的键')
+        stop()
+        setCapturing(false)
+        return
       }
+      const acc = assembleHotkey(keys, primary)
+      const parsed = parseHotkey(acc)
+      if (requireModifier && (parsed === null || parsed.modifiers.size === 0)) {
+        setHint('需含 Ctrl / Alt / ⌘ / Shift 之一')
+        stop()
+        setCapturing(false)
+        return
+      }
+      onChange(acc)
+      stop()
       setCapturing(false)
+      setHint('')
     }
-    window.addEventListener('keydown', onKeyDown, true)
-    return () => window.removeEventListener('keydown', onKeyDown, true)
-  }, [capturing, onChange])
+    document.addEventListener('keydown', onDown, true)
+    return () => document.removeEventListener('keydown', onDown, true)
+  }, [capturing, keys, onChange, requireModifier, stop])
+
+  // 框架 isRecording 与本地 capturing 状态同步（框架 stop() 后回落）。
+  useEffect(() => {
+    if (!isRecording && capturing) setCapturing(false)
+  }, [isRecording, capturing])
+
+  const display = formatHotkeyDisplay(value, isMacOS())
+  const normalizedDefault = defaultValue !== undefined ? normalizeHotkey(defaultValue) : ''
+  const isModified =
+    normalizedDefault !== '' && normalizeHotkey(value) !== normalizedDefault
 
   return (
     <div className="flex flex-wrap items-center gap-2">
       <input
-        ref={inputRef}
         type="text"
         readOnly
-        value={capturing ? '' : value}
-        placeholder={placeholder ?? '点击后按下组合键'}
+        value={capturing ? '' : display}
+        placeholder={capturing ? (hint || '按下组合键（Esc 取消）…') : placeholder ?? '点击后按下组合键'}
         aria-label="快捷键"
         onClick={() => {
-          setCapturing(true)
           setHint('')
+          setCapturing(true)
+          start()
         }}
         className="h-9 w-56 cursor-pointer rounded-md border border-input bg-muted/40 px-3 font-mono text-sm text-foreground outline-none focus:ring-1 focus:ring-primary"
       />
-      {capturing && (
-        <span className="text-xs text-primary">
-          {hint || '按下组合键（Esc 取消）…'}
-        </span>
+      {capturing && <span className="text-xs text-primary">{hint || '按下组合键（Esc 取消）…'}</span>}
+      {!capturing && isModified && (
+        <button
+          type="button"
+          onClick={() => onChange(normalizedDefault)}
+          className="cursor-pointer text-xs text-muted-foreground underline hover:text-foreground"
+          title={`恢复默认：${formatHotkeyDisplay(normalizedDefault, isMacOS())}`}
+        >
+          恢复默认
+        </button>
       )}
     </div>
   )

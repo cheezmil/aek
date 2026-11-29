@@ -13,11 +13,25 @@ import log from '@/utils/loglevel'
 // 宿主桥：config 文档（REST）+ 窗口置顶（aekAux，webui 缺省时降级）
 // host bridge: config doc (REST) + always-on-top (aekAux; no-op in webui)
 import host from '@/api/host-api'
+// 快捷键规范化（BQ24，react-hotkeys-hook 框架格式）/ hotkey normalization (BQ24, react-hotkeys-hook format)
+import { normalizeHotkey, parseHotkey } from '@/lib/keymatch'
 
 export interface HistoryItem {
   id: number
   content: string
 }
+
+// 快捷键缺省值（BQ24，react-hotkeys-hook 框架格式：小写、+ 分隔、mod 跨平台别名）。
+// Default hotkey values (BQ24, react-hotkeys-hook framework format: lowercase,
+// + separated, mod = cross-platform alias). 设置页「恢复默认」按钮据此回填。
+export const DEFAULT_HOTKEYS = {
+  shortcut: 'alt+shift+g',
+  editorSubmitKey: 'enter',
+  editorNewFileKey: 'alt+enter',
+  editorLinebreakKey: 'shift+enter',
+  editorCopyKey: 'ctrl+enter',
+  editorSaveKey: 'ctrl+s',
+} as const
 
 export interface FolderPath {
   id: number
@@ -210,7 +224,7 @@ const initialState: AppState = {
   tripleClickSkipEnterKey: false,
   tripleClickTimeoutMs: 10000,
   isAlwaysOnTop: false,
-  shortcut: 'Alt+Shift+G',
+  shortcut: DEFAULT_HOTKEYS.shortcut,
   autoExtractFolderPath: true,
   llmSourceLang: 'auto',
   llmTargetLang: 'Chinese',
@@ -276,12 +290,12 @@ const initialState: AppState = {
   quickPromptHistoryPanelVisible: true,
   quickPromptPresetPromptHeight: 140,
   quickPromptPresetButtonsRowHeight: 120,
-  // 编辑器快捷键缺省 = 历史默认行为（BQ23-2）
-  editorSubmitKey: 'Enter',
-  editorNewFileKey: 'Alt+Enter',
-  editorLinebreakKey: 'Shift+Enter',
-  editorCopyKey: 'Ctrl+Enter',
-  editorSaveKey: 'Ctrl+S',
+  // 编辑器快捷键缺省 = 历史默认行为（BQ24，react-hotkeys-hook 框架格式）
+  editorSubmitKey: DEFAULT_HOTKEYS.editorSubmitKey,
+  editorNewFileKey: DEFAULT_HOTKEYS.editorNewFileKey,
+  editorLinebreakKey: DEFAULT_HOTKEYS.editorLinebreakKey,
+  editorCopyKey: DEFAULT_HOTKEYS.editorCopyKey,
+  editorSaveKey: DEFAULT_HOTKEYS.editorSaveKey,
 }
 
 // ── external store core ─────────────────────────────────────────────────────
@@ -404,9 +418,10 @@ export const actions = {
           void host.setAlwaysOnTop(config.isAlwaysOnTop)
         }
 
-        // 加载快捷键
-        if (config.shortcut) {
-          patch.shortcut = config.shortcut
+        // 加载快捷键（BQ24：旧格式 "Alt+Shift+G" 规范化成框架格式 "alt+shift+g"）
+        if (typeof config.shortcut === 'string' && config.shortcut.trim() !== '') {
+          const normalized = normalizeHotkey(config.shortcut)
+          if (normalized !== '') patch.shortcut = normalized
         }
 
         // 加载文件提示相关配置
@@ -653,19 +668,22 @@ export const actions = {
           patch.quickPromptPresetButtonsRowHeight = Math.max(20, Math.floor(config.quickPromptPresetButtonsRowHeight))
         }
 
-        // 编辑器快捷键（BQ23-2）：accelerator 字符串，非空才覆盖缺省。
-        // Editor keybindings: accelerator strings; only override when non-empty.
-        const editorKeyFields: Array<keyof AppState> = [
-          'editorSubmitKey',
-          'editorNewFileKey',
-          'editorLinebreakKey',
-          'editorCopyKey',
-          'editorSaveKey',
-        ]
-        for (const field of editorKeyFields) {
+        // 编辑器快捷键（BQ24：react-hotkeys-hook 框架格式；旧值规范化，
+        // 解析失败 / 空值回落缺省）/ editor keys (framework format; legacy values
+        // normalized, unparseable / empty fall back to defaults)
+        const editorKeyDefaults: Record<string, string> = {
+          editorSubmitKey: DEFAULT_HOTKEYS.editorSubmitKey,
+          editorNewFileKey: DEFAULT_HOTKEYS.editorNewFileKey,
+          editorLinebreakKey: DEFAULT_HOTKEYS.editorLinebreakKey,
+          editorCopyKey: DEFAULT_HOTKEYS.editorCopyKey,
+          editorSaveKey: DEFAULT_HOTKEYS.editorSaveKey,
+        }
+        for (const field of Object.keys(editorKeyDefaults)) {
           const val = (config as Record<string, unknown>)[field]
           if (typeof val === 'string' && val.trim() !== '') {
-            ;(patch as Record<string, unknown>)[field] = val
+            const normalized = normalizeHotkey(val)
+            ;(patch as Record<string, unknown>)[field] =
+              normalized !== '' && parseHotkey(normalized) !== null ? normalized : editorKeyDefaults[field]
           }
         }
 

@@ -26,6 +26,7 @@
 import { homedir, platform as hostPlatform } from 'node:os'
 import type { Context } from '@deepseek-ai/cordis'
 import { PathEscapeError } from './paths.js'
+import { declareQuickPromptAuxWindow } from './aux-window.js'
 import type { LlmConfig, QuickPromptConfig } from './defaults.js'
 import type { QuickPromptService } from './service.js'
 
@@ -135,7 +136,7 @@ export function registerQuickPromptApi(ctx: Context, service: QuickPromptService
     const unsubscribe = server.register({
       kind: 'prefix',
       path: QUICK_PROMPT_API_PREFIX,
-      handler: (req, res) => handleQuickPrompt(req, res, service),
+      handler: (req, res) => handleQuickPrompt(req, res, service, ctx),
     })
     return unsubscribe
   }, 'aek-quick-prompt: data + config + llm routes')
@@ -146,6 +147,7 @@ async function handleQuickPrompt(
   req: SeamRequest,
   res: SeamResponse,
   service: QuickPromptService,
+  ctx: Context,
 ): Promise<void> {
   const rawPath = new URL(req.url ?? '/', 'http://x').pathname
   if (rawPath === QUICK_PROMPT_API_PREFIX) {
@@ -197,7 +199,14 @@ async function handleQuickPrompt(
             sendJson(res, 400, { code: 'bad-request', message: 'body must be a config patch object' })
             return
           }
-          sendJson(res, 200, service.setConfig(body as Partial<QuickPromptConfig>))
+          const updated = service.setConfig(body as Partial<QuickPromptConfig>)
+          // BQ24: re-declare the aux window after a config PUT so the shell's
+          // 30s poll (GET /api/aek/aux-windows → live registry) picks up a
+          // changed global hotkey / window options without a host or shell
+          // restart. declare() replaces by id, so this is idempotent.
+          // BQ24: PUT 后重新声明 aux 窗口，让壳的 30s 轮询拿到新快捷键。
+          declareQuickPromptAuxWindow(ctx, service)
+          sendJson(res, 200, updated)
           return
         }
         return notAllowed(res, 'GET, PUT')

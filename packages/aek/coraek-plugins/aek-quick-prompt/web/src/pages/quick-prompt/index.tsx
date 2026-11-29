@@ -8,10 +8,11 @@ import host from '@/api/host-api'
 import log from '@/utils/loglevel'
 import { app, useAppStore, type AppState } from '@/store'
 import {
-  parseAccelerator,
-  descriptorMatches,
-  descriptorFromMonacoEvent,
-  acceleratorMatches,
+  formatHotkeyDisplay,
+  hotkeyMatches,
+  isMacOS,
+  matchHotkey,
+  parseHotkey,
 } from '@/lib/keymatch'
 import { usePresetGroup, type PresetGroupConfig } from './usePresetGroup'
 import { loadMonaco, type MonacoModule } from './monaco-env'
@@ -317,6 +318,11 @@ export default function QuickPromptPage() {
   const historyFloating = !isHistoryVisible && historyHoverOpen
   const historyPanelShown = isHistoryVisible || historyHoverOpen
   const swap = s.quickPromptEnterCtrlEnterSwap
+  // BQ24: 工具条按钮显示按平台格式化（mac ⌘⌥⇧⌃ 符号 / win Ctrl+Alt+Shift）
+  const isMacEnv = isMacOS()
+  const submitKeyLabel = formatHotkeyDisplay(swap ? s.editorCopyKey : s.editorSubmitKey, isMacEnv)
+  const copyKeyLabel = formatHotkeyDisplay(swap ? s.editorSubmitKey : s.editorCopyKey, isMacEnv)
+  const linebreakKeyLabel = formatHotkeyDisplay(s.editorLinebreakKey, isMacEnv)
   const mainPromptReadonly = !s.fixedPromptDirEnabled && !selectedFolderPath && !newFolderPath.trim()
   const showFolderNameOnly = s.showFolderNameOnly
 
@@ -770,36 +776,35 @@ export default function QuickPromptPage() {
         const ed = monaco.editor.create(monacoContainerRef.current, monacoBaseOptions(st, st.newContent))
         mainEditorRef.current = ed
         ed.onKeyDown((e) => {
-          // BQ23-2: 编辑器快捷键全部由 config 驱动（settings 页可自定义，按键捕获录入）。
-          // monaco 事件无 e.key，只有 e.code，经 descriptorFromMonacoEvent 映射后精确匹配。
-          // 修饰键集合完全一致才命中（多按 / 少按都不触发）。
+          // BQ24: 编辑器快捷键由 config 驱动（react-hotkeys-hook 框架格式，settings 页按键捕获录入）。
+          // monaco 事件有 e.code + 修饰键布尔，matchHotkey 主键 + 修饰键精确匹配（mod 按平台解析）。
           const st = app.getState()
-          const d = descriptorFromMonacoEvent(e)
+          const isMac = isMacOS()
           const swp = st.quickPromptEnterCtrlEnterSwap
           // swap 选项只交换 提交/复制 两个键的角色（保留旧行为；键本身都可自定义）
-          const submitKey = parseAccelerator(swp ? st.editorCopyKey : st.editorSubmitKey)
-          const copyKey = parseAccelerator(swp ? st.editorSubmitKey : st.editorCopyKey)
-          const newFileKey = parseAccelerator(st.editorNewFileKey)
-          const linebreakKey = parseAccelerator(st.editorLinebreakKey)
-          if (newFileKey && descriptorMatches(newFileKey, d)) {
+          const submitKey = parseHotkey(swp ? st.editorCopyKey : st.editorSubmitKey)
+          const copyKey = parseHotkey(swp ? st.editorSubmitKey : st.editorCopyKey)
+          const newFileKey = parseHotkey(st.editorNewFileKey)
+          const linebreakKey = parseHotkey(st.editorLinebreakKey)
+          if (newFileKey && matchHotkey(newFileKey, e, isMac)) {
             e.preventDefault()
             e.stopPropagation()
             void handleEnter('newfile')
             return
           }
-          if (linebreakKey && descriptorMatches(linebreakKey, d)) {
+          if (linebreakKey && matchHotkey(linebreakKey, e, isMac)) {
             e.preventDefault()
             e.stopPropagation()
             triggerLinebreak()
             return
           }
-          if (submitKey && descriptorMatches(submitKey, d)) {
+          if (submitKey && matchHotkey(submitKey, e, isMac)) {
             e.preventDefault()
             e.stopPropagation()
             void handleEnter('submit')
             return
           }
-          if (copyKey && descriptorMatches(copyKey, d)) {
+          if (copyKey && matchHotkey(copyKey, e, isMac)) {
             e.preventDefault()
             e.stopPropagation()
             void handleEnter('copy')
@@ -903,9 +908,9 @@ export default function QuickPromptPage() {
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      // BQ23-2: 保存快捷键由 config.editorSaveKey 驱动（settings 页可自定义）
+      // BQ24: 保存快捷键由 config.editorSaveKey 驱动（react-hotkeys-hook 框架格式，settings 页按键捕获录入）
       const saveKey = app.getState().editorSaveKey
-      if (acceleratorMatches(saveKey, event)) {
+      if (hotkeyMatches(saveKey, event, isMacOS())) {
         event.preventDefault()
         void saveMainPrompt()
       }
@@ -1100,15 +1105,15 @@ export default function QuickPromptPage() {
           ))}
 
           <div className="flex gap-1.5">
-            {/* BQ23-2: 按钮标签/行为全部跟随 config（swap 只交换提交/复制角色） */}
-            <Button variant="outline" size="sm" onClick={() => void handleEnter('submit')} title={`提交（${swap ? s.editorCopyKey : s.editorSubmitKey}）`}>
-              {swap ? s.editorCopyKey : s.editorSubmitKey}
+            {/* BQ24: 按钮标签/行为全部跟随 config（swap 只交换提交/复制角色；显示按平台格式化） */}
+            <Button variant="outline" size="sm" onClick={() => void handleEnter('submit')} title={`提交（${submitKeyLabel}）`}>
+              {submitKeyLabel}
             </Button>
-            <Button variant="outline" size="sm" onClick={() => void handleEnter('copy')} title={`复制（${swap ? s.editorSubmitKey : s.editorCopyKey}）`}>
-              {swap ? s.editorSubmitKey : s.editorCopyKey}
+            <Button variant="outline" size="sm" onClick={() => void handleEnter('copy')} title={`复制（${copyKeyLabel}）`}>
+              {copyKeyLabel}
             </Button>
-            <Button variant="outline" size="sm" onClick={triggerLinebreak} disabled={mainPromptReadonly} title={`换行（${s.editorLinebreakKey}）`}>
-              {s.editorLinebreakKey}
+            <Button variant="outline" size="sm" onClick={triggerLinebreak} disabled={mainPromptReadonly} title={`换行（${linebreakKeyLabel}）`}>
+              {linebreakKeyLabel}
             </Button>
           </div>
 
