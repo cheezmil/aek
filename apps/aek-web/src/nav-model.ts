@@ -49,8 +49,9 @@ export type PanelId = 'runtime' | 'websearch' | 'plugins' | 'skills' | 'prompts'
   // are now one page each (the former composed page was split) — '运行实例'
   // and '插件与程序' are DIFFERENT-PAGE routes (no in-page position).
   | 'runtimeRuntimes' | 'runtimePlugins'
-  // R2 round: the second-level rail of the 基础设置 page — one tab per
-  // settings section (in-page position).
+  // BQ14-3: the second-level rail of the 基础设置 family — one DIFFERENT
+  // PAGE per settings section (no anchor; each row renders its own
+  // SettingsShell group, the R2 anchor mechanism stays for skills).
   | 'settingsSidebarFirst' | 'settingsSidebarSecond' | 'settingsNavigation'
   | 'settingsGeneral' | 'settingsAccess' | 'settingsPermissions' | 'settingsDefaults' | 'settingsMotion'
   | 'settings' | 'about'
@@ -172,24 +173,26 @@ export const NAV: readonly NavEntry[] = [
   // 'runtimeInfo' tab.)
   { id: 'runtimeRuntimes', labelKey: 'panel.runtimeSection', icon: NAV_ICONS.runtime, group: 'other', subOf: 'runtime', keywords: ['runtime', 'instance', '运行实例'] },
   { id: 'runtimePlugins', labelKey: 'panel.pluginsSection', icon: NAV_ICONS.plugins, group: 'other', subOf: 'runtime', keywords: ['plugin', 'program', '插件与程序', '社区', '社区插件'] },
-  // 基础设置: one ANCHOR tab per settings section (in-page position).
-  { id: 'settingsSidebarFirst', labelKey: 'settings.group.sidebarFirst', icon: NAV_ICONS.settings, group: 'other', subOf: 'settings', anchor: 'sidebarFirst', keywords: ['sidebar', '侧栏'] },
-  { id: 'settingsSidebarSecond', labelKey: 'settings.group.sidebarSecond', icon: NAV_ICONS.settings, group: 'other', subOf: 'settings', anchor: 'sidebarSecond', keywords: ['plugin rail', '二级侧栏'] },
-  { id: 'settingsNavigation', labelKey: 'settings.group.navigation', icon: NAV_ICONS.settings, group: 'other', subOf: 'settings', anchor: 'navigation', keywords: ['navigation', '导航'] },
-  { id: 'settingsGeneral', labelKey: 'settings.group.general', icon: NAV_ICONS.settings, group: 'other', subOf: 'settings', anchor: 'general', keywords: ['general', '通用'] },
+  // BQ14-3: one DIFFERENT PAGE per settings section (no anchor — each row
+  // renders its own SettingsShell group; the shared draft/toolbar/restore
+  // engine lives in the shell, never copied).
+  { id: 'settingsSidebarFirst', labelKey: 'settings.group.sidebarFirst', icon: NAV_ICONS.settings, group: 'other', subOf: 'settings', keywords: ['sidebar', '侧栏'] },
+  { id: 'settingsSidebarSecond', labelKey: 'settings.group.sidebarSecond', icon: NAV_ICONS.settings, group: 'other', subOf: 'settings', keywords: ['plugin rail', '二级侧栏'] },
+  { id: 'settingsNavigation', labelKey: 'settings.group.navigation', icon: NAV_ICONS.settings, group: 'other', subOf: 'settings', keywords: ['navigation', '导航'] },
+  { id: 'settingsGeneral', labelKey: 'settings.group.general', icon: NAV_ICONS.settings, group: 'other', subOf: 'settings', keywords: ['general', '通用'] },
   // 2026-11-19: the MOTION section of 基础设置 (the app-wide front-end
   // motion kill switch, `aek-home.disableMotion`).
   // BN round (m06297 ②): the former settingsAnimation panel is gone — its
   // animation-duration fields now live under this motion section, so its
   // keywords are folded in here (searching fade/transition/动画 still lands).
-  { id: 'settingsMotion', labelKey: 'settings.group.motion', icon: NAV_ICONS.settings, group: 'other', subOf: 'settings', anchor: 'motion', keywords: ['motion', 'animation', 'fade', 'transition', '动态效果', '动画'] },
-  { id: 'settingsAccess', labelKey: 'settings.group.access', icon: NAV_ICONS.settings, group: 'other', subOf: 'settings', anchor: 'access', keywords: ['access', 'lan', '访问设置'] },
-  { id: 'settingsPermissions', labelKey: 'settings.group.permissions', icon: NAV_ICONS.settings, group: 'other', subOf: 'settings', anchor: 'permissions', keywords: ['permissions', '权限'] },
-  { id: 'settingsDefaults', labelKey: 'settings.group.defaults', icon: NAV_ICONS.settings, group: 'other', subOf: 'settings', anchor: 'defaults', keywords: ['defaults', '默认值'] },
+  { id: 'settingsMotion', labelKey: 'settings.group.motion', icon: NAV_ICONS.settings, group: 'other', subOf: 'settings', keywords: ['motion', 'animation', 'fade', 'transition', '动态效果', '动画'] },
+  { id: 'settingsAccess', labelKey: 'settings.group.access', icon: NAV_ICONS.settings, group: 'other', subOf: 'settings', keywords: ['access', 'lan', '访问设置'] },
+  { id: 'settingsPermissions', labelKey: 'settings.group.permissions', icon: NAV_ICONS.settings, group: 'other', subOf: 'settings', keywords: ['permissions', '权限'] },
+  { id: 'settingsDefaults', labelKey: 'settings.group.defaults', icon: NAV_ICONS.settings, group: 'other', subOf: 'settings', keywords: ['defaults', '默认值'] },
   // 2026-11-18 user ruling: the 关于 page carries ONLY the desktop version
   // number (no sections, no rosters) — with no sections to position, the
   // about family owns no anchor tabs and renders no rail.
-  { id: 'settings', labelKey: 'panel.settings', icon: NAV_ICONS.settings, group: 'other', keywords: ['preferences', 'options', 'sidebar', '基础设置', '设置'] },
+  { id: 'settings', labelKey: 'panel.settings', icon: NAV_ICONS.settings, group: 'other', noHome: true, rendersAs: 'settingsSidebarFirst', keywords: ['preferences', 'options', 'sidebar', '基础设置', '设置'] },
   { id: 'about', labelKey: 'panel.about', icon: NAV_ICONS.about, group: 'other', keywords: ['version', 'info', 'entry', '关于'] },
 ]
 

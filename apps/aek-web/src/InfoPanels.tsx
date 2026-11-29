@@ -208,6 +208,9 @@ import { RuntimesBlock, fmtBytes } from './RuntimesPanel.tsx'
 /** Panels handled here. */
 export type InfoPanelId = 'plugins' | 'settings' | 'websearchSettings' | 'about'
   | 'skillsSettings' | 'promptsSettings' | 'iconsSettings' | 'artSettings'
+  | 'settingsSidebarFirst' | 'settingsSidebarSecond' | 'settingsNavigation'
+  | 'settingsGeneral' | 'settingsMotion' | 'settingsAccess'
+  | 'settingsPermissions' | 'settingsDefaults'
 
 /** Host routes. */
 const PLUGIN_ACTION_API = '/api/aek/plugins/action'
@@ -367,7 +370,7 @@ function AccessSection() {
   const missingCredentials = publicMode && (username.trim().length === 0 || (password.length === 0 && !hasPassword))
 
   return (
-    <section className="mb-8 last:mb-0" data-access-section data-nav-anchor="access">
+    <section className="mb-8 last:mb-0" data-access-section data-settings-section="access">
       {/* FF-NOTE: .sectionTitle accent bar now exact via 0.25-step scale + rounded-3xs. */}
       <h3 className="relative mt-8 first:mt-0 mb-4 pl-3 text-base font-bold tracking-normal text-text before:content-[''] before:absolute before:left-0 before:top-0.75 before:w-1 before:h-4 before:rounded-3xs before:bg-primary">{t('settings.group.access')}</h3>
       <p className={HINT}>{t('access.defaultHint')}</p>
@@ -461,7 +464,7 @@ function PermissionsSection() {
   }
 
   return (
-    <section className="mb-8 last:mb-0" data-nav-anchor="permissions">
+    <section className="mb-8 last:mb-0" data-settings-section="permissions">
       {/* FF-NOTE: .sectionTitle accent bar now exact via 0.25-step scale + rounded-3xs. */}
       <h3 className="relative mt-8 first:mt-0 mb-4 pl-3 text-base font-bold tracking-normal text-text before:content-[''] before:absolute before:left-0 before:top-0.75 before:w-1 before:h-4 before:rounded-3xs before:bg-primary">{t('settings.group.permissions')}</h3>
       <ul className={INFO_LIST}>
@@ -676,13 +679,66 @@ function useOutsideClosePref(): boolean {
   return prefs['aek-home.dirtyPopoverOutsideClose'] === true
 }
 
+/** BQ14-3: the settings shell group keys (one per section). */
+type SettingsGroup =
+  | 'sidebarFirst' | 'sidebarSecond' | 'navigation'
+  | 'general' | 'motion' | 'test'
+  | 'access' | 'permissions' | 'defaults'
+
+/** BQ14-3: which groups each settings nav route renders (shared engine).
+ *  The 'settings' fallback renders ALL groups (deep-link / stale-pref safe). */
+const SETTINGS_PAGE_GROUPS: Record<string, readonly SettingsGroup[] | undefined> = {
+  settings: ['sidebarFirst', 'sidebarSecond', 'navigation', 'general', 'motion', 'test', 'access', 'permissions', 'defaults'],
+  settingsSidebarFirst: ['sidebarFirst'],
+  settingsSidebarSecond: ['sidebarSecond'],
+  settingsNavigation: ['navigation'],
+  settingsGeneral: ['general', 'test'],
+  settingsMotion: ['motion'],
+  settingsAccess: ['access'],
+  settingsPermissions: ['permissions'],
+  settingsDefaults: ['defaults'],
+}
+
+/** BQ14-3: the set of settings page ids (Home.tsx uses this for the InfoPanels if-chain). */
+export const SETTINGS_PAGE_IDS: ReadonlySet<string> = new Set(Object.keys(SETTINGS_PAGE_GROUPS))
+
+/** E round: the console has TWO side rails and the basic-settings page must
+ *  say which row drives which. The first rail is the main navigation; the
+ *  second is the per-plugin route column (PluginSubNav) that appears on
+ *  family pages. The second-rail rows are the plugin-rail width pair plus
+ *  the one-time usage hint — they are filed under a dedicated section
+ *  instead of the plain "sidebar" / "navigation" groups they came from. */
+const SECOND_RAIL_KEYS = new Set([
+  'aek-home.pluginRailWidth',
+  'aek-home.pluginRailCompactWidth',
+  'aek-home.railHint',
+  'aek-home.pluginRailHScroll',
+  'aek-home.pluginRailVScroll',
+])
+
+/** UI-behaviour keys that commit immediately (no draft staging). */
+const IMMEDIATE_KEYS = new Set(['aek-home.autoSave', 'aek-home.dirtyPopoverOutsideClose'])
+
+/** Map a SettingField to its shell group key (null = not in any shell group, e.g. 'websearch'). */
+function fieldGroupKey(field: SettingField): SettingsGroup | null {
+  if (SECOND_RAIL_KEYS.has(field.key)) return 'sidebarSecond'
+  switch (field.group) {
+    case 'sidebar': return 'sidebarFirst'
+    case 'navigation': return 'navigation'
+    case 'general': return 'general'
+    case 'motion': return 'motion'
+    case 'test': return 'test'
+    default: return null
+  }
+}
+
 /**
- * The 基础设置 (basic settings) page, Q round. The giant catch-all Settings
- * page was split: this page keeps the host-wide groups (sidebar / navigation /
- * general / access / permissions) plus the "restore defaults" flow; plugin
- * specific settings live on the plugin's own page ({@link WebSearchSettingsPanel}).
+ * BQ14-3: the shared settings shell engine. One component renders a subset
+ * of the 基础设置 sections, sharing the provider-level draft/dirty/restore/
+ * search infrastructure. The 8 nav routes each pass their own group; the
+ * 'settings' fallback (deep-link / stale-pref) passes ALL groups.
  */
-function SettingsPanel({ refreshSignal }: { refreshSignal: number }) {
+function SettingsShell({ groups, refreshSignal }: { groups: readonly SettingsGroup[]; refreshSignal: number }) {
   const { t } = useI18n()
   const { prefs, set, setMany, reload, adopt } = useSettings()
   // I round: settings-page edits stage in the DRAFT layer; the host POST only
@@ -695,19 +751,17 @@ function SettingsPanel({ refreshSignal }: { refreshSignal: number }) {
   const [popoverOpen, setPopoverOpen] = useState(false)
   const [restore, setRestore] = useState<RestoreState>({ phase: 'idle' })
   const needle = query.trim().toLowerCase()
+  // BQ14-3: the non-schema sections (access / permissions / defaults) only
+  // render when their group is on AND the search needle still matches them
+  // (parity with the pre-split SettingsPanel `matches(...)` gating).
+  const matches = (keys: readonly string[]): boolean => needle.length === 0 || keys.join(' ').toLowerCase().includes(needle)
+  // BQ14-3: filter schema fields to the current groups, then by search needle.
   const visible = SETTINGS_SCHEMA.filter((field) => {
+    const fg = fieldGroupKey(field)
+    if (fg === null || !groups.includes(fg)) return false
     if (needle.length === 0) return true
     return [t(field.labelKey), field.key, field.group].join(' ').toLowerCase().includes(needle)
   })
-  // E round: the console has TWO side rails and the basic-settings page must
-  // say which row drives which. The first rail is the main navigation; the
-  // second is the per-plugin route column (PluginSubNav) that appears on
-  // family pages. The second-rail rows are the plugin-rail width pair plus
-  // the one-time usage hint — they are filed under a dedicated section
-  // instead of the plain "sidebar" / "navigation" groups they came from.
-  const SECOND_RAIL_KEYS = new Set(['aek-home.pluginRailWidth', 'aek-home.pluginRailCompactWidth', 'aek-home.railHint', 'aek-home.pluginRailHScroll', 'aek-home.pluginRailVScroll'])
-  const secondRailFields = visible.filter(field => SECOND_RAIL_KEYS.has(field.key))
-  const matches = (keys: readonly string[]): boolean => needle.length === 0 || keys.join(' ').toLowerCase().includes(needle)
 
   // Sidebar-row refresh (Q round): re-read the authoritative settings map.
   useEffect(() => {
@@ -756,32 +810,26 @@ function SettingsPanel({ refreshSignal }: { refreshSignal: number }) {
     setRestore(state => (state.phase === 'backedUp' ? { phase: 'idle' } : state))
   }
 
-  /**
-   * The auto-save switch and the outside-close switch are UI BEHAVIOURS:
-   * they define how the commit flow works, so each commits at once (an
-   * immediate host write) instead of staging like the rest, and reads the
-   * persisted value, not the staged one.
-   */
-  const immediateKeys = new Set(['aek-home.autoSave', 'aek-home.dirtyPopoverOutsideClose'])
-
   const fieldRow = (field: SettingField): ReactNode => (
     <li key={field.key} className="p-2 rounded-sm transition duration-120 ease hover:bg-surface-hover" data-setting-key={field.key}>
       <SettingControl
         field={field}
         value={coerce(
           field,
-          immediateKeys.has(field.key) ? (prefs[field.key] ?? field.default) : (draftValues[field.key] ?? field.default),
+          IMMEDIATE_KEYS.has(field.key) ? (prefs[field.key] ?? field.default) : (draftValues[field.key] ?? field.default),
         )}
         onChange={(next) => {
-          if (immediateKeys.has(field.key)) { set(field.key, next); setRestore(state => (state.phase === 'backedUp' ? { phase: 'idle' } : state)); return }
+          if (IMMEDIATE_KEYS.has(field.key)) { set(field.key, next); setRestore(state => (state.phase === 'backedUp' ? { phase: 'idle' } : state)); return }
           setSafe(field.key, next)
         }}
       />
     </li>
   )
-  const firstRailRows = visible.filter(field => field.group === 'sidebar' && !SECOND_RAIL_KEYS.has(field.key))
-  const navigationRows = visible.filter(field => field.group === 'navigation' && !SECOND_RAIL_KEYS.has(field.key))
-  const generalRows = visible.filter(field => field.group === 'general')
+
+  const firstRailRows = visible.filter(f => fieldGroupKey(f) === 'sidebarFirst')
+  const secondRailFields = visible.filter(f => fieldGroupKey(f) === 'sidebarSecond')
+  const navigationRows = visible.filter(f => fieldGroupKey(f) === 'navigation')
+  const generalRows = visible.filter(f => fieldGroupKey(f) === 'general')
   // 2026-11-19: the MOTION group — AEK's own app-wide kill switch for front-end
   // motion (the OS "reduce motion" setting is deliberately ignored, see the
   // section hint) PLUS the fine-grained animation-duration tuners.
@@ -789,12 +837,12 @@ function SettingsPanel({ refreshSignal }: { refreshSignal: number }) {
   // here (the user did not want a separate "动画" title — everything motion
   // lives under 动态效果). A real schema row, so it stages / commits through
   // the same draft system as every other setting.
-  const motionRows = visible.filter(field => field.group === 'motion')
+  const motionRows = visible.filter(f => fieldGroupKey(f) === 'motion')
   // K round: the dedicated TEST section — a real schema row (so it flows
   // through the draft/commit system exactly like every setting) but wired
   // to NOTHING; it exists so the user (and agents) can poke the settings
   // machinery without touching real settings.
-  const testRows = visible.filter(field => field.group === 'test')
+  const testRows = visible.filter(f => fieldGroupKey(f) === 'test')
 
   return (
     <PanelCard>
@@ -820,12 +868,9 @@ function SettingsPanel({ refreshSignal }: { refreshSignal: number }) {
             put (and scrolls away) while the toolbar above pins; the
             floating box must not carry a bottom line. */}
         <div className={STICKY_DIVIDER} aria-hidden="true" />
-        {/* R2 round: the 基础设置 rail's ANCHOR tabs position the page to
-            these sections (`data-nav-anchor` + the Home scroll effect). */}
         {firstRailRows.length > 0
           ? (
-            <section className="mb-8 last:mb-0" data-nav-anchor="sidebarFirst">
-              {/* FF-NOTE: .sectionTitle accent bar now exact via 0.25-step scale + rounded-3xs. */}
+            <section className="mb-8 last:mb-0" data-settings-section="sidebarFirst">
               <h3 className="relative mt-8 first:mt-0 mb-4 pl-3 text-base font-bold tracking-normal text-text before:content-[''] before:absolute before:left-0 before:top-0.75 before:w-1 before:h-4 before:rounded-3xs before:bg-primary">{t('settings.group.sidebarFirst')}</h3>
               <p className={HINT}>{t('settings.group.sidebarFirstHint')}</p>
               <ul className="m-0 flex flex-col gap-1.5 list-none p-0">
@@ -836,8 +881,7 @@ function SettingsPanel({ refreshSignal }: { refreshSignal: number }) {
           : null}
         {secondRailFields.length > 0
           ? (
-            <section className="mb-8 last:mb-0" data-nav-anchor="sidebarSecond">
-              {/* FF-NOTE: .sectionTitle accent bar now exact via 0.25-step scale + rounded-3xs. */}
+            <section className="mb-8 last:mb-0" data-settings-section="sidebarSecond">
               <h3 className="relative mt-8 first:mt-0 mb-4 pl-3 text-base font-bold tracking-normal text-text before:content-[''] before:absolute before:left-0 before:top-0.75 before:w-1 before:h-4 before:rounded-3xs before:bg-primary">{t('settings.group.sidebarSecond')}</h3>
               <p className={HINT}>{t('settings.group.sidebarSecondHint')}</p>
               <ul className="m-0 flex flex-col gap-1.5 list-none p-0">
@@ -848,8 +892,7 @@ function SettingsPanel({ refreshSignal }: { refreshSignal: number }) {
           : null}
         {navigationRows.length > 0
           ? (
-            <section className="mb-8 last:mb-0" data-nav-anchor="navigation">
-              {/* FF-NOTE: .sectionTitle accent bar now exact via 0.25-step scale + rounded-3xs. */}
+            <section className="mb-8 last:mb-0" data-settings-section="navigation">
               <h3 className="relative mt-8 first:mt-0 mb-4 pl-3 text-base font-bold tracking-normal text-text before:content-[''] before:absolute before:left-0 before:top-0.75 before:w-1 before:h-4 before:rounded-3xs before:bg-primary">{t('settings.group.navigation')}</h3>
               <ul className="m-0 flex flex-col gap-1.5 list-none p-0">
                 {navigationRows.map(fieldRow)}
@@ -859,8 +902,7 @@ function SettingsPanel({ refreshSignal }: { refreshSignal: number }) {
           : null}
         {generalRows.length > 0
           ? (
-            <section className="mb-8 last:mb-0" data-nav-anchor="general">
-              {/* FF-NOTE: .sectionTitle accent bar now exact via 0.25-step scale + rounded-3xs. */}
+            <section className="mb-8 last:mb-0" data-settings-section="general">
               <h3 className="relative mt-8 first:mt-0 mb-4 pl-3 text-base font-bold tracking-normal text-text before:content-[''] before:absolute before:left-0 before:top-0.75 before:w-1 before:h-4 before:rounded-3xs before:bg-primary">{t('settings.group.general')}</h3>
               <ul className="m-0 flex flex-col gap-1.5 list-none p-0">
                 {generalRows.map(fieldRow)}
@@ -870,8 +912,7 @@ function SettingsPanel({ refreshSignal }: { refreshSignal: number }) {
           : null}
         {motionRows.length > 0
           ? (
-            <section className="mb-8 last:mb-0" data-nav-anchor="motion">
-              {/* FF-NOTE: .sectionTitle accent bar now exact via 0.25-step scale + rounded-3xs. */}
+            <section className="mb-8 last:mb-0" data-settings-section="motion">
               <h3 className="relative mt-8 first:mt-0 mb-4 pl-3 text-base font-bold tracking-normal text-text before:content-[''] before:absolute before:left-0 before:top-0.75 before:w-1 before:h-4 before:rounded-3xs before:bg-primary">{t('settings.group.motion')}</h3>
               <p className={HINT}>{t('settings.group.motionHint')}</p>
               <ul className="m-0 flex flex-col gap-1.5 list-none p-0">
@@ -882,8 +923,7 @@ function SettingsPanel({ refreshSignal }: { refreshSignal: number }) {
           : null}
         {testRows.length > 0
           ? (
-            <section className="mb-8 last:mb-0">
-              {/* FF-NOTE: .sectionTitle accent bar now exact via 0.25-step scale + rounded-3xs. */}
+            <section className="mb-8 last:mb-0" data-settings-section="test">
               <h3 className="relative mt-8 first:mt-0 mb-4 pl-3 text-base font-bold tracking-normal text-text before:content-[''] before:absolute before:left-0 before:top-0.75 before:w-1 before:h-4 before:rounded-3xs before:bg-primary">{t('settings.group.test')}</h3>
               <p className={HINT}>{t('settings.group.testHint')}</p>
               <ul className="m-0 flex flex-col gap-1.5 list-none p-0">
@@ -892,12 +932,11 @@ function SettingsPanel({ refreshSignal }: { refreshSignal: number }) {
             </section>
           )
           : null}
-        {matches(['access', 'lan', 'ip', 'cidr', 'basic auth', t('settings.group.access')]) ? <AccessSection /> : null}
-        {matches(['permission', 'tcc', 'accessibility', t('settings.group.permissions')]) ? <PermissionsSection /> : null}
-        {matches(['default', t('settings.group.defaults'), t('settings.restoreDefaults')])
+        {groups.includes('access') && matches(['access', 'lan', 'ip', 'cidr', 'basic auth', t('settings.group.access')]) ? <AccessSection /> : null}
+        {groups.includes('permissions') && matches(['permission', 'tcc', 'accessibility', t('settings.group.permissions')]) ? <PermissionsSection /> : null}
+        {groups.includes('defaults') && matches(['default', t('settings.group.defaults'), t('settings.restoreDefaults')])
           ? (
-            <section className="mb-8 last:mb-0" data-nav-anchor="defaults">
-              {/* FF-NOTE: .sectionTitle accent bar now exact via 0.25-step scale + rounded-3xs. */}
+            <section className="mb-8 last:mb-0" data-settings-section="defaults">
               <h3 className="relative mt-8 first:mt-0 mb-4 pl-3 text-base font-bold tracking-normal text-text before:content-[''] before:absolute before:left-0 before:top-0.75 before:w-1 before:h-4 before:rounded-3xs before:bg-primary">{t('settings.group.defaults')}</h3>
               <ul className="m-0 flex flex-col gap-1.5 list-none p-0">
                 <li className="p-2 rounded-sm transition duration-120 ease hover:bg-surface-hover">
@@ -908,7 +947,6 @@ function SettingsPanel({ refreshSignal }: { refreshSignal: number }) {
                   <div className={ACCESS_ACTIONS}>
                     <button
                       type="button"
-
                       className="inline-flex h-8.5 items-center justify-center gap-2 rounded-sm border border-input bg-surface px-3.5 text-xs-plus text-text-secondary hover:bg-surface-hover"
                       disabled={restore.phase === 'busy'}
                       onClick={() => { void restoreDefaults() }}
@@ -918,7 +956,6 @@ function SettingsPanel({ refreshSignal }: { refreshSignal: number }) {
                     </button>
                     {restore.phase === 'backedUp'
                       ? (
-
                         <button
                           type="button"
                           className="inline-flex h-9 items-center justify-center gap-2 rounded-sm border border-primary bg-primary px-4 font-semibold shadow-aek-primary text-inverse transition duration-150 ease-aek hover:bg-accent-hover hover:border-accent-hover active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50"
@@ -956,6 +993,7 @@ function SettingsPanel({ refreshSignal }: { refreshSignal: number }) {
     </PanelCard>
   )
 }
+
 
 /**
  * The plugin-owned settings page (Q round 14: "each plugin should have its
@@ -2081,7 +2119,9 @@ export function InfoPanels({ panel, refreshSignal }: InfoPanelsProps) {
   // (runtime) page, composed by Home. The panel id 'plugins' stays a valid
   // render target only through that composition.
   if (panel === 'plugins') return <PluginsPanel refreshSignal={refreshSignal} />
-  if (panel === 'settings') return <SettingsPanel refreshSignal={refreshSignal} />
+  // BQ14-3: the 8 settings section pages share one shell engine.
+  const settingsGroups = SETTINGS_PAGE_GROUPS[panel]
+  if (settingsGroups) return <SettingsShell groups={settingsGroups} refreshSignal={refreshSignal} />
   if (panel === 'websearchSettings') return <WebSearchSettingsPanel refreshSignal={refreshSignal} />
   // R2 round: the rail contract — the other three webui plugins own their
   // settings pages here too (empty schemas render the honest empty state).

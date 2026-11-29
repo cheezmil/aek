@@ -45,7 +45,10 @@ if (SLOTS[slotName] === undefined) {
 const CDP_PORT = Number(process.env.AEK_CDP_PORT ?? SLOTS[slotName].cdpPort)
 const asJson = argv.includes('--json')
 
-/** The panel routes walked, grouped per family. Built-ins use anchor tabs. */
+/** The panel routes walked, grouped per family. BQ14-3: the settings family
+ *  rows are DIFFERENT PAGES now (no anchor tabs) — each shows its own
+ *  SettingsShell section (data-settings-section); the skills family keeps
+ *  the last in-page anchor tabs. */
 const VISITS = [
   { family: 'skills', routes: ['skills', 'skillsSettings'] },
   { family: 'prompts', routes: ['prompts', 'promptsSettings'] },
@@ -91,6 +94,9 @@ function visitExpression(panel) {
       anchors: [...new Set([...document.querySelectorAll('[data-nav-anchor]')]
         .filter(visible)
         .map(el => el.getAttribute('data-nav-anchor')))],
+      sections: [...document.querySelectorAll('[data-settings-section]')]
+        .filter(visible)
+        .map(el => el.getAttribute('data-settings-section')),
       emptySettings: /暂无用户可调整的设置项|has no user-adjustable settings/i.test(text),
       settingsTitle: /Skill 设置|Skill Settings|Prompt 设置|Prompt Settings|图标设置|Icon Settings|Web Search/.test(text),
       githubLink: ${ABOUT_GITHUB_MARK.toString()}.test(text),
@@ -121,9 +127,19 @@ function anchorExpression(panel, anchor) {
 /**
  * The anchor value each built-in ANCHOR route positions to.
  * BQ13 round: the 插件与程序管理 family lost its anchor tabs (its rows are
- * different pages now) — only the 基础设置 family still owns in-page tabs.
+ * different pages now). BQ14-3 round: the 基础设置 family lost its anchor
+ * tabs too (its rows are different SettingsShell pages now) — the only
+ * in-page anchor tabs left are the skills family's (library / backup),
+ * which are not walked by VISITS, so this map is now empty.
  */
 const ANCHOR_TARGETS = {
+}
+
+/**
+ * BQ14-3: the data-settings-section each 基础设置 DIFFERENT-PAGE route must
+ * show (the shared SettingsShell engine renders only its own group).
+ */
+const SETTINGS_PAGE_SECTIONS = {
   settingsSidebarFirst: 'sidebarFirst',
   settingsSidebarSecond: 'sidebarSecond',
   settingsNavigation: 'navigation',
@@ -157,7 +173,11 @@ async function getJson(path) {
 
 async function main() {
   const targets = await getJson('/json/list')
-  const page = targets.find(item => item.type === 'page' && /aek(-next)?\.localhost|1685|1687/.test(String(item.url)))
+  const page = targets.find(item => item.type === 'page'
+    && /aek(-next)?\.localhost|1685|1687/.test(String(item.url))
+    && !String(item.url).includes('/ui/'))
+    ?? targets.find(item => item.type === 'page'
+      && /aek(-next)?\.localhost|1685|1687/.test(String(item.url)))
     ?? targets.find(item => item.type === 'page')
   if (page === undefined) {
     process.stderr.write(`no CDP page target on port ${String(CDP_PORT)} — is the slot's dev shell running? (`
@@ -227,6 +247,13 @@ async function main() {
           if (row.anchor.startsWith('MISSING')) failures += 1
           const settled = await evalJson(anchorExpression(route, ANCHOR_TARGETS[route]))
           row.scroll = settled.found ? `top=${settled.topWithin}px` : (row.anchor.startsWith('MISSING') ? 'no element' : 'n/a (section absent)')
+        } else if (route in SETTINGS_PAGE_SECTIONS) {
+          // BQ14-3: 基础设置 DIFFERENT-PAGE routes — the shared SettingsShell
+          // engine must render exactly this route's own section.
+          row.section = facts.sections.includes(SETTINGS_PAGE_SECTIONS[route])
+            ? 'target section visible'
+            : `MISSING section ${SETTINGS_PAGE_SECTIONS[route]}`
+          if (row.section.startsWith('MISSING')) failures += 1
         } else if (route.endsWith('Settings')) {
           row.settingsPage = facts.settingsTitle ? 'title present' : 'TITLE MISSING'
           row.emptyState = facts.emptySettings || null
@@ -244,18 +271,28 @@ async function main() {
     }
   }
 
-  // One scroll-position sample after an anchor click, to prove the effect
-  // runs. BQ13 round: the 插件与程序管理 family's rows are different pages
-  // (no anchor targets left there) — the sample moves to 基础设置's
-  // `general` tab instead.
+  // One settle sample after landing on a 基础设置 DIFFERENT-PAGE route, to
+  // prove the shared shell renders its own group (BQ13: the runtime family's
+  // rows are different pages with no anchor targets; BQ14-3: the settings
+  // family's rows are different SettingsShell pages now, so the sample checks
+  // the route's data-settings-section instead of a data-nav-anchor).
   await evalJson(`(async () => {
     window.history.pushState(null, '', '/settingsGeneral');
     window.dispatchEvent(new PopStateEvent('popstate'));
     await new Promise(resolve => setTimeout(resolve, 800));
     return JSON.stringify({ settled: true });
   })()`)
-  const sample = await evalJson(anchorExpression('settingsGeneral', 'general'))
-  report.push({ route: '(sample) settingsGeneral scroll settle', ...sample, url: 'checked' })
+  const sample = await evalJson(`(async () => {
+    const target = [...document.querySelectorAll('[data-settings-section="general"]')]
+      .find(el => el.offsetParent !== null || el === document.body);
+    return JSON.stringify({
+      panel: location.pathname.slice(1),
+      found: target !== undefined,
+      section: target !== undefined ? 'target section visible' : 'MISSING section general',
+    });
+  })()`)
+  if (!sample.found) failures += 1
+  report.push({ route: '(sample) settingsGeneral section settle', ...sample, url: 'checked' })
 
   if (asJson) {
     process.stdout.write(JSON.stringify({ slot: slotName, target: page.url, report }, null, 2) + '\n')
@@ -267,6 +304,7 @@ async function main() {
         row.railRows !== undefined ? `rail(${row.railRows.length}): ${row.railRows.join(' ')}` : null,
         row.anchors !== undefined ? `anchors: ${row.anchors.join(', ') || '(none)'}` : null,
         row.anchor !== undefined ? `anchor target: ${row.anchor}` : null,
+        row.section !== undefined ? `section: ${row.section}` : null,
         row.scroll !== undefined ? `scroll: ${row.scroll}` : null,
         row.settingsPage !== undefined ? `settings: ${row.settingsPage}${row.emptyState ? ' (empty-state)' : ''}` : null,
         row.githubLink !== undefined ? `github-link: ${row.githubLink}` : null,
