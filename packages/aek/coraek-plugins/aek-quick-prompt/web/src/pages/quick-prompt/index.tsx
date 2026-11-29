@@ -17,9 +17,15 @@ import {
 import { usePresetGroup, type PresetGroupConfig } from './usePresetGroup'
 import { loadMonaco, type MonacoModule } from './monaco-env'
 import { cn } from '@/lib/utils'
-import { SearchIcon } from 'lucide-react'
+import { FileDownIcon, SearchIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -163,10 +169,9 @@ interface PresetGroupViewProps {
   s: AppState
   order: number[]
   onMove: (n: number, dir: -1 | 1) => void
-  onLoadMainPrompt?: () => void
 }
 
-function PresetGroupView({ n, monacoModule, s, order, onMove, onLoadMainPrompt }: PresetGroupViewProps) {
+function PresetGroupView({ n, monacoModule, s, order, onMove }: PresetGroupViewProps) {
   const keys = PRESET_KEYS[n]
   const handle = usePresetGroup({
     group: n,
@@ -224,16 +229,6 @@ function PresetGroupView({ n, monacoModule, s, order, onMove, onLoadMainPrompt }
         <Button variant="outline" size="xs" title={`新增预设${n}`} onClick={() => void handle.addPreset()}>
           +
         </Button>
-        {n === 1 && onLoadMainPrompt && (
-          <Button
-            variant="outline"
-            size="xs"
-            title="加载临时保存的 main-prompt：把 prompts/main-prompt.md 的内容读回编辑器"
-            onClick={onLoadMainPrompt}
-          >
-            加载
-          </Button>
-        )}
         <Button
           variant="outline"
           size="xs"
@@ -1096,50 +1091,79 @@ export default function QuickPromptPage() {
               s={s}
               order={presetGroups}
               onMove={movePresetGroup}
-              onLoadMainPrompt={loadMainPrompt}
             />
           ))}
 
-          {/* BQ29-4: match old aekqp — three glyph buttons (⏎ / ⌘⏎ or Ctrl⏎ / ⇧⏎),
-               no Chinese labels; "加载临时保存" moved into preset group 1 inline controls. */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Button
-              variant="outline"
-              size="sm"
-              className="shrink-0"
-              onClick={() => void handleEnter(swap ? 'copy' : 'submit')}
-              title={
-                swap
-                  ? `复制：把「当前内容」复制到剪贴板（不带预设正文；快捷键 ${submitKeyLabel}）`
-                  : `提交：保存记录，并把「已启用预设 + 当前内容」复制到剪贴板（快捷键 ${submitKeyLabel}）`
-              }
-            >
-              ⏎
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="shrink-0"
-              onClick={() => void handleEnter(swap ? 'submit' : 'copy')}
-              title={
-                swap
-                  ? `提交：保存记录，并把「已启用预设 + 当前内容」复制到剪贴板（快捷键 ${copyKeyLabel}）`
-                  : `复制：保存记录，并只把「当前内容」复制到剪贴板（不带预设正文；快捷键 ${copyKeyLabel}）`
-              }
-            >
-              {isMacEnv ? '⌘⏎' : 'Ctrl⏎'}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="shrink-0"
-              onClick={triggerLinebreak}
-              disabled={mainPromptReadonly}
-              title={`换行：在光标处插入一个换行（快捷键 ${linebreakKeyLabel}）`}
-            >
-              ⇧⏎
-            </Button>
-          </div>
+          {/* BQ30: bottom action row = three glyph buttons (⏎ / ⌘⏎ or Ctrl⏎ / ⇧⏎) + a
+               "加载临时保存" icon button, all in one row; each carries a floating Tooltip
+               (shadcn Tooltip) with a detailed description, not a native title. */}
+          <TooltipProvider delayDuration={200}>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="shrink-0"
+                    onClick={() => void handleEnter(swap ? 'copy' : 'submit')}
+                  >
+                    ⏎
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  {swap
+                    ? `复制：把「当前内容」复制到剪贴板（不带预设正文；快捷键 ${submitKeyLabel}）`
+                    : `提交：保存记录，并把「已启用预设 + 当前内容」复制到剪贴板（快捷键 ${submitKeyLabel}）`}
+                </TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="shrink-0"
+                    onClick={() => void handleEnter(swap ? 'submit' : 'copy')}
+                  >
+                    {isMacEnv ? '⌘⏎' : 'Ctrl⏎'}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  {swap
+                    ? `提交：保存记录，并把「已启用预设 + 当前内容」复制到剪贴板（快捷键 ${copyKeyLabel}）`
+                    : `复制：保存记录，并只把「当前内容」复制到剪贴板（不带预设正文；快捷键 ${copyKeyLabel}）`}
+                </TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="shrink-0"
+                    onClick={triggerLinebreak}
+                    disabled={mainPromptReadonly}
+                  >
+                    ⇧⏎
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>换行：在光标处插入一个换行（快捷键 {linebreakKeyLabel}）</TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="shrink-0"
+                    onClick={() => void loadMainPrompt()}
+                  >
+                    <FileDownIcon className="size-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  加载临时保存的 main-prompt：把 prompts/main-prompt.md 的内容读回编辑器
+                </TooltipContent>
+              </Tooltip>
+            </div>
+          </TooltipProvider>
 
           <div
             ref={monacoContainerRef}
