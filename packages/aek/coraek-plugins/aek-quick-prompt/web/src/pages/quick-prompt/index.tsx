@@ -22,6 +22,15 @@ const presetDir = (n: number) => `pages/quick-prompt-in-any-program/md${n}`
 const ALL_MD_FILENAME = 'all.md'
 const MAIN_PROMPT_FILE = `${promptsDir}/main-prompt.md`
 
+// 固定目录模式下 all.md 的解析路径（BQ21-FIX）：目录为空/空白 → 数据根 all.md（相对）；
+// 相对目录 → 数据根内 <dir>/all.md；绝对目录 → 原样外部 <dir>/all.md（power user）。
+// 旧逻辑 `${fixedPromptDirPath}/${ALL_MD_FILENAME}` 在空值时拼出 `/all.md`（POSIX 前导
+// 斜杠 = 文件系统根，paths.ts isAbsolute=true 越界），此处杜绝该危险值。
+const fixedDirAllMdPath = (dirPath: string | undefined): string => {
+  const trimmed = (dirPath ?? '').trim()
+  return trimmed ? `${trimmed}/${ALL_MD_FILENAME}` : ALL_MD_FILENAME
+}
+
 // ---- Codex clipboard helpers (pure text, byte-identical to the Vue version) ----
 // 将剪贴板文本兼容 codex / Codex clipboard compat
 function makeClipboardTextCodexCompatible(text: string, mode: 'backslash_n' | 'space', spaceCount = 2): string {
@@ -442,7 +451,7 @@ export default function QuickPromptPage() {
   const loadPromptHistoryFromPromptsDir = useCallback(async () => {
     const st = app.getState()
     if (st.fixedPromptDirEnabled) {
-      const allMdPath = `${st.fixedPromptDirPath}/${ALL_MD_FILENAME}`
+      const allMdPath = fixedDirAllMdPath(st.fixedPromptDirPath)
       const raw = await host.readFile(allMdPath)
       fixedPromptEntriesRef.current = raw ? parseAllMd(raw).reverse() : []
       app.set({ historyAllItems: fixedPromptEntriesRef.current.map(e => e.ts) })
@@ -606,7 +615,7 @@ export default function QuickPromptPage() {
           const pad2 = (n: number) => String(n).padStart(2, '0')
           const ts = `${now.getFullYear()}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}_${pad2(now.getHours())}${pad2(now.getMinutes())}${pad2(now.getSeconds())}`
           const block = `\n---${ts}_head---\n${contentToSave}\n---${ts}_end---`
-          const allMdPath = `${st.fixedPromptDirPath}/${ALL_MD_FILENAME}`
+          const allMdPath = fixedDirAllMdPath(st.fixedPromptDirPath)
           const existing = (await host.readFile(allMdPath)) || ''
           await host.writeFile(allMdPath, existing + block)
           fixedPromptEntriesRef.current = [{ ts, content: contentToSave }, ...fixedPromptEntriesRef.current]
