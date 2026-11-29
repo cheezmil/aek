@@ -198,6 +198,8 @@ function registerHotkey(spec: AuxWindowSpec): void {
   const previous = runtime.hotkeys.get(spec.id)
   if (previous !== undefined && previous !== spec.hotkey) {
     globalShortcut.unregister(previous)
+    runtime.hotkeys.delete(spec.id)
+    log.info('aux-window hotkey changed', { id: spec.id, from: previous, to: spec.hotkey })
   }
   if (runtime.hotkeys.get(spec.id) === spec.hotkey) return
   const registered = globalShortcut.register(spec.hotkey, () => {
@@ -205,6 +207,7 @@ function registerHotkey(spec: AuxWindowSpec): void {
   })
   if (registered) {
     runtime.hotkeys.set(spec.id, spec.hotkey)
+    log.info('aux-window hotkey registered', { id: spec.id, hotkey: spec.hotkey })
   } else {
     // Another app owns the accelerator: the window still works through the
     // tray-less shell; never crash boot over a hotkey collision.
@@ -260,6 +263,12 @@ export async function refreshAuxWindows(opts: AuxWindowsOptions): Promise<void> 
 
 /** Register the `aek-aux:*` IPC surface (call once, before any window). */
 export function initAuxWindows(opts: AuxWindowsOptions): void {
+  // BQ27-2: clear any stale global shortcuts from this process before we
+  // register fresh ones. A fresh shell has none, but if the process was
+  // restarted (e.g. by a dev tool) without a clean exit, the OS may still
+  // hold the old registrations.
+  globalShortcut.unregisterAll()
+  runtime.hotkeys.clear()
   ipcMain.handle('aek-aux:shell-meta', () => ({
     platform: process.platform,
     slot: opts.slot,

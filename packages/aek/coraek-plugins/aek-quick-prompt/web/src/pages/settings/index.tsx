@@ -46,11 +46,6 @@ const MONACO_THEME_LABELS: Record<string, string> = {
   light: 'Light (modern)',
   dark: 'Dark',
 }
-const TRIGGER_CLICK_LABELS: Record<string, string> = {
-  '1': '单击',
-  '2': '双击',
-  '3': '三连击',
-}
 
 const normalizeCodexClipboardSpaceCount = (value: unknown): number => {
   const numericValue = Number(value)
@@ -373,7 +368,6 @@ export default function SettingsPage() {
     console.log('[aek-quick-prompt] openDevTools 在 webui 形态下不可用 / unavailable in webui mode')
   }
 
-  const clickCountLabel = s.triggerClickCount === 1 ? '单击' : s.triggerClickCount === 2 ? '双击' : '三连击'
 
   const dataRootDisplay = meta ? formatDisplayPath(meta.dataRoot, meta.home, meta.platform, pathStyle) : undefined
 
@@ -449,20 +443,9 @@ export default function SettingsPage() {
               />
             </Field>
           )}
-          {!s.fixedPromptDirEnabled && (
-            <>
-              <ToggleRow
-                label="显示文件夹名称"
-                checked={s.showFolderNameOnly}
-                onCheckedChange={v => set('showFolderNameOnly', v)}
-              />
-              <ToggleRow
-                label="Auto Extract Folder Path"
-                checked={s.autoExtractFolderPath}
-                onCheckedChange={v => set('autoExtractFolderPath', v)}
-              />
-            </>
-          )}
+          {/* BQ27-4: "显示文件夹名称" and "Auto Extract Folder Path" removed —
+              the folder-input UI was dropped in BQ25-3, so these toggles had no
+              visible effect (stale settings). */}
           <Field label="历史列表每次加载数量" hint="每次加载的列表项数量，越大越占内存。">
             <NumberField
               value={s.quickPromptHistoryPageSize}
@@ -664,101 +647,11 @@ export default function SettingsPage() {
           )}
         </Section>
 
-        {/* 自动化 */}
-        <Section title="自动化">
-          <Field label="触发自动化的点击次数" hint="选择鼠标左键点击几次后触发自动化动作。">
-            <Select
-              value={String(s.triggerClickCount)}
-              onValueChange={value => set('triggerClickCount', Number(value) === 2 ? 2 : Number(value) === 3 ? 3 : 1)}
-            >
-              <SelectTrigger className="w-28">
-                <SelectValue>{value => TRIGGER_CLICK_LABELS[String(value ?? '')] ?? String(value ?? '—')}</SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="1">单击</SelectItem>
-                <SelectItem value="2">双击</SelectItem>
-                <SelectItem value="3">三连击</SelectItem>
-              </SelectContent>
-            </Select>
-          </Field>
-          <Field
-            label={`${clickCountLabel}间隔（ms）`}
-            hint={s.triggerClickCount === 1 ? '不适用（单击无间隔概念）' : '连续点击的最大时间间隔'}
-          >
-            <NumberField
-              value={s.tripleClickIntervalMs}
-              min={50}
-              max={1000}
-              className="w-28"
-              onCommit={n => set('tripleClickIntervalMs', n)}
-            />
-          </Field>
-          <Field label="动作间隔：粘贴 → Enter（ms）">
-            <NumberField
-              value={s.tripleClickPasteToEnterDelayMs}
-              min={0}
-              max={2000}
-              className="w-28"
-              onCommit={n => set('tripleClickPasteToEnterDelayMs', n)}
-            />
-          </Field>
-          <Field label="动作间隔：Enter → Ctrl+Enter（ms）">
-            <NumberField
-              value={s.tripleClickEnterToCtrlEnterDelayMs}
-              min={0}
-              max={2000}
-              className="w-28"
-              onCommit={n => set('tripleClickEnterToCtrlEnterDelayMs', n)}
-            />
-          </Field>
-          <ToggleRow
-            label="省略中间的 Enter（粘贴后直接 Ctrl+Enter）"
-            checked={s.tripleClickSkipEnterKey}
-            onCheckedChange={v => set('tripleClickSkipEnterKey', v)}
-          />
-          <ToggleRow
-            label="粘贴动作使用 Ctrl/Cmd+Shift+V"
-            checked={s.tripleClickPasteUseCtrlShiftV}
-            onCheckedChange={v => set('tripleClickPasteUseCtrlShiftV', v)}
-          />
-          <ToggleRow
-            label="在粘贴 main-prompt 前按 Esc"
-            checked={s.escBeforePasteEnabled}
-            onCheckedChange={v => set('escBeforePasteEnabled', v)}
-          />
-          {s.escBeforePasteEnabled && (
-            <>
-              <Field label="Esc 按键次数" hint="按 Esc 的次数（1-10）。">
-                <NumberField
-                  value={s.escBeforePasteCount}
-                  min={1}
-                  max={10}
-                  className="w-24"
-                  onCommit={n => set('escBeforePasteCount', n)}
-                />
-              </Field>
-              <Field label="Esc 间隔（ms）" hint="每次 Esc 按键之间的间隔时间。">
-                <NumberField
-                  value={s.escIntervalMs}
-                  min={10}
-                  max={500}
-                  className="w-24"
-                  onCommit={n => set('escIntervalMs', n)}
-                />
-              </Field>
-            </>
-          )}
-          <Field label="布防超时（ms）" hint="超过此时间未触发则自动取消布防。">
-            <NumberField
-              value={s.tripleClickTimeoutMs}
-              min={1000}
-              max={60000}
-              step={1000}
-              className="w-32"
-              onCommit={n => set('tripleClickTimeoutMs', n)}
-            />
-          </Field>
-        </Section>
+        {/* BQ27-4: 自动化 section removed — shell arm-trigger-click is a v1
+            no-op (paste engine not wired), so triggerClickCount / tripleClick* /
+            escBeforePaste* settings had no effect. Values are still persisted
+            in config (saveConfig below) so they'll be available when the
+            automation engine is implemented. */}
       </div>
     </div>
   )

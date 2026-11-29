@@ -914,8 +914,18 @@ export default function QuickPromptPage() {
     const seen = new Set<number>()
     const valid = base.filter((v): v is number => typeof v === 'number').filter(v => v >= 1 && v <= 6 && !seen.has(v) && seen.add(v))
     for (const n of [1, 2, 3, 4, 5, 6]) if (!seen.has(n)) valid.push(n)
-    return valid
-  }, [s.presetGroupOrder])
+    // BQ27-1: only show groups that are enabled (matches old aekqp behavior).
+    // The isPresetXPromptEnabled flag is the gate; the count is just how many
+    // preset slots exist WITHIN an enabled group, not whether the group shows.
+    const presetEnabled: Record<number, boolean> = {
+      1: s.isPresetPromptEnabled, 2: s.isPreset2PromptEnabled, 3: s.isPreset3PromptEnabled,
+      4: s.isPreset4PromptEnabled, 5: s.isPreset5PromptEnabled, 6: s.isPreset6PromptEnabled,
+    }
+    return valid.filter(n => Boolean(presetEnabled[n]))
+  }, [
+    s.presetGroupOrder, s.isPresetPromptEnabled, s.isPreset2PromptEnabled,
+    s.isPreset3PromptEnabled, s.isPreset4PromptEnabled, s.isPreset5PromptEnabled, s.isPreset6PromptEnabled,
+  ])
 
   // Move a preset group up/down in the display order and persist.
   // 上移/下移某个预设组并持久化
@@ -1017,21 +1027,38 @@ export default function QuickPromptPage() {
 
       {isHistoryVisible && (
         <div
-          className="h-full w-px shrink-0 cursor-col-resize bg-border/50 transition-colors hover:bg-primary/40"
-          onMouseDown={(e) => {
-            const startX = e.clientX
-            const startWidth = app.getState().quickPromptHistoryPanelWidth
-            const doDrag = (ev: MouseEvent) => {
-              const newWidth = startWidth + (ev.clientX - startX)
-              if (newWidth > 100) app.set({ quickPromptHistoryPanelWidth: newWidth })
+          className="h-full w-1 shrink-0 cursor-col-resize bg-border/50 transition-colors hover:bg-primary/40"
+          onPointerDown={(e) => {
+            // BQ27-3: pointer events + setPointerCapture fix the "stuck to
+            // mouse" bug (old mousedown/mousemove/mouseup on documentElement
+            // lost the mouseup when the divider re-rendered mid-drag).
+            e.currentTarget.setPointerCapture(e.pointerId)
+            ;(e.currentTarget as HTMLElement).dataset.dragStartX = String(e.clientX)
+            ;(e.currentTarget as HTMLElement).dataset.dragStartWidth = String(app.getState().quickPromptHistoryPanelWidth)
+          }}
+          onPointerMove={(e) => {
+            const el = e.currentTarget as HTMLElement
+            if (el.dataset.dragStartX === undefined) return
+            const startX = Number(el.dataset.dragStartX)
+            const startWidth = Number(el.dataset.dragStartWidth)
+            const newWidth = startWidth + (e.clientX - startX)
+            if (newWidth > 100) app.set({ quickPromptHistoryPanelWidth: newWidth })
+          }}
+          onPointerUp={(e) => {
+            const el = e.currentTarget as HTMLElement
+            if (el.dataset.dragStartX === undefined) return
+            delete el.dataset.dragStartX
+            delete el.dataset.dragStartWidth
+            el.releasePointerCapture(e.pointerId)
+            void saveConfig()
+          }}
+          onPointerCancel={(e) => {
+            const el = e.currentTarget as HTMLElement
+            if (el.dataset.dragStartX !== undefined) {
+              delete el.dataset.dragStartX
+              delete el.dataset.dragStartWidth
+              el.releasePointerCapture(e.pointerId)
             }
-            const stopDrag = () => {
-              document.documentElement.removeEventListener('mousemove', doDrag, false)
-              document.documentElement.removeEventListener('mouseup', stopDrag, false)
-              void saveConfig()
-            }
-            document.documentElement.addEventListener('mousemove', doDrag, false)
-            document.documentElement.addEventListener('mouseup', stopDrag, false)
           }}
         />
       )}
