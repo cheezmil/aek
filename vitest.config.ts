@@ -143,7 +143,9 @@ const testIncludes = [
   // coraek plugins live one level deeper than the standard packages/<group>/<pkg>
   // layout, so their spec files need an explicit include.
   'packages/aek/coraek-plugins/*/tests/**/*.spec.{ts,tsx}',
-  'packages/aek/base/coraek/tests/**/*.spec.{ts,tsx}',
+  // AEK base packages (coraek, coraek-profile, …) live one level deeper than
+  // the standard packages/<group>/<pkg> layout: packages/aek/<name>/tests.
+  'packages/aek/base/*/tests/**/*.spec.{ts,tsx}',
   'apps/*/tests/**/*.spec.{ts,tsx}',
   'scripts/**/*.spec.ts',
 ]
