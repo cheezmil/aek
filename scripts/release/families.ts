@@ -138,6 +138,10 @@ export abstract class ReleaseFamily {
       const name = requireString(manifest, 'name', normalized)
       const version = requireString(manifest, 'version', normalized)
       if (name === WORKSPACE_ROOT_PACKAGE) throw new Error(`${normalized} selected the workspace root`)
+      // @cheezmil/* = AEK product packages (console app, operator surface) with their
+      // own versioning/publishing flow. They are not members of this @deepseek-ai
+      // dsh family, so exclude them at discovery time like A2 above.
+      if (name.startsWith('@cheezmil/')) continue
       if (!name.startsWith('@deepseek-ai/')) throw new Error(`${normalized} must name an @deepseek-ai package`)
       if (seen.has(name)) throw new Error(`${name} appears twice in release family ${this.id}`)
       seen.add(name)
