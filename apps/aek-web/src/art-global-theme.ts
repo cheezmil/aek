@@ -192,6 +192,85 @@ let skinAnimTimer: ReturnType<typeof setTimeout> | undefined
  *  (and its class pinning) instead of re-rippling the 21-token flip. */
 let lastAppliedId: string | null = null
 
+/* ---- BQ21-4: host → iframe theme broadcast (follow-style plugin SPAs) ----
+ *
+ * A plugin that declares `aek.uiStyle: "follow"` wants its console SPA to
+ * adopt the webui host style. The SPA consumes the shadcn/tailwind CSS
+ * variables (`--background`, `--primary`, …); the host ties those to its
+ * `--aek-*` tokens, so whatever skin is active (default light/dark or a
+ * custom art-gallery spec) the SPA wants the host's RESOLVED shadcn values.
+ * On every theme change the host reads those resolved values off its own
+ * <html> and posts them into the iframes it registered as follow-style.
+ * `custom` plugins are never registered, so their look stays theirs.
+ */
+const HOST_THEME_MSG = 'aek-host-theme'
+const themeIframes = new Set<HTMLIFrameElement>()
+
+/**
+ * The shadcn/tailwind variable names a follow-style SPA is expected to
+ * consume (must stay in lockstep with the plugin SPA's `globals.css`
+ * `:root` block — the quick-prompt SPA, `aek.uiStyle: "follow"`). The host
+ * reads each one's resolved value; unknown names resolve to '' and are
+ * skipped.
+ */
+const FOLLOW_PANEL_VARS: ReadonlyArray<string> = [
+  '--background', '--foreground',
+  '--card', '--card-foreground',
+  '--popover', '--popover-foreground',
+  '--primary', '--primary-foreground',
+  '--secondary', '--secondary-foreground',
+  '--muted', '--muted-foreground',
+  '--accent', '--accent-foreground',
+  '--destructive', '--border', '--input', '--ring',
+  '--sidebar', '--sidebar-foreground',
+  '--sidebar-primary', '--sidebar-primary-foreground',
+  '--sidebar-accent', '--sidebar-accent-foreground',
+  '--sidebar-border', '--sidebar-ring',
+  '--radius',
+]
+
+/** Read the host's current resolved values for the follow-panel var set. */
+const hostThemeVars = (): Record<string, string> => {
+  const cs = getComputedStyle(document.documentElement)
+  const out: Record<string, string> = {}
+  for (const name of FOLLOW_PANEL_VARS) {
+    const value = cs.getPropertyValue(name).trim()
+    if (value !== '') out[name] = value
+  }
+  return out
+}
+
+/** Post the live theme vars into every registered follow-style iframe. */
+export const pushHostThemeToIframes = (): void => {
+  if (themeIframes.size === 0) return
+  const payload = { type: HOST_THEME_MSG, vars: hostThemeVars() }
+  for (const iframe of themeIframes) {
+    try {
+      iframe.contentWindow?.postMessage(payload, '*')
+    } catch {
+      // detached / cross-origin frame — drop it, the next push retries.
+    }
+  }
+}
+
+/** Register a follow-style iframe; it immediately receives the live vars. */
+export const registerThemeIframe = (iframe: HTMLIFrameElement): void => {
+  themeIframes.add(iframe)
+  // The immediate push below can land before the SPA's message listener is
+  // attached (the iframe is still loading its document). Re-push on load, by
+  // which point the SPA listener is ready, so the live skin is never missed.
+  const onIframeLoad = (): void => {
+    pushHostThemeToIframes()
+  }
+  iframe.addEventListener('load', onIframeLoad, { once: true })
+  pushHostThemeToIframes()
+}
+
+/** Unregister a follow-style iframe (on unmount). */
+export const unregisterThemeIframe = (iframe: HTMLIFrameElement): void => {
+  themeIframes.delete(iframe)
+}
+
 export const applyGlobalTheme = (spec: HostThemeSpec | null): void => {
   if (spec && spec.id === lastAppliedId) return
   lastAppliedId = spec?.id ?? null
@@ -224,6 +303,8 @@ export const applyGlobalTheme = (spec: HostThemeSpec | null): void => {
   skinAnimTimer = setTimeout(() => {
     el.classList.remove(cls)
   }, dur)
+  // BQ21-4: follow-style plugin iframes re-skin with the host live theme.
+  pushHostThemeToIframes()
 }
 
 /* ---- persistence: the SPA writes the SPEC VALUE; the host boots from it ---- */

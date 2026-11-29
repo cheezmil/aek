@@ -189,6 +189,15 @@ export interface ConsolePanel {
   group: 'plugins' | 'other'
   /** Optional parent panel id (the row nests under it, like a family route). */
   subOf?: string | undefined
+  /**
+   * Style policy for this plugin's console SPA (BQ21-4): `follow` = the
+   * iframe follows the webui host style (the host broadcasts its live theme
+   * into the plugin's iframe); `custom` = the plugin owns its look (the host
+   * never broadcasts a theme into it). Declared per plugin in its manifest
+   * `aek.uiStyle` and surfaced here so the host decides whether to inject
+   * the live theme variables into the panel's iframe.
+   */
+  uiStyle?: 'follow' | 'custom' | undefined
   /** Search-box aliases. */
   keywords?: string[] | undefined
 }
@@ -631,9 +640,15 @@ function hostsOf(manifest: Record<string, unknown>): { webui: boolean; electron:
 function panelsOf(manifest: Record<string, unknown>, pluginId: string): ConsolePanel[] {
   const aek = manifest.aek
   if (aek === null || typeof aek !== 'object') return []
-  const raw = (aek as Record<string, unknown>).panels
+  const aekObj = aek as Record<string, unknown>
+  const raw = aekObj.panels
   if (raw === undefined) return []
   if (!Array.isArray(raw)) return []
+  // BQ21-4: the plugin-level style policy, surfaced onto every panel entry so
+  // the console knows whether to broadcast the host theme into this plugin's
+  // iframes (`follow`) or leave the plugin's look alone (`custom`).
+  const uiStyle: 'follow' | 'custom' | undefined =
+    aekObj.uiStyle === 'follow' || aekObj.uiStyle === 'custom' ? aekObj.uiStyle : undefined
   const out: ConsolePanel[] = []
   for (const entry of raw) {
     if (entry === null || typeof entry !== 'object') continue
@@ -653,7 +668,7 @@ function panelsOf(manifest: Record<string, unknown>, pluginId: string): ConsoleP
     const keywords = Array.isArray(p.keywords)
       ? (p.keywords.filter((k): k is string => typeof k === 'string') ?? undefined)
       : undefined
-    out.push({ plugin: pluginId, id, titleZh, titleEn, icon, url, group, subOf, keywords })
+    out.push({ plugin: pluginId, id, titleZh, titleEn, icon, url, group, subOf, uiStyle, keywords })
   }
   return out
 }

@@ -37,6 +37,7 @@
   },
   "aek": {
     "type": "dual",
+    "uiStyle": "custom",
     "cli": {
       "name": "aekt",
       "bin": "bin/aekt.js"

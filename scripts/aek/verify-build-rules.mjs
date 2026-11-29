@@ -23,6 +23,12 @@
  *               the webui; no plugin package ships sensitive user data
  *               (API keys, prompt records, absolute user paths) — see
  *               scripts/aek/verify-plugin-hosts.mjs
+ *   - uiStyle   (BQ21-4) every coraek plugin declares `aek.uiStyle` ∈
+ *               {follow, custom}: follow = the plugin's console SPA follows
+ *               the webui host style (the host broadcasts the live theme
+ *               into its iframes); custom = the plugin owns its look.
+ *               Undeclared / illegal = build failure (no fallback, no
+ *               default — same posture as the classes gate).
  *
  * SAFETY: no arguments = read-only check. `--json` for CI. `--only <gate>`
  * narrows the run. `--skip-signing` is ONLY for pure source compiles that
@@ -41,7 +47,7 @@ import { fileURLToPath } from 'node:url'
 import { checkExternalPackages, checkRuntimePackages, readPluginMeta } from '../../packages/aek/base/coraek/plugin-meta.mjs'
 import { runCheck, repoRoot } from './plugin-class.mjs'
 import { resolveSigningIdentity, setupGuide } from './signing-identity.mjs'
-import { checkPluginHosts } from './verify-plugin-hosts.mjs'
+import { checkPluginHosts, pluginDirs, readManifest } from './verify-plugin-hosts.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 
@@ -92,6 +98,37 @@ export function checkExternalGate(root = repoRoot()) {
 }
 
 /**
+ * BQ21-4 (style rule): every coraek plugin declares `aek.uiStyle` —
+ * `follow` (its console SPA follows the webui host style; the host broadcasts
+ * the live theme into the plugin's iframes) or `custom` (the plugin owns its
+ * look). Undeclared / any other value = build failure: same posture as the
+ * classes gate — no fallback, no default, no third option.
+ * @param {string} [root] - repository root.
+ * @returns {{ ok: boolean, problems: string[], checked: number }} result.
+ */
+export function checkUiStyle(root = repoRoot()) {
+  const problems = []
+  let checked = 0
+  for (const dir of pluginDirs(root)) {
+    const manifest = readManifest(root, dir)
+    if (manifest === null) {
+      problems.push(`${dir}: package.json is missing or unparseable`)
+      continue
+    }
+    checked += 1
+    const name = typeof manifest.name === 'string' ? manifest.name : dir
+    const aek = manifest.aek
+    const uiStyle = aek !== null && typeof aek === 'object' ? aek.uiStyle : undefined
+    if (uiStyle !== 'follow' && uiStyle !== 'custom') {
+      problems.push(
+        `${name}: package.json → aek.uiStyle 必须是 "follow"（跟随 webui 宿主样式）或 "custom"（插件自定义样式）；实际为 ${JSON.stringify(uiStyle)}。`
+      )
+    }
+  }
+  return { ok: problems.length === 0, problems, checked }
+}
+
+/**
  * Run the gates. This is the function the build entry points call.
  * @param {{ root?: string, only?: string, skipSigning?: boolean }} [options] - controls.
  * @returns {GateResult} result.
@@ -99,7 +136,7 @@ export function checkExternalGate(root = repoRoot()) {
 export function verifyBuildRules(options = {}) {
   const root = options.root ?? repoRoot()
   const requested = options.only === undefined
-    ? ['classes', 'signing', 'publish', 'external', 'hosts']
+    ? ['classes', 'signing', 'publish', 'external', 'hosts', 'uiStyle']
     : [options.only]
   /** @type {{ name: string, ok: boolean, problems: string[] }[]} */
   const gates = []
@@ -129,6 +166,10 @@ export function verifyBuildRules(options = {}) {
       ok: result.ok,
       problems: result.gates.flatMap(gate => gate.problems),
     })
+  }
+  if (requested.includes('uiStyle')) {
+    const result = checkUiStyle(root)
+    gates.push({ name: 'uiStyle', ok: result.ok, problems: result.problems })
   }
   return { ok: gates.every(gate => gate.ok), gates, root }
 }
@@ -170,6 +211,12 @@ export function assertBuildRules(options = {}) {
       lines.push('    · share（缺省为开）须保留进程内入口 main / exports["."]；')
       lines.push('    · 不得与 aek.external 同时声明（外部包天生出进程）。')
       lines.push('  详见 packages/aek/base/coraek/external-supervisor.mjs 与 runtime.mjs 的模块说明。')
+    }
+    if (gate.name === 'uiStyle') {
+      lines.push('', '  每个 coraek 插件必须在 package.json 声明 aek.uiStyle（样式跟随策略）：')
+      lines.push('    · "follow" = 插件 console SPA 跟随 webui 宿主样式（宿主把 live 主题广播进其 iframe）；')
+      lines.push('    · "custom" = 插件自定义样式（宿主不向其 iframe 广播主题）。')
+      lines.push('  没有第三类，也没有默认值。宿主据此决定是否向该插件的 iframe 注入主题变量。')
     }
   }
   lines.push('', '  单独复查（只读）：node scripts/aek/verify-build-rules.mjs', '')

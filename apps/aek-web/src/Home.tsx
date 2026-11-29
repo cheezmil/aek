@@ -52,8 +52,10 @@ import type { ConsolePanel } from './useConsoleFacts.ts'
 import {
   declaredFamilyOf,
   declaredPanelsOf,
+  panelFollowsHostStyle,
   panelLabelOf,
 } from './plugin-panels.ts'
+import { registerThemeIframe, unregisterThemeIframe } from './art-global-theme.ts'
 import { WebSearchPanel } from './WebSearchPanel.tsx'
 import { IconManagerPanel } from './IconManagerPanel.tsx'
 import { useWebsearchStatus } from './useWebsearchStatus.ts'
@@ -113,6 +115,34 @@ function panelFromPath(pathname: string): PanelId | undefined {
 export interface AekHomeProps {
   /** Optional advance callback (unused by the console). */
   onContinue?: (() => void) | undefined
+}
+
+/**
+ * BQ21-4: a plugin-console iframe. Follow-style panels (`aek.uiStyle: "follow"`)
+ * register their iframe with the host theme engine so the live `--aek-*` vars
+ * are pushed into the SPA as the host re-skins; custom-style panels render a
+ * plain iframe and keep their own look. Registration is the ONLY difference.
+ */
+function FollowStyleIframe({
+  className,
+  src,
+  title,
+  follow,
+}: {
+  className?: string
+  src: string
+  title: string
+  follow: boolean
+}) {
+  const ref = useRef<HTMLIFrameElement>(null)
+  useEffect(() => {
+    if (!follow) return
+    const iframe = ref.current
+    if (iframe === null) return
+    registerThemeIframe(iframe)
+    return () => unregisterThemeIframe(iframe)
+  }, [follow])
+  return <iframe ref={ref} className={className} src={src} title={title} />
 }
 
 /** The console body; separated so it can consume the i18n + prefs contexts. */
@@ -432,11 +462,15 @@ function Console() {
     const declaredPanel = declaredPanels.find(item => item.id === renderId)
     if (declaredPanel !== undefined) {
       const { locale } = useI18n()
+      // BQ21-4: only `follow`-style panels register with the host theme
+      // engine so the live re-skin reaches their iframe; `custom` panels
+      // (and undeclared, on older hosts) keep their own look.
       return (
-        <iframe
+        <FollowStyleIframe
           className="h-full w-full border-0 bg-background"
           src={declaredPanel.url}
           title={panelLabelOf(declaredPanel, locale)}
+          follow={panelFollowsHostStyle(declaredPanel)}
         />
       )
     }

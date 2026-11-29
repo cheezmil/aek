@@ -37,6 +37,7 @@
   "license": "Apache-2.0",
   "aek": {
     "type": "dual",
+    "uiStyle": "custom",
     "cli": {
       "name": "aeksm",
       "bin": "bin/aeksm.mjs"

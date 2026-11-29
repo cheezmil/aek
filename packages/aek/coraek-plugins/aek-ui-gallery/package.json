@@ -28,6 +28,7 @@
   },
   "aek": {
     "type": "dsh-plugin",
+    "uiStyle": "custom",
     "cordis": true,
     "dsh": false,
     "description": "Component style gallery: preview the full component set and whole-app UI theme styles, and apply one style across the console Hosts: webui + electron (the SPA is served by the web host; the desktop shell webui reaches it too).",

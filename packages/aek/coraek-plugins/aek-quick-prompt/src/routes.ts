@@ -5,7 +5,7 @@
  * prefix route on the `webServer` seam, the same pattern as
  * `@cheezmil/aek-ui-gallery` and coraek's `ai-release-api.ts`):
  *
- *   GET    /api/aek/quick-prompt/meta              { protocol, dataRoot, seeded }
+ *   GET    /api/aek/quick-prompt/meta              { protocol, dataRoot, home, platform, seeded }
  *   GET    /api/aek/quick-prompt/config             live config.yaml document
  *   PUT    /api/aek/quick-prompt/config             { ...patch } merge + persist
  *   GET    /api/aek/quick-prompt/llm-config         live config-llm.yml (SENSITIVE)
@@ -23,6 +23,7 @@
  * @module @cheezmil/aek-quick-prompt/routes
  */
 
+import { homedir, platform as hostPlatform } from 'node:os'
 import type { Context } from '@deepseek-ai/cordis'
 import { PathEscapeError } from './paths.js'
 import type { LlmConfig, QuickPromptConfig } from './defaults.js'
@@ -171,9 +172,15 @@ async function handleQuickPrompt(
       case 'meta': {
         if (method !== 'GET') return notAllowed(res, 'GET')
         const seeded = service.ensureSeeded()
+        // BQ21-3: `home` + `platform` let the SPA render the data root in the
+        // host's own path-display convention (mirrors the console's
+        // `formatDisplayPath(absPath, home, platform, style)`); copying always
+        // copies the raw absolute path.
         sendJson(res, 200, {
           protocol: QUICK_PROMPT_PROTOCOL,
           dataRoot: service.dataRoot(),
+          home: homedir(),
+          platform: hostPlatform(),
           seeded,
           hosts: { webui: true, electron: true },
         })

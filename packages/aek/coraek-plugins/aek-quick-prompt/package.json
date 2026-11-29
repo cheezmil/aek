@@ -51,6 +51,7 @@
   },
   "aek": {
     "type": "dual",
+    "uiStyle": "follow",
     "distribution": "A2",
     "localOnly": true,
     "cordis": true,

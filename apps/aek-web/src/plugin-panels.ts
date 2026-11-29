@@ -88,3 +88,13 @@ export function panelIconOf(panel: ConsolePanel): IconName {
     ? (panel.icon as IconName)
     : 'puzzle'
 }
+
+/**
+ * BQ21-4: whether the host should broadcast its live theme into this
+ * panel's iframe. Only an explicit `follow` triggers the broadcast; `custom`
+ * (and an absent value on an older host) leaves the panel's look alone. This
+ * is the single decision point the host UI uses when rendering the iframe.
+ */
+export function panelFollowsHostStyle(panel: ConsolePanel): boolean {
+  return panel.uiStyle === 'follow'
+}

@@ -62,7 +62,7 @@ export function repoRoot() {
  * @param {string} root - repository root.
  * @returns {string[]} repo-relative plugin package directories.
  */
-function pluginDirs(root) {
+export function pluginDirs(root) {
   const base = join(root, 'packages', 'aek', 'coraek-plugins')
   if (!existsSync(base)) return []
   const found = []
@@ -76,7 +76,7 @@ function pluginDirs(root) {
 }
 
 /** Read + parse one manifest. @returns {Record<string, unknown>|null} */
-function readManifest(root, pkgDir) {
+export function readManifest(root, pkgDir) {
   const file = join(root, pkgDir, 'package.json')
   try {
     return JSON.parse(readFileSync(file, 'utf8'))

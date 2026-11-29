@@ -16,6 +16,7 @@
   "license": "UNLICENSED",
   "aek": {
     "type": "cli",
+    "uiStyle": "custom",
     "cli": {
       "name": "aekim",
       "bin": "bin/aekim.mjs"

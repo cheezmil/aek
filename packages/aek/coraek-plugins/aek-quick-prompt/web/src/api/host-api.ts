@@ -55,6 +55,23 @@ export interface LlmConfigDoc {
   models?: LlmModelEntry[]
 }
 
+/**
+ * `GET /meta` — host-side facts (BQ21-3): the quick-prompt data root plus the
+ * host home dir and platform, so the SPA can render paths in the host's own
+ * display convention (the console's `aek-home.pathStyle` preference).
+ * 宿主侧事实：数据根 + 宿主 home 目录 + 平台（路径展示惯例与宿主 console 一致）。
+ */
+export interface QuickPromptMeta {
+  protocol: string
+  dataRoot: string
+  /** Host user home dir (`os.homedir()`); absent in older hosts. */
+  home?: string
+  /** Host platform (`os.platform()`); absent in older hosts. */
+  platform?: string
+  seeded: boolean
+  hosts: { webui: boolean; electron: boolean }
+}
+
 /** Body of the host-side translate call (aek-translate, BQ19-5). */
 export interface TranslateBody {
   sourceText: string
@@ -125,6 +142,26 @@ export const hostApi = {
   /** GET /llm-config — the config-llm.yml document (host-side keys). */
   async getLlmConfig(): Promise<LlmConfigDoc> {
     return (await getJson(`${API}/llm-config`)) as LlmConfigDoc
+  },
+  /** GET /meta — host-side facts (dataRoot + home + platform). / 宿主侧事实。 */
+  async getMeta(): Promise<QuickPromptMeta> {
+    return (await getJson(`${API}/meta`)) as QuickPromptMeta
+  },
+  /**
+   * GET /api/aek/preferences — the host-stored UI settings (aek-websearch
+   * schema owner). `{}` when the endpoint is absent (headless compositions):
+   * callers fall back to their own defaults.
+   * 宿主偏好（aek-websearch 拥有 schema）；端点缺省时返回 {} 由调用方自定缺省。
+   */
+  async getPreferences(): Promise<Record<string, unknown>> {
+    try {
+      const res = await fetch('/api/aek/preferences', { cache: 'no-store' })
+      if (!res.ok) return {}
+      const body = (await res.json()) as Record<string, unknown>
+      return body && typeof body === 'object' ? body : {}
+    } catch {
+      return {}
+    }
   },
   /**
    * GET /file — read a prompt file relative to the quick-prompt data root.
@@ -242,6 +279,10 @@ const host = {
   // ----- llm config + translate (REST, host-side keys) -----
   getLlmConfig: hostApi.getLlmConfig,
   translate: hostApi.translate,
+
+  // ----- host-side facts (BQ21-3: path display + data root) -----
+  getMeta: hostApi.getMeta,
+  getPreferences: hostApi.getPreferences,
 
   // ----- clipboard: bridge when present, else navigator (plain text) -----
   async copyToClipboard(text: string, opts?: { plainTextOnly?: boolean }): Promise<void> {

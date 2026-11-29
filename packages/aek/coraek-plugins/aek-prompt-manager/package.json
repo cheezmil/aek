@@ -46,6 +46,7 @@
   },
   "aek": {
     "type": "dual",
+    "uiStyle": "custom",
     "cli": {
       "name": "aekpm",
       "bin": "bin/aekpm.js"

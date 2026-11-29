@@ -2,15 +2,22 @@ import { useEffect, useRef } from 'react'
 // 宿主桥：REST（config 文档）+ aekAux 窗口事件（BQ19-6；webui 缺省时降级）
 // host bridge: REST (config doc) + aekAux window events (BQ19-6; degrades in webui)
 import host from '@/api/host-api'
+import { aekAux } from '@/types/host'
 import { app, actions, useAppStore } from '@/store'
 import { useHashRouter } from '@/router'
 import QuickPromptPage from '@/pages/quick-prompt'
+import HomePage from '@/pages/home'
 import SettingsPage from '@/pages/settings'
 import TranslatePage from '@/pages/translate'
 
 export default function App() {
   const s = useAppStore()
   const { path, navigate } = useHashRouter()
+  // BQ21-2: '/' is the EDITOR inside the desktop popup window (window.aekAux
+  // injected by the shell), and the HOME hint card inside the console iframe
+  // (no bridge): the editor is reached via the global-shortcut popup, never
+  // embedded in the console sidebar view.
+  const isAuxWindow = aekAux() !== undefined
 
   // 当前路径的 ref：onWindowShown 回调注册时不捕获旧值
   const pathRef = useRef(path)
@@ -94,7 +101,9 @@ export default function App() {
 
   return (
     <div className="h-full w-full">
-      {path === '/' ? <QuickPromptPage /> : path === '/settings' ? <SettingsPage /> : path === '/llm-translate' ? <TranslatePage /> : <QuickPromptPage />}
+      {path === '/'
+        ? isAuxWindow ? <QuickPromptPage /> : <HomePage />
+        : path === '/settings' ? <SettingsPage /> : path === '/llm-translate' ? <TranslatePage /> : isAuxWindow ? <QuickPromptPage /> : <HomePage />}
     </div>
   )
 }

@@ -181,9 +181,12 @@ export function PluginSubNav({ active, onSelect, labelsHidden = false, hidden = 
     // family needs no edit in this file.
     const declared = declaredPanels ?? []
     const rootPanel = declared.find(item => item.id === family)
+    // BQ21-1 (m00001): the declared family's home row composes "{title}首页"
+    // exactly like the static `nav.home` row (L171) — a sub-rail label must
+    // never duplicate its primary-sidebar row's name.
     const rootRow: RouteRow[] = rootPanel === undefined
       ? []
-      : [{ id: family, icon: panelIconOf(rootPanel), label: panelLabelOf(rootPanel, locale) }]
+      : [{ id: family, icon: FAMILY_HOME_ICON, label: tf('nav.home', { name: panelLabelOf(rootPanel, locale) }) }]
     const subRows = declaredSubEntriesOf(family, declared).map(item => ({
       id: item.id as PanelId,
       icon: panelIconOf(item),

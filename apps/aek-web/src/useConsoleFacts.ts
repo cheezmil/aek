@@ -118,6 +118,12 @@ export interface ConsolePanel {
   group: 'plugins' | 'other'
   /** Optional parent panel id (the row nests under it, like a family route). */
   subOf?: string
+  /**
+   * BQ21-4: the plugin's style policy — `follow` (the host broadcasts its live
+   * theme into this panel's iframe) or `custom` (the panel owns its look).
+   * Absent on older hosts / undeclared.
+   */
+  uiStyle?: 'follow' | 'custom'
   /** Search-box aliases. */
   keywords?: string[]
 }
