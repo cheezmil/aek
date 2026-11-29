@@ -26,6 +26,7 @@
     "@deepseek-ai/dsh-client-store": "workspace:*",
     "@deepseek-ai/cordis": "workspace:~",
     "@deepseek-ai/dsh-util-code-language": "workspace:*",
+    "@testing-library/react": "^16.3.3",
     "react": "^18.2.0",
     "clsx": "^2.0.0",
     "diff": "^9.0.0",

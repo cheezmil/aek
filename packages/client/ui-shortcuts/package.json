@@ -56,9 +56,11 @@
     "@deepseek-ai/dsh-client-ui-layout": "workspace:*",
     "@deepseek-ai/dsh-client-ui-settings": "workspace:*",
     "@deepseek-ai/dsh-brand": "workspace:*",
+    "@testing-library/react": "^16.3.3",
     "clsx": "^2.1.1",
     "react": "^18.2.0",
-    "@deepseek-ai/dsh-client-test-runtime": "workspace:*"
+    "@deepseek-ai/dsh-client-test-runtime": "workspace:*",
+    "react-dom": "^18.2.0"
   },
   "files": [
     "locale/*.json",

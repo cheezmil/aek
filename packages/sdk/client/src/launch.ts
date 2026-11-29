@@ -60,7 +60,9 @@ export function resolveDshBinFromManifests(dshManifestUrl: string, clientManifes
   }
   const bin = typeof dshManifest.bin === 'object' && dshManifest.bin !== null
     ? (dshManifest.bin as Record<string, unknown>).dsh
-    : dshManifest.bin
+    : dshManifest.bin === undefined
+      ? 'lib/bin.js' // 02740564: the bare CLI bin mapping was dropped (coraek operator-CLI name collision); lib/bin.js stays the entry file
+      : dshManifest.bin
   if (typeof bin !== 'string' || bin === '') throw new Error('@deepseek-ai/dsh declares no dsh executable')
   return resolve(dirname(fileURLToPath(dshManifestUrl)), bin)
 }

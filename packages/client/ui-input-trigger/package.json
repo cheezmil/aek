@@ -53,6 +53,7 @@
     "@deepseek-ai/dsh-client-ui-primitives": "workspace:*",
     "@deepseek-ai/dsh-client-ui-slots": "workspace:*",
     "@deepseek-ai/cordis": "workspace:~",
+    "@testing-library/react": "^16.3.3",
     "react": "^18.2.0",
     "@deepseek-ai/dsh-file-reference": "workspace:*",
     "@deepseek-ai/dsh-api-session-controller": "workspace:*",
@@ -60,7 +61,8 @@
     "@deepseek-ai/dsh-session": "workspace:*",
     "@deepseek-ai/dsh-util-values": "workspace:*",
     "@deepseek-ai/dsh-client-ui-session": "workspace:*",
-    "clsx": "^2.0.0"
+    "clsx": "^2.0.0",
+    "react-dom": "^18.2.0"
   },
   "files": [
     "locale/*.json",
