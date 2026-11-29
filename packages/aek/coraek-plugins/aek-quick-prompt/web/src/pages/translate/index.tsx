@@ -5,8 +5,19 @@
 // Vue 版逐字节一致；LLM 调用走宿主 REST（密钥永不出宿主）；UI 状态走外部 store。
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import host, { TranslateHttpError, type LlmConfigDoc } from '@/api/host-api'
-import { app, useAppStore, type LlmTranslateHistoryItem } from '@/store'
-import './translate.css'
+import { app, useAppStore, type LlmSourceLang, type LlmTargetLang, type LlmTranslateHistoryItem } from '@/store'
+import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 
 interface LlmConfig {
   id: string
@@ -391,6 +402,15 @@ export default function TranslatePage() {
     }
   }, [showToast])
 
+  const setShowPhonetic = useCallback(
+    (checked: boolean) => app.set({ llmTranslateShowPhoneticSection: checked }),
+    [],
+  )
+  const setShowHistory = useCallback(
+    (checked: boolean) => app.set({ llmTranslateShowHistorySection: checked }),
+    [],
+  )
+
   const translate = useCallback(async () => {
     const llmConfig = llmConfigRef.current
     if (!llmConfig) {
@@ -536,92 +556,105 @@ export default function TranslatePage() {
   const historyList = s.llmTranslateHistoryList
 
   return (
-    <div className="translate-page">
-      {toast && <div className="t-toast">{toast}</div>}
-      <div className="header">
-        <div className="title">翻译</div>
-        <div className="config-status">
-          <button onClick={() => void loadLlmConfig()}>重新加载配置</button>
+    <div className="flex h-full w-full flex-col gap-3 overflow-y-auto p-4 text-foreground text-[var(--app-font-size,14px)]">
+      {toast && (
+        <div className="fixed top-3 left-1/2 z-50 -translate-x-1/2 rounded-md bg-foreground px-3 py-1.5 text-xs text-background shadow-md">
+          {toast}
+        </div>
+      )}
+      <div className="flex items-center justify-between">
+        <h2 className="text-base font-semibold">翻译</h2>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="xs" onClick={() => void loadLlmConfig()}>
+            重新加载配置
+          </Button>
           {!llmConfigRef.current && (
-            <span className="config-missing">未加载到 config-llm.yml（仅本机文件，不会提交到 Git）</span>
+            <span className="text-xs text-muted-foreground">未加载到 config-llm.yml（仅本机文件，不会提交到 Git）</span>
           )}
         </div>
       </div>
 
-      <div className="model-row">
-        <select
-          className="model-select"
+      <div>
+        <Select
           value={s.llmTranslateModelId}
+          onValueChange={value => app.set({ llmTranslateModelId: String(value ?? s.llmTranslateModelId) })}
           disabled={!llmModelList.length}
-          onChange={e => app.set({ llmTranslateModelId: e.target.value })}
         >
-          {llmModelList.length === 0 && <option value="">请选择要使用的模型</option>}
-          {llmModelList.map(item => (
-            <option key={item.id} value={item.id}>
-              {item.name || item.model}
-            </option>
-          ))}
-        </select>
+          <SelectTrigger className="w-full max-w-72">
+            <SelectValue placeholder={llmModelList.length === 0 ? '请选择要使用的模型' : undefined} />
+          </SelectTrigger>
+          <SelectContent>
+            {llmModelList.map(item => (
+              <SelectItem key={item.id} value={item.id}>
+                {item.name || item.model}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
-      <div className="controls-row">
-        <select
-          className="lang-select"
+      <div className="flex flex-wrap items-center gap-2">
+        <Select
           value={s.llmSourceLang}
-          onChange={e => app.set({ llmSourceLang: e.target.value as typeof s.llmSourceLang })}
+          onValueChange={value => app.set({ llmSourceLang: String(value ?? s.llmSourceLang) as LlmSourceLang })}
         >
-          <option value="auto">自动检测</option>
-          <option value="Chinese">中文</option>
-          <option value="English">英文</option>
-          <option value="Japanese">日文</option>
-        </select>
-        <span className="arrow">→</span>
-        <select
-          className="lang-select"
+          <SelectTrigger className="w-32">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="auto">自动检测</SelectItem>
+            <SelectItem value="Chinese">中文</SelectItem>
+            <SelectItem value="English">英文</SelectItem>
+            <SelectItem value="Japanese">日文</SelectItem>
+          </SelectContent>
+        </Select>
+        <span className="text-xs text-muted-foreground">→</span>
+        <Select
           value={s.llmTargetLang}
-          onChange={e => app.set({ llmTargetLang: e.target.value as typeof s.llmTargetLang })}
+          onValueChange={value => app.set({ llmTargetLang: String(value ?? s.llmTargetLang) as LlmTargetLang })}
         >
-          <option value="Chinese">中文</option>
-          <option value="English">英文</option>
-          <option value="Japanese">日文</option>
-        </select>
-        <div className="lang-shortcuts">
-          <button onClick={setAutoToEnglish}>自动→英</button>
-          <button onClick={setAutoToChinese}>自动→中</button>
-        </div>
-        <div className="translate-actions">
-          <button className="translate-button" disabled={loading} onClick={() => void translate()}>
+          <SelectTrigger className="w-32">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="Chinese">中文</SelectItem>
+            <SelectItem value="English">英文</SelectItem>
+            <SelectItem value="Japanese">日文</SelectItem>
+          </SelectContent>
+        </Select>
+        <Button variant="outline" size="xs" onClick={setAutoToEnglish}>自动→英</Button>
+        <Button variant="outline" size="xs" onClick={setAutoToChinese}>自动→中</Button>
+        <div className="ml-auto flex flex-wrap items-center gap-3">
+          <Button size="sm" disabled={loading} onClick={() => void translate()}>
             {loading ? '翻译中…' : '翻译'}
-          </button>
-          <button className="translate-button abort" disabled={!loading} onClick={abortTranslation}>
+          </Button>
+          <Button variant="outline" size="sm" disabled={!loading} onClick={abortTranslation}>
             中断
-          </button>
-          <label className="t-settings-toggle">
-            <input
-              type="checkbox"
+          </Button>
+          <Label className="flex cursor-pointer items-center gap-1.5 text-xs">
+            <Checkbox
               checked={s.llmTranslateShowPhoneticSection}
-              onChange={e => app.set({ llmTranslateShowPhoneticSection: e.target.checked })}
+              onCheckedChange={v => setShowPhonetic(v === true)}
             />
             显示音标
-          </label>
-          <label className="t-settings-toggle">
-            <input
-              type="checkbox"
+          </Label>
+          <Label className="flex cursor-pointer items-center gap-1.5 text-xs">
+            <Checkbox
               checked={s.llmTranslateShowHistorySection}
-              onChange={e => app.set({ llmTranslateShowHistorySection: e.target.checked })}
+              onCheckedChange={v => setShowHistory(v === true)}
             />
             显示历史
-          </label>
+          </Label>
         </div>
       </div>
 
-      <div className="content">
-        <div className="upper-row">
-          <div className="pane">
-            <div className="pane-header">原文</div>
-            <textarea
+      <div className="flex min-h-0 flex-1 flex-col gap-3">
+        <div className="grid min-h-[200px] flex-1 grid-cols-2 gap-3">
+          <div className="flex flex-col overflow-hidden rounded-lg border bg-card">
+            <div className="border-b px-3 py-1.5 text-xs font-medium">原文</div>
+            <Textarea
               ref={sourceInputRef}
-              className="textarea"
+              className="flex-1 resize-none rounded-none border-0 focus-visible:ring-0"
               value={s.llmTranslateSourceText}
               spellCheck={false}
               placeholder="在这里输入需要翻译的内容（Enter 翻译，Shift+Enter 换行）"
@@ -629,17 +662,15 @@ export default function TranslatePage() {
               onKeyDown={handleSourceKeydown}
             />
           </div>
-          <div className="pane">
-            <div className="pane-header pane-header-with-actions">
+          <div className="flex flex-col overflow-hidden rounded-lg border bg-card">
+            <div className="flex items-center justify-between border-b px-3 py-1.5 text-xs font-medium">
               <span>译文</span>
-              <div className="pane-header-actions">
-                <button className="t-text-btn" disabled={!s.llmTranslateTranslatedText} onClick={() => void copyText(s.llmTranslateTranslatedText)}>
-                  复制
-                </button>
-              </div>
+              <Button variant="ghost" size="xs" disabled={!s.llmTranslateTranslatedText} onClick={() => void copyText(s.llmTranslateTranslatedText)}>
+                复制
+              </Button>
             </div>
-            <textarea
-              className="textarea"
+            <Textarea
+              className="flex-1 resize-none rounded-none border-0 focus-visible:ring-0"
               value={s.llmTranslateTranslatedText}
               spellCheck={false}
               placeholder="翻译结果将显示在这里"
@@ -648,48 +679,44 @@ export default function TranslatePage() {
           </div>
         </div>
 
-        <div className="lower-row">
-          <div className="case-section tool-panel">
-            <div className="case-header">
-              <span>格式转换（基于译文，本地生成）</span>
-            </div>
-            <div className="case-content">
+        <div className="grid grid-cols-[1fr_auto] items-start gap-3">
+          <div className="rounded-lg border bg-card">
+            <div className="border-b px-3 py-1.5 text-xs font-medium">格式转换（基于译文，本地生成）</div>
+            <div className="p-3">
               {caseVariants.length ? (
-                <div className="case-grid">
+                <div className="grid grid-cols-2 gap-2">
                   {caseVariants.map(item => (
-                    <div className="case-item" key={item.key}>
-                      <div className="case-item__meta">
-                        <div className="case-item__label">{item.label}</div>
-                        <button className="t-text-btn" disabled={!item.value} onClick={() => void copyText(item.value)}>
+                    <div key={item.key} className="flex flex-col gap-1 rounded-md border bg-background p-2">
+                      <div className="flex items-center justify-between">
+                        <div className="text-xs font-medium">{item.label}</div>
+                        <Button variant="ghost" size="xs" disabled={!item.value} onClick={() => void copyText(item.value)}>
                           复制
-                        </button>
+                        </Button>
                       </div>
-                      <div className="case-item__value">{item.value}</div>
+                      <div className="whitespace-pre-wrap break-all text-xs text-muted-foreground">{item.value}</div>
                     </div>
                   ))}
                 </div>
               ) : (
-                <div className="case-empty">译文为空时不生成格式转换</div>
+                <div className="text-xs text-muted-foreground">译文为空时不生成格式转换</div>
               )}
             </div>
           </div>
 
           {(s.llmTranslateShowPhoneticSection || s.llmTranslateShowHistorySection) && (
-            <div className="side-panels">
+            <div className="flex w-64 flex-col gap-3">
               {s.llmTranslateShowPhoneticSection && (
-                <div
-                  className={`phonetic-section tool-panel ${s.llmTranslateIsPhoneticCollapsed ? 'phonetic-collapsed-mode' : ''}`}
-                >
-                  <div className="phonetic-header">
+                <div className="rounded-lg border bg-card">
+                  <div className="flex items-center justify-between border-b px-3 py-1.5 text-xs font-medium">
                     <span>音标</span>
-                    <button className="t-text-btn" onClick={togglePhonetic}>
+                    <Button variant="ghost" size="xs" onClick={togglePhonetic}>
                       {s.llmTranslateIsPhoneticCollapsed ? '展开' : '折叠'}
-                    </button>
+                    </Button>
                   </div>
                   {!s.llmTranslateIsPhoneticCollapsed && (
-                    <div className="phonetic-content">
-                      <textarea
-                        className="phonetic-textarea"
+                    <div className="p-2">
+                      <Textarea
+                        className="resize-none rounded-md border bg-background"
                         value={s.llmTranslatePhoneticText}
                         spellCheck={false}
                         placeholder="单独显示发音（IPA、拼音等）"
@@ -701,34 +728,30 @@ export default function TranslatePage() {
               )}
 
               {s.llmTranslateShowHistorySection && (
-                <div
-                  className={`history-section tool-panel ${s.llmTranslateIsHistoryCollapsed ? 'history-collapsed-mode' : ''}`}
-                >
-                  <div className="history-header">
+                <div className="rounded-lg border bg-card">
+                  <div className="flex items-center justify-between border-b px-3 py-1.5 text-xs font-medium">
                     <span>翻译历史（新 → 旧）</span>
-                    <button className="t-text-btn" onClick={toggleHistory}>
+                    <Button variant="ghost" size="xs" onClick={toggleHistory}>
                       {s.llmTranslateIsHistoryCollapsed ? '展开' : '折叠'}
-                    </button>
+                    </Button>
                   </div>
                   {!s.llmTranslateIsHistoryCollapsed && (
-                    <div className="history-content">
+                    <div className="max-h-72 overflow-y-auto p-2">
                       {historyList.length ? (
-                        <div className="history-list">
+                        <div className="flex flex-col gap-2">
                           {historyList.map(item => (
-                            <div className="history-item" key={item.id}>
-                              <div className="history-meta">
-                                <span className="history-langs">
-                                  {item.from} → {item.to}
-                                </span>
-                                <span className="history-time">{formatTime(item.timestamp)}</span>
+                            <div key={item.id} className={cn('rounded-md border bg-background p-2 text-xs')}>
+                              <div className="mb-1 flex items-center justify-between text-muted-foreground">
+                                <span>{item.from} → {item.to}</span>
+                                <span>{formatTime(item.timestamp)}</span>
                               </div>
-                              <div className="history-source">{item.sourceText}</div>
-                              <div className="history-target">{item.translatedText}</div>
+                              <div className="mb-1 whitespace-pre-wrap">{item.sourceText}</div>
+                              <div className="whitespace-pre-wrap">{item.translatedText}</div>
                             </div>
                           ))}
                         </div>
                       ) : (
-                        <div className="history-empty">当前还没有翻译历史</div>
+                        <div className="p-1 text-xs text-muted-foreground">当前还没有翻译历史</div>
                       )}
                     </div>
                   )}

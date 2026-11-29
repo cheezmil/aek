@@ -9,7 +9,12 @@ import log from '@/utils/loglevel'
 import { app, useAppStore, isMac, type AppState } from '@/store'
 import { usePresetGroup, type PresetGroupConfig } from './usePresetGroup'
 import { loadMonaco, type MonacoModule } from './monaco-env'
-import './quick-prompt.css'
+import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
 
 const promptsDir = 'prompts'
 const presetFilesDir = 'pages/quick-prompt-in-any-program/md'
@@ -170,37 +175,46 @@ function PresetGroupView({ n, monacoModule, s }: PresetGroupViewProps) {
   })
 
   return (
-    <div className="qpp-preset-group">
-      <div className="qpp-inline-controls">
-        <label>
-          <input
-            type="checkbox"
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center gap-2">
+        <Label className="flex items-center gap-2 text-xs">
+          <Checkbox
             checked={handle.enabled}
-            onChange={(e) => {
-              const next = e.target.checked
+            onCheckedChange={(v) => {
+              const next = v === true
               app.set({ [keys.enabledKey]: next } as Partial<AppState>)
               if (next && monacoModule) handle.mount()
             }}
           />
           启用{presetLabel(n)}
-        </label>
-        <button className="qpp-add-preset" title={`新增预设${n}`} onClick={() => void handle.addPreset()}>
+        </Label>
+        <Button variant="outline" size="xs" title={`新增预设${n}`} onClick={() => void handle.addPreset()}>
           +
-        </button>
+        </Button>
       </div>
 
       {handle.enabled && (
         <>
           <div
             ref={handle.containerRef}
-            className="qpp-prompt-textarea preset qpp-monaco-preset"
+            className="w-full overflow-hidden rounded-md border border-input bg-background"
             style={{ height: `${presetPromptHeight}px` }}
           />
-          <div className="qpp-preset-buttons" style={{ maxHeight: `${presetButtonsRowHeight}px` }} ref={handle.buttonsRowRef}>
+          <div
+            className="flex flex-wrap gap-[3px] overflow-y-auto"
+            style={{ maxHeight: `${presetButtonsRowHeight}px` }}
+            ref={handle.buttonsRowRef}
+          >
             {Array.from({ length: handle.count }, (_, i) => i + 1).map(num => (
-              <div
+              <button
                 key={num}
-                className={`qpp-preset-btn ${handle.activeIndex === num ? 'active' : ''}`}
+                type="button"
+                className={cn(
+                  'relative flex h-5 w-5 items-center justify-center rounded border text-[10px] leading-none',
+                  handle.activeIndex === num
+                    ? 'border-primary bg-primary text-primary-foreground'
+                    : 'border-border hover:border-primary hover:text-primary',
+                )}
                 onClick={() => void handle.loadPresetFile(num)}
                 onDoubleClick={(e) => {
                   e.preventDefault()
@@ -211,14 +225,21 @@ function PresetGroupView({ n, monacoModule, s }: PresetGroupViewProps) {
                   handle.openPresetContextMenu(e, num)
                 }}
               >
-                <span className="qpp-preset-num">{num}</span>
-                {handle.favorites.includes(num) && <span className="qpp-preset-star">⭐</span>}
-              </div>
+                <span>{num}</span>
+                {handle.favorites.includes(num) && <span className="absolute -right-1.5 -top-1.5 text-[7px]">⭐</span>}
+              </button>
             ))}
           </div>
           {contextMenu.visible && (
-            <div className="qpp-context-menu" style={{ left: contextMenu.x, top: contextMenu.y }} onClick={e => e.stopPropagation()}>
-              <div className="qpp-context-item danger" onClick={() => void handle.confirmDeletePreset()}>
+            <div
+              className="fixed z-50 min-w-[140px] rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
+              style={{ left: contextMenu.x, top: contextMenu.y }}
+              onClick={e => e.stopPropagation()}
+            >
+              <div
+                className="cursor-pointer rounded-sm px-2.5 py-1.5 text-xs text-destructive hover:bg-muted"
+                onClick={() => void handle.confirmDeletePreset()}
+              >
                 删除预设{n} {contextMenu.index}
               </div>
             </div>
@@ -846,23 +867,30 @@ export default function QuickPromptPage() {
   const presetGroups = [1, 2, 3, 4, 5, 6]
 
   return (
-    <div className="qpp">
+    <div
+      className="relative flex h-full w-full flex-row overflow-hidden bg-background text-foreground text-[var(--app-font-size,14px)]"
+    >
       <div
-        className={`qpp-history-panel ${historyFloating ? 'is-overlay' : ''}`}
+        className={cn(
+          'flex h-full shrink-0 flex-col gap-2 bg-card p-2',
+          historyFloating && 'absolute z-30 shadow-lg',
+        )}
         style={{ width: s.quickPromptHistoryPanelWidth, display: historyPanelShown ? undefined : 'none' }}
         onMouseEnter={historyHoverCancelHide}
         onMouseLeave={historyHoverScheduleHide}
       >
         {showHistoryItemEditor ? (
-          <div className="qpp-history-editor">
-            <button onClick={() => setShowHistoryItemEditor(false)}>Back</button>
-            <textarea value={selectedHistoryItem} onChange={e => setSelectedHistoryItem(e.target.value)} />
+          <div className="flex flex-col gap-2">
+            <Button variant="ghost" size="xs" onClick={() => setShowHistoryItemEditor(false)}>
+              ← Back
+            </Button>
+            <Textarea value={selectedHistoryItem} onChange={e => setSelectedHistoryItem(e.target.value)} className="flex-1 resize-none" />
           </div>
         ) : (
-          <div className="qpp-history-list-content">
-            <input
-              className="qpp-history-search"
+          <div className="flex min-h-0 flex-1 flex-col gap-2">
+            <Input
               placeholder="搜索已加载的列表（输入即过滤）"
+              className="h-6 text-xs"
               value={historySearchKeyword}
               onChange={e => setHistorySearchKeyword(e.target.value)}
               onKeyDown={(e) => {
@@ -877,29 +905,33 @@ export default function QuickPromptPage() {
                 }
               }}
             />
-            <div className="qpp-history-scroller">
-              <div
-                ref={historyListContainerRef}
-                className="qpp-history-focus"
-                tabIndex={0}
-                onMouseDown={focusHistoryListContainer}
-              >
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <div ref={historyListContainerRef} tabIndex={0} className="outline-none" onMouseDown={focusHistoryListContainer}>
                 {filteredHistoryItems.map((item, index) => (
-                  <div
+                  <button
                     key={item.id}
-                    className={`qpp-history-item ${selectedHistoryIndex === index ? 'selected' : ''}`}
+                    type="button"
                     data-history-index={index}
+                    className={cn(
+                      'block w-full cursor-pointer px-2.5 py-2 text-left text-xs',
+                      selectedHistoryIndex === index ? 'bg-accent' : 'hover:bg-muted',
+                    )}
                     onClick={() => void onHistoryItemClick(item.content, index)}
                   >
                     {getHistoryItemDisplayText(item.content)}
-                  </div>
+                  </button>
                 ))}
                 {hasMoreHistory && (
-                  <div className="qpp-history-load-more" onClick={loadMoreItems}>
+                  <div
+                    className="cursor-pointer px-2.5 py-1.5 text-xs text-primary hover:bg-muted"
+                    onClick={loadMoreItems}
+                  >
                     加载更多... ({historyLoadedCount}/{historyTotalCount})
                   </div>
                 )}
-                {!hasMoreHistory && historyTotalCount > 0 && <div className="qpp-history-count">{historyTotalCount} 条记录</div>}
+                {!hasMoreHistory && historyTotalCount > 0 && (
+                  <div className="px-2.5 py-1.5 text-[11px] text-muted-foreground">{historyTotalCount} 条记录</div>
+                )}
               </div>
             </div>
           </div>
@@ -908,7 +940,7 @@ export default function QuickPromptPage() {
 
       {isHistoryVisible && (
         <div
-          className="qpp-resizer"
+          className="h-full w-0.5 shrink-0 cursor-col-resize bg-border hover:bg-primary/40"
           onMouseDown={(e) => {
             const startX = e.clientX
             const startWidth = app.getState().quickPromptHistoryPanelWidth
@@ -927,13 +959,12 @@ export default function QuickPromptPage() {
         />
       )}
 
-      <main className={`qpp-main ${!isHistoryVisible ? 'panel-hidden' : ''}`}>
-        <div className="qpp-input-area">
+      <main className={cn('flex min-w-0 flex-1 flex-col gap-2 overflow-hidden p-5', isHistoryVisible && 'border-l border-border')}>
+        <div className="flex flex-col gap-2">
           {!s.fixedPromptDirEnabled && (
-            <div className="qpp-folder-mgmt">
-              <div className="qpp-folder-input-row">
-                <input
-                  className="qpp-folder-input"
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center gap-2">
+                <Input
                   placeholder="输入文件夹绝对路径"
                   value={newFolderPath}
                   onChange={e => setNewFolderPath(e.target.value)}
@@ -941,21 +972,32 @@ export default function QuickPromptPage() {
                     if (e.key === 'Enter') addFolderPath()
                   }}
                 />
-                <label>
-                  <input type="checkbox" checked={showFolderNameOnly} onChange={e => app.set({ showFolderNameOnly: e.target.checked })} />
-                  显示文件夹名称而不是绝对路径
-                </label>
+                <Label className="shrink-0 cursor-pointer text-xs">
+                  <Checkbox checked={showFolderNameOnly} onCheckedChange={v => app.set({ showFolderNameOnly: v === true })} />
+                  仅显示文件夹名称
+                </Label>
               </div>
-              <div className="qpp-folder-list">
+              <div className="flex max-h-40 flex-col gap-1 overflow-y-auto">
                 {s.folderPaths.map(folder => (
                   <div
                     key={folder.id}
-                    className={`qpp-folder-item ${selectedFolderPath === folder.path ? 'selected' : ''} ${newFolderPath.trim() ? 'disabled' : ''}`}
+                    className={cn(
+                      'flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1 text-xs',
+                      selectedFolderPath === folder.path ? 'bg-accent text-accent-foreground' : 'hover:bg-muted',
+                      newFolderPath.trim() && 'pointer-events-none opacity-50',
+                    )}
                     onClick={() => void selectFolderPath(folder.path)}
                     title={folder.path}
                   >
-                    <span className="qpp-folder-text">{showFolderNameOnly ? getFolderName(folder.path) : folder.path}</span>
-                    <button className="qpp-folder-remove" onClick={(e) => { e.stopPropagation(); removeFolderPath(folder.id) }}>
+                    <span className="truncate">{showFolderNameOnly ? getFolderName(folder.path) : folder.path}</span>
+                    <button
+                      type="button"
+                      className="shrink-0 text-xs text-destructive hover:opacity-70"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        removeFolderPath(folder.id)
+                      }}
+                    >
                       ✕
                     </button>
                   </div>
@@ -968,26 +1010,38 @@ export default function QuickPromptPage() {
             <PresetGroupView key={n} n={n} monacoModule={monacoModuleRef.current} s={s} />
           ))}
 
-          <div className="qpp-inline-controls">
-            <button onClick={() => void (swap ? triggerCtrlEnter() : triggerEnter())} title="Enter">⏎</button>
-            <button onClick={() => void (swap ? triggerEnter() : triggerCtrlEnter())} title={isMac ? 'Cmd+Enter' : 'Ctrl+Enter'}>
+          <div className="flex gap-1.5">
+            <Button variant="outline" size="sm" onClick={() => void (swap ? triggerCtrlEnter() : triggerEnter())} title="Enter">
+              ⏎
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => void (swap ? triggerEnter() : triggerCtrlEnter())} title={isMac ? 'Cmd+Enter' : 'Ctrl+Enter'}>
               {isMac ? '⌘⏎' : 'Ctrl⏎'}
-            </button>
-            <button onClick={triggerShiftEnter} disabled={mainPromptReadonly} title="Shift+Enter">⇧⏎</button>
+            </Button>
+            <Button variant="outline" size="sm" onClick={triggerShiftEnter} disabled={mainPromptReadonly} title="Shift+Enter">
+              ⇧⏎
+            </Button>
           </div>
 
-          <div className="qpp-load-main-wrap">
-            <button className="qpp-load-main-full" onClick={() => void loadMainPrompt()}>
-              加载临时保存的main-prompt
-            </button>
-          </div>
+          <Button variant="secondary" size="sm" className="w-full" onClick={() => void loadMainPrompt()}>
+            加载临时保存的 main-prompt
+          </Button>
 
-          <div ref={monacoContainerRef} className={`qpp-prompt-textarea main qpp-monaco-main ${mainPromptReadonly ? 'disabled' : ''}`} />
+          <div
+            ref={monacoContainerRef}
+            className={cn(
+              'min-h-[300px] flex-1 overflow-hidden rounded-md border border-input bg-background',
+              mainPromptReadonly && 'opacity-70',
+            )}
+          />
         </div>
       </main>
 
       {!isHistoryVisible && (
-        <div className="qpp-history-hover-zone" onMouseEnter={historyHoverShow} onMouseLeave={historyHoverScheduleHide} />
+        <div
+          className="absolute inset-y-0 left-0 z-20 w-2 hover:bg-muted-foreground/15"
+          onMouseEnter={historyHoverShow}
+          onMouseLeave={historyHoverScheduleHide}
+        />
       )}
     </div>
   )

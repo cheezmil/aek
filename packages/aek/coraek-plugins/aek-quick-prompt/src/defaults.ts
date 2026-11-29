@@ -23,7 +23,7 @@ export interface QuickPromptConfig {
   isFilePromptEnabled?: boolean
   historyPanelWidth?: number
   isAlwaysOnTop?: boolean
-  /** Global hotkey (e.g. `Shift+Alt+D`), registered by the desktop shell. */
+  /** Global hotkey (e.g. `Alt+Shift+G`), registered by the desktop shell. */
   shortcut?: string
   folderPaths?: string[]
   selectedFolderPath?: string | null
@@ -125,7 +125,7 @@ export const DEFAULT_QUICK_PROMPT_CONFIG: QuickPromptConfig = {
   isFilePromptEnabled: false,
   historyPanelWidth: 101,
   isAlwaysOnTop: true,
-  shortcut: 'Shift+Alt+D',
+  shortcut: 'Alt+Shift+G',
   folderPaths: [],
   selectedFolderPath: null,
   autoExtractFolderPath: true,

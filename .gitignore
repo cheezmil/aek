@@ -11,6 +11,9 @@ lib/
 # Same rule for the ui-gallery plugin's ported source-side lib/ (shadcn
 # `cn` utility) — the blanket `lib/` above must not swallow it either.
 !packages/aek/coraek-plugins/aek-ui-gallery/src/web/ported/lib/
+# Same rule for the quick-prompt plugin's source-side lib/ (shadcn `cn`
+# utility) — the blanket `lib/` above must not swallow it either.
+!packages/aek/coraek-plugins/aek-quick-prompt/web/src/lib/
 *.tsbuildinfo
 pnpm-debug.log
 .pnpm-store/

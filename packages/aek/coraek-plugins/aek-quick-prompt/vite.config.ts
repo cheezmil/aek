@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { resolve } from 'node:path'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite'
 
 const here = fileURLToPath(new URL('.', import.meta.url))
 const webDir = resolve(here, 'web')
@@ -17,7 +18,7 @@ const webDir = resolve(here, 'web')
 export default defineConfig({
   root: webDir,
   base: '/ui/quick-prompt/',
-  plugins: [react()],
+  plugins: [react(), tailwindcss()],
   resolve: {
     alias: { '@': resolve(webDir, 'src') },
   },

@@ -202,7 +202,7 @@ const initialState: AppState = {
   tripleClickSkipEnterKey: false,
   tripleClickTimeoutMs: 10000,
   isAlwaysOnTop: false,
-  shortcut: 'Shift+Alt+D',
+  shortcut: 'Alt+Shift+G',
   autoExtractFolderPath: true,
   llmSourceLang: 'auto',
   llmTargetLang: 'Chinese',

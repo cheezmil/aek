@@ -2,7 +2,7 @@
 
 `@cheezmil/aek-quick-prompt` — **A2 本地专用** 插件。把 aekqp（cheezmil-toolbox）的
 quick-prompt 页面搬到 AEK：config / 提示词文件 / LLM 后端配置全部走 **host 侧 REST**，
-窗口化工作流（全局快捷键 `Shift+Alt+D` 弹出新窗口 + 触发点击粘贴引擎）由
+窗口化工作流（全局快捷键 `Alt+Shift+G` 弹出新窗口 + 触发点击粘贴引擎）由
 **aek-desktop aux-window** 承载。
 
 > 本包与姊妹包 [`aek-translate`](../aek-translate/) 共享同一数据根
@@ -70,7 +70,7 @@ webui 下优雅降级（navigator.clipboard / no-op）。LLM 翻译走
 `aek.hosts = { webui: true, electron: true }`：
 
 - **webui**：REST + `/ui/quick-prompt` SPA 由 host web server 托管，可在 aek-web 控制台内使用。
-- **electron**：aek-desktop 的 aux-window 以新窗口承载（原快捷键 `Shift+Alt+D` 弹出，
+- **electron**：aek-desktop 的 aux-window 以新窗口承载（原快捷键 `Alt+Shift+G` 弹出，
   触发点击自动粘贴引擎 BQ19-6），窗口按钮经 `window.aekAux` 桥接。
 
 ## 构建 / 验证

@@ -420,7 +420,7 @@ describe('declareQuickPromptAuxWindow', () => {
       expect(declared).toHaveLength(1)
       expect(declared[0]).toMatchObject({
         id: QUICK_PROMPT_AUX_ID,
-        hotkey: 'Shift+Alt+D',
+        hotkey: 'Alt+Shift+G',
         url: '/ui/quick-prompt/',
         alwaysOnTop: true,
         width: 500,

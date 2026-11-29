@@ -93,7 +93,7 @@ export default function App() {
   }, [s.sidebarHoverModeEnabled])
 
   return (
-    <div className="sp-root">
+    <div className="h-full w-full">
       {path === '/' ? <QuickPromptPage /> : path === '/settings' ? <SettingsPage /> : path === '/llm-translate' ? <TranslatePage /> : <QuickPromptPage />}
     </div>
   )
