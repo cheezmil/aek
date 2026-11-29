@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * The per-slot runtime lock.
  *

@@ -1,7 +1,9 @@
 /** Process reservations retain native cleanup ownership across stream and allocation failures. */
 import { once } from 'node:events'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { chmod, mkdir, mkdtemp, readdir, rm } from 'node:fs/promises'
-import { createConnection, type Socket } from 'node:net'
+import { createConnection, createServer, type Socket } from 'node:net'
+import { randomUUID } from 'node:crypto'
 import { PassThrough } from 'node:stream'
 import { Context } from '@deepseek-ai/cordis'
 import type { SubprocessHandle, SubprocessOutcome, SubprocessTerminalHandle } from '@deepseek-ai/dsh-subprocess'
@@ -16,6 +18,27 @@ vi.mock('node:fs/promises', async (original) => {
   const actual = await original<typeof import('node:fs/promises')>()
   return { ...actual, chmod: vi.fn(actual.chmod), rm: vi.fn(actual.rm) }
 })
+
+// The OS sun_path enforcement for unix-socket paths is host-dependent: Linux CI rejects the
+// 209 char test path while some macOS hosts accept it. Probe with an async listen at the
+// exact test path shape and only run the rollback test where the limit is actually enforced.
+async function socketLimitEnforced(): Promise<boolean> {
+  const root = mkdtempSync('/tmp/dsh-ssh-long-')
+  const dir = `${root}/${'x'.repeat(140)}/${randomUUID()}`
+  const candidate = `${dir}/stderr`
+  try {
+    mkdirSync(dir, { recursive: true })
+    const server = createServer()
+    const outcome = await new Promise<'ok' | 'rejected'>((resolve) => {
+      const timer = setTimeout(() => { server.close(); resolve('ok') }, 2000)
+      server.once('error', () => { clearTimeout(timer); resolve('rejected') })
+      server.listen(candidate, () => { clearTimeout(timer); server.close(); resolve('ok') })
+    })
+    return outcome === 'rejected'
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+}
 
 const outcome = { exitCode: 0, signal: null }
 const ordinaryRequest = { argv: ['target'], cwd: '/tmp', graceMs: 20, stdio: { stdin: 'ignore', stdout: 'pipe', stderr: 'pipe' } }
@@ -199,6 +222,10 @@ describe.skipIf(process.platform === 'win32')('SSH helper process settlement', (
   })
 
   it('rolls back a listener path that exceeds the operating system socket limit', async () => {
+    if (!(await socketLimitEnforced())) {
+      console.log('skipping socket-limit rollback test: this host does not enforce the sun_path limit on the 209 char test path')
+      return
+    }
     const root = await mkdtemp('/tmp/dsh-ssh-long-')
     const longRoot = `${root}/${'x'.repeat(140)}`
     await mkdir(longRoot)

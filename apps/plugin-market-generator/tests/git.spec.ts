@@ -18,6 +18,9 @@ function repository() {
   const env = {
     ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_'))),
     HOME: home, XDG_CONFIG_HOME: home, GIT_CONFIG_NOSYSTEM: '1',
+    // Pin the C locale so git's error messages stay English regardless of the host's i18n setting;
+    // the assertions below match English strings such as "transport 'file' not allowed".
+    LC_ALL: 'C',
   }
   const git = (args: string[], time = 0) => execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], {
     cwd: dir, env: { ...env, GIT_AUTHOR_DATE: `${time} +0000`, GIT_COMMITTER_DATE: `${time} +0000` }, encoding: 'utf8',

@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * The single source of truth for the AEK app slots.
  *

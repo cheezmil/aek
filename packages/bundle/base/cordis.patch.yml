@@ -377,6 +377,9 @@
         searchProvider: aggregated
         fetchProvider: http
 
+    - id: web-fetch-http
+      name: '@deepseek-ai/dsh-web-fetch-http'
+
     - id: tool-web
       name: '@deepseek-ai/dsh-tool-web'
       config:

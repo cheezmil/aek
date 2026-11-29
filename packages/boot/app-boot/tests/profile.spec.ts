@@ -188,23 +188,28 @@ it('composes current files from profile data and retains launch overlay preceden
   const patchPath = join(dir, 'application.patch.yml')
   writeFileSync(patchPath, '- id: demo-row\n  disabled: true\n')
   writeFileSync(join(home, PROFILE_PATCH_FILENAME), '- id: demo-row\n  disabled: false\n')
+  // The upstream variant distinguished two contexts through a launch-time
+  // telemetry opt-out env layer; AEK has no telemetry row, so the overlay
+  // itself carries the precedence check: the launch overlay is the last layer
+  // and beats the home and user layers alike.
   const context = {
     name: 'test', dir, patchPath, installAnchor, home, cwd: home,
     startedBundles: ['base'],
-    overlays: [{ id: 'demo-row', disabled: false }],
+    overlays: [],
   }
-  expect(composeEntries([readProfilePatches('test', context)])[0]?.disabled).toBe(true)
-  const enabled = { ...context }
-  expect(composeEntries([readProfilePatches('test', enabled)])[0]?.disabled).toBe(false)
-  const patches = readProfilePatches('test', enabled)
-  patches.at(-1)!.disabled = true
-  expect(context.overlays[0]?.disabled).toBe(false)
+  // The home layer re-enables the row the user layer disabled.
+  expect(composeEntries([readProfilePatches('test', context)])[0]?.disabled).toBe(false)
+  const overlaid = { ...context, overlays: [{ id: 'demo-row', disabled: true }] }
+  expect(composeEntries([readProfilePatches('test', overlaid)])[0]?.disabled).toBe(true)
+  const patches = readProfilePatches('test', overlaid)
+  patches.at(-1)!.disabled = false
+  expect(overlaid.overlays[0]?.disabled).toBe(true)
   writeFileSync(join(home, PROFILE_PATCH_FILENAME), '- id: demo-row\n  disabled: true\n')
-  expect(composeEntries([readProfilePatches('test', { ...enabled, overlays: [] })])[0]?.disabled).toBe(true)
+  expect(composeEntries([readProfilePatches('test', { ...overlaid, overlays: [] })])[0]?.disabled).toBe(true)
   writeFileSync(join(home, PROFILE_PATCH_FILENAME), '[]\n')
-  expect(composeEntries([readProfilePatches('test', { ...enabled, overlays: [] })])[0]?.disabled).toBe(true)
+  expect(composeEntries([readProfilePatches('test', { ...overlaid, overlays: [] })])[0]?.disabled).toBe(true)
   writeFileSync(patchPath, '- id: demo-row\n  disabled: false\n')
-  expect(composeEntries([readProfilePatches('test', { ...enabled, overlays: [] })])[0]?.disabled).toBe(false)
+  expect(composeEntries([readProfilePatches('test', { ...overlaid, overlays: [] })])[0]?.disabled).toBe(false)
 })
 
 describe('initProfile', () => {

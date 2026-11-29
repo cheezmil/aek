@@ -171,7 +171,11 @@
     "icon-sets.mjs",
     "icon-sets.d.mts",
     "web-storage.mjs",
-    "web-storage.d.mts"
+    "web-storage.d.mts",
+    "ops.mjs",
+    "ops.d.mts",
+    "logging.mjs",
+    "logging.d.mts"
   ],
   "oclif": {
     "bin": "aek",

@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * The AEK path manifest: where every AEK folder actually lives.
  *

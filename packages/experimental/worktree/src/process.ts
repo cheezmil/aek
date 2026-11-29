@@ -22,6 +22,9 @@ const GIT_ENV: NodeJS.ProcessEnv = Object.fromEntries([
   'GIT_CEILING_DIRECTORIES', 'GIT_PREFIX', 'GIT_SHALLOW_FILE', 'GIT_GRAFT_FILE',
   'GIT_REPLACE_REF_BASE', 'GIT_ATTR_SOURCE',
 ].map(key => [key, undefined]))
+// Pin the C locale so git's error messages stay English on hosts with non-English i18n settings;
+// the worktree service parses git error output (e.g. "bad config line") for validation messages.
+GIT_ENV.LC_ALL = 'C'
 
 /**
  * Run an argv without a shell and await termination of its managed process range.

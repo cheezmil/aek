@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * The lane registry: dynamic, agent-allocated slots for parallel development.
  *
