@@ -590,7 +590,6 @@ export default function SettingsPage() {
             <ToggleRow
               key={n}
               label={`启用预设提示词${n}`}
-              hint={n >= 4 ? '开启后在快捷提示词页显示，并参与 Enter 提交。' : undefined}
               checked={s[`isPreset${n}PromptEnabled`] ?? false}
               onCheckedChange={(v) => {
                 app.set({ [`isPreset${n}PromptEnabled`]: v } as Partial<AppState>)

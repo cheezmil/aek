@@ -163,9 +163,10 @@ interface PresetGroupViewProps {
   s: AppState
   order: number[]
   onMove: (n: number, dir: -1 | 1) => void
+  onLoadMainPrompt?: () => void
 }
 
-function PresetGroupView({ n, monacoModule, s, order, onMove }: PresetGroupViewProps) {
+function PresetGroupView({ n, monacoModule, s, order, onMove, onLoadMainPrompt }: PresetGroupViewProps) {
   const keys = PRESET_KEYS[n]
   const handle = usePresetGroup({
     group: n,
@@ -187,6 +188,16 @@ function PresetGroupView({ n, monacoModule, s, order, onMove }: PresetGroupViewP
   useEffect(() => {
     if (monacoModule && handle.enabled) handle.mount()
   }, [monacoModule, handle.enabled])
+
+  // BQ29-3: when the preset-height setting resizes the container div,
+  // re-layout the monaco editor so it fills the new height.
+  useEffect(() => {
+    const el = handle.containerRef.current
+    if (!el) return
+    const ro = new ResizeObserver(() => handle.layout())
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [handle.enabled])
 
   // Context menu rendered at document level.
   const contextMenu = handle.contextMenu
@@ -213,6 +224,16 @@ function PresetGroupView({ n, monacoModule, s, order, onMove }: PresetGroupViewP
         <Button variant="outline" size="xs" title={`新增预设${n}`} onClick={() => void handle.addPreset()}>
           +
         </Button>
+        {n === 1 && onLoadMainPrompt && (
+          <Button
+            variant="outline"
+            size="xs"
+            title="加载临时保存的 main-prompt：把 prompts/main-prompt.md 的内容读回编辑器"
+            onClick={onLoadMainPrompt}
+          >
+            加载
+          </Button>
+        )}
         <Button
           variant="outline"
           size="xs"
@@ -1068,30 +1089,45 @@ export default function QuickPromptPage() {
           {/* BQ25-3: folder-path input / list removed (no longer surfaced). */}
 
           {presetGroups.map(n => (
-            <PresetGroupView key={n} n={n} monacoModule={monacoModuleRef.current} s={s} order={presetGroups} onMove={movePresetGroup} />
+            <PresetGroupView
+              key={n}
+              n={n}
+              monacoModule={monacoModuleRef.current}
+              s={s}
+              order={presetGroups}
+              onMove={movePresetGroup}
+              onLoadMainPrompt={loadMainPrompt}
+            />
           ))}
 
-          {/* BQ25-2: one auto-width row — action name + hotkey label, hover
-              tooltip on every button; the "load temporary main-prompt" action
-              lives here too (no more full-width standalone button). */}
+          {/* BQ29-4: match old aekqp — three glyph buttons (⏎ / ⌘⏎ or Ctrl⏎ / ⇧⏎),
+               no Chinese labels; "加载临时保存" moved into preset group 1 inline controls. */}
           <div className="flex flex-wrap items-center gap-1.5">
             <Button
               variant="outline"
               size="sm"
               className="shrink-0"
-              onClick={() => void handleEnter('submit')}
-              title={`提交：保存记录，并把「已启用预设 + 当前内容」复制到剪贴板（快捷键 ${submitKeyLabel}）`}
+              onClick={() => void handleEnter(swap ? 'copy' : 'submit')}
+              title={
+                swap
+                  ? `复制：把「当前内容」复制到剪贴板（不带预设正文；快捷键 ${submitKeyLabel}）`
+                  : `提交：保存记录，并把「已启用预设 + 当前内容」复制到剪贴板（快捷键 ${submitKeyLabel}）`
+              }
             >
-              提交 <span className="ml-0.5 text-[11px] text-muted-foreground">{submitKeyLabel}</span>
+              ⏎
             </Button>
             <Button
               variant="outline"
               size="sm"
               className="shrink-0"
-              onClick={() => void handleEnter('copy')}
-              title={`复制：保存记录，并只把「当前内容」复制到剪贴板（不带预设正文；快捷键 ${copyKeyLabel}）`}
+              onClick={() => void handleEnter(swap ? 'submit' : 'copy')}
+              title={
+                swap
+                  ? `提交：保存记录，并把「已启用预设 + 当前内容」复制到剪贴板（快捷键 ${copyKeyLabel}）`
+                  : `复制：保存记录，并只把「当前内容」复制到剪贴板（不带预设正文；快捷键 ${copyKeyLabel}）`
+              }
             >
-              复制 <span className="ml-0.5 text-[11px] text-muted-foreground">{copyKeyLabel}</span>
+              {isMacEnv ? '⌘⏎' : 'Ctrl⏎'}
             </Button>
             <Button
               variant="outline"
@@ -1101,16 +1137,7 @@ export default function QuickPromptPage() {
               disabled={mainPromptReadonly}
               title={`换行：在光标处插入一个换行（快捷键 ${linebreakKeyLabel}）`}
             >
-              换行 <span className="ml-0.5 text-[11px] text-muted-foreground">{linebreakKeyLabel}</span>
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="shrink-0"
-              onClick={() => void loadMainPrompt()}
-              title="加载临时保存的 main-prompt：把 prompts/main-prompt.md 的内容读回编辑器"
-            >
-              加载临时保存
+              ⇧⏎
             </Button>
           </div>
 

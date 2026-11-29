@@ -266,6 +266,11 @@ export function usePresetGroup(opts: PresetGroupConfig) {
     editorRef.current?.updateOptions(options)
   }, [])
 
+  // BQ29-3: re-layout the editor when its container resizes (preset height setting).
+  const layout = useCallback(() => {
+    editorRef.current?.layout()
+  }, [])
+
   // State -> model sync (e.g. switching preset files). / 状态变化同步到编辑器（如切换预设文件）
   useEffect(() => {
     const ed = editorRef.current
@@ -321,6 +326,7 @@ export function usePresetGroup(opts: PresetGroupConfig) {
     mount,
     unmount,
     updateOptions,
+    layout,
   }
 }
 

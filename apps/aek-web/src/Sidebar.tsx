@@ -264,24 +264,31 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
   const [resized, setResized] = useState<number | undefined>(undefined)
   const railWidth = resized ?? sidebarWidth
 
+  // BQ29-6: pointer-capture resize (house rule 定案 80 — no window listeners).
+  const resizingRef = useRef(false)
+  const resizeStartXRef = useRef(0)
+  const resizeStartWRef = useRef(0)
+
   /** @param event - the pointerdown on the rail's right-edge handle. */
   const startResize = (event: ReactPointerEvent<HTMLDivElement>): void => {
     event.preventDefault()
-    const startX = event.clientX
-    const startWidth = railWidth
-    setResized(startWidth)
-    const onMove = (move: globalThis.PointerEvent): void => {
-      setResized(parseSidebarWidth(startWidth + move.clientX - startX))
-    }
-    const onUp = (up: globalThis.PointerEvent): void => {
-      window.removeEventListener('pointermove', onMove)
-      window.removeEventListener('pointerup', onUp)
-      const finalWidth = parseSidebarWidth(startWidth + up.clientX - startX)
-      setResized(undefined)
-      if (finalWidth !== undefined) setSidebarWidth(finalWidth)
-    }
-    window.addEventListener('pointermove', onMove)
-    window.addEventListener('pointerup', onUp)
+    resizingRef.current = true
+    resizeStartXRef.current = event.clientX
+    resizeStartWRef.current = railWidth
+    setResized(railWidth)
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
+  const onResizeMove = (event: ReactPointerEvent<HTMLDivElement>): void => {
+    if (!resizingRef.current) return
+    setResized(parseSidebarWidth(resizeStartWRef.current + event.clientX - resizeStartXRef.current))
+  }
+  const endResize = (event: ReactPointerEvent<HTMLDivElement>): void => {
+    if (!resizingRef.current) return
+    resizingRef.current = false
+    try { event.currentTarget.releasePointerCapture(event.pointerId) } catch { /* already released */ }
+    const finalWidth = parseSidebarWidth(resizeStartWRef.current + event.clientX - resizeStartXRef.current)
+    setResized(undefined)
+    if (finalWidth !== undefined) setSidebarWidth(finalWidth)
   }
   const [query, setQuery] = useState('')
   const [hovered, setHovered] = useState(false)
@@ -1173,6 +1180,9 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
             aria-orientation="vertical"
             title={t('nav.resizeHint')}
             onPointerDown={startResize}
+            onPointerMove={onResizeMove}
+            onPointerUp={endResize}
+            onPointerCancel={endResize}
             onDoubleClick={() => { setResized(undefined); setSidebarWidth(SIDEBAR_DEFAULT_WIDTH) }}
           />
         )

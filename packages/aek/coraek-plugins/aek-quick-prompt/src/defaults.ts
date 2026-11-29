@@ -81,6 +81,19 @@ export interface QuickPromptConfig {
   editorLinebreakKey?: string
   editorCopyKey?: string
   editorSaveKey?: string
+  // Preset-group 2–6 enable flags + editor/panel geometry (all config-backed,
+  // persisted by the settings page; group 1 = presetCount above).
+  // 预设组 2–6 开关 + 编辑器/面板几何（均 config 持久化；组 1 = 上方 presetCount）。
+  isPreset2PromptEnabled?: boolean
+  isPreset3PromptEnabled?: boolean
+  isPreset4PromptEnabled?: boolean
+  isPreset5PromptEnabled?: boolean
+  isPreset6PromptEnabled?: boolean
+  quickPromptHistoryPanelVisible?: boolean
+  /** Preset monaco editor height (px). */
+  quickPromptPresetPromptHeight?: number
+  /** Max height of the preset number-button row (px). */
+  quickPromptPresetButtonsRowHeight?: number
 }
 
 /** One LLM translation history record (user prompt data — never committed). */
@@ -178,6 +191,26 @@ export const DEFAULT_QUICK_PROMPT_CONFIG: QuickPromptConfig = {
   sidebarHideDelayMs: 500,
   sidebarHideOnClick: true,
   presetCount: 1,
+  // Preset-group 2–6 enable flags + geometry: shipping base mirrors the store
+  // initial state (groups 1–3 on, 4–6 off; editor/panel geometry below).
+  // 预设组 2–6 开关 + 几何：发布基线镜像 store 初始态（组 1–3 开，4–6 关）。
+  isPreset2PromptEnabled: true,
+  isPreset3PromptEnabled: true,
+  isPreset4PromptEnabled: false,
+  isPreset5PromptEnabled: false,
+  isPreset6PromptEnabled: false,
+  quickPromptHistoryPanelVisible: true,
+  quickPromptPresetPromptHeight: 140,
+  quickPromptPresetButtonsRowHeight: 120,
+  // Editor hotkeys (BQ23-2 / BQ24, react-hotkeys-hook framework format,
+  // lowercase + `+` + cross-platform `mod` alias). Mirrors the store's
+  // DEFAULT_HOTKEYS so the export script treats them as interface settings.
+  // 编辑器快捷键（框架格式），镜像 store 的 DEFAULT_HOTKEYS，供导出脚本识别。
+  editorSubmitKey: 'enter',
+  editorNewFileKey: 'alt+enter',
+  editorLinebreakKey: 'shift+enter',
+  editorCopyKey: 'ctrl+enter',
+  editorSaveKey: 'ctrl+s',
 }
 
 /** The empty shipping `config-llm.yml` (structure only, no keys). */
