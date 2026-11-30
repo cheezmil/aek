@@ -370,7 +370,7 @@ function AccessSection() {
   const missingCredentials = publicMode && (username.trim().length === 0 || (password.length === 0 && !hasPassword))
 
   return (
-    <section className="mb-8 last:mb-0 scroll-mt-16" data-access-section data-nav-anchor="access">
+    <section className="mb-8 last:mb-0" data-access-section data-nav-anchor="access">
       {/* FF-NOTE: .sectionTitle accent bar now exact via 0.25-step scale + rounded-3xs. */}
       <h3 className="relative mt-8 first:mt-0 mb-4 pl-3 text-base font-bold tracking-normal text-text before:content-[''] before:absolute before:left-0 before:top-0.75 before:w-1 before:h-4 before:rounded-3xs before:bg-primary">{t('settings.group.access')}</h3>
       <p className={HINT}>{t('access.defaultHint')}</p>
@@ -464,7 +464,7 @@ function PermissionsSection() {
   }
 
   return (
-    <section className="mb-8 last:mb-0 scroll-mt-16" data-nav-anchor="permissions">
+    <section className="mb-8 last:mb-0" data-nav-anchor="permissions">
       {/* FF-NOTE: .sectionTitle accent bar now exact via 0.25-step scale + rounded-3xs. */}
       <h3 className="relative mt-8 first:mt-0 mb-4 pl-3 text-base font-bold tracking-normal text-text before:content-[''] before:absolute before:left-0 before:top-0.75 before:w-1 before:h-4 before:rounded-3xs before:bg-primary">{t('settings.group.permissions')}</h3>
       <ul className={INFO_LIST}>
@@ -875,9 +875,11 @@ function SettingsShell({ groups, refreshSignal }: {
       <div className={CARD_BODY}>
         {/* BQ33-FIX: the 基础设置 home row carries R2 `anchor: 'top'` (nav-model);
             Home's anchor effect scrolls this zero-height marker into view (instant,
-            visible-tree filtered) to return the page to its top. scroll-mt-16 clears
-            the sticky search toolbar. */}
-        <div data-nav-anchor="top" className="scroll-mt-16" aria-hidden="true" />
+            visible-tree filtered) to return the page to its top. BQ33-FIX2: the
+            clearance over the sticky search toolbar is now MEASURED live in
+            Home's anchor effect (the static scroll-mt-16 class is gone — it was
+            part of the stale fixed-height assumption). */}
+        <div data-nav-anchor="top" aria-hidden="true" />
         {/* G round: the settings toolbar is a control, not content — it stays
             pinned to the top of the viewport while the section list scrolls
             (the document is the scroll container; sticky + opaque surface +
@@ -901,7 +903,7 @@ function SettingsShell({ groups, refreshSignal }: {
         <div className={STICKY_DIVIDER} aria-hidden="true" />
         {firstRailRows.length > 0
           ? (
-            <section className="mb-8 last:mb-0 scroll-mt-16" data-nav-anchor="sidebarFirst">
+            <section className="mb-8 last:mb-0" data-nav-anchor="sidebarFirst">
               <h3 className="relative mt-8 first:mt-0 mb-4 pl-3 text-base font-bold tracking-normal text-text before:content-[''] before:absolute before:left-0 before:top-0.75 before:w-1 before:h-4 before:rounded-3xs before:bg-primary">{t('settings.group.sidebarFirst')}</h3>
               <p className={HINT}>{t('settings.group.sidebarFirstHint')}</p>
               <ul className="m-0 flex flex-col gap-1.5 list-none p-0">
@@ -912,7 +914,7 @@ function SettingsShell({ groups, refreshSignal }: {
           : null}
         {secondRailFields.length > 0
           ? (
-            <section className="mb-8 last:mb-0 scroll-mt-16" data-nav-anchor="sidebarSecond">
+            <section className="mb-8 last:mb-0" data-nav-anchor="sidebarSecond">
               <h3 className="relative mt-8 first:mt-0 mb-4 pl-3 text-base font-bold tracking-normal text-text before:content-[''] before:absolute before:left-0 before:top-0.75 before:w-1 before:h-4 before:rounded-3xs before:bg-primary">{t('settings.group.sidebarSecond')}</h3>
               <p className={HINT}>{t('settings.group.sidebarSecondHint')}</p>
               <ul className="m-0 flex flex-col gap-1.5 list-none p-0">
@@ -923,7 +925,7 @@ function SettingsShell({ groups, refreshSignal }: {
           : null}
         {navigationRows.length > 0
           ? (
-            <section className="mb-8 last:mb-0 scroll-mt-16" data-nav-anchor="navigation">
+            <section className="mb-8 last:mb-0" data-nav-anchor="navigation">
               <h3 className="relative mt-8 first:mt-0 mb-4 pl-3 text-base font-bold tracking-normal text-text before:content-[''] before:absolute before:left-0 before:top-0.75 before:w-1 before:h-4 before:rounded-3xs before:bg-primary">{t('settings.group.navigation')}</h3>
               <ul className="m-0 flex flex-col gap-1.5 list-none p-0">
                 {navigationRows.map(fieldRow)}
@@ -933,7 +935,7 @@ function SettingsShell({ groups, refreshSignal }: {
           : null}
         {generalRows.length > 0
           ? (
-            <section className="mb-8 last:mb-0 scroll-mt-16" data-nav-anchor="general">
+            <section className="mb-8 last:mb-0" data-nav-anchor="general">
               <h3 className="relative mt-8 first:mt-0 mb-4 pl-3 text-base font-bold tracking-normal text-text before:content-[''] before:absolute before:left-0 before:top-0.75 before:w-1 before:h-4 before:rounded-3xs before:bg-primary">{t('settings.group.general')}</h3>
               <ul className="m-0 flex flex-col gap-1.5 list-none p-0">
                 {generalRows.map(fieldRow)}
@@ -943,7 +945,7 @@ function SettingsShell({ groups, refreshSignal }: {
           : null}
         {motionRows.length > 0
           ? (
-            <section className="mb-8 last:mb-0 scroll-mt-16" data-nav-anchor="motion">
+            <section className="mb-8 last:mb-0" data-nav-anchor="motion">
               <h3 className="relative mt-8 first:mt-0 mb-4 pl-3 text-base font-bold tracking-normal text-text before:content-[''] before:absolute before:left-0 before:top-0.75 before:w-1 before:h-4 before:rounded-3xs before:bg-primary">{t('settings.group.motion')}</h3>
               <p className={HINT}>{t('settings.group.motionHint')}</p>
               <ul className="m-0 flex flex-col gap-1.5 list-none p-0">
@@ -954,7 +956,7 @@ function SettingsShell({ groups, refreshSignal }: {
           : null}
         {testRows.length > 0
           ? (
-            <section className="mb-8 last:mb-0 scroll-mt-16" data-nav-anchor="test">
+            <section className="mb-8 last:mb-0" data-nav-anchor="test">
               <h3 className="relative mt-8 first:mt-0 mb-4 pl-3 text-base font-bold tracking-normal text-text before:content-[''] before:absolute before:left-0 before:top-0.75 before:w-1 before:h-4 before:rounded-3xs before:bg-primary">{t('settings.group.test')}</h3>
               <p className={HINT}>{t('settings.group.testHint')}</p>
               <ul className="m-0 flex flex-col gap-1.5 list-none p-0">
@@ -967,7 +969,7 @@ function SettingsShell({ groups, refreshSignal }: {
         {groups.includes('permissions') && matches(['permission', 'tcc', 'accessibility', t('settings.group.permissions')]) ? <PermissionsSection /> : null}
         {groups.includes('defaults') && matches(['default', t('settings.group.defaults'), t('settings.restoreDefaults')])
           ? (
-            <section className="mb-8 last:mb-0 scroll-mt-16" data-nav-anchor="defaults">
+            <section className="mb-8 last:mb-0" data-nav-anchor="defaults">
               <h3 className="relative mt-8 first:mt-0 mb-4 pl-3 text-base font-bold tracking-normal text-text before:content-[''] before:absolute before:left-0 before:top-0.75 before:w-1 before:h-4 before:rounded-3xs before:bg-primary">{t('settings.group.defaults')}</h3>
               <ul className="m-0 flex flex-col gap-1.5 list-none p-0">
                 <li className="p-2 rounded-sm transition duration-120 ease hover:bg-surface-hover">
@@ -1079,7 +1081,7 @@ function PluginSchemaSettingsPanel({ schema, titleKey, refreshSignal }: {
         <div className={STICKY_DIVIDER} aria-hidden="true" />
         {visible.length > 0
           ? (
-            <section className="mb-8 last:mb-0 scroll-mt-16">
+            <section className="mb-8 last:mb-0">
               {/* FF-NOTE: .sectionTitle accent bar now exact via 0.25-step scale + rounded-3xs. */}
               <h3 className="relative mt-8 first:mt-0 mb-4 pl-3 text-base font-bold tracking-normal text-text before:content-[''] before:absolute before:left-0 before:top-0.75 before:w-1 before:h-4 before:rounded-3xs before:bg-primary">{t(titleKey)}</h3>
               <ul className="m-0 flex flex-col gap-1.5 list-none p-0">
