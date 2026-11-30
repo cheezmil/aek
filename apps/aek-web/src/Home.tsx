@@ -282,6 +282,16 @@ function Console() {
   // this shell whenever the compositor stalls (occluded / backgrounded dev
   // window), leaving the tab's target unpositioned — an instant jump is
   // reliable in every state.
+  // BQ33-FIX2 (m08800): compute the pinned top band's height LIVE instead of
+  // trusting static CSS margins. The pinned band = the shell's title bar
+  // (0..--aek-titlebar-h) plus, on the settings panels, the sticky search
+  // toolbar pinned just below it. The toolbar's real height drifts from what
+  // the BL6 `--aek-sticky-panel-h: 52px` rule assumes — the condensed search
+  // row is `relative`, so the wrap's `mb-5` no longer collapses through the
+  // sticky box and the box is TALLER than 52px; a stale margin leaves the
+  // section title hidden under the search box (the user's exact complaint).
+  // Measuring the toolbar at jump time makes the offset exact by
+  // construction, whatever the toolbar's height is.
   useEffect(() => {
     const anchor = panelAnchorOf(panel)
     if (anchor === undefined) return
@@ -289,8 +299,16 @@ function Console() {
     const request = requestAnimationFrame(() => {
       if (cancelled) return
       const targets = Array.from(document.querySelectorAll(`[data-nav-anchor="${anchor}"]`))
-      const visible = targets.find(element => element instanceof HTMLElement && element.offsetParent !== null)
-      visible?.scrollIntoView({ behavior: 'instant', block: 'start' })
+      const visible = targets.find((element): element is HTMLElement => element instanceof HTMLElement && element.offsetParent !== null)
+      if (visible === undefined) return
+      const toolbar = visible.parentElement?.querySelector<HTMLElement>(':scope > .aek-sticky-panel-search') ?? null
+      if (toolbar !== null) {
+        const rootStyle = getComputedStyle(document.documentElement)
+        const titlebar = parseFloat(rootStyle.getPropertyValue('--aek-titlebar-h')) || 0
+        const space3 = parseFloat(rootStyle.getPropertyValue('--aek-space-3')) || 12
+        visible.style.scrollMarginTop = `${titlebar + space3 + toolbar.offsetHeight + space3}px`
+      }
+      visible.scrollIntoView({ behavior: 'instant', block: 'start' })
     })
     return () => { cancelled = true; cancelAnimationFrame(request) }
   }, [panel])
