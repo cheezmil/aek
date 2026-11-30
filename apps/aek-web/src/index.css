@@ -361,15 +361,15 @@
      `--aek-titlebar-h` is 0px, so this equals `100vh` and is a no-op. */
   --aek-viewport-h: calc(100vh - var(--aek-titlebar-h));
   /* BL6 round (m06155) + BQ33-FIX2 (m08800): the pinned settings search
-     toolbar's occupied band — the `h-9` search row (36px) + the wrap's
-     `pb-4` (16px) = 52px border box, PLUS the wrap's `mb-5` (20px) margin
-     below it (the condensed row's `relative` class stops margin collapse,
-     so it is real occupied band, not a phantom) = 72px. The dirty popover
-     inside is absolute, so it adds no flow height. Feeds the anchor
-     `scroll-margin-top` override (a static fallback; the live value is
-     measured in `Home.tsx` and set inline) so a jumped-to section title
-     lands BELOW the toolbar instead of under it. */
-  --aek-sticky-panel-h: 72px;
+     toolbar's own border-box height — the `h-9` search row (36px) + the wrap's
+     `pb-4` (16px) = 52px (live-measured: `offsetHeight`=52, the wrapper's own
+     `marginBottom`=0 — the `mb-5` lives on the inner PanelSearch, not the
+     sticky wrapper). The dirty popover inside is absolute, so it adds no flow
+     height. Feeds the anchor `scroll-margin-top` override as a STATIC
+     fallback; `Home.tsx` measures the toolbar live and sets the value inline
+     (band-bottom + one `space3` gap) so a jumped-to section title lands
+     clearly BELOW the frosted search box instead of under it. */
+  --aek-sticky-panel-h: 52px;
 }
 html.aek-in-shell {
   --aek-titlebar-h: 36px;

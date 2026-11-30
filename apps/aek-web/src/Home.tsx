@@ -308,19 +308,20 @@ function Console() {
       // box). The toolbar is `position: sticky` at a computed `top` that
       // already folds in the shell's title-bar height; reading that computed
       // `top` back is state-independent (the pin offset, not the live scroll
-      // position) and exact by construction:
-      //   band-bottom = top + offsetHeight + marginBottom
-      // `offsetHeight` covers the border box (content + padding); `marginBottom`
-      // is the wrap's `mb-5` gap — in the condensed row the `relative` class
-      // stops margin collapse, so it is a real occupied band, not a phantom.
-      // Everything up to that bottom is overlaid by the pinned title bar +
-      // toolbar, so the jumped-to section's title must start at or below it.
+      // position). Live-measured on this shell: top=48px, offsetHeight=52,
+      // marginBottom=0 → the pinned band occupies viewport [48, 100].
+      //
+      // `band-bottom = top + offsetHeight + marginBottom`; we add one
+      // `space3` below it so the jumped-to section's h3 title lands with a
+      // real breathing gap clear of the frosted search box instead of
+      // touching its edge (the user's exact "别让搜索框挡住标题" complaint).
       const toolbar = visible.parentElement?.querySelector<HTMLElement>(':scope > .aek-sticky-panel-search') ?? null
       if (toolbar !== null) {
         const toolbarStyle = getComputedStyle(toolbar)
         const top = parseFloat(toolbarStyle.top) || 0
         const toolbarMb = parseFloat(toolbarStyle.marginBottom) || 0
-        visible.style.scrollMarginTop = `${top + toolbar.offsetHeight + toolbarMb}px`
+        const space3 = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--aek-space-3')) || 12
+        visible.style.scrollMarginTop = `${top + toolbar.offsetHeight + toolbarMb + space3}px`
       }
       visible.scrollIntoView({ behavior: 'instant', block: 'start' })
     })
