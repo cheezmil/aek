@@ -1310,11 +1310,16 @@ function fingerprintFiles(dir, out = []) {
 export function buildFingerprint() {
   const hash = createHash('sha256')
   // Cloud builds recompile `lib/` from `src/` themselves (CI runs the same
-  // tsc), so the electron-layer inputs are src + config + manifest — never
-  // the derived `lib/` artifacts (their mtimes churn on every local shell
-  // build and would make the marker look dirty after each `desktop.mjs build`).
+  // tsc), so the electron-layer inputs are src + resources + config + manifest
+  // — never the derived `lib/` artifacts (their mtimes churn on every local
+  // shell build and would make the marker look dirty after each `desktop.mjs build`).
+  // resources/ (BQ34): icon.icns / icon.png are baked into the bundle at
+  // packaging time — regenerating the app icon (gen-app-icon.mjs) MUST
+  // invalidate the marker, else `desktop.mjs build` skips packaging and the
+  // installed Dock icon stays stale.
   const files = [
     ...fingerprintFiles(join(APP_ROOT, 'src')),
+    ...fingerprintFiles(join(APP_ROOT, 'resources')),
     join(APP_ROOT, 'electron-builder.config.mjs'),
     join(APP_ROOT, 'package.json'),
     join(APP_ROOT, 'entitlements.plist'),

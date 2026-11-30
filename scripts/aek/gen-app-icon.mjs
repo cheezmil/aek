@@ -53,13 +53,14 @@ const PNG_OUT = path.join(RES, 'icon.png')
 
 /**
  * tile 合成常量：1024 画布上白圆角底板（rx 228 = Big Sur 风格 ~22% 圆角），
- * logo（120 视图框）放大 7.5× 居中 —— 橙色圆占 ~61% 画布，dock 小尺寸下可读。
+ * logo（120 视图框）放大 9.5× 居中 —— 橙色圆（84/120 视图框）占 ~78% 画布，
+ * dock 小尺寸下更饱满（BQ34：7.5× 时橙盘仅 ~61% 画布，Dock 里显小）。
  * 若改视觉，改这里再重跑本脚本 + 重新打包壳（见 BQ15 归档）。
  */
 const TILE = 1024
 const TILE_RX = 228
-const LOGO_SCALE = 7.5
-const LOGO_OFFSET = 62 // (1024 - 120*7.5)/2 ≈ 62
+const LOGO_SCALE = 9.5
+const LOGO_OFFSET = (TILE - 120 * LOGO_SCALE) / 2 // = -58（视图框溢出画布，仅橙盘可见，无害）
 /** 标准 10 文件 iconset（与 resources/icon.iconset 既有布局逐一对齐）：
  *  16 / 16@2x(32) / 32 / 32@2x(64) / 128 / 128@2x(256) / 256 / 256@2x(512) / 512 / 512@2x(1024) */
 const ICONSET_SIZES = [16, 32, 128, 256, 512]
