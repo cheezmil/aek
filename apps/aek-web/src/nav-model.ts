@@ -192,7 +192,12 @@ export const NAV: readonly NavEntry[] = [
   // 2026-11-18 user ruling: the 关于 page carries ONLY the desktop version
   // number (no sections, no rosters) — with no sections to position, the
   // about family owns no anchor tabs and renders no rail.
-  { id: 'settings', labelKey: 'panel.settings', icon: NAV_ICONS.settings, group: 'other', noHome: true, rendersAs: 'settingsSidebarFirst', keywords: ['preferences', 'options', 'sidebar', '基础设置', '设置'] },
+  // BQ32-3: 基础设置（settings）不再 rendersAs:'settingsSidebarFirst'——旧写法把整页渲染
+  // 收窄成「一级侧栏」单组，丢了 navigation/general/motion/test/access/permissions/
+  // defaults 等大部分设置（用户报「基础设置几乎丢掉了大部分设置」）。去掉 rendersAs 后
+  // panelRenderIdOf('settings') 回落 'settings' → Home 渲染全组（SETTINGS_PAGE_GROUPS
+  // ['settings']），子路由 settingsSidebarFirst/… 仍可独立到达。
+  { id: 'settings', labelKey: 'panel.settings', icon: NAV_ICONS.settings, group: 'other', noHome: true, keywords: ['preferences', 'options', 'sidebar', '基础设置', '设置'] },
   { id: 'about', labelKey: 'panel.about', icon: NAV_ICONS.about, group: 'other', keywords: ['version', 'info', 'entry', '关于'] },
 ]
 

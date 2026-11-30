@@ -68,6 +68,7 @@ function DropdownMenuItem({
 
 function DropdownMenuLabel({
   className,
+  inset,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Label> & {
   inset?: boolean

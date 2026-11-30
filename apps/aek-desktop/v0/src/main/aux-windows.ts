@@ -31,10 +31,13 @@ import {
   clipboard,
   globalShortcut,
   ipcMain,
+  screen,
   shell,
   systemPreferences,
 } from 'electron'
 import log from 'electron-log/main'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 
 /** One host-declared aux window (structural mirror of the wire shape). */
 interface AuxWindowSpec {
@@ -63,6 +66,19 @@ export interface AuxWindowsOptions {
   canonicalUrl: string
   /** The slot name for `aek-aux:shell-meta`. */
   slot: string
+  /**
+   * BQ32-1: the per-slot directory the aux-window bounds are persisted to
+   * (`<dir>/aux-windows-bounds.json`). Omitted = no position memory.
+   */
+  boundsDir?: string
+}
+
+/** BQ32-1: one aux window's last remembered bounds. */
+interface AuxBounds {
+  x?: number
+  y?: number
+  width?: number
+  height?: number
 }
 
 interface AuxRuntime {
@@ -72,6 +88,12 @@ interface AuxRuntime {
   senderIds: Map<number, string>
   /** aux id -> currently-registered accelerator. */
   hotkeys: Map<string, string>
+  /** BQ32-1: last remembered per-window bounds (restored on create, saved on move/resize). */
+  bounds: Map<string, AuxBounds>
+  /** BQ32-1: debounced save timers per window id. */
+  boundsSaveTimers: Map<string, NodeJS.Timeout>
+  /** BQ32-1: resolved `<dir>/aux-windows-bounds.json` path (null = no memory). */
+  auxBoundsPath: string | null
   quitting: boolean
   refreshInFlight: boolean
 }
@@ -81,6 +103,9 @@ const runtime: AuxRuntime = {
   windows: new Map(),
   senderIds: new Map(),
   hotkeys: new Map(),
+  bounds: new Map(),
+  boundsSaveTimers: new Map(),
+  auxBoundsPath: null,
   quitting: false,
   refreshInFlight: false,
 }
@@ -140,9 +165,92 @@ function toggleAux(id: string): void {
   if (win.isMinimized()) win.restore()
   const spec = runtime.specs.get(id)
   if (spec !== undefined && spec.alwaysOnTop !== false) win.setAlwaysOnTop(true, 'floating')
-  win.show()
-  win.focus()
+  // BQ32-2: `showInactive()` reveals the floating aux window WITHOUT activating
+  // the whole app. The old `win.show() + win.focus()` path (macOS) activates
+  // the app, which drags the main console window to the front too — the user
+  // reported the aux hotkey "summoning the main interface". An always-on-top
+  // floating panel does not need app activation to render on top; the user
+  // clicks into it (one click) to give it keyboard focus.
+  win.showInactive()
   win.webContents.send('aek-aux:window-shown', { reason: 'hotkey' })
+}
+
+// ── BQ32-1: per-window position/size memory ───────────────────────────────
+// The aux window is recreated on every URL change and on boot, so without
+// persistence it always re-centers. We mirror the main window's
+// `<slot>/desktop/window-bounds.json` pattern: remember each aux window's
+// x/y/width/height and restore them on the next create.
+
+/** True when the (x,y) top-left falls inside at least one display work area. */
+function boundsOnScreen(b: AuxBounds): boolean {
+  if (typeof b.x !== 'number' || typeof b.y !== 'number') return false
+  try {
+    const displays = screen.getAllDisplays()
+    for (const display of displays) {
+      const { x, y, width, height } = display.workArea
+      if (b.x + 80 <= x + width && b.x + 80 >= x && b.y + 80 <= y + height && b.y + 80 >= y) {
+        return true
+      }
+    }
+  } catch { /* a transient display query failure just means "don't restore" */ }
+  return false
+}
+
+/** Load the persisted bounds file once (called from `initAuxWindows`). */
+function loadAuxBounds(): void {
+  const path = runtime.auxBoundsPath
+  if (path === null || !existsSync(path)) return
+  try {
+    const parsed = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>
+    for (const [id, raw] of Object.entries(parsed)) {
+      if (typeof raw !== 'object' || raw === null) continue
+      const r = raw as Record<string, unknown>
+      const b: AuxBounds = {}
+      for (const k of ['x', 'y', 'width', 'height'] as const) {
+        if (typeof r[k] === 'number' && Number.isFinite(r[k])) b[k] = r[k] as number
+      }
+      runtime.bounds.set(id, b)
+    }
+  } catch {
+    log.debug('aux-window bounds read failed; using defaults', { path })
+  }
+}
+
+/** Persist the current in-memory bounds (debounced 250ms per window). */
+function scheduleAuxBoundsSave(id: string): void {
+  if (runtime.auxBoundsPath === null || runtime.quitting) return
+  const existing = runtime.boundsSaveTimers.get(id)
+  if (existing !== undefined) clearTimeout(existing)
+  const timer = setTimeout(() => {
+    runtime.boundsSaveTimers.delete(id)
+    const win = runtime.windows.get(id)
+    if (win === undefined || win.isDestroyed()) return
+    const [width, height] = win.getSize()
+    const [x, y] = win.getPosition()
+    runtime.bounds.set(id, { x, y, width, height })
+    persistAuxBounds()
+  }, 250)
+  timer.unref?.()
+  runtime.boundsSaveTimers.set(id, timer)
+}
+
+/** Write the whole in-memory bounds map to disk (idempotent, best-effort). */
+function persistAuxBounds(): void {
+  const path = runtime.auxBoundsPath
+  if (path === null) return
+  try {
+    mkdirSync(dirname(path), { recursive: true })
+    writeFileSync(path, JSON.stringify(Object.fromEntries(runtime.bounds), null, 2) + '\n', 'utf8')
+  } catch {
+    log.debug('aux-window bounds write failed', { path })
+  }
+}
+
+/** Flush any pending debounced saves (quit path). */
+function flushAuxBoundsSaves(): void {
+  for (const timer of runtime.boundsSaveTimers.values()) clearTimeout(timer)
+  runtime.boundsSaveTimers.clear()
+  persistAuxBounds()
 }
 
 /**
@@ -162,9 +270,16 @@ function createAuxWindow(spec: AuxWindowSpec, opts: AuxWindowsOptions): void {
   // platform; macOS keeps its traffic lights in the top-left, Windows /
   // Linux get no OS control strip. The SPA draws its own top bar (drag
   // region + minimize/hide buttons) when `topBar !== false`.
+  // BQ32-1: restore the last remembered bounds for this window id (off-screen
+  // saves are dropped so the window re-centers instead of vanishing).
+  const remembered = runtime.bounds.get(spec.id)
+  const restore = remembered !== undefined && boundsOnScreen(remembered) ? remembered : undefined
   const win = new BrowserWindow({
-    width: spec.width ?? 560,
-    height: spec.height ?? 720,
+    width: restore?.width ?? spec.width ?? 560,
+    height: restore?.height ?? spec.height ?? 720,
+    ...(restore !== undefined
+      ? { x: restore.x, y: restore.y }
+      : {}),
     show: false,
     title: spec.title !== undefined && spec.title !== '' ? spec.title : spec.id,
     titleBarStyle: 'hidden',
@@ -174,6 +289,9 @@ function createAuxWindow(spec: AuxWindowSpec, opts: AuxWindowsOptions): void {
   runtime.specs.set(spec.id, spec)
   runtime.senderIds.set(win.webContents.id, spec.id)
   if (spec.alwaysOnTop !== false) win.setAlwaysOnTop(true, 'floating')
+  // BQ32-1: remember where the user moves / resizes the window.
+  win.on('move', () => { scheduleAuxBoundsSave(spec.id) })
+  win.on('resize', () => { scheduleAuxBoundsSave(spec.id) })
   // Close == hide: the app lives on in the main console window; the hotkey
   // re-reveals. On quit the `close` event fires with `quitting` set.
   win.on('close', (event) => {
@@ -269,6 +387,11 @@ export function initAuxWindows(opts: AuxWindowsOptions): void {
   // hold the old registrations.
   globalShortcut.unregisterAll()
   runtime.hotkeys.clear()
+  // BQ32-1: resolve + load the per-window bounds file (position memory).
+  runtime.auxBoundsPath = opts.boundsDir !== undefined
+    ? join(opts.boundsDir, 'aux-windows-bounds.json')
+    : null
+  loadAuxBounds()
   ipcMain.handle('aek-aux:shell-meta', () => ({
     platform: process.platform,
     slot: opts.slot,
@@ -374,6 +497,8 @@ export function initAuxWindows(opts: AuxWindowsOptions): void {
 export function disposeAuxWindows(): void {
   runtime.quitting = true
   for (const id of [...runtime.windows.keys()]) unregisterHotkey(id)
+  // BQ32-1: flush pending position saves before the windows are destroyed.
+  flushAuxBoundsSaves()
   for (const win of [...runtime.windows.values()]) {
     if (!win.isDestroyed()) win.destroy()
   }

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Menu, screen, session, shell, systemPreferences } from 'electron'
+import { app, BrowserWindow, globalShortcut, ipcMain, Menu, screen, session, shell, systemPreferences } from 'electron'
 import { spawn, spawnSync } from 'node:child_process'
 import type { ShellInstallResult } from '../preload/index.cts'
 import { dirname, join } from 'node:path'
@@ -914,6 +914,10 @@ function registerAccessibility(): void {
   } catch { /* a disk failure must not stop the app */ }
 }
 
+// BQ32-4: the single main console window, kept for the user-configurable
+// "pop up the AEK main window" global hotkey (`aek-home.shellHotkey`).
+let mainWindowRef: BrowserWindow | undefined
+
 function createWindow() {
   // B round: the previous session's position/size (validated against the
   // current display set) replaces the hardcoded 1280×800 default.
@@ -941,6 +945,8 @@ function createWindow() {
       contextIsolation: true,
     },
   })
+  // BQ32-4: remember this window for the main-window hotkey.
+  mainWindowRef = win
   if (bounds.maximized) win.maximize()
   // B round: remember the window position/size. A debounced write coalesces
   // the resize-drag storm; maximize/unmaximize record the state change.
@@ -1222,12 +1228,60 @@ app.whenReady().then(() => {
       createWindow()
     }
   })
+  // BQ32-4: the user-configurable "pop up the AEK main window" global hotkey
+  // (基础设置 → general → `aek-home.shellHotkey`). The settings page writes
+  // the slot preferences file; re-read it every 30s so a new / changed /
+  // removed hotkey takes effect without a shell restart (mirrors the
+  // aux-window manifest poll below). Empty = disabled; a failed registration
+  // (OS conflict or invalid grammar) logs and leaves no shortcut behind.
+  let shellHotkey: string | undefined
+  const applyShellHotkey = (): void => {
+    let configured = ''
+    try {
+      const prefs = JSON.parse(readFileSync(join(slotHome(SLOT), 'preferences', 'aek-home.json'), 'utf8')) as Record<string, unknown>
+      configured = typeof prefs['aek-home.shellHotkey'] === 'string' ? prefs['aek-home.shellHotkey'] : ''
+    } catch {
+      configured = ''
+    }
+    const next = configured.trim()
+    if (shellHotkey !== undefined) globalShortcut.unregister(shellHotkey)
+    shellHotkey = undefined
+    if (next === '') return
+    try {
+      const registered = globalShortcut.register(next, () => {
+        const win = mainWindowRef
+        if (win === undefined || win.isDestroyed()) {
+          createWindow()
+          return
+        }
+        if (win.isMinimized()) win.restore()
+        win.show()
+        win.focus()
+      })
+      if (registered) {
+        shellHotkey = next
+        log.info('AEK main-window hotkey registered', { hotkey: next })
+      } else {
+        log.warn('AEK main-window hotkey registration failed (in use elsewhere)', { hotkey: next })
+      }
+    } catch (error) {
+      log.warn('AEK main-window hotkey is not a valid accelerator', { hotkey: next, error: String(error) })
+    }
+  }
+  applyShellHotkey()
+  setInterval(applyShellHotkey, 30_000).unref()
   // BQ19-6: materialize plugin-declared aux-windows (the aekqg hotkey window
   // among them) from the host manifest. The first refresh races the backend
   // boot (null-safe — a down backend simply keeps the previous state); the
   // slow poll picks up hotkey / window option changes from the settings page
   // without a shell restart.
-  const auxOpts = { canonicalUrl: CANONICAL_URL, slot: SLOT }
+  const auxOpts = {
+    canonicalUrl: CANONICAL_URL,
+    slot: SLOT,
+    // BQ32-1: per-aux-window position/size memory, persisted next to the
+    // main window-bounds file in the slot's desktop dir.
+    boundsDir: join(SLOT_HOME, isDev ? 'desktop-dev' : 'desktop'),
+  }
   initAuxWindows(auxOpts)
   void refreshAuxWindows(auxOpts)
   setInterval(() => {

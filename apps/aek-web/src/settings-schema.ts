@@ -309,6 +309,16 @@ export const SETTINGS_SCHEMA: readonly SettingField[] = [
       { value: 'auto', labelKey: 'settings.baseTheme.auto' },
     ],
   },
+  {
+    // BQ32-4: global shortcut that pops up the AEK main (electron) window.
+    // Free-text accelerator (e.g. `Cmd+Shift+E` on macOS, `Ctrl+Shift+E` on
+    // Windows/Linux — Electron `globalShortcut` grammar). Persisted to the
+    // slot preferences file; the shell polls it every 30s and (re)registers
+    // the global shortcut live. Empty = disabled.
+    key: 'aek-home.shellHotkey', kind: 'text', group: 'general',
+    labelKey: 'settings.shellHotkey', hintKey: 'settings.shellHotkeyHint',
+    default: '',
+  },
 ]
 
 /**
