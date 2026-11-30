@@ -370,7 +370,7 @@ function AccessSection() {
   const missingCredentials = publicMode && (username.trim().length === 0 || (password.length === 0 && !hasPassword))
 
   return (
-    <section className="mb-8 last:mb-0 scroll-mt-16" data-access-section data-settings-section="access">
+    <section className="mb-8 last:mb-0 scroll-mt-16" data-access-section data-nav-anchor="access">
       {/* FF-NOTE: .sectionTitle accent bar now exact via 0.25-step scale + rounded-3xs. */}
       <h3 className="relative mt-8 first:mt-0 mb-4 pl-3 text-base font-bold tracking-normal text-text before:content-[''] before:absolute before:left-0 before:top-0.75 before:w-1 before:h-4 before:rounded-3xs before:bg-primary">{t('settings.group.access')}</h3>
       <p className={HINT}>{t('access.defaultHint')}</p>
@@ -464,7 +464,7 @@ function PermissionsSection() {
   }
 
   return (
-    <section className="mb-8 last:mb-0 scroll-mt-16" data-settings-section="permissions">
+    <section className="mb-8 last:mb-0 scroll-mt-16" data-nav-anchor="permissions">
       {/* FF-NOTE: .sectionTitle accent bar now exact via 0.25-step scale + rounded-3xs. */}
       <h3 className="relative mt-8 first:mt-0 mb-4 pl-3 text-base font-bold tracking-normal text-text before:content-[''] before:absolute before:left-0 before:top-0.75 before:w-1 before:h-4 before:rounded-3xs before:bg-primary">{t('settings.group.permissions')}</h3>
       <ul className={INFO_LIST}>
@@ -686,12 +686,14 @@ type SettingsGroup =
   | 'access' | 'permissions' | 'defaults'
 
 /** BQ14-3: which groups each settings nav route renders (shared engine).
- *  BQ33: every settings route (the root 'settings' AND the 二级侧边栏 sub-routes)
- *  renders the SAME full 9-group page. The sub-routes no longer switch to a
- *  page showing only their own group — they keep the full page and just scroll
- *  to their section (定位式, the user's 二级侧边栏「定位页面高度」模式). The
- *  scroll target is decided by SETTINGS_SCROLL_TARGET below, not by which
- *  groups render. */
+ *  BQ33-FIX: every settings route (the root 'settings' AND the 二级侧边栏
+ *  sub-routes) is an R2 anchor in nav-model, so panelRenderIdOf dedupes all of
+ *  them into ONE 'settings' tree — this shell always receives ALL groups and
+ *  renders the full 9-group page. Positioning (which section to scroll to) is
+ *  owned by Home's anchor-scroll effect (the sub-routes' `anchor` value + the
+ *  `data-nav-anchor` markers in this file), not by which groups render. The
+ *  sub-route keys below are retained only so a direct sub-route dispatch still
+ *  resolves to the full page; in practice the dedupe always lands on 'settings'. */
 const ALL_SETTINGS_GROUPS: readonly SettingsGroup[] = ['sidebarFirst', 'sidebarSecond', 'navigation', 'general', 'motion', 'test', 'access', 'permissions', 'defaults']
 const SETTINGS_PAGE_GROUPS: Record<string, readonly SettingsGroup[] | undefined> = {
   settings: ALL_SETTINGS_GROUPS,
@@ -705,22 +707,12 @@ const SETTINGS_PAGE_GROUPS: Record<string, readonly SettingsGroup[] | undefined>
   settingsDefaults: ALL_SETTINGS_GROUPS,
 }
 
-/** BQ33: which group section each settings route scrolls to after mount.
- *  The root 'settings' → undefined (scroll to top). Each 二级侧边栏 sub-route
- *  → its own group, so clicking it scrolls to that section within the full
- *  page instead of switching to a separate page. */
-const SETTINGS_SCROLL_TARGET: Record<string, SettingsGroup | undefined> = {
-  settings: undefined,
-  settingsSidebarFirst: 'sidebarFirst',
-  settingsSidebarSecond: 'sidebarSecond',
-  settingsNavigation: 'navigation',
-  settingsGeneral: 'general',
-  settingsMotion: 'motion',
-  settingsAccess: 'access',
-  settingsPermissions: 'permissions',
-  settingsDefaults: 'defaults',
-}
-
+/** BQ33-FIX: the 二级侧边栏 sub-routes no longer own a scroll target here —
+ *  they are R2 anchors in nav-model (`anchor` + `subOf: 'settings'`) deduped
+ *  into ONE 'settings' tree, and Home's anchor scroll effect (filtering the
+ *  VISIBLE `[data-nav-anchor]` section via `offsetParent`) owns positioning.
+ *  The root 'settings' home row carries `anchor: 'top'` → the
+ *  `data-nav-anchor="top"` marker below, so re-entering it returns to the top. */
 /** BQ14-3: the set of settings page ids (Home.tsx uses this for the InfoPanels if-chain). */
 export const SETTINGS_PAGE_IDS: ReadonlySet<string> = new Set(Object.keys(SETTINGS_PAGE_GROUPS))
 
@@ -757,13 +749,14 @@ function fieldGroupKey(field: SettingField): SettingsGroup | null {
 /**
  * BQ14-3: the shared settings shell engine. One component renders a subset
  * of the 基础设置 sections, sharing the provider-level draft/dirty/restore/
- * search infrastructure. The 8 nav routes each pass their own group; the
- * 'settings' fallback (deep-link / stale-pref) passes ALL groups.
+ * search infrastructure. BQ33-FIX: every 基础设置 route (the 'settings' home
+ * row AND the 二级侧边栏 sub-routes) is an R2 anchor deduped into ONE 'settings'
+ * tree, so this shell always receives ALL groups; the sub-routes only reposition
+ * that single tree to their section (Home's anchor effect + `data-nav-anchor`).
  */
-function SettingsShell({ groups, refreshSignal, scrollToGroup }: {
+function SettingsShell({ groups, refreshSignal }: {
   groups: readonly SettingsGroup[]
   refreshSignal: number
-  scrollToGroup?: SettingsGroup
 }) {
   const { t } = useI18n()
   const { prefs, set, setMany, reload, adopt } = useSettings()
@@ -794,23 +787,13 @@ function SettingsShell({ groups, refreshSignal, scrollToGroup }: {
     if (refreshSignal > 0) reload()
   }, [refreshSignal, reload])
 
-  // BQ33: 二级侧边栏定位式 — after the full 9-group page renders, scroll to
-  // the target group's section (a sub-route) or the top (the root 'settings'
-  // home row, undefined target). Runs on mount and whenever the target
-  // changes (the user clicks a different 二级侧边栏 entry). The document is
-  // the scroll container; each section carries scroll-mt-16 so its heading
-  // clears the sticky search toolbar.
-  useEffect(() => {
-    const raf = requestAnimationFrame(() => {
-      if (scrollToGroup === undefined) {
-        window.scrollTo({ top: 0 })
-        return
-      }
-      document.querySelector<HTMLElement>(`[data-settings-section="${scrollToGroup}"]`)?.scrollIntoView({ block: 'start' })
-    })
-    return () => { cancelAnimationFrame(raf) }
-  }, [scrollToGroup])
-
+  // BQ33-FIX: 二级侧边栏定位式 no longer scrolls here. The sub-routes are R2
+  // anchors (nav-model `anchor` + `subOf: 'settings'`), so Home's anchor scroll
+  // effect owns positioning: it dedupes all settings routes into ONE tree,
+  // finds the VISIBLE `[data-nav-anchor]` section (hidden keep-alive trees are
+  // filtered by `offsetParent`) and scrolls it `instant` — the reliable path.
+  // The root 'settings' home row (no anchor) is likewise handled by Home,
+  // scrolling the `data-settings-root` marker back to the top of the page.
   /**
    * The Q-round restore-defaults flow: (1) back up the current settings file
    * on the host, (2) only THEN write every schema default, (3) keep the undo
@@ -890,6 +873,11 @@ function SettingsShell({ groups, refreshSignal, scrollToGroup }: {
   return (
     <PanelCard>
       <div className={CARD_BODY}>
+        {/* BQ33-FIX: the 基础设置 home row carries R2 `anchor: 'top'` (nav-model);
+            Home's anchor effect scrolls this zero-height marker into view (instant,
+            visible-tree filtered) to return the page to its top. scroll-mt-16 clears
+            the sticky search toolbar. */}
+        <div data-nav-anchor="top" className="scroll-mt-16" aria-hidden="true" />
         {/* G round: the settings toolbar is a control, not content — it stays
             pinned to the top of the viewport while the section list scrolls
             (the document is the scroll container; sticky + opaque surface +
@@ -913,7 +901,7 @@ function SettingsShell({ groups, refreshSignal, scrollToGroup }: {
         <div className={STICKY_DIVIDER} aria-hidden="true" />
         {firstRailRows.length > 0
           ? (
-            <section className="mb-8 last:mb-0 scroll-mt-16" data-settings-section="sidebarFirst">
+            <section className="mb-8 last:mb-0 scroll-mt-16" data-nav-anchor="sidebarFirst">
               <h3 className="relative mt-8 first:mt-0 mb-4 pl-3 text-base font-bold tracking-normal text-text before:content-[''] before:absolute before:left-0 before:top-0.75 before:w-1 before:h-4 before:rounded-3xs before:bg-primary">{t('settings.group.sidebarFirst')}</h3>
               <p className={HINT}>{t('settings.group.sidebarFirstHint')}</p>
               <ul className="m-0 flex flex-col gap-1.5 list-none p-0">
@@ -924,7 +912,7 @@ function SettingsShell({ groups, refreshSignal, scrollToGroup }: {
           : null}
         {secondRailFields.length > 0
           ? (
-            <section className="mb-8 last:mb-0 scroll-mt-16" data-settings-section="sidebarSecond">
+            <section className="mb-8 last:mb-0 scroll-mt-16" data-nav-anchor="sidebarSecond">
               <h3 className="relative mt-8 first:mt-0 mb-4 pl-3 text-base font-bold tracking-normal text-text before:content-[''] before:absolute before:left-0 before:top-0.75 before:w-1 before:h-4 before:rounded-3xs before:bg-primary">{t('settings.group.sidebarSecond')}</h3>
               <p className={HINT}>{t('settings.group.sidebarSecondHint')}</p>
               <ul className="m-0 flex flex-col gap-1.5 list-none p-0">
@@ -935,7 +923,7 @@ function SettingsShell({ groups, refreshSignal, scrollToGroup }: {
           : null}
         {navigationRows.length > 0
           ? (
-            <section className="mb-8 last:mb-0 scroll-mt-16" data-settings-section="navigation">
+            <section className="mb-8 last:mb-0 scroll-mt-16" data-nav-anchor="navigation">
               <h3 className="relative mt-8 first:mt-0 mb-4 pl-3 text-base font-bold tracking-normal text-text before:content-[''] before:absolute before:left-0 before:top-0.75 before:w-1 before:h-4 before:rounded-3xs before:bg-primary">{t('settings.group.navigation')}</h3>
               <ul className="m-0 flex flex-col gap-1.5 list-none p-0">
                 {navigationRows.map(fieldRow)}
@@ -945,7 +933,7 @@ function SettingsShell({ groups, refreshSignal, scrollToGroup }: {
           : null}
         {generalRows.length > 0
           ? (
-            <section className="mb-8 last:mb-0 scroll-mt-16" data-settings-section="general">
+            <section className="mb-8 last:mb-0 scroll-mt-16" data-nav-anchor="general">
               <h3 className="relative mt-8 first:mt-0 mb-4 pl-3 text-base font-bold tracking-normal text-text before:content-[''] before:absolute before:left-0 before:top-0.75 before:w-1 before:h-4 before:rounded-3xs before:bg-primary">{t('settings.group.general')}</h3>
               <ul className="m-0 flex flex-col gap-1.5 list-none p-0">
                 {generalRows.map(fieldRow)}
@@ -955,7 +943,7 @@ function SettingsShell({ groups, refreshSignal, scrollToGroup }: {
           : null}
         {motionRows.length > 0
           ? (
-            <section className="mb-8 last:mb-0 scroll-mt-16" data-settings-section="motion">
+            <section className="mb-8 last:mb-0 scroll-mt-16" data-nav-anchor="motion">
               <h3 className="relative mt-8 first:mt-0 mb-4 pl-3 text-base font-bold tracking-normal text-text before:content-[''] before:absolute before:left-0 before:top-0.75 before:w-1 before:h-4 before:rounded-3xs before:bg-primary">{t('settings.group.motion')}</h3>
               <p className={HINT}>{t('settings.group.motionHint')}</p>
               <ul className="m-0 flex flex-col gap-1.5 list-none p-0">
@@ -966,7 +954,7 @@ function SettingsShell({ groups, refreshSignal, scrollToGroup }: {
           : null}
         {testRows.length > 0
           ? (
-            <section className="mb-8 last:mb-0 scroll-mt-16" data-settings-section="test">
+            <section className="mb-8 last:mb-0 scroll-mt-16" data-nav-anchor="test">
               <h3 className="relative mt-8 first:mt-0 mb-4 pl-3 text-base font-bold tracking-normal text-text before:content-[''] before:absolute before:left-0 before:top-0.75 before:w-1 before:h-4 before:rounded-3xs before:bg-primary">{t('settings.group.test')}</h3>
               <p className={HINT}>{t('settings.group.testHint')}</p>
               <ul className="m-0 flex flex-col gap-1.5 list-none p-0">
@@ -979,7 +967,7 @@ function SettingsShell({ groups, refreshSignal, scrollToGroup }: {
         {groups.includes('permissions') && matches(['permission', 'tcc', 'accessibility', t('settings.group.permissions')]) ? <PermissionsSection /> : null}
         {groups.includes('defaults') && matches(['default', t('settings.group.defaults'), t('settings.restoreDefaults')])
           ? (
-            <section className="mb-8 last:mb-0 scroll-mt-16" data-settings-section="defaults">
+            <section className="mb-8 last:mb-0 scroll-mt-16" data-nav-anchor="defaults">
               <h3 className="relative mt-8 first:mt-0 mb-4 pl-3 text-base font-bold tracking-normal text-text before:content-[''] before:absolute before:left-0 before:top-0.75 before:w-1 before:h-4 before:rounded-3xs before:bg-primary">{t('settings.group.defaults')}</h3>
               <ul className="m-0 flex flex-col gap-1.5 list-none p-0">
                 <li className="p-2 rounded-sm transition duration-120 ease hover:bg-surface-hover">
@@ -2163,10 +2151,13 @@ export function InfoPanels({ panel, refreshSignal }: InfoPanelsProps) {
   // render target only through that composition.
   if (panel === 'plugins') return <PluginsPanel refreshSignal={refreshSignal} />
   // BQ14-3: the 8 settings section pages share one shell engine.
+  // BQ33-FIX: all settings routes are R2 anchors deduped into ONE 'settings'
+  // tree, so `panel` here is always 'settings' → render the full page; Home's
+  // anchor effect repositions it (sub-routes → their section, the home row's
+  // `anchor:'top'` → the data-nav-anchor="top" marker at the top).
   const settingsGroups = SETTINGS_PAGE_GROUPS[panel]
   if (settingsGroups !== undefined) {
-    const scrollTarget = SETTINGS_SCROLL_TARGET[panel]
-    return <SettingsShell groups={settingsGroups} refreshSignal={refreshSignal} scrollToGroup={scrollTarget} />
+    return <SettingsShell groups={settingsGroups} refreshSignal={refreshSignal} />
   }
   if (panel === 'websearchSettings') return <WebSearchSettingsPanel refreshSignal={refreshSignal} />
   // R2 round: the rail contract — the other three webui plugins own their
