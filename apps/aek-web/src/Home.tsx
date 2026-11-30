@@ -301,16 +301,26 @@ function Console() {
       const targets = Array.from(document.querySelectorAll(`[data-nav-anchor="${anchor}"]`))
       const visible = targets.find((element): element is HTMLElement => element instanceof HTMLElement && element.offsetParent !== null)
       if (visible === undefined) return
+      // Measure the pinned band from the toolbar's OWN resolved geometry
+      // rather than re-deriving it from `--aek-titlebar-h` / `--aek-space-3`
+      // (those vars drift from the toolbar's real pinned offset, and a stale
+      // sum is exactly what left the section title tucked under the search
+      // box). The toolbar is `position: sticky` at a computed `top` that
+      // already folds in the shell's title-bar height; reading that computed
+      // `top` back is state-independent (the pin offset, not the live scroll
+      // position) and exact by construction:
+      //   band-bottom = top + offsetHeight + marginBottom
+      // `offsetHeight` covers the border box (content + padding); `marginBottom`
+      // is the wrap's `mb-5` gap — in the condensed row the `relative` class
+      // stops margin collapse, so it is a real occupied band, not a phantom.
+      // Everything up to that bottom is overlaid by the pinned title bar +
+      // toolbar, so the jumped-to section's title must start at or below it.
       const toolbar = visible.parentElement?.querySelector<HTMLElement>(':scope > .aek-sticky-panel-search') ?? null
       if (toolbar !== null) {
-        const rootStyle = getComputedStyle(document.documentElement)
-        const titlebar = parseFloat(rootStyle.getPropertyValue('--aek-titlebar-h')) || 0
-        const space3 = parseFloat(rootStyle.getPropertyValue('--aek-space-3')) || 12
-        // offsetHeight excludes the wrap's mb-5 (20px) margin-bottom; in the
-        // condense row the `relative` class stops margin collapse, so the
-        // visual band is offsetHeight + marginBottom, not offsetHeight alone.
-        const toolbarMb = parseFloat(getComputedStyle(toolbar).marginBottom) || 0
-        visible.style.scrollMarginTop = `${titlebar + space3 + toolbar.offsetHeight + toolbarMb + space3}px`
+        const toolbarStyle = getComputedStyle(toolbar)
+        const top = parseFloat(toolbarStyle.top) || 0
+        const toolbarMb = parseFloat(toolbarStyle.marginBottom) || 0
+        visible.style.scrollMarginTop = `${top + toolbar.offsetHeight + toolbarMb}px`
       }
       visible.scrollIntoView({ behavior: 'instant', block: 'start' })
     })
