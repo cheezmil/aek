@@ -306,7 +306,11 @@ function Console() {
         const rootStyle = getComputedStyle(document.documentElement)
         const titlebar = parseFloat(rootStyle.getPropertyValue('--aek-titlebar-h')) || 0
         const space3 = parseFloat(rootStyle.getPropertyValue('--aek-space-3')) || 12
-        visible.style.scrollMarginTop = `${titlebar + space3 + toolbar.offsetHeight + space3}px`
+        // offsetHeight excludes the wrap's mb-5 (20px) margin-bottom; in the
+        // condense row the `relative` class stops margin collapse, so the
+        // visual band is offsetHeight + marginBottom, not offsetHeight alone.
+        const toolbarMb = parseFloat(getComputedStyle(toolbar).marginBottom) || 0
+        visible.style.scrollMarginTop = `${titlebar + space3 + toolbar.offsetHeight + toolbarMb + space3}px`
       }
       visible.scrollIntoView({ behavior: 'instant', block: 'start' })
     })
