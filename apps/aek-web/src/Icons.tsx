@@ -559,8 +559,10 @@ export function Icon({ name, size = 18, className }: IconProps) {
   )
 }
 
-/** User-selectable logo shapes (Settings → sidebar → logo variant). */
-export type BrandVariant = 'mark' | 'round' | 'square' | 'text'
+/** User-selectable logo shapes (Settings → sidebar → logo variant).
+ *  `'next'` is the slot-derived AEK Next badge (not a user setting): it is
+ *  rendered only when the current slot is `next`. */
+export type BrandVariant = 'mark' | 'round' | 'square' | 'text' | 'next'
 
 /** Props for {@link BrandMark}. */
 export interface BrandMarkProps {
@@ -568,7 +570,9 @@ export interface BrandMarkProps {
   size?: number | undefined
   /** Optional extra class name. */
   className?: string | undefined
-  /** Which shape to draw; driven by a host-persisted setting. */
+  /** Which shape to draw; driven by a host-persisted setting. `next` renders
+   *  the AEK Next badge (slice + champagne-gold "Next" pill) and is only used
+   *  when the current slot is `next`. */
   variant?: BrandVariant | undefined
 }
 
@@ -583,6 +587,9 @@ export function BrandMark({ size = 34, className, variant = 'mark' }: BrandMarkP
   const uid = useId().replace(/:/gu, '')
   const rind = `aek-rind-${uid}`
   const flesh = `aek-flesh-${uid}`
+  const gold = `aek-gold-${uid}`
+  const gloss = `aek-gloss-${uid}`
+  const pillShadow = `aek-pill-shadow-${uid}`
   return (
     <svg
       width={size}
@@ -606,20 +613,59 @@ export function BrandMark({ size = 34, className, variant = 'mark' }: BrandMarkP
           <stop stopColor="var(--color-logo-sand)" />
           <stop offset="1" stopColor="var(--color-logo-tangerine)" />
         </linearGradient>
+        {/* NEXT round: the AEK Next badge (variant 'next') — champagne-gold
+            pill gradient, top gloss, soft shadow. Stops mirror
+            resources/icon-next.svg so the sidebar and the Dock icon match. */}
+        <linearGradient id={gold} x1="0" y1="0" x2="1" y2="1">
+          <stop stopColor="var(--color-logo-gold-light)" />
+          <stop offset="0.42" stopColor="var(--color-logo-gold-mid)" />
+          <stop offset="0.72" stopColor="var(--color-logo-gold-deep)" />
+          <stop offset="1" stopColor="var(--color-logo-gold-shade)" />
+        </linearGradient>
+        <linearGradient id={gloss} x1="0" y1="0" x2="0" y2="1">
+          <stop stopColor="var(--color-logo-gold-gloss)" stopOpacity="0.75" />
+          <stop offset="1" stopColor="var(--color-logo-gold-gloss)" stopOpacity="0" />
+        </linearGradient>
+        <filter id={pillShadow} x="-40%" y="-40%" width="180%" height="180%">
+          <feGaussianBlur stdDeviation="2.2" />
+        </filter>
       </defs>
       {variant === 'text'
         ? <text x="60" y="78" textAnchor="middle" fontSize="58" fontWeight="700" fill="var(--color-logo-amber)">A</text>
-        : (
-          <g transform="translate(60 60) scale(1.2) translate(-60 -60)">
-            {variant === 'square'
-              ? <rect x="18" y="18" width="84" height="84" rx="16" fill={`url(#${rind})`} />
-              : <circle cx="60" cy="60" r={variant === 'round' ? 46 : 42} fill={`url(#${rind})`} />}
-            <circle cx="60" cy="60" r="34" fill="var(--color-logo-cream)" />
-            <circle cx="60" cy="60" r="30" fill={`url(#${flesh})`} />
-            <path d="M60 30 L60 90 M30 60 L90 60 M40 40 L80 80 M80 40 L40 80" stroke="var(--color-logo-amber)" strokeWidth="2" opacity="0.5" />
-            <circle cx="60" cy="60" r="8" fill="var(--color-logo-glow)" />
-          </g>
-        )}
+        : variant === 'next'
+          ? (
+            /* NEXT round (m00319): the dedicated AEK Next badge — the same
+               designed lockup as resources/icon-next.svg (the Dock icon):
+               citrus slice + champagne-gold rounded "Next" pill, soft
+               shadow. Drawn natively (no 1.2 mark scale) so the lockup
+               stays inside the viewBox; gold stops come from the fixed
+               --color-logo-gold and bronze token set, so skinning
+               cannot recolor the badge. */
+            /* Slice at the exact position of the plain 'mark' variant so the
+               two lockups align side by side; only the badge is added. */
+            <g>
+              <circle cx="60" cy="60" r="42" fill={`url(#${rind})`} />
+              <circle cx="60" cy="60" r="34" fill="var(--color-logo-cream)" />
+              <circle cx="60" cy="60" r="30" fill={`url(#${flesh})`} />
+              <path d="M60 30 L60 90 M30 60 L90 60 M40 40 L80 80 M80 40 L40 80" stroke="var(--color-logo-amber)" strokeWidth="2" opacity="0.5" />
+              <circle cx="60" cy="60" r="8" fill="var(--color-logo-glow)" />
+              <rect x="54" y="74" width="58" height="27" rx="13.5" fill="var(--color-logo-bronze)" opacity="0.35" filter={`url(#${pillShadow})`} />
+              <rect x="54" y="73" width="58" height="27" rx="13.5" fill={`url(#${gold})`} stroke="var(--color-logo-gold-edge)" strokeOpacity="0.55" strokeWidth="1.1" />
+              <rect x="57" y="75.5" width="52" height="12" rx="6" fill={`url(#${gloss})`} />
+              <text x="83" y="91" textAnchor="middle" fontFamily="-apple-system, 'SF Pro Text', 'Helvetica Neue', 'Segoe UI', sans-serif" fontSize="15.5" fontWeight="600" letterSpacing="0.4" fill="var(--color-logo-bronze)">Next</text>
+            </g>
+          )
+          : (
+            <g transform="translate(60 60) scale(1.2) translate(-60 -60)">
+              {variant === 'square'
+                ? <rect x="18" y="18" width="84" height="84" rx="16" fill={`url(#${rind})`} />
+                : <circle cx="60" cy="60" r={variant === 'round' ? 46 : 42} fill={`url(#${rind})`} />}
+              <circle cx="60" cy="60" r="34" fill="var(--color-logo-cream)" />
+              <circle cx="60" cy="60" r="30" fill={`url(#${flesh})`} />
+              <path d="M60 30 L60 90 M30 60 L90 60 M40 40 L80 80 M80 40 L40 80" stroke="var(--color-logo-amber)" strokeWidth="2" opacity="0.5" />
+              <circle cx="60" cy="60" r="8" fill="var(--color-logo-glow)" />
+            </g>
+          )}
     </svg>
   )
 }

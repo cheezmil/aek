@@ -1,24 +1,35 @@
 #!/usr/bin/env node
 /**
- * gen-app-icon.mjs — 从 resources/icon.svg（AEK 柑橘切片 logo）生成全部应用图标资产。
+ * gen-app-icon.mjs — 从 resources/ 下的品牌 logo svg 生成全部应用图标资产。
  *
  * 背景（BQ15）：resources/ 下的 icon.icns / icon.png / icon.iconset/* 自 cdf732a8
  * （11-05 dsh 基线合并）起一直是 DSH 继承的鲸鱼图标，而同目录的 icon.svg 早已是
  * AEK 品牌 logo（与 static/logo/aek-logo.svg 同源，md5 一致）。本脚本用 macOS
- * 系统工具重新生成光栅资产，不引入任何新依赖：
+ * 系统工具重新生成光栅资产，不引入任何新依赖。
  *
- *   tile 合成（白圆角底板 + logo scale 7.5）→ qlmanage -t -s 1024（QuickLook 光栅化）
+ * 两个图标族（NEXT 轮）：
+ *   aek  — resources/icon.svg      柑橘切片 logo → AEK.app 图标
+ *   next — resources/icon-next.svg 柑橘切片 + 金色 “Next” 徽标 → AEK Next.app 图标
+ *
+ * 生成流程：
+ *   tile 合成（白圆角底板 + logo scale 9.5）→ qlmanage -t -s 1024（QuickLook 光栅化）
  *   → sips（PNG 归一 + iconset 10 尺寸）→ iconutil -c icns
  *
  * 输出（全部仓库相对，覆盖写）：
- *   apps/aek-desktop/v0/resources/icon.icns        mac CFBundleIconFile（builder）
- *   apps/aek-desktop/v0/resources/icon.png         win/linux builder，1024 RGBA
- *   apps/aek-desktop/v0/resources/icon.iconset/*   iconset 源料（10 尺寸，供审计）
- *   static/logo/aek-logo.icns                      logo 镜像（此前误标为鲸鱼 icns）
+ *   apps/aek-desktop/v0/resources/icon.icns           aek 族 mac CFBundleIconFile（builder）
+ *   apps/aek-desktop/v0/resources/icon.png            aek 族 win/linux builder，1024 RGBA
+ *   apps/aek-desktop/v0/resources/icon.iconset/*      aek 族 iconset 源料（10 尺寸，供审计）
+ *   static/logo/aek-logo.icns                          aek 族 logo 镜像（此前误标为鲸鱼 icns）
+ *   apps/aek-desktop/v0/resources/icon-next.icns       next 族 mac 图标（builder）
+ *   apps/aek-desktop/v0/resources/icon-next.png        next 族 win/linux 图标
+ *   apps/aek-desktop/v0/resources/icon-next.iconset/* next 族 iconset 源料
+ *   static/logo/aek-next-logo.icns                     next 族 logo 镜像
  *
  * 用法：
- *   node scripts/aek/gen-app-icon.mjs           重新生成并写入上述四处
- *   node scripts/aek/gen-app-icon.mjs --check   校验磁盘资产与当前源料一致（不落盘；供门禁）
+ *   node scripts/aek/gen-app-icon.mjs                     重新生成两族并写入上述八处
+ *   node scripts/aek/gen-app-icon.mjs --family next       只生成/校验指定族（aek|next）
+ *   node scripts/aek/gen-app-icon.mjs --check             校验磁盘资产与当前源料一致（不落盘；供门禁）
+ *   （--check 可与 --family 组合）
  *
  * 坑：qlmanage 的 QuickLook 缩略输出依系统可能是 webp 或 png（文件扩展名恒为
  * <name>.svg.png）——必须按文件头判定，webp 时用 sips 转 png 再做 iconset。
@@ -45,11 +56,31 @@ function findProjectRoot() {
 
 const ROOT = findProjectRoot()
 const RES = path.join(ROOT, 'apps/aek-desktop/v0/resources')
-const LOGO_SVG = path.join(RES, 'icon.svg')
-const STATIC_ICNS = path.join(ROOT, 'static/logo/aek-logo.icns')
-const ICONSET = path.join(RES, 'icon.iconset')
-const ICNS_OUT = path.join(RES, 'icon.icns')
-const PNG_OUT = path.join(RES, 'icon.png')
+
+/**
+ * 两个图标族。aek 族沿用 BQ15 的既有产物名（icon.icns / icon.png /
+ * icon.iconset / static/logo/aek-logo.icns）；next 族是 NEXT 轮新增的
+ * 平行命名（icon-next.*），绝不覆盖 aek 族的文件。
+ * @type {Record<string, {
+ *   logo: string, icns: string, png: string, iconset: string, staticIcns: string
+ * }>}
+ */
+const FAMILIES = {
+  aek: {
+    logo: path.join(RES, 'icon.svg'),
+    icns: path.join(RES, 'icon.icns'),
+    png: path.join(RES, 'icon.png'),
+    iconset: path.join(RES, 'icon.iconset'),
+    staticIcns: path.join(ROOT, 'static/logo/aek-logo.icns'),
+  },
+  next: {
+    logo: path.join(RES, 'icon-next.svg'),
+    icns: path.join(RES, 'icon-next.icns'),
+    png: path.join(RES, 'icon-next.png'),
+    iconset: path.join(RES, 'icon-next.iconset'),
+    staticIcns: path.join(ROOT, 'static/logo/aek-next-logo.icns'),
+  },
+}
 
 /**
  * tile 合成常量：1024 画布上白圆角底板（rx 228 = Big Sur 风格 ~22% 圆角），
@@ -98,12 +129,17 @@ function md5(file) {
 }
 
 /**
- * 光栅化 tile → master 1024 PNG + iconset 10 尺寸 + icns，全部写到 outDir（不落仓库）。
+ * 光栅化一个图标族的 tile → master 1024 PNG + iconset 10 尺寸 + icns，全部写到
+ * outDir（不落仓库）。outDir 内的文件名固定为 icon.icns / icon.png /
+ * icon.iconset/，由各族主流程拷到 FAMILIES[族] 的目标路径。
+ * @param {string} outDir
+ * @param {string} family - FAMILIES 的键（决定读哪个 logo 源料）
  * @returns {{ icns: string, png: string, iconset: string }}
  */
-function generate(outDir) {
-  if (!existsSync(LOGO_SVG)) throw new Error('gen-app-icon: missing logo source ' + LOGO_SVG)
-  const tileSvg = buildTileSvg(readFileSync(LOGO_SVG, 'utf8'))
+function generate(outDir, family) {
+  const fam = FAMILIES[family]
+  if (!existsSync(fam.logo)) throw new Error(`gen-app-icon: missing logo source ${fam.logo}`)
+  const tileSvg = buildTileSvg(readFileSync(fam.logo, 'utf8'))
   const work = mkdtempSync(path.join(os.tmpdir(), 'aek-icon-'))
   const tileFile = path.join(work, 'tile.svg')
   writeFileSync(tileFile, tileSvg)
@@ -146,42 +182,60 @@ function md5Dir(dir) {
 }
 
 const checkMode = process.argv.includes('--check')
+/** --family aek|next 只处理一族；缺省处理全部族。 */
+const familyIdx = process.argv.indexOf('--family')
+const familyFlag = familyIdx === -1 ? undefined : process.argv[familyIdx + 1]
+if (familyFlag !== undefined && !(familyFlag in FAMILIES)) {
+  console.error(`gen-app-icon: unknown --family ${familyFlag}（期望 ${Object.keys(FAMILIES).join(' | ')}）`)
+  process.exit(2)
+}
+const families = familyFlag ? [familyFlag] : Object.keys(FAMILIES)
 const tmp = mkdtempSync(path.join(os.tmpdir(), checkMode ? 'aek-icon-check-' : 'aek-icon-gen-'))
 
-try {
-  const out = generate(tmp)
+/** 处理单族：生成到 tmp，check 模式比对磁盘、写模式覆盖落盘。 */
+function processFamily(family) {
+  const fam = FAMILIES[family]
+  const out = generate(tmp, family)
 
   if (checkMode) {
     let mismatch = 0
     const pairs = [
-      [out.icns, ICNS_OUT],
-      [out.png, PNG_OUT],
-      [out.icns, STATIC_ICNS],
+      [out.icns, fam.icns],
+      [out.png, fam.png],
+      [out.icns, fam.staticIcns],
     ]
     for (const [a, b] of pairs) {
-      if (!existsSync(b)) { console.error(`gen-app-icon --check: missing ${path.relative(ROOT, b)}（先跑不带 --check 的生成）`); mismatch++; continue }
+      if (!existsSync(b)) { console.error(`gen-app-icon --check [${family}]: missing ${path.relative(ROOT, b)}（先跑不带 --check 的生成）`); mismatch++; continue }
       const same = md5(a) === md5(b)
-      console.log(`${same ? 'ok' : 'MISMATCH'} ${path.relative(ROOT, b)}${same ? '' : `（磁盘 ${md5(b)} ≠ 重生成 ${md5(a)}）`}`)
+      console.log(`${same ? 'ok' : 'MISMATCH'} [${family}] ${path.relative(ROOT, b)}${same ? '' : `（磁盘 ${md5(b)} ≠ 重生成 ${md5(a)}）`}`)
       if (!same) mismatch++
     }
     // iconset 目录逐文件比对
-    if (existsSync(ICONSET) && statSync(ICONSET).isDirectory()) {
-      const same = md5Dir(out.iconset) === md5Dir(ICONSET)
-      console.log(`${same ? 'ok' : 'MISMATCH'} ${path.relative(ROOT, ICONSET)}/`);
+    if (existsSync(fam.iconset) && statSync(fam.iconset).isDirectory()) {
+      const same = md5Dir(out.iconset) === md5Dir(fam.iconset)
+      console.log(`${same ? 'ok' : 'MISMATCH'} [${family}] ${path.relative(ROOT, fam.iconset)}/`)
       if (!same) mismatch++
     } else {
-      console.error(`gen-app-icon --check: missing ${path.relative(ROOT, ICONSET)}/`); mismatch++
+      console.error(`gen-app-icon --check [${family}]: missing ${path.relative(ROOT, fam.iconset)}/`)
+      mismatch++
     }
-    process.exitCode = mismatch ? 1 : 0
-  } else {
-    cpSync(out.icns, ICNS_OUT)
-    cpSync(out.png, PNG_OUT)
-    rmSync(ICONSET, { recursive: true, force: true })
-    cpSync(out.iconset, ICONSET, { recursive: true })
-    cpSync(out.icns, STATIC_ICNS)
-    console.log(`gen-app-icon: ok — 已刷新 ${['icon.icns', 'icon.png', 'icon.iconset/（10 尺寸）', path.relative(ROOT, STATIC_ICNS)].join('、')}`)
-    console.log(`  icns md5 ${md5(ICNS_OUT)}`)
+    return mismatch
   }
+
+  cpSync(out.icns, fam.icns)
+  cpSync(out.png, fam.png)
+  rmSync(fam.iconset, { recursive: true, force: true })
+  cpSync(out.iconset, fam.iconset, { recursive: true })
+  cpSync(out.icns, fam.staticIcns)
+  console.log(`gen-app-icon: ok [${family}] — 已刷新 ${[path.relative(ROOT, fam.icns), path.relative(ROOT, fam.png), path.relative(ROOT, fam.iconset) + '/（10 尺寸）', path.relative(ROOT, fam.staticIcns)].join('、')}`)
+  console.log(`  icns md5 ${md5(fam.icns)}`)
+  return 0
+}
+
+try {
+  let mismatch = 0
+  for (const family of families) mismatch += processFamily(family)
+  process.exitCode = mismatch ? 1 : 0
 } finally {
   rmSync(tmp, { recursive: true, force: true })
 }

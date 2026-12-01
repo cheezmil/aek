@@ -6,7 +6,7 @@
  */
 import { execSync, execFileSync, spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { join, dirname, basename } from 'node:path'
+import { join, dirname, basename, relative } from 'node:path'
 import { existsSync, renameSync, copyFileSync, mkdirSync, writeFileSync, rmSync, readdirSync, statSync, openSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { homedir } from 'node:os'
@@ -155,8 +155,20 @@ export const mainJs = join(APP_ROOT, 'lib', 'main', 'index.js')
 /** electron-builder config path */
 export const builderConfig = join(APP_ROOT, 'electron-builder.config.mjs')
 
-/** Custom icon path */
+/** Custom icon path (aek family — the classic AEK citrus-slice logo). */
 export const customIcon = join(APP_ROOT, 'resources', 'icon.icns')
+
+/**
+ * The slot's icon source in resources/ (NEXT round: AEK Next has its own
+ * designed logo — the slice with a gold "Next" badge — so the next slot's
+ * bundles carry `icon-next.icns`, not the classic one). The filename INSIDE
+ * the bundle stays `icon.icns` (CFBundleIconFile); only the content differs.
+ * @param {string} slot - 'aek' | 'next'.
+ * @returns {string} absolute path of the slot's source icns.
+ */
+export function slotIconResource(slot) {
+  return join(APP_ROOT, 'resources', slot === 'next' ? 'icon-next.icns' : 'icon.icns')
+}
 
 /** TSconfig path */
 export const tsconfigPath = join(APP_ROOT, 'tsconfig.json')
@@ -781,11 +793,14 @@ export function brandDevBundle(slot = 'aek') {
   const newBin   = join(macosDir, appName)
   if (existsSync(oldBin)) renameSync(oldBin, newBin)
 
-  // Copy custom icon
+  // Copy the slot's custom icon (NEXT round: next slot → resources/icon-next.icns,
+  // the slice + gold "Next" badge; aek slot → resources/icon.icns). The in-bundle
+  // filename stays `icon.icns` so the CFBundleIconFile patching below is unchanged.
   const resourcesDir = join(staged, 'Contents', 'Resources')
-  if (existsSync(customIcon)) {
-    copyFileSync(customIcon, join(resourcesDir, 'icon.icns'))
-    console.error('[brand] copied custom icon')
+  const iconSrc = slotIconResource(slot)
+  if (existsSync(iconSrc)) {
+    copyFileSync(iconSrc, join(resourcesDir, 'icon.icns'))
+    console.error(`[brand] copied ${slot === 'next' ? 'next' : 'aek'} icon (${relative(APP_ROOT, iconSrc)})`)
   }
 
   // Patch Info.plist — identity keys first, so the signature below seals them.

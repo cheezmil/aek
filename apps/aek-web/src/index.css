@@ -259,6 +259,17 @@
   --color-logo-sand: #fff0bc;
   --color-logo-amber: #fdba74;
   --color-logo-tangerine: #fb923c;
+  /* NEXT round: the AEK Next badge — champagne-gold gradient stops + bronze
+     wordmark (Icons.tsx 'next' variant; geometry mirrors
+     apps/aek-desktop/v0/resources/icon-next.svg, the Dock icon source). Same
+     fixed set as above: no webui skinning may recolor the logo. */
+  --color-logo-gold-light: #FBF3D0;
+  --color-logo-gold-mid: #F0D488;
+  --color-logo-gold-deep: #E0B85A;
+  --color-logo-gold-shade: #B8912F;
+  --color-logo-gold-edge: #7A5E1E;
+  --color-logo-gold-gloss: #FFFFFF;
+  --color-logo-bronze: #513E12;
   /* The modal backdrop's zinc-900 base. */
   --color-overlay: #18181b;
   --radius-sm: var(--aek-radius-sm);

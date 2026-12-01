@@ -1,0 +1,45 @@
+<svg width="120" height="120" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- Faithful to the AEK citrus slice (resources/icon.svg): rind + cream + flesh + spokes + center. -->
+    <linearGradient id="rindGrad" x1="0 0" x2="1 1">
+      <stop stop-color="#fdba74"/>
+      <stop offset="1" stop-color="#ea580c"/>
+    </linearGradient>
+    <linearGradient id="fleshGrad" x1="0 0" x2="1 1">
+      <stop stop-color="#fff0bc"/>
+      <stop offset="1" stop-color="#fb923c"/>
+    </linearGradient>
+    <!-- Champagne-gold badge: light champagne → antique gold, diagonal, for the
+         high-end light-luxury (轻奢) look. -->
+    <linearGradient id="goldGrad" x1="0 0" x2="1 1">
+      <stop stop-color="#FBF3D0"/>
+      <stop offset="0.42" stop-color="#F0D488"/>
+      <stop offset="0.72" stop-color="#E0B85A"/>
+      <stop offset="1" stop-color="#B8912F"/>
+    </linearGradient>
+    <linearGradient id="goldGloss" x1="0 0" x2="0 1">
+      <stop stop-color="#FFFFFF" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="pillShadow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="2.2"/>
+    </filter>
+  </defs>
+
+  <!-- The citrus slice at the EXACT position of resources/icon.svg (cx/cy 60,60,
+       r 42) so the two icons align pixel-for-pixel when shown side by side in
+       the Dock — only the badge is added, the slice never moves. -->
+  <circle cx="60" cy="60" r="42" fill="url(#rindGrad)"/>
+  <circle cx="60" cy="60" r="34" fill="#fffbeb"/>
+  <circle cx="60" cy="60" r="30" fill="url(#fleshGrad)"/>
+  <path d="M60 30 L60 90 M30 60 L90 60 M40 40 L80 80 M80 40 L40 80" stroke="#ea580c" stroke-width="2" opacity="0.5"/>
+  <circle cx="60" cy="60" r="8" fill="#fffebf"/>
+
+  <!-- Gold "Next" badge: soft shadow + champagne-gold pill + top gloss + bronze wordmark. -->
+  <g>
+    <rect x="54" y="74" width="58" height="27" rx="13.5" fill="#5b4318" opacity="0.35" filter="url(#pillShadow)"/>
+    <rect x="54" y="73" width="58" height="27" rx="13.5" fill="url(#goldGrad)" stroke="#7A5E1E" stroke-opacity="0.55" stroke-width="1.1"/>
+    <rect x="57" y="75.5" width="52" height="12" rx="6" fill="url(#goldGloss)"/>
+    <text x="83" y="91" text-anchor="middle" font-family="-apple-system, 'SF Pro Text', 'Helvetica Neue', 'Segoe UI', sans-serif" font-size="15.5" font-weight="600" letter-spacing="0.4" fill="#513E12">Next</text>
+  </g>
+</svg>
