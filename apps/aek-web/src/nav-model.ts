@@ -171,8 +171,10 @@ export const NAV: readonly NavEntry[] = [
   // (The 关于 page owns no tabs: BQ11 round reduced it to the GitHub link +
   // a thank-you line, and deleted the 系统信息 section along with its
   // 'runtimeInfo' tab.)
-  { id: 'runtimeRuntimes', labelKey: 'panel.runtimeSection', icon: NAV_ICONS.runtime, group: 'other', subOf: 'runtime', keywords: ['runtime', 'instance', '运行实例'] },
+  // Order: the family root lands on `runtimePlugins` (`rendersAs`), so that
+  // row leads the rail; 运行实例 follows.
   { id: 'runtimePlugins', labelKey: 'panel.pluginsSection', icon: NAV_ICONS.plugins, group: 'other', subOf: 'runtime', keywords: ['plugin', 'program', '插件与程序', '社区', '社区插件'] },
+  { id: 'runtimeRuntimes', labelKey: 'panel.runtimeSection', icon: NAV_ICONS.runtime, group: 'other', subOf: 'runtime', keywords: ['runtime', 'instance', '运行实例'] },
   // BQ33-FIX: the 基础设置 二级侧边栏 is a 定位式 (positioning) mode — every
   // sub-route carries an R2 `anchor` + `subOf: 'settings'`, so panelRenderIdOf
   // dedupes all of them into ONE live 'settings' tree (the full 9-group page).
