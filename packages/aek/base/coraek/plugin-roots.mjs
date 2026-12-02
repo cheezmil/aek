@@ -4,8 +4,8 @@
  * The console roster and the plugin-panel aggregation (`aek-websearch`'s
  * `scanPackageDirs`) walk the repository tree (dev) or the install scope dir
  * (production). A user's personal A2 plugins live OUTSIDE the repository
- * (e.g. `~/MyDurio/aek-private-plugins/`), so the per-slot data root declares
- * them: `<AEK_HOME>/plugin-roots.json` —
+ * (a private plugins directory the user keeps under their own home), so the
+ * per-slot data root declares them: `<AEK_HOME>/plugin-roots.json` —
  *
  *   { "roots": [ "/abs/dir/containing/plugin/packages" ] }
  *
