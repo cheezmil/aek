@@ -101,6 +101,10 @@
     "./web-storage": {
       "types": "./web-storage.d.mts",
       "default": "./web-storage.mjs"
+    },
+    "./plugin-roots": {
+      "types": "./plugin-roots.d.mts",
+      "default": "./plugin-roots.mjs"
     }
   },
   "dsh": {
@@ -175,7 +179,9 @@
     "ops.mjs",
     "ops.d.mts",
     "logging.mjs",
-    "logging.d.mts"
+    "logging.d.mts",
+    "plugin-roots.mjs",
+    "plugin-roots.d.mts"
   ],
   "oclif": {
     "bin": "aek",

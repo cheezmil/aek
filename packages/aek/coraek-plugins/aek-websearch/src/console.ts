@@ -30,6 +30,7 @@ import { readPluginMeta, scanLanguages, pluginClassOf } from '@cheezmil/coraek/p
 import { CapabilitySupervisor } from '@cheezmil/coraek/external-supervisor'
 import { discoverAekSiblingPackages, readRuntimeDocV2, startRuntimeGroup, stopRuntimeGroup } from '@cheezmil/coraek/runtime'
 import { appendOp, updateOp } from '@cheezmil/coraek/ops'
+import { extraPluginRoots } from '@cheezmil/coraek/plugin-roots'
 import { ACCESS_API_PATH, accessGuard, accessView, writeAccess } from './access.ts'
 import type { AccessUpdate } from './access.ts'
 
@@ -849,6 +850,15 @@ function scanPackageDirs(): Array<{ dir: string; id: string; bucket: PluginBucke
       add(join(scopeDir, name), name, 'plugins')
     }
   }
+  // Out-of-repo personal (A2) plugins: the per-slot `<AEK_HOME>/plugin-roots.json`
+  // declares root directories whose IMMEDIATE children are plugin packages
+  // (@cheezmil/coraek/plugin-roots). One level only — no nested trees.
+  for (const root of extraPluginRoots()) {
+    for (const name of listDirectories(root)) {
+      if (name === 'node_modules' || name.startsWith('.')) continue
+      add(join(root, name), name, 'plugins')
+    }
+  }
   return [...found.values()].sort((a, b) => a.id.localeCompare(b.id))
 }
 
@@ -870,6 +880,20 @@ function installScopeDir(): string {
 function packageTreeRoot(): string {
   const devRoot = join(ROOT, 'packages', 'aek')
   return existsSync(devRoot) ? devRoot : installScopeDir()
+}
+
+/**
+ * The manifest-declared distribution for an out-of-repo package (the
+ * `readPluginMeta` scan covers only the repository tree, so plugin-roots
+ * entries fall back to their own manifest). '' when absent or invalid.
+ * @param manifest - parsed package.json.
+ * @returns 'A1', 'A2', or ''.
+ */
+function manifestDistribution(manifest: Record<string, unknown>): '' | 'A1' | 'A2' {
+  const aek = manifest.aek
+  if (aek === null || typeof aek !== 'object') return ''
+  const value = (aek as Record<string, unknown>).distribution
+  return value === 'A1' || value === 'A2' ? value : ''
 }
 
 /**
@@ -903,7 +927,10 @@ function scanPlugins(): PluginEntry[] {
       lockReason,
       switchable: aek !== null && typeof aek === 'object' && (aek as Record<string, unknown>).cordis === true,
       bucket,
-      distribution: meta?.distribution.ok ? (meta.distribution.value === 'A2' ? 'A2' : 'A1') : '',
+      distribution:
+        meta?.distribution.ok
+          ? (meta.distribution.value === 'A2' ? 'A2' : 'A1')
+          : manifestDistribution(manifest),
       // BQ19-7: the manifest-declared host support (webui/electron), or
       // undefined when the package does not declare any yet.
       hosts: hostsOf(manifest),
