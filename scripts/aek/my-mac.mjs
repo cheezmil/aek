@@ -19,7 +19,7 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync, symlinkSync, rmSync
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { execSync } from 'node:child_process'
-import { homedir } from 'node:os'
+import { slotHome } from '../../packages/aek/base/coraek/slots.mjs'
 
 // ── constants ────────────────────────────────────────────────────────────────
 
@@ -47,7 +47,8 @@ if (!['current', 'next'].includes(slot)) {
 
 // ── paths (all derived, no hardcoded absolutes in the logic) ───────────────
 
-const aekHome = join(homedir(), '.aek', slot)
+const aekSlotKey = slot === 'current' ? 'aek' : 'next' // SLOTS is keyed 'aek' (current) / 'next'
+const aekHome = slotHome(aekSlotKey) // manifest-aware: <container>/aek.yaml slots[<key>] (verify-aek-home rule)
 const profileDir = join(aekHome, 'profiles', 'web')
 const profilePkg = join(profileDir, 'package.json')
 const profilePatch = join(profileDir, 'cordis.patch.yml')
@@ -255,8 +256,9 @@ async function doRestart() {
     console.error(`host did not come back within 30s. Check the slot log.`)
     process.exit(1)
   } catch (e) {
+    const launchSlot = slot === 'current' ? 'aek' : 'next' // launch.mjs SLOTS keys
     console.error(`could not reach the host at ${url}: ${e.message}`)
-    console.error('Is the slot running? Start it with: node scripts/aek/launch.mjs --slot ' + slot + ' web --no-open')
+    console.error('Is the slot running? Start it with: node scripts/aek/launch.mjs --slot ' + launchSlot + ' web --no-open')
     process.exit(1)
   }
 }
