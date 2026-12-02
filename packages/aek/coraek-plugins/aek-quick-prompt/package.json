@@ -3,7 +3,6 @@
   "description": "Host face of the aekqp quick-prompt / translate / settings pages: slot-scoped config + prompt files + LLM backend config served over REST (/api/aek/quick-prompt) with the ctx.quickPrompt in-process service; the windowed workflow is hosted by the aek-desktop aux-window.",
   "version": "0.1.0",
   "type": "module",
-  "private": true,
   "license": "Apache-2.0",
   "main": "lib/index.js",
   "types": "lib/index.d.ts",
@@ -53,8 +52,7 @@
   "aek": {
     "type": "dual",
     "uiStyle": "follow",
-    "distribution": "A2",
-    "localOnly": true,
+    "distribution": "A1",
     "cordis": true,
     "dsh": false,
     "hosts": {
@@ -110,7 +108,7 @@
         ]
       }
     ],
-    "description": "A2 local-only plugin. It is deliberately excluded from every npm / release publish path; do not change its class without the user's explicit permission. Serves the quick-prompt config/prompt-file/LLM-backend REST API consumed by the /ui/quick-prompt SPA and the desktop aux-window. Hosts: webui (REST + SPA) and electron (aux-window + trigger-click paste engine).",
+    "description": "Serves the quick-prompt config/prompt-file/LLM-backend REST API consumed by the /ui/quick-prompt SPA and the desktop aux-window. Hosts: webui (REST + SPA) and electron (aux-window + trigger-click paste engine).",
     "bucket": "plugins"
   },
   "scripts": {
