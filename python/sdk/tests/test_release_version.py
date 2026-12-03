@@ -167,13 +167,13 @@ def test_stage_runtime_copies_platform_payload(
     assert (runtime_dir / resources.name / resource.relative_to(resources)).read_text() == "# Word documents\n"
     pyproject = (destination / "pyproject.toml").read_text()
     assert 'license = "MIT"' in pyproject
-    assert 'license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]' in pyproject
+    assert 'license-files = ["LICENSE", "licenses/Third-Party-Notices"]' in pyproject
     assert 'dsh = "deepseek_harness_runtime:main"' in pyproject
     assert (destination / "platforms.json").read_bytes() == (
         ROOT / "python" / "sdk-runtime" / "platforms.json"
     ).read_bytes()
     assert (destination / "LICENSE").read_bytes() == (ROOT / "LICENSE").read_bytes()
-    assert (destination / "THIRD_PARTY_NOTICES.md").read_bytes() == (
+    assert (destination / "licenses" / "Third-Party-Notices").read_bytes() == (
         ROOT / "licenses" / "Third-Party-Notices"
     ).read_bytes()
 

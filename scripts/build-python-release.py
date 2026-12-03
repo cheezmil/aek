@@ -180,8 +180,12 @@ def stage_license_files(destination: Path, *, include_notices: bool) -> None:
     shutil.copy2(ROOT / "LICENSE", destination / "LICENSE")
     license_files = '["LICENSE"]'
     if include_notices:
-        shutil.copy2(ROOT / "licenses" / "Third-Party-Notices", destination / "THIRD_PARTY_NOTICES.md")
-        license_files = '["LICENSE", "THIRD_PARTY_NOTICES.md"]'
+        # Mirror the repo-relative legal path inside the wheel payload so the
+        # notices file never sits at the wheel root (decision: keep it under
+        # licenses/, same as the source tree).
+        (destination / "licenses").mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / "licenses" / "Third-Party-Notices", destination / "licenses" / "Third-Party-Notices")
+        license_files = '["LICENSE", "licenses/Third-Party-Notices"]'
     pyproject = destination / "pyproject.toml"
     text, count = re.subn(
         r'^(license = "[^"]+")$',
@@ -257,7 +261,7 @@ def verify_wheel(
             raise RuntimeError(
                 f"{wheel} has license expression {metadata.get('License-Expression')}, expected MIT"
             )
-        expected_license_files = ["LICENSE"] if package == "sdk" else ["LICENSE", "THIRD_PARTY_NOTICES.md"]
+        expected_license_files = ["LICENSE"] if package == "sdk" else ["LICENSE", "Third-Party-Notices"]
         license_files = [Path(name).name for name in metadata.get_all("License-File") or []]
         if license_files != expected_license_files:
             raise RuntimeError(
