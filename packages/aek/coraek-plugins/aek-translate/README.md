@@ -1,6 +1,6 @@
 # aek-translate
 
-`@cheezmil/aek-translate` — **A2 本地专用** 插件。把 aekqp（cheezmil-toolbox）的
+`@cheezmil/aek-translate` — **A1** 插件（可发布类，将来发布到互联网给全球使用）。把 aekqp（cheezmil-toolbox）的
 LLM 翻译页面搬到 AEK。核心设计：**OpenAI 兼容的翻译请求在 host 侧执行**
 （Node 原生 `fetch`），用户的 **API key 永远不会进入浏览器 / webui**。
 
@@ -14,7 +14,7 @@ LLM 翻译页面搬到 AEK。核心设计：**OpenAI 兼容的翻译请求在 ho
 | --- | --- |
 | 进程内 Cordis service | `apply()` 注册 `ctx.translate`（`LlmTranslateService`），随 fiber 自动销毁 |
 | REST 路由 | 前缀 `/api/aek/translate`，挂在 `ctx.webServer` 缝上（headless 时 no-op） |
-| CLI `aekt` | `bin/aekt.js`，直接 import 构建后的 `lib/`（A2 本地包，无全局安装引导） |
+| CLI `aekt` | `bin/aekt.js`，直接 import 构建后的 `lib/`（A1 可发布包，无全局安装引导） |
 
 ### REST 路由（`src/routes.ts`）
 
@@ -61,15 +61,15 @@ aekt config                            # 打印数据根 + config-llm.yml 路径
   **零用户数据、零 key**），**永不覆盖**已有文件。
 - 敏感数据（API key、模型后端）**只存在于用户机器的数据根**，仓库里只发空模板。
 - 翻译在 host 侧执行，webui / SPA **拿不到 apiKey**；`/meta` 只给 key-free 视图。
-- A2 + `private: true` 双保险，永不进入 npm / release 发布清单。
+- A1（可发布类）；不再享有 A2 的「永不发布」排除，将来进入 npm / release 发布清单。
 
-## 分类规则（A2）
+## 分类规则（A1）
 
-- `aek.distribution` = **A2**：完全本地使用，自动发布时**必须完全排除**。
+- `aek.distribution` = **A1**：可发布类，将来发布到互联网给全球使用。
 - 校验：`node scripts/aek/verify-build-rules.mjs`；
-  `node scripts/aek/plugin-class.mjs publish-list` 不列出它。
-- **改成 A1 必须先得到用户允许**：
-  `node scripts/aek/plugin-class.mjs set aek-translate A1 --reason "..." --confirm`。
+  `node scripts/aek/plugin-class.mjs publish-list` 会列出它。
+- **改成 A2 必须先得到用户允许**：
+  `node scripts/aek/plugin-class.mjs set aek-translate A2 --reason "..." --confirm`。
 
 ## hosts 标记（webui / electron）
 

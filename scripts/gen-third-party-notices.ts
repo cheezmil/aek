@@ -1,5 +1,5 @@
 /**
- * Generate `THIRD_PARTY_NOTICES.md` from the workspace manifests: every
+ * Generate `licenses/Third-Party-Notices` from the workspace manifests: every
  * external dependency named by a workspace `package.json`, the vendored-package
  * manifest in `vendor/README.md`, the Python `pyproject.toml` files, the shared
  * Python distribution lock, and the pnpm patch list. npm metadata comes from the installed
@@ -8,7 +8,7 @@
  * `.agents/notes/implemented/process/2026-07-30-generated-third-party-notices.md`.
  */
 
-import { existsSync, globSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, globSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import * as yaml from 'js-yaml'
 import { parse as parseToml, type TomlTableWithoutBigInt, type TomlValueWithoutBigInt } from 'smol-toml'
@@ -18,7 +18,7 @@ import { browserBundledExternals } from './browser-bundled-externals.ts'
 import { DEVTOOLS_NPM_VERSION, DEVTOOLS_SOURCE_REVISION } from '../packages/experimental/inspector/scripts/devtools/source.ts'
 
 const root = resolve(import.meta.dirname, '..')
-const OUT = 'THIRD_PARTY_NOTICES.md'
+const OUT = 'licenses/Third-Party-Notices'
 
 /** Dependency-declaration kinds a consumer resolves at runtime. */
 const RUNTIME_KINDS = ['dependencies', 'optionalDependencies'] as const
@@ -742,7 +742,7 @@ ${rows.join('\n')}
 
 /**
  * Render the complete notices document.
- * @returns The exact bytes THIRD_PARTY_NOTICES.md must hold after resolving browser inputs.
+ * @returns The exact bytes licenses/Third-Party-Notices must hold after resolving browser inputs.
  */
 export async function render(): Promise<string> {
   const browser = await browserBundledExternals(root)
@@ -863,6 +863,7 @@ async function main(): Promise<void> {
     process.exit(1)
   }
 
+  mkdirSync(dirname(resolve(root, OUT)), { recursive: true })
   writeFileSync(resolve(root, OUT), content)
   console.log(`gen-third-party-notices: wrote ${OUT}.`)
 }

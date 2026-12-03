@@ -22,7 +22,7 @@ import {
 
 const root = resolve(import.meta.dirname, '..')
 
-describe('THIRD_PARTY_NOTICES.md', () => {
+describe('licenses/Third-Party-Notices', () => {
   // Freshness lives here rather than in its own doc-sync gate: this spec file
   // already runs in the test lane, so the check costs no extra CI process.
   // Pre-commit regenerates the file whenever a manifest is staged, so reaching
@@ -38,7 +38,7 @@ describe('THIRD_PARTY_NOTICES.md', () => {
     expect(generated).toContain('Recipients must have access to those corresponding sources and notices.')
     expect(generated.split('## Development-only npm dependencies')[0]).toContain('| [`chrome-devtools-frontend`]')
     expect(generated).toContain('third-party license and notice files supplied by the npm source')
-    expect(readFileSync(resolve(root, 'THIRD_PARTY_NOTICES.md'), 'utf8'), 'stale notices — run `pnpm run gen-third-party-notices`').toBe(generated)
+    expect(readFileSync(resolve(root, 'licenses', 'Third-Party-Notices'), 'utf8'), 'stale notices — run `pnpm run gen-third-party-notices`').toBe(generated)
   })
 })
 

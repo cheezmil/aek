@@ -1,7 +1,7 @@
 /**
  * `@cheezmil/aek-quick-prompt` — host face of the aekqp quick-prompt pages.
  *
- * Filled-in version of the A2 scaffold: registers
+ * Filled-in version of the A1 scaffold: registers
  *   - `ctx.quickPrompt` (the in-process config + prompt-file service,
  *     `service.ts`), and
  *   - the REST routes under `/api/aek/quick-prompt` (`routes.ts`), which the
@@ -13,9 +13,9 @@
  * schema; all data lives in the slot data root, not in the host config tree
  * (the loader skips config validation when `Config` is absent).
  *
- * A2 + `private: true`: completely local use, excluded from every npm /
- * release publish path. Changing A1 <-> A2 requires the user's explicit
- * permission (`scripts/aek/plugin-class.mjs`).
+ * A1 (publishable): scheduled for global internet release; no `private`
+ * guard. Changing A1 <-> A2 requires the user's explicit permission
+ * (`scripts/aek/plugin-class.mjs`).
  *
  * Host support (`aek.hosts`): `webui: true` (the SPA + REST routes run in
  * the webui shell), `electron: true` (the aux-window + trigger-click paste

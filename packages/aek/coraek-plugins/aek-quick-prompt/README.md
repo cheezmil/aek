@@ -1,6 +1,6 @@
 # aek-quick-prompt
 
-`@cheezmil/aek-quick-prompt` — **A2 本地专用** 插件。把 aekqp（cheezmil-toolbox）的
+`@cheezmil/aek-quick-prompt` — **A1** 插件（可发布类，将来发布到互联网给全球使用）。把 aekqp（cheezmil-toolbox）的
 quick-prompt 页面搬到 AEK：config / 提示词文件 / LLM 后端配置全部走 **host 侧 REST**，
 窗口化工作流（全局快捷键 `Alt+Shift+G` 弹出新窗口 + 触发点击粘贴引擎）由
 **aek-desktop aux-window** 承载。
@@ -55,15 +55,14 @@ webui 下优雅降级（navigator.clipboard / no-op）。LLM 翻译走
   `prompts/`，**永不覆盖**已有用户数据。
 - 敏感数据（提示词历史、LLM API key、`fixedPromptDirPath` 等）**只存在于用户机器上的
   数据根**，仓库里只发空默认值（clean defaults），`.gitignore` 排除数据根。
-  本包 A2 + `private: true` 双保险，永不进入 npm / release 发布清单。
+  本包为 A1（可发布类）；不再享有 A2 的「永不发布」排除，将来进入 npm / release 发布清单。
 
-## 分类规则（A2）
+## 分类规则（A1）
 
-- `aek.distribution` = **A2**：完全本地使用，自动发布到 npm / release 时**必须完全排除**。
-- `private: true` 是第二道独立保险。
-- 校验：`node scripts/aek/verify-build-rules.mjs`；`node scripts/aek/plugin-class.mjs publish-list` 不列出它。
-- **改成 A1 必须先得到用户允许**：
-  `node scripts/aek/plugin-class.mjs set aek-quick-prompt A1 --reason "..." --confirm`。
+- `aek.distribution` = **A1**：可发布类，将来发布到互联网给全球使用。
+- 校验：`node scripts/aek/verify-build-rules.mjs`；`node scripts/aek/plugin-class.mjs publish-list` 会列出它。
+- **改成 A2 必须先得到用户允许**：
+  `node scripts/aek/plugin-class.mjs set aek-quick-prompt A2 --reason "..." --confirm`。
 
 ## hosts 标记（webui / electron）
 
@@ -89,6 +88,6 @@ npx vitest run packages/aek/coraek-plugins/aek-quick-prompt/tests/
 - Web 面已完成并验证：`web/` SPA + `src/web-ui.ts` `/ui/quick-prompt` 路由 +
   vite 构建（`dist/` asset base 正确）+ `tests/web-ui.spec.ts` 9/9 绿；
   llm 页已切到宿主 REST `host.translate(...)`（无 axios，密钥不进浏览器）。
-- `bin/` aekqg CLI 暂未实现（A2 本地包，CLI 面按需补）。
+- `bin/` aekqg CLI 暂未实现（A1 可发布包，CLI 面按需补）。
 - 尚未挂进 `coraek-profile/cordis.patch.yml`（BQ19-7 统一接线）；desktop
   aux-window + 触发点击引擎属 BQ19-6。

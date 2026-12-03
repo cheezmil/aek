@@ -17,9 +17,9 @@
  *   - `config-llm.yml`   — LLM backend config (SENSITIVE: API keys; host-side only)
  *   - `config.yaml`      — the quick-prompt config (owned by the other package)
  *
- * A2 + `private: true`: completely local use, excluded from every npm /
- * release publish path. Changing A1 <-> A2 requires the user's explicit
- * permission (`scripts/aek/plugin-class.mjs`).
+ * A1 (publishable): scheduled for global internet release; no `private`
+ * guard. Changing A1 <-> A2 requires the user's explicit permission
+ * (`scripts/aek/plugin-class.mjs`).
  *
  * @module @cheezmil/aek-translate
  */
