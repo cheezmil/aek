@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * aekim — the AEK icon-manager CLI (IV round, A2 local-only).
+ * aekim — the AEK icon-manager CLI (IV round, A1, currently private).
  *
  * The agent-facing half of the icon manager: a human picks icons in the
  * webui's 图标管理 panel (click-to-copy / bulk-copy), and this CLI lets an

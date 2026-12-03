@@ -1,5 +1,5 @@
 /**
- * Per-slot extra plugin roots (A2 out-of-repo personal plugins).
+ * Per-slot extra plugin roots (A2 out-of-repo 个人独享的插件，不对外公开).
  *
  * The console roster and the plugin-panel aggregation (`aek-websearch`'s
  * `scanPackageDirs`) walk the repository tree (dev) or the install scope dir

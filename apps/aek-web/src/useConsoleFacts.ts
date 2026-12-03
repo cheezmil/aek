@@ -78,7 +78,7 @@ export interface PluginEntry {
    * T round). Absent on older hosts.
    */
   bucket?: PluginBucket
-  /** Declared audience: A1 (public) / A2 (local only), empty when invalid. */
+  /** Declared audience: A1 (public) / A2 (exclusive, 个人独享), empty when invalid. */
   distribution: 'A1' | 'A2' | ''
   /**
    * BQ19-7: host support declared in the manifest (`aek.hosts`). Absent on
@@ -114,8 +114,11 @@ export interface ConsolePanel {
   icon: string
   /** The URL the console embeds (the plugin's SPA route). */
   url: string
-  /** Which drawer the row belongs to. */
-  group: 'plugins' | 'other'
+  /**
+   * Which drawer the row belongs to. A2 (exclusive, not published) plugins
+   * render in their dedicated `exclusive` drawer; others honor the manifest.
+   */
+  group: 'plugins' | 'other' | 'exclusive'
   /** Optional parent panel id (the row nests under it, like a family route). */
   subOf?: string
   /**

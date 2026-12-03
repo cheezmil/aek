@@ -69,7 +69,7 @@ export interface PluginEntry {
    * T round). Absent on older hosts.
    */
   bucket?: PluginBucket
-  /** Declared audience: A1 (public) / A2 (local only), empty when invalid. */
+  /** Declared audience: A1 (public) / A2 (exclusive, 个人独享), empty when invalid. */
   distribution: 'A1' | 'A2' | ''
   /** Detected implementation languages, most source files first. */
   languages: string[]

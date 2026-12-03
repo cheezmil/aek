@@ -1,8 +1,8 @@
 # @cheezmil/aek-icon-manager (`aekim`)
 
 The icon manager of the AEK frontend — IV round. A1 class, currently kept
-private and local-only (`private: true` + `aek.localOnly: true`), so it
-stays excluded from every npm / release publish path.
+private (`private: true`), so it stays excluded from every npm / release
+publish path.
 
 ## Why it exists
 

@@ -130,9 +130,9 @@ export abstract class ReleaseFamily {
       const normalized = manifestPath.replaceAll('\\', '/')
       const manifest = readManifest(resolve(root, manifestPath))
       if (manifest.private === true) continue
-      // A2 = local-only AEK plugin. It must never be published to the
-      // internet, so it is excluded from the family at discovery time —
-      // before bump / verify / pack / publish ever see it.
+      // A2 = exclusive AEK plugin (个人独享的插件，不对外公开). It must never
+      // be published to the internet, so it is excluded from the family at
+      // discovery time — before bump / verify / pack / publish ever see it.
       const aekAudience = (manifest.aek ?? {}) as Record<string, unknown>
       if (aekAudience.distribution === 'A2') continue
       const name = requireString(manifest, 'name', normalized)

@@ -62,7 +62,10 @@ export interface AppEntry {
   entry: true
   /** Version from its package.json, '' when the manifest declares none. */
   version: string
-  /** Declared audience: A1 (public) / A2 (local only), '' when undeclared. */
+  /**
+   * Declared audience: A1 (public, published globally) / A2 (个人独享的插件，
+   * 不对外公开 — excluded from every publish), '' when undeclared.
+   */
   distribution: 'A1' | 'A2' | ''
   /** Detected implementation languages, most source files first. */
   languages: string[]
@@ -143,7 +146,10 @@ export interface PluginEntry {
    * the manifest does not declare one.
    */
   bucket: PluginBucket
-  /** Declared audience: A1 (public) / A2 (local only), empty when invalid. */
+  /**
+   * Declared audience: A1 (public, published globally) / A2 (个人独享的插件，
+   * 不对外公开 — excluded from every publish), empty when invalid.
+   */
   distribution: 'A1' | 'A2' | ''
   /**
    * BQ19-7: the host support declared in the manifest (`aek.hosts`): which
@@ -186,8 +192,12 @@ export interface ConsolePanel {
   icon: string
   /** The URL the console embeds (the plugin's SPA route). */
   url: string
-  /** Which drawer the row belongs to. */
-  group: 'plugins' | 'other'
+  /**
+   * Which drawer the row belongs to. A2 (exclusive, not published) plugins
+   * are forced into the dedicated `exclusive` drawer; A1 plugins honor the
+   * manifest group (`other` / `plugins`).
+   */
+  group: 'plugins' | 'other' | 'exclusive'
   /** Optional parent panel id (the row nests under it, like a family route). */
   subOf?: string | undefined
   /**
@@ -664,7 +674,11 @@ function panelsOf(manifest: Record<string, unknown>, pluginId: string): ConsoleP
     if (typeof titleEn !== 'string' || titleEn === '') continue
     if (typeof icon !== 'string' || icon === '') continue
     if (typeof url !== 'string' || !url.startsWith('/')) continue
-    const group = p.group === 'other' ? 'other' : 'plugins'
+    // The manifest-declared drawer (exclusive / other / plugins). A2 (个人独享、
+    // 不对外公开) plugins ALWAYS sit in the dedicated `exclusive` drawer,
+    // regardless of what the manifest says; A1 plugins honor the manifest.
+    const manifestGroup = p.group === 'other' ? 'other' : p.group === 'exclusive' ? 'exclusive' : 'plugins'
+    const group = manifestDistribution(manifest) === 'A2' ? 'exclusive' : manifestGroup
     const subOf = typeof p.subOf === 'string' && p.subOf !== '' ? p.subOf : undefined
     const keywords = Array.isArray(p.keywords)
       ? (p.keywords.filter((k): k is string => typeof k === 'string') ?? undefined)

@@ -1,7 +1,7 @@
 /**
  * The `aekt` CLI — run the LLM translate engine from the shell.
  *
- * A2 local-only plugin: the CLI always runs from the local repo / install
+ * The aekt CLI (A1, publishable) always runs from the local repo / install
  * context, so it resolves the shared slot data root via
  * `@cheezmil/coraek/home` (no hardcoded paths) and reuses the host-side
  * `translateText` engine directly. The API key never leaves this process.

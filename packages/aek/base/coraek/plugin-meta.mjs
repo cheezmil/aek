@@ -4,10 +4,11 @@
  * Two hard rules live here (and nowhere else):
  *
  *   1. Every AEK package MUST declare `aek.distribution` as exactly `A1`
- *      (published to the internet for global use) or `A2` (local use only).
- *      There is NO third class and NO default. An undeclared plugin does not
- *      get a fallback — it fails the build. A2 packages are excluded from
- *      every npm / release publish path.
+ *      (published to the internet for global use) or `A2` (个人独享的插件，
+ *      不对外公开 — exclusive, never published). There is NO third class and
+ *      NO default. An undeclared plugin does not get a fallback — it fails the
+ *      build. A2 (exclusive) packages are excluded from every npm / release
+ *      publish path.
  *   2. The class may only be changed by an explicit, confirmed user action.
  *      This module is READ-ONLY; `scripts/aek/plugin-class.mjs` owns writes
  *      and its audit log.
@@ -35,7 +36,7 @@ export const DISTRIBUTION_KEY = 'distribution'
 /** Human-readable meaning of each class (used by gates and the About page). */
 export const CLASS_LABELS = /** @type {const} */ ({
   A1: 'public — may be published to npm / release',
-  A2: 'local only — MUST be excluded from every publish',
+  A2: 'exclusive — 个人独享的插件，不对外公开 (MUST be excluded from every publish)',
 })
 
 /** Directories that never hold hand-written source. */
@@ -111,11 +112,11 @@ export function pluginClassOf(manifest) {
 export function classViolationMessage(result, packageName) {
   const where = `${packageName}: package.json → aek.distribution`
   if (result.reason === 'invalid') {
-    return `${where} is '${result.value}' — only 'A1' (public) or 'A2' (local only) are allowed.`
+    return `${where} is '${result.value}' — only 'A1' (public) or 'A2' (exclusive) are allowed.`
   }
   return `${where} is MISSING. Every AEK package must declare its audience: ` +
     `'A1' = will be published to npm / release for global use, ` +
-    `'A2' = local use only and MUST be excluded from every publish. ` +
+    `'A2' = 个人独享的插件，不对外公开 (exclusive, MUST be excluded from every publish). ` +
     `There is no default and no third class.`
 }
 

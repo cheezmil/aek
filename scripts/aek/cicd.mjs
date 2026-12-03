@@ -165,8 +165,9 @@ const stages = {
     }
     const binDir = (spawnSync(PNPM_BIN, ['config', 'get', 'global-bin-dir'], { encoding: 'utf8', cwd: REPO_ROOT }).stdout ?? '').trim().split('\n')[0]
     if (!binDir || binDir.includes('undefined')) throw new Error('cannot resolve the pnpm global bin dir')
-    // A2 (local-only) plugins are excluded from the npm-install roster even
-    // if someone later flips publishedCli for one. The class is the authority.
+    // A2 (exclusive / 个人独享) plugins are excluded from the npm-install
+    // roster even if someone later flips publishedCli for one. The class is
+    // the authority.
     const publishable = new Set(
       readPluginMeta(REPO_ROOT, { languages: false })
         .filter((pkg) => pkg.distribution.value === 'A1' && !pkg.private)

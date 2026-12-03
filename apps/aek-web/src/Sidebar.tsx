@@ -944,6 +944,9 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
   const pinnedDeclared = filteredDeclared.filter(item => pinned.includes(item.id)).sort(byOrderDeclared)
   const pluginDeclared = filteredDeclared.filter(item => item.group === 'plugins' && !pinned.includes(item.id)).sort(byOrderDeclared)
   const otherDeclared = filteredDeclared.filter(item => item.group === 'other' && !pinned.includes(item.id)).sort(byOrderDeclared)
+  // 独享插件 (exclusive): A2 plugins the user keeps private, always in their
+  // own first-class drawer. Only declared (out-of-repo) panels carry this group.
+  const exclusiveDeclared = filteredDeclared.filter(item => item.group === 'exclusive' && !pinned.includes(item.id)).sort(byOrderDeclared)
 
   /** @param next - locale chosen in the footer menu. */
   const chooseLocale = (next: Locale): void => {
@@ -1077,6 +1080,12 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
             {pluginRows.map(entry => renderRow(entry, false))}
             {pluginDeclared.map(item => renderDeclaredRow(item, false))}
           </DrawerGroup>
+
+          {exclusiveDeclared.length > 0 && (
+            <DrawerGroup label={t('nav.group.exclusive')} open={isOpen('exclusive')} onToggle={() =>{  toggleGroup('exclusive') }} compact={compact}>
+              {exclusiveDeclared.map(item => renderDeclaredRow(item, false))}
+            </DrawerGroup>
+          )}
 
           <DrawerGroup label={t('nav.group.other')} open={isOpen('other')} onToggle={() =>{  toggleGroup('other') }} compact={compact}>
             {otherRows.map(entry => renderRow(entry, false))}

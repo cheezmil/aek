@@ -112,9 +112,9 @@ export function hasInProcessEntry(manifest) {
 
 /**
  * The built in-process entry points checked on disk when the manifest does
- * NOT declare `main` / `exports` (some A2 local-only plugins ship a built
- * `lib/index.js` without putting a main field in the manifest — the host
- * still loads them in-process, so the TS/JS part is there).
+ * NOT declare `main` / `exports` (some A2 个人独享（不对外公开）plugins ship a
+ * built `lib/index.js` without putting a main field in the manifest — the
+ * host still loads them in-process, so the TS/JS part is there).
  * @type {readonly string[]}
  */
 const JS_ENTRY_CANDIDATES = ['lib/index.js', 'index.js', 'lib/index.mjs', 'lib/index.cjs', 'dist/index.js']

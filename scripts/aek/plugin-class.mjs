@@ -4,7 +4,8 @@
  *
  * RULES (confirmed by the user on 2026-11-11)
  *   - There are exactly TWO classes: A1 (will be published to npm / release
- *     for global use) and A2 (local use only, excluded from EVERY publish).
+ *     for global use) and A2 (个人独享的插件，不对外公开 — exclusive,
+ *     excluded from EVERY publish).
  *   - "Undeclared" is NOT a class. A package without `aek.distribution`, or
  *     with any other value, fails the build (see verify-build-rules.mjs).
  *   - Changing A1 <-> A2 requires the user's explicit permission. This script
@@ -219,8 +220,8 @@ function setClass(args, root) {
 function guide() {
   console.log(`AEK plugin audience classes
 
-  A1  will be published to npm / release for global use
-  A2  local use only — excluded from EVERY publish path
+  A1  公共插件 — will be published to npm / release for global use
+  A2  个人独享的插件，不对外公开 — excluded from EVERY publish path
 
 Rules:
   - Every package under packages/aek/** MUST declare aek.distribution.

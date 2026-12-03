@@ -67,7 +67,7 @@ export function checkPublishScope(root = repoRoot()) {
     const text = readFileSync(path, 'utf8')
     for (const name of a2) {
       if (text.includes(name)) {
-        problems.push(`${file} 里出现了 A2 本地专用包 ${name} —— 它绝不能进入发布 / 安装清单`)
+        problems.push(`${file} 里出现了 A2 个人独享包（不对外公开）${name} —— 它绝不能进入发布 / 安装清单`)
       }
     }
   }
@@ -194,7 +194,7 @@ export function assertBuildRules(options = {}) {
     for (const problem of gate.problems) lines.push(`  ✗ ${problem}`)
     if (gate.name === 'classes') {
       lines.push('', '  给每个包补上 package.json → aek.distribution: "A1" 或 "A2"。')
-      lines.push('  A1 = 将来发布到互联网给全球使用；A2 = 完全本地使用（发布链自动排除）。')
+      lines.push('  A1 = 将来发布到互联网给全球使用；A2 = 个人独享的插件，不对外公开（发布链自动排除）。')
       lines.push('  没有第三类，也没有默认值。改已有分类必须经用户同意：')
       lines.push('    node scripts/aek/plugin-class.mjs set <pkg> A2 --reason "..." --confirm')
     }
