@@ -1224,8 +1224,19 @@ app.whenReady().then(() => {
   }
   createWindow()
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
+    // BQ19-6: the aekqg aux window keeps the app alive on macOS even after the
+    // MAIN window is closed, so `getAllWindows().length === 0` never becomes
+    // true and re-activating (Dock click / `open <bundle>`) re-created
+    // nothing — the app looked "dead" while a hotkey-only process lingered
+    // (2026-12-04: main window gone, no reopen path). Track the main window
+    // itself: recreate it when it is missing, re-show it when it is not.
+    const main = mainWindowRef
+    if (main === undefined || main.isDestroyed()) {
       createWindow()
+    } else {
+      if (main.isMinimized()) main.restore()
+      main.show()
+      main.focus()
     }
   })
   // BQ32-4: the user-configurable "pop up the AEK main window" global hotkey
