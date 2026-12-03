@@ -1224,7 +1224,7 @@ app.whenReady().then(() => {
   }
   createWindow()
   app.on('activate', () => {
-    // BQ19-6: the aekqg aux window keeps the app alive on macOS even after the
+    // The aekqg aux window keeps the app alive on macOS even after the
     // MAIN window is closed, so `getAllWindows().length === 0` never becomes
     // true and re-activating (Dock click / `open <bundle>`) re-created
     // nothing — the app looked "dead" while a hotkey-only process lingered
