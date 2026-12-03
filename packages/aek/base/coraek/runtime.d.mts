@@ -80,6 +80,13 @@ export interface DiscoveredAekPackage {
  * @defaultValue `process.cwd()`
  */
 export declare function discoverAekSiblingPackages(fromUrl: string, cwd?: string): DiscoveredAekPackage[]
+/**
+ * Out-of-repo personal plugins declared per slot in the plugin-roots file
+ * (same shape as the sibling packages). The runtime view unions these with
+ * the discovered siblings so a roster plugin is never missing from the
+ * snapshot the frontend renders.
+ */
+export declare function discoverExtraRootPackages(): DiscoveredAekPackage[]
 
 /** The supervisor surface the boot switch needs (structural, zero-dependency). */
 export interface RuntimeBootSupervisor {

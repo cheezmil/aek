@@ -28,6 +28,10 @@
  *   node scripts/aek/link-report.mjs --no-external  # skip the $HOME scan
  *   node scripts/aek/link-report.mjs --stale-only   # only "manifest moved, links didn't"
  *   node scripts/aek/link-report.mjs --verbose      # list every link
+ *   AEK_SCAN_TOP=<d1,d2> node scripts/aek/link-report.mjs
+ *       # the $HOME scan only descends into the named top-level dirs
+ *       (unset = external-consumer scan skipped; the repo never guesses a
+ *       user's home layout)
  *
  * @module scripts/aek/link-report
  */
@@ -53,6 +57,17 @@ const SLOT_FILTER = (() => {
   }
   return value
 })()
+
+/**
+ * Top-level $HOME directories the external-consumer scan may descend into.
+ * Operator-supplied — the repo never guesses a user's home layout:
+ * `AEK_SCAN_TOP=my-dir,other-dir` (comma-separated, relative to $HOME).
+ * Unset = the external-consumer scan is skipped (same effect as --no-external).
+ */
+const SCAN_TOP_DIRS = (process.env.AEK_SCAN_TOP || '')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean)
 
 /** Walk up from this script to the workspace root (pnpm-workspace.yaml). */
 function findSourceRoot(start) {
@@ -183,6 +198,7 @@ for (const slot of STALE_ONLY ? [] : SLOT_FILTER ? [SLOT_FILTER] : SLOT_NAMES) {
 function externalConsumers() {
   const home = homedir()
   const out = []
+  if (SCAN_TOP_DIRS.length === 0) return out
   const SKIP = new Set([
     'Library', 'Applications', 'Movies', 'Music', 'Pictures', 'Downloads',
     'node_modules', '.git', '.Trash', '.cache', '.npm', '.pnpm-store',
@@ -218,7 +234,7 @@ function externalConsumers() {
           to: link.real === null ? 'dead' : /** @type {'current' | 'next'} */ (hit[0]),
         })
       } else if (entry.isDirectory() && !SKIP.has(entry.name)) {
-        if (depth === 0 && !entry.name.startsWith('.') && entry.name !== 'MyDurio') continue
+        if (depth === 0 && (entry.name.startsWith('.') || !SCAN_TOP_DIRS.includes(entry.name))) continue
         walk(full, depth + 1)
       }
     }

@@ -44,6 +44,7 @@ import { CapabilitySupervisor } from '../external-supervisor.mjs'
 import {
   createRuntime,
   discoverAekSiblingPackages,
+  discoverExtraRootPackages,
   moveCapability,
   readRuntimeDocV2,
   removeRuntime,
@@ -73,10 +74,17 @@ function discoverPackages(): DiscoveredAekPackage[] {
   // The client-shaped tsconfig has no ambient `node` types: reach `process`
   // through globalThis (an empty cwd is the no-op case).
   const hostProcess = (globalThis as unknown as { process?: { cwd?: () => string } }).process
-  return discoverAekSiblingPackages(
+  const siblings = discoverAekSiblingPackages(
     import.meta.url,
     typeof hostProcess?.cwd === 'function' ? hostProcess.cwd() : '',
   )
+  // Out-of-repo personal plugins (the per-slot plugin-roots declaration) join
+  // the discovered set: the console roster already lists them, and a roster
+  // plugin missing from the runtime snapshot breaks the plugin panel (its
+  // memory row is undefined). A sibling with the same id wins.
+  const known = new Set(siblings.map(pkg => pkg.id))
+  const extras = discoverExtraRootPackages().filter(pkg => !known.has(pkg.id))
+  return [...siblings, ...extras]
 }
 
 /**
@@ -179,13 +187,9 @@ function serverOf(ctx: Context): {
  */
 async function snapshotOf(aekHome: string, supervisor: CapabilitySupervisor): Promise<RuntimesSnapshot> {
   const supervisorRows: SupervisorRow[] = await supervisor.statusAll()
-  // The client-shaped tsconfig has no ambient `node` types: reach `process`
-  // through globalThis (the host half only; an empty cwd is the no-op case).
-  const hostProcess = (globalThis as unknown as { process?: { cwd?: () => string } }).process
-  const packages: DiscoveredAekPackage[] = discoverAekSiblingPackages(
-    import.meta.url,
-    typeof hostProcess?.cwd === 'function' ? hostProcess.cwd() : '',
-  )
+  // `discoverPackages` merges the sibling packages with the out-of-repo
+  // personal plugins (plugin-roots) so the roster and the snapshot agree.
+  const packages: DiscoveredAekPackage[] = discoverPackages()
   return runtimesSnapshot({ aekHome, packages, supervisorRows })
 }
 

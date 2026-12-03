@@ -63,6 +63,10 @@ import { SLOT_NAMES, slotConfig, slotHome } from '../../packages/aek/base/coraek
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = join(SCRIPT_DIR, '..', '..')
+// Default root for NEW lane worktrees: $AEK_LANES_DIR or ~/aek-lanes. The
+// repo never bakes in an operator's home layout; registered lanes record
+// their own worktree, so this only affects unregistered/legacy entries.
+const LANES_DIR = process.env.AEK_LANES_DIR || join(homedir(), 'aek-lanes')
 const CONFIRMED = process.argv.includes('--yes')
 const AGENT_ID = process.env.AEK_AGENT_ID?.trim() || `agent-${process.pid}`
 
@@ -112,7 +116,7 @@ function runInTree(worktree, script, argv) {
 function worktreeOf(name) {
   const entry = readLanesRegistry().lanes[name]
   if (!entry) fail(`lane "${name}" is not registered`)
-  return entry.worktree ?? join(homedir(), 'MyDurio', `aek-lane-${name}`)
+  return entry.worktree ?? join(LANES_DIR, name)
 }
 
 function agentFor(name) {
@@ -267,8 +271,8 @@ if (process.argv.length === 2 || process.argv[2] === 'list') {
     const wtFlag = wi >= 0 ? args[wi + 1] : undefined
     const worktree =
       typeof wtFlag === 'string' && !wtFlag.startsWith('--')
-        ? join(homedir(), wtFlag.startsWith('/') ? wtFlag.slice(1) : `MyDurio/${wtFlag}`)
-        : join(homedir(), 'MyDurio', `aek-lane-${name}`)
+        ? join(homedir(), wtFlag.startsWith('/') ? wtFlag.slice(1) : wtFlag)
+        : join(LANES_DIR, name)
     if (existsSync(worktree)) fail(`worktree path already exists: ${worktree} (use --worktree <path>)`)
 
     // allocateLane refuses a name that is already registered; the pool scan

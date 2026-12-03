@@ -1313,14 +1313,18 @@ function PluginRuntimeLine({ plugin, rt, term, onMove, onCarveOut, busy }: {
   // plain-language WHY on hover; a container plugin shows its container's
   // whole-process reading, saying so (and listing cohabitants) when shared.
   const mem = rt.pluginMemory[plugin.id]
-  const runtimeId = mem.runtimeId ?? 'runtime0'
+  // Defense in depth: a plugin the host does not meter yet (an out-of-repo
+  // personal plugin on a host older than its runtime row) has no memory
+  // entry — treat it as in-host-shared (its honest caliber) instead of
+  // crashing the panel.
+  const runtimeId = mem?.runtimeId ?? 'runtime0'
   const row = runtimeId === 'runtime0'
     ? rt.host
     : rt.runtimes.find(candidate => candidate.id === runtimeId)
   const isolatedRow = row !== undefined && row.kind === 'isolated' ? row : undefined
   const resolved = row ?? rt.host
   const inHost = isolatedRow === undefined
-  const reading = mem.value ?? isolatedRow?.memory?.rss
+  const reading = mem?.value ?? isolatedRow?.memory?.rss
   const sharedContainer = !inHost && isolatedRow.plugins.length > 1
   // X4: the one-click escape hatch only makes sense for in-host plugins
   // (a container plugin already has its own process).

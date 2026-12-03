@@ -11,8 +11,8 @@
  *
  * Usage:
  *   node scripts/aek/gen-art-styles.mjs [options]
- *     --gallery <dir>   style-gallery reference repo (default: ~/MyDurio/my-ztools-plugins/style-gallery)
- *     --root <dir>      frontend-skills data source (default: ~/MyDurio/frontend-skills, or $FRONTEND_SKILLS_DIR)
+ *     --gallery <dir>   style-gallery reference repo ($STYLE_GALLERY_DIR; operator-supplied)
+ *     --root <dir>      frontend-skills data source ($FRONTEND_SKILLS_DIR; operator-supplied)
  *     --out <file>      output data file (default: the aek-web all-styles.ts path)
  *
  * Re-run after the source catalogs change; the generated file records the
@@ -21,7 +21,6 @@
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import os from 'node:os'
 import path from 'node:path'
 
 const args = process.argv.slice(2)
@@ -29,9 +28,16 @@ const opt = (name, fallback) => {
   const i = args.indexOf(`--${name}`)
   return i >= 0 && args[i + 1] ? args[i + 1] : fallback
 }
-const HOME = os.homedir()
-const galleryDir = opt('gallery', path.join(HOME, 'MyDurio/my-ztools-plugins/style-gallery'))
-const rootDir = opt('root', process.env.FRONTEND_SKILLS_DIR || path.join(HOME, 'MyDurio/frontend-skills'))
+const galleryDir = opt('gallery', process.env.STYLE_GALLERY_DIR)
+const rootDir = opt('root', process.env.FRONTEND_SKILLS_DIR)
+if (!galleryDir) {
+  console.error('gen-art-styles: no style-gallery reference repo — pass --gallery <dir> or set $STYLE_GALLERY_DIR (operator-supplied; the repo never hardcodes a local clone location)')
+  process.exit(2)
+}
+if (!rootDir) {
+  console.error('gen-art-styles: no frontend-skills data source — pass --root <dir> or set $FRONTEND_SKILLS_DIR (operator-supplied; the repo never hardcodes a local clone location)')
+  process.exit(2)
+}
 const outPath = opt('out', path.join(import.meta.dirname, '../../apps/aek-web/src/webui-art-gallery/data/all-styles.ts'))
 
 const preload = path.join(galleryDir, 'preload.js')

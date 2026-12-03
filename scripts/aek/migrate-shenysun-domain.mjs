@@ -4,8 +4,9 @@
  * dashboard "domain" tier (pure TS UI-state logic + its vitest specs) into
  * @cheezmil/aek-web.
  *
- * Provenance: ~/MyDurio/aek-skill-manager-candidates/shenysun-skills-manager
- * (MIT; already recorded in packages/aek/coraek-plugins/aek-skill-manager/NOTICE).
+ * Provenance: the shenysun-skills-manager candidate repo (an operator-local
+ * clone; MIT; already recorded in
+ * packages/aek/coraek-plugins/aek-skill-manager/NOTICE).
  * Only the framework-free `dashboard-web/src/domain/` tier is copied. The Vue
  * component tier and the fastify server tier are intentionally NOT ported
  * (P15: we borrow the webui tier only; host service + in-process engine stay

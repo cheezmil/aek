@@ -26,6 +26,7 @@
 import { existsSync, readFileSync, writeFileSync, renameSync, mkdirSync, readdirSync, realpathSync } from 'node:fs'
 import { dirname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { extraPluginRoots } from './plugin-roots.mjs'
 
 /** The only two runtime topologies a capability can run in. */
 export const RUNTIME_MODES = Object.freeze(['share', 'isolate'])
@@ -702,6 +703,39 @@ export function discoverAekSiblingPackages(fromUrl, cwd = process.cwd()) {
   walkRepoAek(join(cwd, 'packages', 'aek'), 3, byId)
 
   return [...byId.values()]
+}
+
+/**
+ * Discover out-of-repo personal plugin packages: the per-slot
+ * `plugin-roots` declaration (`@cheezmil/coraek/plugin-roots`) lists
+ * directories whose IMMEDIATE children are plugin packages. Same shape and
+ * same validation as the install-scope walk (a readable `package.json`
+ * carrying an `aek` block); the id is the child directory name — the
+ * console roster uses the same id, so the runtime view and the roster can
+ * never drift apart. Defensive: an unreadable root, a missing manifest, or a
+ * malformed manifest is skipped — an out-of-repo plugin must never take the
+ * host down.
+ * @returns {Array<{ id: string, manifest: Record<string, unknown>, packageDir: string, bucket?: string }>}
+ */
+export function discoverExtraRootPackages() {
+  const out = []
+  for (const root of extraPluginRoots()) {
+    let entries
+    try {
+      entries = readdirSync(root, { withFileTypes: true })
+    } catch {
+      continue
+    }
+    for (const entry of entries) {
+      if (entry.name.startsWith('.') || entry.name === 'node_modules') continue
+      const packageDir = join(root, entry.name)
+      if (!existsSync(join(packageDir, 'package.json'))) continue
+      const manifest = readManifest(packageDir)
+      if (manifest === undefined) continue
+      out.push({ id: entry.name, manifest, packageDir, bucket: bucketOf(manifest) })
+    }
+  }
+  return out
 }
 
 /**
