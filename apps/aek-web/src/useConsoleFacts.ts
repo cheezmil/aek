@@ -44,7 +44,12 @@ export interface AppEntry {
 }
 
 /** The source buckets of the user's disk layout (T round). */
-export type PluginBucket = 'plugins' | 'public' | 'base' | 'extensions' | 'community'
+/**
+ * `exclusive` (2026-12-04 m06123 三分): the A2 (个人独享的插件，不对外公开)
+ * class — any A2-distribution package lands here, so the 官方 / 社区 / 独享
+ * split reads straight off the bucket.
+ */
+export type PluginBucket = 'plugins' | 'public' | 'base' | 'extensions' | 'community' | 'exclusive'
 
 /**
  * How the running host was installed (BQ11 round): `dev` = the main git
@@ -119,6 +124,12 @@ export interface ConsolePanel {
    * render in their dedicated `exclusive` drawer; others honor the manifest.
    */
   group: 'plugins' | 'other' | 'exclusive'
+  /**
+   * The owning plugin's roster bucket (m06123 三分), echoed by hosts that
+   * carry it — the sidebar splits the 插件 drawer into 官方 / 社区 / 独享 on
+   * this fact. Absent on older hosts (treated as the 官方 default).
+   */
+  bucket?: PluginBucket
   /** Optional parent panel id (the row nests under it, like a family route). */
   subOf?: string
   /**

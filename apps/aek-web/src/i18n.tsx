@@ -70,6 +70,8 @@ const ZH: Record<string, string | undefined> = {
   'plugins.bucket.base': '宿主身份',
   'plugins.bucket.extensions': '给其他软件的入口',
   'plugins.bucket.community': '社区插件',
+  // 2026-12-04 (m06123 三分): the A2 (个人独享的插件，不对外公开) audience class.
+  'plugins.bucket.exclusive': '独享插件',
   // BQ11 round: how the RUNNING host itself was installed (auto-detected on
   // the host, shown as a chip on every roster row).
   'plugins.origin.dev': '本地 dev',
@@ -209,10 +211,10 @@ const ZH: Record<string, string | undefined> = {
   'about.class.a2': 'A2',
   'about.class.a1.tip': 'A1 = 可公开发布：将来发布到互联网给全球使用',
   'about.class.a2.tip': 'A2 = 个人独享的插件，不对外公开：排除出所有发布路径',
-  'about.hosts.label.webui': 'webui',
-  'about.hosts.label.electron': 'electron',
-  'about.hosts.none': '不启用宿主',
-  'about.hosts.tip': '该插件支持的宿主环境（来自 aek.hosts 声明）',
+  // 2026-12-04 (m06123): only an Electron-only plugin (aek.hosts electron:true
+  // webui:false) shows a host mark; webui / dual-host plugins show none.
+  'about.hosts.electronOnly': 'Electron',
+  'about.hosts.electronOnly.tip': '只能在 Electron 中使用',
   'icons.catalog': '图标大全',
   'icons.search': '搜索图标（英文名或中文别名，跨全部图标库）…',
   'icons.framework': 'AEK目前使用的图标',
@@ -380,7 +382,10 @@ const ZH: Record<string, string | undefined> = {
   'skills.categorize.hint': '将把「{name}」加到 {n} 个技能的分类上（不覆盖已有分类）。',
   'skills.categorize.confirm': '应用',
   'panel.prompts': 'Prompt Manager',
-  'nav.group.plugins': '插件',
+  // 2026-12-04 (m06123 三分): the 官方 / 社区 / 独享 split replaces the flat
+  // 插件 drawer label; 其他 (host programs) is unchanged.
+  'nav.group.official': '官方插件',
+  'nav.group.community': '社区插件',
   'nav.group.other': '其他',
   'nav.group.pinned': '置顶',
   'nav.group.exclusive': '独享插件',
@@ -721,6 +726,8 @@ const EN: Record<string, string> = {
   'plugins.bucket.base': 'Host identity',
   'plugins.bucket.extensions': 'Entries for other apps',
   'plugins.bucket.community': 'Community plugins',
+  // 2026-12-04 (m06123 三分): the A2 (exclusive, not published) audience class.
+  'plugins.bucket.exclusive': 'Exclusive plugins',
   'plugins.origin.dev': 'local dev',
   'plugins.origin.built': 'local build',
   'plugins.origin.global': 'pnpm global',
@@ -855,10 +862,9 @@ const EN: Record<string, string> = {
   'about.class.a2': 'A2',
   'about.class.a1.tip': 'A1 = public: publishable to the internet for global use',
   'about.class.a2.tip': 'A2 = exclusive: a personal plugin, never published',
-  'about.hosts.label.webui': 'webui',
-  'about.hosts.label.electron': 'electron',
-  'about.hosts.none': 'no host',
-  'about.hosts.tip': 'Host environments this plugin supports (from its aek.hosts declaration)',
+  // 2026-12-04 (m06123): only an Electron-only plugin shows a host mark.
+  'about.hosts.electronOnly': 'Electron',
+  'about.hosts.electronOnly.tip': 'Can only be used in Electron',
   'icons.catalog': 'Icon compendium',
   'icons.search': 'Search icons (English name or Chinese alias, across all sets)…',
   'icons.framework': 'AEK icons in use',
@@ -1026,7 +1032,9 @@ const EN: Record<string, string> = {
   'skills.categorize.hint': 'This adds "{name}" to the categories of {n} skill(s) (existing categories are kept).',
   'skills.categorize.confirm': 'Apply',
   'panel.prompts': 'Prompt Manager',
-  'nav.group.plugins': 'Plugins',
+  // 2026-12-04 (m06123 三分): the official / community / exclusive split.
+  'nav.group.official': 'Official plugins',
+  'nav.group.community': 'Community plugins',
   'nav.group.other': 'Other',
   'nav.group.pinned': 'Pinned',
   'nav.group.exclusive': 'Exclusive',

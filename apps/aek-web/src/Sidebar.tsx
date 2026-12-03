@@ -942,11 +942,27 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
   const otherRows = filtered.filter(entry => entry.group === 'other' && !pinned.includes(entry.id)).sort(byOrder)
   /** BQ20-4: the declared rows of each drawer, in the same manual order. */
   const pinnedDeclared = filteredDeclared.filter(item => pinned.includes(item.id)).sort(byOrderDeclared)
-  const pluginDeclared = filteredDeclared.filter(item => item.group === 'plugins' && !pinned.includes(item.id)).sort(byOrderDeclared)
   const otherDeclared = filteredDeclared.filter(item => item.group === 'other' && !pinned.includes(item.id)).sort(byOrderDeclared)
-  // 独享插件 (exclusive): A2 plugins the user keeps private, always in their
-  // own first-class drawer. Only declared (out-of-repo) panels carry this group.
-  const exclusiveDeclared = filteredDeclared.filter(item => item.group === 'exclusive' && !pinned.includes(item.id)).sort(byOrderDeclared)
+  // 2026-12-04 (m06123 三分): the plugin drawer is split by AUDIENCE class —
+  // 官方 (official, first-party A1) / 社区 (community, third-party) / 独享
+  // (exclusive, A2 personal-only, not published). The audience reads off the
+  // panel's roster bucket: A2 packages land in the `exclusive` bucket and
+  // third-party ones in the `community` bucket (both set host-side); every
+  // other plugin is 官方. The static NAV plugin rows (pluginRows) are all
+  // first-party, so only the declared (out-of-repo) panels are split.
+  const pluginAudienceOf = (item: ConsolePanel): 'official' | 'community' | 'exclusive' => {
+    const bucket = item.bucket ?? 'plugins'
+    if (item.group === 'exclusive' || bucket === 'exclusive') return 'exclusive'
+    if (bucket === 'community') return 'community'
+    return 'official'
+  }
+  const inPluginAudience = (audience: 'official' | 'community' | 'exclusive') =>
+    filteredDeclared
+      .filter(item => item.group !== 'other' && pluginAudienceOf(item) === audience && !pinned.includes(item.id))
+      .sort(byOrderDeclared)
+  const officialDeclared = inPluginAudience('official')
+  const communityDeclared = inPluginAudience('community')
+  const exclusiveDeclared = inPluginAudience('exclusive')
 
   /** @param next - locale chosen in the footer menu. */
   const chooseLocale = (next: Locale): void => {
@@ -1076,10 +1092,19 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
             )
             : null}
 
-          <DrawerGroup label={t('nav.group.plugins')} open={isOpen('plugins')} onToggle={() =>{  toggleGroup('plugins') }} compact={compact}>
+          {/* 官方插件: the first-party NAV rows + the declared official panels.
+              2026-12-04 (m06123 三分): label renamed from 插件 → 官方插件. */}
+          <DrawerGroup label={t('nav.group.official')} open={isOpen('official')} onToggle={() =>{  toggleGroup('official') }} compact={compact}>
             {pluginRows.map(entry => renderRow(entry, false))}
-            {pluginDeclared.map(item => renderDeclaredRow(item, false))}
+            {officialDeclared.map(item => renderDeclaredRow(item, false))}
           </DrawerGroup>
+
+          {/* 社区插件: declared third-party panels only; hidden when empty. */}
+          {communityDeclared.length > 0 && (
+            <DrawerGroup label={t('nav.group.community')} open={isOpen('community')} onToggle={() =>{  toggleGroup('community') }} compact={compact}>
+              {communityDeclared.map(item => renderDeclaredRow(item, false))}
+            </DrawerGroup>
+          )}
 
           {exclusiveDeclared.length > 0 && (
             <DrawerGroup label={t('nav.group.exclusive')} open={isOpen('exclusive')} onToggle={() =>{  toggleGroup('exclusive') }} compact={compact}>

@@ -97,8 +97,11 @@ export interface AppEntry {
  * `extensions` = the on-hold target-extension bundles. BQ11 round
  * (2026-11-24): `community` = third-party coraek plugins in `packages/aek/
  * community-coraek-plugins` (the community plugin ecosystem, empty for now).
+ * 2026-12-04: `exclusive` = the A2 (个人独享的插件，不对外公开) class — any
+ * A2-distribution package (in-repo or out-of-repo plugin-roots) lands here,
+ * so the three-way split 官方 / 社区 / 独享 reads straight off the bucket.
  */
-export type PluginBucket = 'plugins' | 'public' | 'base' | 'extensions' | 'community'
+export type PluginBucket = 'plugins' | 'public' | 'base' | 'extensions' | 'community' | 'exclusive'
 
 /**
  * How the RUNNING AEK host was put on this machine (BQ11 round, 2026-11-24):
@@ -141,9 +144,11 @@ export interface PluginEntry {
   switchable: boolean
   /**
    * The bucket this package lives in (the user's disk classification). An
-   * explicit `aek.bucket` manifest field always wins; the flat install
-   * layout has no directory position, so it falls back to `plugins` when
-   * the manifest does not declare one.
+   * explicit `aek.bucket` manifest field wins over the directory position;
+   * the flat install layout has no directory position, so it falls back to
+   * `plugins` when the manifest does not declare one. A2 (个人独享)
+   * packages always resolve to `exclusive` — the audience class beats both
+   * (m06123 three-way split 官方 / 社区 / 独享).
    */
   bucket: PluginBucket
   /**
@@ -198,6 +203,13 @@ export interface ConsolePanel {
    * manifest group (`other` / `plugins`).
    */
   group: 'plugins' | 'other' | 'exclusive'
+  /**
+   * The owning plugin's roster bucket (m06123 三分): `exclusive` for A2
+   * (个人独享) plugins, `community` for third-party coraek plugins, else a
+   * 官方 bucket. The sidebar reads it to split the 插件 drawer into
+   * 官方 / 社区 / 独享 without a per-plugin source edit.
+   */
+  bucket?: PluginBucket | undefined
   /** Optional parent panel id (the row nests under it, like a family route). */
   subOf?: string | undefined
   /**
@@ -696,7 +708,11 @@ function panelsOf(manifest: Record<string, unknown>, pluginId: string): ConsoleP
  * @returns the panel list, plugin-id order.
  */
 function scanPanels(): ConsolePanel[] {
-  return scanPackageDirs().flatMap(({ id, manifest }) => panelsOf(manifest, id))
+  // m06123 三分: carry the roster bucket onto every panel so the sidebar can
+  // split the 插件 drawer into 官方 / 社区 / 独享 (A2 panels already carry
+  // `group: 'exclusive'`; the bucket is the roster-side fact).
+  return scanPackageDirs().flatMap(({ id, manifest, bucket }) =>
+    panelsOf(manifest, id).map(panel => ({ ...panel, bucket })))
 }
 
 /**
@@ -779,7 +795,7 @@ function bucketForComponent(name: string): PluginBucket {
   }
 }
 
-const PLUGIN_BUCKETS: readonly PluginBucket[] = ['plugins', 'public', 'base', 'extensions', 'community']
+const PLUGIN_BUCKETS: readonly PluginBucket[] = ['plugins', 'public', 'base', 'extensions', 'community', 'exclusive']
 
 /**
  * The manifest-declared bucket, when present and valid (it always wins over
@@ -840,7 +856,13 @@ function scanPackageDirs(): Array<{ dir: string; id: string; bucket: PluginBucke
     const manifestFile = join(dir, 'package.json')
     if (!existsSync(manifestFile)) return // the S1 residue filter
     const manifest = readManifest(manifestFile)
-    found.set(id, { dir, id, bucket: declaredBucket(manifest) ?? bucket, manifest })
+    const declared = declaredBucket(manifest)
+    // 2026-12-04 (m06123 三分): the A2 (个人独享的插件，不对外公开)
+    // audience class ALWAYS lands in the `exclusive` bucket — the 官方 /
+    // 社区 / 独享 split. The audience wins over the disk position AND over
+    // an explicit `aek.bucket` declaration.
+    const effective: PluginBucket = manifestDistribution(manifest) === 'A2' ? 'exclusive' : declared ?? bucket
+    found.set(id, { dir, id, bucket: effective, manifest })
   }
   const walk = (dir: string, depth: number, bucket: PluginBucket): void => {
     for (const name of listDirectories(dir)) {

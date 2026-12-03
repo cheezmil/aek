@@ -129,6 +129,9 @@ export const BUCKET_ICONS: Record<PluginBucket, IconName> = {
       The globe = "the wider developer community" (the project is made for
       global users). */
   community: 'globe',
+  /** 2026-12-04 (m06123 三分): the A2 (个人独享的插件，不对外公开) class.
+      The lock = "kept private, never published". */
+  exclusive: 'lock',
 }
 
 /**

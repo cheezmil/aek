@@ -178,20 +178,19 @@ function OriginChip({ origin, t }: { origin: PluginOrigin; t: (key: string) => s
 }
 
 /**
- * BQ19-7: the host-support chip — which of the two host environments the
- * plugin is safe to use in, read straight from the manifest's `aek.hosts`
- * declaration (never guessed). Absent (`hosts === undefined`) on older
- * hosts and library / bundle rows, so the chip is hidden there. A plugin
- * that is not webui-safe shows only `electron`, so the user sees at a
- * glance that it must not be used in the webui.
+ * 2026-12-04 (m06328): the host mark — read straight from the manifest's
+ * `aek.hosts` declaration (never guessed). ONLY an Electron-only plugin
+ * (`electron: true, webui: false`) gets a single "Electron" badge; its
+ * hover says "只能在 Electron 中使用". A webui-only plugin (and a plugin
+ * that works in both hosts, the normal case) gets NO host mark at all —
+ * the "webui" / "webui+electron" labels were confusing, not informative.
+ * Absent (`hosts === undefined`) on older hosts and library / bundle rows.
  */
 function HostChip({ hosts, t }: { hosts: { webui: boolean; electron: boolean } | undefined; t: (key: string) => string }): ReactNode {
   if (hosts === undefined) return null
-  const supported = [hosts.webui ? 'webui' : null, hosts.electron ? 'electron' : null].filter(Boolean) as string[]
-  const label = supported.length > 0
-    ? supported.map(key => t(key === 'webui' ? 'about.hosts.label.webui' : 'about.hosts.label.electron')).join('+')
-    : t('about.hosts.none')
-  return <Badge variant="outline" title={t('about.hosts.tip')}>{label}</Badge>
+  const electronOnly = hosts.electron && !hosts.webui
+  if (!electronOnly) return null
+  return <Badge variant="outline" title={t('about.hosts.electronOnly.tip')}>{t('about.hosts.electronOnly')}</Badge>
 }
 
 const CARD_BODY = 'p-8'
@@ -1158,7 +1157,9 @@ const PLUGIN_ACTIONS: readonly PluginAction[] = [
  */
 // BQ11 round (2026-11-24): the 社区插件 bucket — third-party coraek plugins
 // (packages/aek/community-coraek-plugins, currently empty).
-const BUCKET_ORDER: readonly PluginBucket[] = ['plugins', 'public', 'base', 'extensions', 'community']
+// 2026-12-04 (m06123 三分): the 独享插件 bucket — A2 (个人独享) packages,
+// last of all (the private set after the public + community ones).
+const BUCKET_ORDER: readonly PluginBucket[] = ['plugins', 'public', 'base', 'extensions', 'community', 'exclusive']
 
 /**
  * The bucket-group header key (a literal switch, so the i18n dead-key
@@ -1178,6 +1179,8 @@ function bucketTitleOf(bucket: PluginBucket, t: (key: string) => string): string
       return t('plugins.bucket.extensions')
     case 'community':
       return t('plugins.bucket.community')
+    case 'exclusive':
+      return t('plugins.bucket.exclusive')
     default:
       return t('plugins.bucket.plugins')
   }
@@ -1617,7 +1620,7 @@ function EntryRows({ entries, t, tf }: {
             measured right-side track (ml-auto chip, empty
             actions grid) are kept so entry and plugin cards
             stay column-aligned. */}
-            <Card size="lg" className="shadow-none">
+            <Card size="lg" className="shadow-none bg-transparent ring-0">
               <CardContent className="flex flex-col gap-2">
                 <div className="mb-0 flex items-start gap-3">
                   <span className={FEATURE_ICON}><Icon name={ENTRY_ICONS[entry.id] ?? 'layout'} size={18} /></span>
@@ -1996,7 +1999,7 @@ export function PluginsPanel({ refreshSignal }: { refreshSignal: number }) {
                 const switchable = plugin.switchable !== false
                 return (
                   <li key={plugin.id}>
-                    <Card size="lg" className="shadow-none">
+                    <Card size="lg" className="shadow-none bg-transparent ring-0">
                       <CardContent className="flex flex-col gap-2">
                         <div className="mb-0 flex items-start gap-3">
                           {/* X2 item 17: the category icon (layers = real coraek plugins only). */}
@@ -2008,7 +2011,10 @@ export function PluginsPanel({ refreshSignal }: { refreshSignal: number }) {
                                 .iconButton reads as a door in the 13px title line). */}
                             <div className={FEATURE_TITLE}>
                               <span className={FEATURE_TITLE_NAME}>{displayName(plugin.packageName)}</span>
-                              <CopyButton value={plugin.packageName} size={12} label={t('common.copy')} className={FEATURE_COPY} />
+                              {/* 2026-12-04 (m06328): copy the DISPLAY name (my-mac), not the
+                                  @scoped/ npm id — the user reads the row title, not the
+                                  package registry name. */}
+                              <CopyButton value={displayName(plugin.packageName)} size={12} label={t('common.copy')} className={FEATURE_COPY} />
                               {plugin.locked ? <Icon name="lock" size={13} className={FEATURE_TITLE_LOCK} /> : null}
                             </div>
                             {/* N2 fix: the merged row was one undifferentiated line
