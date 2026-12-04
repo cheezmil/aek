@@ -16,9 +16,16 @@ import { postGalleryCmd, useGalleryRail } from './gallery-rail.ts'
 import type { GalleryRailSection } from './gallery-rail.ts'
 
 const ROW_BASE =
-  'relative flex h-8.5 w-full items-center gap-2 rounded-sm px-2 text-aek-13 font-medium text-text-secondary bg-transparent border-0 text-left whitespace-nowrap cursor-pointer transition-colors duration-140 ease-aek hover:bg-surface-hover hover:text-text focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2'
+  'relative flex h-8.5 w-full items-center gap-2 rounded-sm px-2 text-aek-13 font-medium bg-transparent border-0 text-left whitespace-nowrap cursor-pointer transition-colors duration-140 ease-aek focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2'
+/** Idle row: secondary text, hover wash + full text. */
+const ROW_INACTIVE = 'text-text-secondary hover:bg-surface-hover hover:text-text'
+/** The one true selection (the current style row): full orange state. */
 const ROW_ACTIVE =
   'text-accent-ink bg-accent-soft hover:bg-accent-soft hover:text-accent-ink before:absolute before:content-[""] before:left-0 before:top-1.5 before:bottom-1.5 before:w-0.75 before:rounded-r-aek-bar before:bg-primary'
+/** Filter toggles (tabs / view chips) in their current position: a calm accent
+    tint, no orange wash, no left bar — otherwise the rail reads as
+    「全部选中」 (the 2026-12-04 m03241 screenshot had 4 orange rows at once). */
+const ROW_TONE = 'text-accent-ink hover:bg-surface-hover hover:text-accent-ink'
 
 /** Three tiny swatch chips (bg / accent / accent-deep) for a style row. */
 function Swatch({ colors }: { colors?: [string, string, string] }) {
@@ -55,7 +62,7 @@ export function GalleryRail({ labelsHidden = false }: { labelsHidden?: boolean }
             <button
               key={row.id}
               type="button"
-              className={cn(ROW_BASE, row.active && ROW_ACTIVE, labelsHidden && 'justify-center px-0')}
+              className={cn(ROW_BASE, row.active ? ROW_TONE : ROW_INACTIVE, labelsHidden && 'justify-center px-0')}
               aria-current={row.active ? 'page' : undefined}
               title={row.label}
               onClick={() => { if (row.cmd !== undefined) postGalleryCmd(row.cmd) }}
@@ -108,7 +115,7 @@ function GalleryGroup({ section, labelsHidden }: {
             <li key={row.id}>
               <button
                 type="button"
-                className={cn(ROW_BASE, row.active && ROW_ACTIVE, labelsHidden && 'justify-center px-0')}
+                className={cn(ROW_BASE, row.active ? ROW_ACTIVE : ROW_INACTIVE, labelsHidden && 'justify-center px-0')}
                 aria-current={row.active ? 'page' : undefined}
                 title={row.label}
                 onClick={() => { if (row.cmd !== undefined) postGalleryCmd(row.cmd) }}
