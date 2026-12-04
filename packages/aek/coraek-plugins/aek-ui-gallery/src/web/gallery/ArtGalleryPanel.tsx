@@ -2,17 +2,18 @@
  * The aek-ui-gallery panel — aek-web's own port of the style-gallery
  * reference frontend IA (P16: same layout/interaction/info density; aek's
  * own widgets + stage.css skin table, no reference source copied):
- *   TopBar (style/compare pills + search + visible/total)
- *   + Sidebar (4 chip pools 收藏/浅色/深色/程序无法分类 + grouped rows)
- *   + Sidebar (fav chip + repo/kind chips + grouped rows with color bars)
+ *   Sidebar (BQ13: carries the retired TopBar's style/compare pills + search
+ *   + visible/total stat at its head; then the 4 chip pools
+ *   收藏/浅色/深色/程序无法分类 + grouped rows)
  *   + CompareGrid (one-screen re-skinned mini cards) / Stage (header +
  *     spec strip + 4 live tabs) driven by the current item's spec.
  *
  * BQ4 round: state = tab (style/compare) + viewSel (the 4-way chip pool
- * fav/light/dark/unclass, cross-family) + search + curId + immersive;
- * left/right step within the active chip pool, "/" focus, c copy,
- * f favorite, Esc exit immersive. Favorites persist in localStorage as
- * named groups (BO round: groupable favorites, group CRUD).
+ * fav/light/dark/unclass, cross-family) + search + curId; left/right step
+ * within the active chip pool, "/" focus, c copy, f favorite. Favorites
+ * persist in localStorage as named groups (BO round: groupable favorites,
+ * group CRUD). BQ13 (m01855): the immersive / exit-immersive mode and the
+ * panel's own TopBar chrome row are retired — everything lives in the sidebar.
  *
  * @module @cheezmil/aek-web/src/webui-art-gallery/ArtGalleryPanel
  */
@@ -46,8 +47,7 @@ import {
   type ViewSel,
   type StageSpec,
 } from './spec.ts'
-import { TopBar, type GalleryTab } from './TopBar.tsx'
-import { GallerySidebar, type RepoGroup } from './GallerySidebar.tsx'
+import { GallerySidebar, type GalleryTab, type RepoGroup } from './GallerySidebar.tsx'
 import { CompareGrid } from './CompareGrid.tsx'
 import {
   globalThemeId,
@@ -178,9 +178,8 @@ export function ArtGalleryPanel({
   })
   // BL round: persist the selected item on every change so it survives restarts.
   useEffect(() => { writeCurId(curId) }, [curId])
-  // BR round (m11298 ①): gallery opens immersive by default (full-bleed stage; the
-  // floating switcher bottom-right or Esc exits back to TopBar + Sidebar chrome).
-  const [immersive, setImmersive] = useState(true)
+  // BQ13 (m01855): the immersive / exit-immersive mode is retired — the panel
+  // chrome (the sidebar that now carries the retired TopBar) is always shown.
   const [toast, setToast] = useState<{ msg: string; key: number } | null>(null)
   const [globalId, setGlobalId] = useState<string | null>(() => globalThemeId())
   const pendingId = useRef<string | null>(null)
@@ -404,9 +403,6 @@ export function ArtGalleryPanel({
         case 'f':
           if (curItem) toggleFav(curItem.id)
           break
-        case 'Escape':
-          setImmersive(false)
-          break
         default:
           break
       }
@@ -426,8 +422,13 @@ export function ArtGalleryPanel({
         </div>
       ) : null}
 
-      {!immersive ? (
-        <TopBar
+      <div className="flex min-h-0 flex-1">
+        {/* BQ13 (m01855): the sidebar is now ALWAYS shown (the immersive /
+            exit-immersive mode is retired); it carries the retired TopBar's
+            tabs / search / stat at its head, so the chrome stays reachable
+            from the compare grid too. onSelect routes through the compare
+            pick when the grid is up. */}
+        <GallerySidebar
           tab={tab}
           onTab={switchTab}
           styleCount={styles.length}
@@ -435,22 +436,15 @@ export function ArtGalleryPanel({
           onSearch={setSearch}
           searchRef={searchRef}
           stat={`${pool.length} / ${allItems.length}`}
+          viewSel={viewSel}
+          onViewSel={selectViewSel}
+          counts={chipCounts}
+          kindGroups={kindGroups}
+          favs={favs}
+          visible={pool}
+          curId={curId}
+          onSelect={tab === 'compare' ? pickFromCompare : setCurId}
         />
-      ) : null}
-
-      <div className="flex min-h-0 flex-1">
-        {!immersive && tab !== 'compare' ? (
-          <GallerySidebar
-            viewSel={viewSel}
-            onViewSel={selectViewSel}
-            counts={chipCounts}
-            kindGroups={kindGroups}
-            favs={favs}
-            visible={pool}
-            curId={curId}
-            onSelect={setCurId}
-          />
-        ) : null}
 
         {/* BQ11 (m00951): the switcher pill moved into the shell TopBar row,
             so no pb-24 "scroll past the pill" space is needed anymore — the
@@ -496,12 +490,9 @@ export function ArtGalleryPanel({
         allItems={allItems}
         curId={curId}
         curIdx={pool.findIndex(i => i.id === curId)}
-        immersive={immersive}
         onPrev={() => { stepCur(-1) }}
         onNext={() => { stepCur(1) }}
         onSelect={(id) => { if (tab === 'compare') { pickFromCompare(id) } else { setCurId(id) } }}
-        onExitImmersive={() => { setImmersive(false) }}
-        onToggleImmersive={() => { setImmersive(v => !v) }}
         onGlobal={onGlobal}
         globalActive={globalId === curId}
         viewSel={viewSel}

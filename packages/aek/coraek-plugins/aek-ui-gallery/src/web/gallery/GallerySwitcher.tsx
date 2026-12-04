@@ -32,12 +32,9 @@ export interface GallerySwitcherProps {
   allItems: GalleryItem[]
   curId: string
   curIdx: number
-  immersive: boolean
   onPrev: () => void
   onNext: () => void
   onSelect: (id: string) => void
-  onExitImmersive: () => void
-  onToggleImmersive: () => void
   /** BQ11 (m00951): the SPA shell's TopBar row element — when provided the
    * pill + dropdowns portal into it; absent = the legacy floating layer. */
   actionsSlot?: HTMLElement | null
@@ -414,28 +411,10 @@ export function GallerySwitcher(p: GallerySwitcherProps): JSX.Element {
           </TooltipTrigger>
           <TooltipContent>{p.globalActive ? t('art.globalReset') : t('art.globalApply')}</TooltipContent>
         </Tooltip>
-        {/* BL round (m05632 任务 A): 沉浸模式 moved from the TopBar
-              into this pill. BQ11 (m00951): the 重置筛选 button is
-              retired — the pill itself now lives in the shell TopBar. */}
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={p.onToggleImmersive}
-              aria-label={t('art.immersive')}
-              className={cn(p.immersive && 'bg-muted')}
-            >
-              <Icon name="maximize" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{t('art.immersive')}</TooltipContent>
-        </Tooltip>
-        {p.immersive ? (
-          <Button variant="destructive" size="sm" onClick={p.onExitImmersive}>
-            <Icon name="close" />{t('art.switcherExit')}
-          </Button>
-        ) : null}
+        {/* BQ11 (m00951): the 重置筛选 button is retired — the pill itself now
+               lives in the shell TopBar. BQ13 (m01855): the 沉浸 / 退出沉浸
+               buttons are retired too — the panel chrome (sidebar) is always
+               shown, so there is no immersive mode to toggle or exit. */}
       </div>
     </TooltipProvider>
   )

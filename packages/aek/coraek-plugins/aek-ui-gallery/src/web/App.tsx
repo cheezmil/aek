@@ -150,9 +150,6 @@ function ShadcnGrid() {
   const q = query.trim().toLowerCase()
 
   // 59 categories carry ported demos; the blocks-only categories stay listed but disabled.
-  const withDemos = side.filter(s => (demosByCategory[s.blockName ?? ''] ?? []).length > 0)
-  const demoTotal = Object.values(demosByCategory).reduce((n, arr) => n + arr.length, 0)
-
   const results = useMemo(() => {
     if (!q) return demosByCategory[active] ?? []
     const out: DemoEntry[] = []
@@ -177,17 +174,8 @@ function ShadcnGrid() {
   return (
     <div className="flex h-full bg-background text-foreground">
       <aside className="flex w-60 flex-none flex-col border-r">
-        <div className="flex flex-none items-center gap-2 px-4 py-4">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <Component size={15} />
-          </div>
-          <div>
-            <div className="text-sm font-bold leading-tight">shadcn/ui 组件画廊</div>
-            <div className="text-[11px] text-muted-foreground">
-              shadcnspace · {withDemos.length} 类 / {demoTotal} 组件
-            </div>
-          </div>
-        </div>
+        {/* BQ13 (m01855): the shadcn/ui title block (icon + 组件画廊 + 类/组件
+            stat) is retired — the aside now opens straight on the search box. */}
         <div className="flex-none px-3 pb-2">
           <div className="relative">
             <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />

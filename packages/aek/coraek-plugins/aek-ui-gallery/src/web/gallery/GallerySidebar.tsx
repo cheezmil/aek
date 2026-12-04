@@ -6,11 +6,15 @@
  *
  * @module @cheezmil/aek-web/src/webui-art-gallery/GallerySidebar
  */
-import type { JSX } from 'react'
+import type { JSX, Ref } from 'react'
 import { Icon } from '../Icons.tsx'
 import { useI18n } from '../i18n.tsx'
+import { Input } from '@/components/ui/input'
 import type { GalleryItem, ViewSel } from './spec.ts'
 import { cn } from '@/lib/utils'
+
+/** BQ13 (m01855): moved here from the retired TopBar (panel chrome). */
+export type GalleryTab = 'style' | 'compare'
 
 export interface RepoGroup {
   id: string
@@ -20,6 +24,14 @@ export interface RepoGroup {
 }
 
 export interface GallerySidebarProps {
+  /** BQ13 (m01855): the retired TopBar's content leads the sidebar. */
+  tab: GalleryTab
+  onTab: (tab: GalleryTab) => void
+  styleCount: number
+  search: string
+  onSearch: (value: string) => void
+  searchRef: Ref<HTMLInputElement>
+  stat: string
   /** BQ4 round (m00001): the chip row is the 4-way pool selector. */
   viewSel: ViewSel
   onViewSel: (view: ViewSel) => void
@@ -63,6 +75,28 @@ function FilterChip({
     </button>
   )
 }
+
+// BQ13 (m01855): the retired TopBar's tab pill, moved into the sidebar.
+const TabPill = ({
+  active, label, count, icon, onClick,
+}: { active: boolean; label: string; count?: number; icon?: 'columns'; onClick: () => void }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    className={cn(
+      'flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors',
+      active
+        ? 'border-primary/40 bg-primary/10 text-primary'
+        : 'border-border text-muted-foreground hover:bg-muted',
+    )}
+  >
+    {icon && <Icon name={icon} size={14} />}
+    {label}
+    {typeof count === 'number' && (
+      <span className="rounded-md bg-muted px-1.5 text-2xxs font-extrabold tabular-nums">{count}</span>
+    )}
+  </button>
+)
 
 export function GallerySidebar(p: GallerySidebarProps): JSX.Element {
   const { t } = useI18n()
@@ -172,6 +206,26 @@ export function GallerySidebar(p: GallerySidebarProps): JSX.Element {
 
   return (
     <aside className="bg-background flex w-75 flex-none flex-col border-r">
+      {/* BQ13 (m01855): the retired TopBar's tabs / search / stat now lead
+          the sidebar (the panel no longer has its own chrome header row). */}
+      <div className="border-border flex flex-none flex-col gap-2 border-b px-3 py-2.5">
+        <div className="flex items-center gap-1.5">
+          <TabPill active={p.tab === 'style'} label={t('art.tab.style')} count={p.styleCount} onClick={() => { p.onTab('style') }} />
+          <TabPill active={p.tab === 'compare'} label={t('art.tab.compare')} onClick={() => { p.onTab('compare') }} />
+        </div>
+        <div className="relative">
+          <Icon name="search" size={14} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            ref={p.searchRef}
+            type="text"
+            value={p.search}
+            onChange={(e) => { p.onSearch(e.target.value) }}
+            placeholder={t('art.search')}
+            className="h-8 w-full pl-9"
+          />
+        </div>
+        <span className="text-muted-foreground flex-none text-xs tabular-nums">{p.stat}</span>
+      </div>
       {/* BQ4 round (m00001): the chip container holds ONLY the 4 pool tabs. */}
       <div className="flex flex-none items-center gap-2 overflow-x-auto border-b px-3 py-2.5">
         {chips}
