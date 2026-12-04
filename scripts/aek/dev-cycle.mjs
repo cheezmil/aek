@@ -42,7 +42,7 @@ import { aekBackupsPath } from '../../packages/aek/base/coraek/home.mjs'
 import { SLOTS, slotHome } from '../../packages/aek/base/coraek/slots.mjs'
 import { listenPids } from './slot-ops.mjs'
 import { verifyBuildRules } from './verify-build-rules.mjs'
-import { dualTreeLayout } from './shared-logic.mjs'
+import { dualTreeLayout, settleSlotShells } from './shared-logic.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = (() => {
@@ -515,7 +515,7 @@ function backupAgents() {
  * The four-step close-out. Requires --yes.
  * @returns {number} exit code.
  */
-function runCycle() {
+async function runCycle() {
   console.log('[dev-cycle] 收尾开始：next 验收结果 → current，最终只留 current')
   const gates = verifyBuildRules()
   if (!gates.ok) {
@@ -532,6 +532,21 @@ function runCycle() {
     return 1
   }
   if (!runStep('slots.mjs', ['--stop-all', '--yes'])) return 1
+  // BQ12: stop-all SIGTERMs both slots' shells with a short 3s bounded wait and
+  // reports a survivor as `stuck` without escalating. Below, current's web is
+  // re-claimed (slots --only aek + agent), so a current shell self-heals — but
+  // the NEXT slot's backend stays down, leaving its shell stranded on the blank
+  // "正在等待后端" data-page (the recurring white screen). Settle the next shell:
+  // SIGTERM→poll→SIGKILL for the dev bundle we spawned; prod is reported only.
+  {
+    const settled = await settleSlotShells('next')
+    if (settled.remaining.length) {
+      console.warn(`[dev-cycle] next 壳未净（剩余 ${settled.remaining.join(' ')}）——手动：node scripts/aek/close-next.mjs --yes`)
+    }
+    if (settled.kind === 'prod') {
+      console.warn(`[dev-cycle] next 运行的是 prod 壳（${settled.remaining.join(' ')}），未 kill；若它停在等待页，请手动关闭`)
+    }
+  }
   if (!runStep('promote.mjs', ['--yes'])) {
     console.error(`[dev-cycle] 同步失败。promote 的备份在 <container>/backups/；`)
     console.error('            node scripts/aek/promote.mjs --rollback <dir> --yes 可撤销。')
@@ -602,7 +617,7 @@ function main() {
       console.log('  node scripts/aek/dev-cycle.mjs run --yes')
       process.exit(0)
     }
-    process.exit(runCycle())
+    runCycle().then(code => process.exit(code))
   }
   console.error(`unknown subcommand: ${command}`)
   guide()

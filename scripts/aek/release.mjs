@@ -63,7 +63,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { get as httpGet } from 'node:http'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { listenPids, SLOTS, slotHome, dualTreeLayout, isBuildFresh, slotWebUp, pruneDistApp } from './shared-logic.mjs'
+import { listenPids, SLOTS, slotHome, dualTreeLayout, isBuildFresh, slotWebUp, pruneDistApp, settleSlotShells } from './shared-logic.mjs'
 import { buildFlagsEnv } from './build-flags.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -549,6 +549,18 @@ console.log('[release] 冒烟通过：候选代码可启动')
 // The ONLY swap point: candidate built + smoked. Now (dev-cycle order):
 if (!runStep(STABLE_DIR, 'service.mjs', ['uninstall', 'all', '--yes'])) fail('卸 LaunchAgent 失败；current 已停但 agent 未卸——手动：node scripts/aek/service.mjs uninstall all --yes（stable 树）')
 if (!runStep(STABLE_DIR, 'slots.mjs', ['--stop-all', '--yes'])) fail('stop-all 失败；current 已停——手动：node scripts/aek/slots.mjs --stop-all --yes（stable 树）')
+// BQ12: stop-all SIGTERMs both slots' shells with a short 3s bounded wait and
+// reports a survivor as `stuck` without escalating. The CURRENT slot's web is
+// re-claimed by the LaunchAgent right below, so a current shell self-heals —
+// but the NEXT slot's backend stays down, leaving its shell stranded on the
+// blank "正在等待后端" data-page (the recurring white screen the operator must
+// never be left with). Settle the next shell now: SIGTERM→poll→SIGKILL for the
+// dev bundle we spawned; a prod install is reported, not killed.
+{
+  const settled = await settleSlotShells('next')
+  if (settled.remaining.length) console.warn(`[release] next 壳未净（剩余 ${settled.remaining.join(' ')}）——手动：node scripts/aek/close-next.mjs --yes`)
+  if (settled.kind === 'prod') console.warn(`[release] next 运行的是 prod 壳（${settled.remaining.join(' ')}），未 kill；若它停在等待页，请手动关闭`)
+}
 // BF round: the slot supervisor (serve-slot.mjs, KeepAlive) is the ONLY
 // reliable owner of the slot port. The OLD step here started current through
 // the arbiter (`slots.mjs --only aek`), whose web child died the moment the

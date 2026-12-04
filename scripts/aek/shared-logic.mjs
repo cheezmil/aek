@@ -698,6 +698,68 @@ export function slotShellKind(slot) {
   return 'prod'
 }
 
+/**
+ * Settle (guarantee stopped) the slot's Electron shell after a teardown.
+ *
+ * Why: `killSlot` SIGTERMs the slot's pids with a short (3s) bounded wait and,
+ * by safety convention, reports a survivor as `stuck` WITHOUT escalating to
+ * SIGKILL. A dev shell stuck on its "waiting for backend" data-page after a
+ * converge-to-current teardown (`release.mjs` / `dev-cycle.mjs` both run
+ * `slots.mjs --stop-all`, which stops the next web but restarts only current's)
+ * is exactly the blank/element-free window the operator must never be left
+ * with. This helper polls the survivors and, for the DEV shell we spawned
+ * (bundle under `<slot home>/dev/`), completes the stop — SIGTERM first, then a
+ * bounded wait, then SIGKILL — so a teardown can never leave a dangling window.
+ *
+ * PROD shells (the packaged app the user opens from ~/Applications) are NEVER
+ * killed here: the current slot's prod shell self-heals because its web comes
+ * back up right after the teardown, and killing the user's own app is not our
+ * call. A prod survivor is reported, not terminated.
+ *
+ * @param slot - 'aek' | 'next'.
+ * @param options - `{ timeoutMs }` total poll budget (default 12000);
+ *   `{ kill }` when false only reports survivors without escalating.
+ * @returns {Promise<{slot:string, kind:string|null, remaining:number[],
+ *                    escalated:number[], note?:string}>}
+ */
+export async function settleSlotShells(slot, options = {}) {
+  const timeoutMs = options.timeoutMs ?? 12000
+  const kill = options.kill !== false
+  const pids0 = slotShellPids(slot)
+  if (pids0.length === 0) return { slot, kind: null, remaining: [], escalated: [] }
+  const kind = slotShellKind(slot)
+  if (kind === 'prod') {
+    return {
+      slot, kind, remaining: pids0, escalated: [],
+      note: 'prod shell not killed (the user\'s packaged app; current self-heals when its web restarts)',
+    }
+  }
+  // dev shell we spawned: SIGTERM, poll, escalate to SIGKILL so no window is left behind.
+  // Report-only mode (kill=false) never signals — it just reports the survivors.
+  if (!kill) {
+    return { slot, kind: 'dev', remaining: pids0, escalated: [] }
+  }
+  for (const pid of pids0) { try { process.kill(pid, 'SIGTERM') } catch { /* already gone */ } }
+  if (pids0.length) console.error(`[settle] ${slot} dev shell: SIGTERM ${pids0.join(' ')}`)
+  const deadline = Date.now() + timeoutMs
+  let alive = pids0.filter(isPidAlive)
+  while (alive.length && Date.now() < deadline) {
+    await new Promise(r => setTimeout(r, 300))
+    alive = alive.filter(isPidAlive)
+  }
+  const escalated = []
+  if (kill && alive.length) {
+    for (const pid of alive) {
+      try { process.kill(pid, 'SIGKILL') } catch { /* already gone */ }
+      escalated.push(pid)
+    }
+    console.error(`[settle] ${slot} dev shell still alive → SIGKILL ${escalated.join(' ')}`)
+    await new Promise(r => setTimeout(r, 500))
+    alive = alive.filter(isPidAlive)
+  }
+  return { slot, kind: 'dev', remaining: alive, escalated }
+}
+
 
 // ── Web readiness poll ────────────────────────────────────────────────────────
 
