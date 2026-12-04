@@ -6,9 +6,6 @@ export type ArtDict = Record<string, string>
 export const ART_I18N: Record<ArtLocale, ArtDict> = {
   'zh-CN': {
     'art.search': '搜索风格、质感或 Skill…',
-    'art.tab.style': 'UI风格设置',
-    'art.tab.compare': '对比',
-    'art.tab.shadcn': 'shadcn/ui',
     'art.fav': '收藏',
     'art.favHint': '还没有收藏，点卡片星标或按 f 收藏',
     'art.empty': '没有匹配项',
@@ -275,7 +272,6 @@ export const ART_I18N: Record<ArtLocale, ArtDict> = {
     'art.toneDark': '深色主题',
     'art.toneMark': '标记为浅/深色（点击翻转）',
     'art.tonePrompt': '程序无法自动分类，请标识这是浅色还是深色风格',
-    'art.shadcnEntry': 'shadcn/ui 组件画廊',
     'art.switcherList': '展开列表',
     'art.switcherListClose': '收起列表',
     'art.switcherSearch': '搜索…',
@@ -296,9 +292,6 @@ export const ART_I18N: Record<ArtLocale, ArtDict> = {
   },
   'en-US': {
     'art.search': 'Search styles, textures or skills…',
-    'art.tab.style': 'UI style settings',
-    'art.tab.compare': 'Compare',
-    'art.tab.shadcn': 'shadcn/ui',
     'art.fav': 'Favorites',
     'art.favHint': 'No favorites yet — star a card or press f',
     'art.empty': 'No matches',
@@ -565,7 +558,6 @@ export const ART_I18N: Record<ArtLocale, ArtDict> = {
     'art.toneDark': 'Dark theme',
     'art.toneMark': 'Mark as light / dark (click to flip)',
     'art.tonePrompt': 'Auto-classification is uncertain — mark this style as light or dark',
-    'art.shadcnEntry': 'shadcn/ui component gallery',
     'art.switcherList': 'Expand list',
     'art.switcherListClose': 'Collapse list',
     'art.switcherSearch': 'Search…',

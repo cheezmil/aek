@@ -1,11 +1,10 @@
 /**
  * BQ14 (m01855 ①): the SPA-side half of the host's 风格画廊 secondary rail
  * (`apps/aek-web/src/gallery-rail.ts` + `GalleryRail.tsx`). The panel's own left control
- * column (the style/compare tabs, the 4 pool chips, and the filtered style
- * pool) now renders in the HOST's `PluginSubNav` secondary rail instead of in
- * the SPA — so this module emits the rail model up to the embedding console and
- * applies the host's commands (switch tab / view / select a style) back into
- * the panel's state.
+ * column (the 4 pool chips and the filtered style pool) now renders in the
+ * HOST's `PluginSubNav` secondary rail instead of in the SPA — so this module
+ * emits the rail model up to the embedding console and applies the host's
+ * commands (switch view / select a style) back into the panel's state.
  *
  * Reuses the existing SPA→host channel: `window.parent.postMessage` with the
  * page origin (a standalone page load with no parent is a harmless no-op —
@@ -13,17 +12,17 @@
  *
  * @module @cheezmil/aek-ui-gallery/src/web/gallery/rail-client
  */
-import type { GalleryTab, ViewSel } from './spec.ts'
+import type { ViewSel } from './spec.ts'
 
 /** One host-rail row command the SPA executes when the user interacts. */
 export interface RailCmd {
   /**
-   * `select` = click a style row; `tab` / `view` = the chrome toggles.
+   * `select` = click a style row; `view` = the chip-pool toggle.
    * (M round: the pool-filter search box moved back into the panel's own main
-   * content area, so there is no `search` command crossing the wire.)
+   * content area, so there is no `search` command. N round ⑦: the style/
+   * compare tabs are retired, so there is no `tab` command either.)
    */
-  action: 'tab' | 'view' | 'select'
-  tab?: GalleryTab
+  action: 'view' | 'select'
   view?: ViewSel
   id?: string
 }

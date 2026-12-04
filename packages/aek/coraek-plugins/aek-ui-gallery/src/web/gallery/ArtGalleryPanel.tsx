@@ -2,20 +2,23 @@
  * The aek-ui-gallery panel — aek-web's own port of the style-gallery
  * reference frontend IA (P16: same layout/interaction/info density; aek's
  * own widgets + stage.css skin table, no reference source copied):
- *   Host rail (BQ14/M: the retired TopBar's style/compare tabs + the 4 pool
- *   chips 收藏/浅色/深色/程序无法分类 + the N/N stat + the grouped style
- *   list all render in the HOST secondary rail (`PluginSubNav`'s
- *   `<GalleryRail/>`, posted up via the aek-gallery-rail postMessage bridge);
+ *   Host rail (BQ14/M: the 4 pool chips 收藏/浅色/深色/程序无法分类 + the
+ *   N/N stat + the grouped style list render in the HOST secondary rail
+ *   (`PluginSubNav`'s `<GalleryRail/>`, posted up via the aek-gallery-rail
+ *   postMessage bridge; the host's search box filters those rows locally);
  *   the pool search box lives in this panel's main area (M round))
- *   + CompareGrid (one-screen re-skinned mini cards) / Stage (header +
- *     spec strip + 4 live tabs) driven by the current item's spec.
+ *   + Stage (header + spec strip + live tabs) driven by the current item's
+ *     spec. N round (m03493 ⑤⑦): the 风格/对比 top tabs + the CompareGrid
+ *     are retired — the SPA shows the shadcn/ui grid as its main view and this
+ *     panel runs `chromeOnly` (state/effects/switcher stay live, the stage is
+ *     hidden behind the grid).
  *
- * BQ4 round: state = tab (style/compare) + viewSel (the 4-way chip pool
- * fav/light/dark/unclass, cross-family) + search + curId; left/right step
- * within the active chip pool, "/" focus, c copy, f favorite. Favorites
- * persist in localStorage as named groups (BO round: groupable favorites,
- * group CRUD). BQ13 (m01855): the immersive / exit-immersive mode and the
- * panel's own TopBar chrome row are retired — everything lives in the sidebar.
+ * BQ4 round: state = viewSel (the 4-way chip pool fav/light/dark/unclass,
+ * cross-family) + search + curId; left/right step within the active chip
+ * pool, "/" focus, c copy, f favorite. Favorites persist in localStorage as
+ * named groups (BO round: groupable favorites, group CRUD). BQ13 (m01855):
+ * the immersive / exit-immersive mode and the panel's own TopBar chrome row
+ * are retired — everything lives in the host rail.
  *
  * @module @cheezmil/aek-web/src/webui-art-gallery/ArtGalleryPanel
  */
@@ -48,8 +51,6 @@ import {
   type ViewSel,
   type StageSpec,
 } from './spec.ts'
-import type { GalleryTab } from './spec.ts'
-import { CompareGrid } from './CompareGrid.tsx'
 import {
   globalThemeId,
   resetGlobalTheme,
@@ -78,30 +79,31 @@ const groupName = (item: GalleryItem): string => item.repoName ?? item.kindName 
 
 export function ArtGalleryPanel({
   active,
-  onShowShadcn,
   onSpecChange,
   actionsSlot,
+  chromeOnly,
 }: {
   active?: boolean
-  /** BQ10: open the SPA's top-level shadcn/ui 组件 tab (the panel no longer
-      iframes its own SPA; the switcher's shadcn entry routes here). */
-  onShowShadcn?: () => void
-  /** BQ10: report the selected spec up to the SPA shell so the sibling
-      shadcn demo grid re-skins live (same document, no postMessage). */
+  /** N round (m03493 ⑤): the SPA's top-level 风格 page is retired — the shadcn
+      grid is the SPA's main view directly, so the panel no longer reports an
+      "open shadcn" action; only the selected spec (for live re-skin) is kept. */
   onSpecChange?: (spec: { p: string[]; radius: string; dark: boolean } | null) => void
   /** BQ11 (m00951): the SPA shell's TopBar row element — the switcher pill
       portals into it (no floating layer); absent = floating fallback. */
   actionsSlot?: HTMLElement | null
+  /** N round (m03493 ⑤): chrome-only mode — the SPA now shows the shadcn grid
+      as its main view, so this panel keeps all its state / effects / the pinned
+      switcher but does NOT render the stage + search main content. */
+  chromeOnly?: boolean
 }): JSX.Element {
   const { t } = useI18n()
   // BQ10: the skin-switch glide (`aek-home.skinAnim`) is now gated host-side —
   // the host's slim art-global-theme engine reads that pref itself; the panel
   // no longer syncs it (it can't reach the host DOM from the SPA).
   const { styles, skills } = useMemo(() => galleryItems(), [])
-  // BQ14 (m01855 ①): the sidebar's kind-group color map retired with the
-  // sidebar — the host rail's grouped pool sections carry each item's own
-  // swatch colors instead. `ALL_STYLE_KINDS` is still read for stage counts.
-  const [tab, setTab] = useState<GalleryTab>('style')
+  // N round (m03493 ⑦): the style/compare tab is retired (the compare grid is
+  // gone; ⑤ makes the SPA show the shadcn grid as its main view) — the pool is
+  // driven by the chip view (viewSel) + the host rail.
   // BQ4 round (m00001): the chip-row 4-way pool selector replaces the retired
   // src-family / repoFilter / kindFilter / favOnly / tone states. Default is
   // 浅色; 程序无法分类 is where the user confirms auto-guessed tones.
@@ -190,7 +192,6 @@ export function ArtGalleryPanel({
   // chrome (the sidebar that now carries the retired TopBar) is always shown.
   const [toast, setToast] = useState<{ msg: string; key: number } | null>(null)
   const [globalId, setGlobalId] = useState<string | null>(() => globalThemeId())
-  const pendingId = useRef<string | null>(null)
   const toastTimer = useRef<number>(0)
 
   // BQ4 round (m00001): the gallery is now cross-family — every pool (收藏 /
@@ -251,30 +252,8 @@ export function ArtGalleryPanel({
     return { fav: favs.size, light, dark, unclass }
   }, [allItems, favs, toneOverrides])
 
-  /** BQ4 round: the top tab is chrome only (stage vs the compare grid) — the
-  /** pool selector moved to the sidebar chips, so no family reset happens.
-  /** A pending compare pick (pickFromCompare) lands on that item's stage.
-  /** BQ10: 'shadcn' is no longer a panel tab — it is the SPA's top-level
-  /** sibling tab, opened via the switcher's onShowShadcn.
-  */
-  const switchTab = (next: GalleryTab): void => {
-    setTab(next)
-    if (next === 'style') {
-      const pending = pendingId.current
-      if (pending) {
-        pendingId.current = null
-        setCurId(pending)
-      }
-    }
-  }
-
-
-  /** BQ4 round: picking a compare card leaves the grid for that item's stage. */
-  const pickFromCompare = (id: string): void => {
-    pendingId.current = id
-    switchTab('style')
-  }
-
+  // N round (m03493 ⑦): the compare grid + the style/compare tab are retired —
+  // picking a style now always lands on the stage via setCurId directly.
 
   /** BQ4 round: left/right step within the active chip pool (the user's tab-driven stepping). */
   const stepCur = (delta: number): void => {
@@ -385,19 +364,6 @@ export function ArtGalleryPanel({
   const buildRailModel = (): RailModel => {
     const viewRows: RailRowModel[] = [
       {
-        id: 'tab:style',
-        label: t('art.tab.style'),
-        badge: styles.length,
-        active: tab === 'style',
-        cmd: { action: 'tab', tab: 'style' },
-      },
-      {
-        id: 'tab:compare',
-        label: t('art.tab.compare'),
-        active: tab === 'compare',
-        cmd: { action: 'tab', tab: 'compare' },
-      },
-      {
         id: 'view:fav',
         label: t('art.fav'),
         badge: chipCounts.fav || null,
@@ -454,7 +420,9 @@ export function ArtGalleryPanel({
       return {
         key: `group:${k}`,
         title: name,
-        defaultOpen: true,
+        // N round (m03493 ⑧): only the group holding the CURRENT style is
+        // auto-opened — mounting all ~400 rail rows at once was the 掉帧.
+        defaultOpen: items.some(x => x.id === curId),
         rows: items.map(x => ({
           id: x.id,
           label: x.spec.name,
@@ -475,35 +443,28 @@ export function ArtGalleryPanel({
   useEffect(() => {
     postRailModel(buildRailModel())
     // The model reflects the live panel state; re-emit on every state change
-    // that the rail mirrors (tab / view / the search-filtered pool / selection).
-  }, [tab, viewSel, search, curId, pool, chipCounts, styles.length])
+    // that the rail mirrors (view / selection / the view-filtered pool).
+  }, [viewSel, search, curId, pool, chipCounts, styles.length])
 
-  // BQ14: apply the host rail's commands back into the panel state. The host
-  // posts its own origin, so a foreign-origin message is ignored in
-  // listenRailCmd. (M round: the `search` command is gone — the search box
-  // lives in this panel's main area and writes its own state directly.)
+  // N round (m03493 ⑦): the host rail's commands apply back into the panel.
+  // The `tab` command is retired with the compare grid — a select always lands
+  // on the stage via setCurId. Re-bind every render (no dep array, like the
+  // keyboard effect below) so the closures stay fresh.
   useEffect(() => {
     const un = listenRailCmd((cmd) => {
       switch (cmd.action) {
-        case 'tab':
-          if (cmd.tab !== undefined) switchTab(cmd.tab)
-          break
         case 'view':
           if (cmd.view !== undefined) selectViewSel(cmd.view)
           break
         case 'select':
-          if (cmd.id !== undefined) {
-            if (tab === 'compare') { pickFromCompare(cmd.id) } else { setCurId(cmd.id) }
-          }
+          if (cmd.id !== undefined) { setCurId(cmd.id) }
           break
         default:
           break
       }
     })
     return un
-    // The handlers close over the fresh state each render; re-bind when any
-    // command's routing inputs change so a stale closure never mis-routes.
-  }, [tab])
+  })
 
   useEffect(() => {
     // BT round (m12567 ②): the panel is keep-alive mounted (Home renders every
@@ -565,61 +526,53 @@ export function ArtGalleryPanel({
         </div>
       ) : null}
 
-      <div className="flex min-h-0 flex-1">
-        {/* BQ14/M (m01855): the filter controls (the retired TopBar's tabs /
-            stat + the 4 pool chips + the grouped style list) live in the HOST
-            secondary rail (`PluginSubNav`'s `<GalleryRail/>`, posted up via
-            the aek-gallery-rail bridge; the host echoes actions back as
-            `aek-gallery-cmd`). The pool SEARCH box stays in this panel's main
-            area, where it filters the pool — and therefore the rail's
-            grouped list — live. */}
-        <div className="flex min-w-0 flex-1 flex-col">
-          <div className="flex flex-none items-center gap-2 border-b bg-background px-4 py-2">
-            <Input
-              ref={searchRef}
-              type="text"
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              placeholder={t('art.search')}
-              aria-label={t('art.search')}
-              className="max-w-72"
-            />
-          </div>
-          <main className="min-w-0 flex-1 overflow-auto">
-            {tab === 'compare' ? (
-              <CompareGrid
-                visible={pool}
-                curId={curId}
-                counts={{ styles: styles.length, skills: skills.length, modes: MODE_COUNT }}
-                favs={favs}
-                onPick={pickFromCompare}
-                onToggleFav={toggleFav}
+      {/* N round (m03493 ⑤): chrome-only mode skips the stage + search main
+          content entirely — the SPA shows the shadcn grid as its main view, and
+          this panel keeps only the pinned switcher + its state / effects. The
+          filter controls (4 pool chips + stat + the grouped style list) live in
+          the HOST secondary rail's lower section (`<GalleryRail/>`, posted up
+          via the aek-gallery-rail bridge; the host's search box filters those
+          rows locally, so no per-keystroke round-trip — the m03493 ⑧ fix). */}
+      {chromeOnly ? null : (
+        <div className="flex min-h-0 flex-1">
+          <div className="flex min-w-0 flex-1 flex-col">
+            <div className="flex flex-none items-center gap-2 border-b bg-background px-4 py-2">
+              <Input
+                ref={searchRef}
+                type="text"
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                placeholder={t('art.search')}
+                aria-label={t('art.search')}
+                className="max-w-72"
               />
-            ) : curItem ? (
-              <div
-                className="aek-stage min-h-full"
-                style={specStyle(curItem.spec)}
-                data-mode={curItem.spec.mode}
-                data-font={curItem.spec.font}
-              >
-                {/* BP round (BP-13): Stage no longer owns the global apply/reset
-                    button — it moved into the floating pill (BO round ⑦), so the
-                    panel passes no global props to Stage. BQ11: the pill now
-                    lives in the shell TopBar row (no floating layer). */}
-                <Stage
-                  item={curItem}
-                  counts={counts}
-                  faved={favs.has(curItem.id)}
-                  onToggleFav={() => { toggleFav(curItem.id) }}
-                  onNotify={notify}
-                />
-              </div>
-            ) : (
-              <div className="text-muted-foreground p-10 text-center text-xs">{t('art.empty')}</div>
-            )}
-          </main>
+            </div>
+            <main className="min-w-0 flex-1 overflow-auto">
+              {curItem ? (
+                <div
+                  className="aek-stage min-h-full"
+                  style={specStyle(curItem.spec)}
+                  data-mode={curItem.spec.mode}
+                  data-font={curItem.spec.font}
+                >
+                  {/* BP round (BP-13): Stage no longer owns the global
+                      apply/reset button — it lives in the pinned switcher
+                      pill. N round ⑦: the compare grid is retired. */}
+                  <Stage
+                    item={curItem}
+                    counts={counts}
+                    faved={favs.has(curItem.id)}
+                    onToggleFav={() => { toggleFav(curItem.id) }}
+                    onNotify={notify}
+                  />
+                </div>
+              ) : (
+                <div className="text-muted-foreground p-10 text-center text-xs">{t('art.empty')}</div>
+              )}
+            </main>
+          </div>
         </div>
-      </div>
+      )}
 
       <GallerySwitcher
         items={pool}
@@ -628,12 +581,11 @@ export function ArtGalleryPanel({
         curIdx={pool.findIndex(i => i.id === curId)}
         onPrev={() => { stepCur(-1) }}
         onNext={() => { stepCur(1) }}
-        onSelect={(id) => { if (tab === 'compare') { pickFromCompare(id) } else { setCurId(id) } }}
+        onSelect={(id) => { setCurId(id) }}
         onGlobal={onGlobal}
         globalActive={globalId === curId}
         viewSel={viewSel}
         onSelectView={selectViewSel}
-        onOpenShadcn={() => { onShowShadcn?.() }}
         toneOf={(id) => {
           const it = allItems.find(i => i.id === id)
           return it ? effectiveToneOf(it, toneOverrides) : 'light'

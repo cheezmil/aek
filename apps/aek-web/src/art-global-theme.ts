@@ -307,6 +307,22 @@ export const applyGlobalTheme = (spec: HostThemeSpec | null): void => {
   pushHostThemeToIframes()
 }
 
+/**
+ * N round (m03493 ③): clear the gallery global-skin override so the base theme
+ * (`aek-home.baseTheme` light/dark/auto, applied to `<html>` by useBaseTheme)
+ * wins again. A pinned gallery spec inlines 21 `--aek-*` source tokens on
+ * `<html>`, which mask the base palette — so the primary sidebar's footer
+ * light/dark toggle is invisible until this override is cleared.
+ */
+export const clearGlobalThemeOverride = (): void => {
+  applyGlobalTheme(null)
+  try {
+    localStorage.removeItem(GLOBAL_KEY)
+  } catch {
+    // storage unavailable — the inline clear still applies.
+  }
+}
+
 /* ---- persistence: the SPA writes the SPEC VALUE; the host boots from it ---- */
 
 /** Parse the persisted spec value (legacy bare-id strings degrade to null). */

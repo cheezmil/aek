@@ -18,8 +18,9 @@ import { useSyncExternalStore } from 'react'
 /* ---- wire types (mirror the SPA's rail-client.ts) ---- */
 
 export interface GalleryRailCmd {
-  action: 'tab' | 'view' | 'select'
-  tab?: 'style' | 'compare'
+  // N round (m03493 ⑦): the style/compare tabs are retired — no `tab` command
+  // crosses the wire anymore. `view` = the chip-pool toggle; `select` = a style row.
+  action: 'view' | 'select'
   view?: 'fav' | 'light' | 'dark' | 'unclass'
   id?: string
 }

@@ -4,7 +4,6 @@ import { cn } from '@/lib/utils'
 import { components as sideItems } from './ported/config/registry/components/sidebar-data'
 import { demosByCategory, type DemoEntry } from './ported/generated/demos'
 import { ArtGalleryPanel } from './gallery/ArtGalleryPanel'
-import { useI18n } from './i18n.tsx'
 import { applyAekTheme, type AekThemeSpec } from './theme-bridge'
 import { hostStorageReady } from './host-storage.ts'
 
@@ -176,7 +175,9 @@ function ShadcnGrid() {
       <aside className="flex w-60 flex-none flex-col border-r">
         {/* BQ13 (m01855): the shadcn/ui title block (icon + 组件画廊 + 类/组件
             stat) is retired — the aside now opens straight on the search box. */}
-        <div className="flex-none px-3 pb-2">
+        <div className="flex-none px-3 pt-3 pb-2">
+          {/* ⑥ the aside used to open flush against the top edge; the search
+              box now sits with a little headroom. */}
           <div className="relative">
             <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <input
@@ -249,8 +250,10 @@ function ShadcnGrid() {
  * global-client.ts postMessage and repaints itself (art-global-theme.ts).
  */
 export default function App() {
-  const { t } = useI18n()
-  const [topTab, setTopTab] = useState<'style' | 'shadcn'>('style')
+  // N round (m03493 ⑤): the SPA shows the shadcn/ui demo grid as its main view
+  // directly — the separate 「风格」 page + its top pill are retired. The art
+  // panel stays mounted (chrome-only: its state / global-apply effects + the
+  // pinned switcher live on, its stage is hidden behind the grid).
   const [spec, setSpec] = useState<AekThemeSpec | null>(null)
   // BQ10 fix (CDP probe 3/4): the panel's storage-backed state (fav groups,
   // viewSel, tone marks, curId) must NOT initialize from the host-storage
@@ -273,44 +276,37 @@ export default function App() {
     if (spec) applyAekTheme(spec)
   }, [spec])
 
-  const tabPill = (on: boolean): string =>
-    cn(
-      'flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors',
-      on ? 'border-primary/40 bg-primary/10 text-primary' : 'border-border text-muted-foreground hover:bg-muted',
-    )
-
-  // BQ11 (m00951): the gallery switcher pill + dropdowns portal into this
-  // TopBar row instead of floating bottom-right over the stage.
+  // BQ11 (m00951) + N round (m03493 ④⑤): the gallery switcher pill + dropdowns
+  // portal into this TopBar row and STAY pinned here — the art panel is always
+  // mounted (chrome-only), so the pill never unmounts when the main view
+  // changes. The separate 风格 page pill is retired (⑤): the shadcn/ui grid is
+  // the SPA's main view directly.
   const topBarRef = useRef<HTMLDivElement>(null)
 
   return (
     <AppBoundary>
       <div className="flex h-screen flex-col bg-background text-foreground">
         <div ref={topBarRef} className="flex flex-none items-center gap-2 border-b bg-card px-4 py-2">
-          <button type="button" className={tabPill(topTab === 'style')} onClick={() => { setTopTab('style') }}>
-            {t('art.tab.style')}
-          </button>
-          <button type="button" className={tabPill(topTab === 'shadcn')} onClick={() => { setTopTab('shadcn') }}>
-            {t('art.tab.shadcn')}
-          </button>
           <div className="min-w-0 flex-1" />
         </div>
-        <div className="min-h-0 flex-1">
-          {topTab === 'style' ? (
-            storageReady ? (
+        <div className="relative min-h-0 flex-1">
+          {storageReady ? (
+            <>
+              {/* chrome-only: no visible stage — it owns the style state / the
+                  global-apply effects + the pinned switcher; the shadcn grid
+                  re-skins live underneath (spec → applyAekTheme above). */}
               <ArtGalleryPanel
                 active
-                onShowShadcn={() => { setTopTab('shadcn') }}
+                chromeOnly
                 onSpecChange={(s) => { setSpec(s) }}
                 actionsSlot={topBarRef.current}
               />
-            ) : (
-              <div className="flex h-full items-center justify-center text-muted-foreground">
-                <Loader2 size={18} className="animate-spin" />
-              </div>
-            )
+              <ShadcnGrid />
+            </>
           ) : (
-            <ShadcnGrid />
+            <div className="flex h-full items-center justify-center text-muted-foreground">
+              <Loader2 size={18} className="animate-spin" />
+            </div>
           )}
         </div>
       </div>

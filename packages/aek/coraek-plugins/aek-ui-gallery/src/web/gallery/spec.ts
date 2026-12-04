@@ -640,9 +640,6 @@ export const effectiveToneOf = (item: GalleryItem, overrides: Record<string, Ton
  */
 export type ViewSel = 'fav' | 'light' | 'dark' | 'unclass'
 
-/** BQ13: the panel's top-level tab (the style stage vs the compare grid). */
-export type GalleryTab = 'style' | 'compare'
-
 /**
  * BQ9 round (m04182): the program could NOT confidently classify this item's
  * background — the bg is unparseable, or its luminance falls in the gray band

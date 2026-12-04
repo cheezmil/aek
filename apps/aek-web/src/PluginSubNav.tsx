@@ -125,6 +125,20 @@ const RAIL_COMPACT_MAX = 96
  *  the `.aek-row-actions` rules in index.css. */
 const RAIL_ROW_ICON_BUTTON = 'inline-flex items-center justify-center size-6 p-0 border-0 rounded-xs bg-transparent text-text-muted cursor-pointer transition-[color,background-color,transform] duration-140 ease-aek hover:text-primary hover:bg-accent-soft'
 
+/**
+ * N round (m03493 ②): the secondary rail is split into an UPPER section (the
+ * fixed routes 首页/设置页) and a LOWER section (the page's own controls, e.g.
+ * the style gallery's grouped list). The two use DIFFERENT active colors so the
+ * hierarchy reads: upper = 「where you are」(the strong orange), lower =
+ * 「what you're looking at inside it」(a calm accent tint). The SPA's
+ * GalleryRail lower rows use the same LOWER active treatment (GalleryRail.tsx).
+ */
+const UPPER_ACTIVE = 'text-accent-ink bg-accent-soft hover:bg-accent-soft hover:text-accent-ink before:absolute before:content-[""] before:left-0 before:top-1.5 before:bottom-1.5 before:w-0.75 before:rounded-r-aek-bar before:bg-primary'
+const LOWER_ACTIVE = 'text-accent-ink bg-surface-hover hover:bg-surface-hover hover:text-accent-ink'
+/** The leading glyph of a collapsed (icon-only) row: a fixed, centered box so
+     every row's icon lines up in the compact column (m03493 ② 图标对齐). */
+const ROW_ICON_BOX = 'inline-flex size-5.5 flex-none items-center justify-center'
+
 /** @param raw - the parsed compact width. @returns a clamped number, or undefined. */
 function parseRailCompactWidth(raw: unknown): number | undefined {
   const value = Number(raw)
@@ -295,7 +309,11 @@ export function PluginSubNav({ active, onSelect, labelsHidden = false, hidden = 
   // are the quick locator). Resets on every family switch; Enter jumps to
   // the first hit (a route, else an extras row).
   const [query, setQuery] = useState('')
-  useEffect(() => { setQuery('') }, [family])
+  // N round (m03493 ②): when the labels are hidden the search box collapses to
+  // a single icon; clicking it re-opens the full input for this session until
+  // the query is cleared (Escape / a hit).
+  const [searchOpen, setSearchOpen] = useState(false)
+  useEffect(() => { setQuery(''); setSearchOpen(false) }, [family])
   const needle = query.trim().toLowerCase()
   const visibleRoutes = needle === ''
     ? routes
@@ -374,13 +392,26 @@ export function PluginSubNav({ active, onSelect, labelsHidden = false, hidden = 
           ABOVE the scrolling body so it never scrolls away, and rendered
           in every mode, icon-only included. */}
       {/* BS round: identical box to the first-level rail (rail-searchbox.ts). */}
-      {/* BQ14/M (m01855 ①): the style-gallery's pool has its OWN search box in
-          the panel's main area (inside the art iframe, where it filters the pool
-          and, through it, the rail's grouped list live). For the art family that
-          pool search is the only meaningful one — the generic route search would
-          just filter the 2 art sub-routes, so hide it to keep a single, clean
-          box. Every other family still gets the box here. */}
-      {family !== 'art' ? (
+      {/* N round (m03493 ②): the rail's search box is REQUIRED for every family
+          (「没有搜索框是一个严重的错误」) and always sits on top — it filters the
+          routes, the extras, AND the gallery rail's lower rows locally. When the
+          labels are hidden it collapses to a single centered icon (not a text
+          box); clicking it re-opens the input for this session until the query
+          is cleared (Escape / a hit). */}
+      {labelsHidden && !searchOpen ? (
+        <div className="flex flex-none justify-center py-1">
+          <button
+            type="button"
+            tabIndex={hidden ? -1 : undefined}
+            className={RAIL_ROW_ICON_BUTTON}
+            aria-label={t('nav.pluginSearch')}
+            title={t('nav.pluginSearch')}
+            onClick={() => { setSearchOpen(true) }}
+          >
+            <Icon name="search" size={16} />
+          </button>
+        </div>
+      ) : (
         <div className={cn(RAIL_SEARCH_WRAP, labelsHidden && 'justify-center')}>
           <span className={RAIL_SEARCH_ICON}><Icon name="search" size={16} /></span>
           <input
@@ -390,7 +421,7 @@ export function PluginSubNav({ active, onSelect, labelsHidden = false, hidden = 
             aria-label={t('nav.pluginSearch')}
             onChange={(event) => { setQuery(event.target.value) }}
             onKeyDown={(event) => {
-              if (event.key === 'Escape') { setQuery('') }
+              if (event.key === 'Escape') { setQuery(''); setSearchOpen(false) }
               if (event.key === 'Enter' && needle !== '') {
                 const hit = visibleRoutes.length > 0
                   ? { kind: 'route' as const, route: visibleRoutes[0] }
@@ -404,13 +435,13 @@ export function PluginSubNav({ active, onSelect, labelsHidden = false, hidden = 
                   } else {
                     hit.row.onClick?.()
                   }
-                  setQuery('')
+                  setQuery(''); setSearchOpen(false)
                 }
               }
             }}
           />
         </div>
-      ) : null}
+      )}
       {/* The rows fade with the fold (`.aek-rail-fold ul` in index.css);
           the clipping of the zero-width column does the rest. BI round: the
           body scrolls (per-axis bars hidden by default, the
@@ -437,16 +468,12 @@ export function PluginSubNav({ active, onSelect, labelsHidden = false, hidden = 
                   tabIndex={hidden ? -1 : undefined}
                   className={cn(
                     'relative flex h-8.5 w-full items-center gap-2 rounded-sm px-2 text-aek-13 font-medium text-text-secondary bg-transparent border-0 text-left whitespace-nowrap cursor-pointer transition-colors duration-140 ease-aek hover:bg-surface-hover hover:text-text focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2',
-                    // M2 round (m03335 「二级侧边栏只能选中一个」): the art family
-                    // carries the rich GalleryRail below, whose current-style row is
-                    // this rail's ONE strong selection. For art the route row keeps
-                    // the accent text only (no orange wash / left bar) so the whole
-                    // secondary rail reads as a single selected row; every other
-                    // family keeps the standard route-active state.
-                    routeActive
-                      && (family !== 'art'
-                        ? 'text-accent-ink bg-accent-soft hover:bg-accent-soft hover:text-accent-ink before:absolute before:content-[""] before:left-0 before:top-1.5 before:bottom-1.5 before:w-0.75 before:rounded-r-aek-bar before:bg-primary'
-                        : 'text-accent-ink'),
+                    // N round (m03493 ②): the route rows are the UPPER section —
+                    // they keep the strong orange (「where you are」) for every
+                    // family, including art; the LOWER section (the gallery rail
+                    // / extras below) uses a calmer accent tint so the two levels
+                    // read apart. (Supersedes the M2 art demotion.)
+                    routeActive && UPPER_ACTIVE,
                     labelsHidden && 'justify-center px-0',
                   )}
                   aria-current={routeActive ? 'page' : undefined}
@@ -456,7 +483,7 @@ export function PluginSubNav({ active, onSelect, labelsHidden = false, hidden = 
                     record(family, route.id)
                   }}
                 >
-                  <span className={cn('inline-flex flex-none items-center justify-center text-text-muted', routeActive && 'text-accent-ink')}><Icon name={route.icon} size={14} /></span>
+                  <span className={cn(ROW_ICON_BOX, 'text-text-muted', routeActive && 'text-accent-ink')}><Icon name={route.icon} size={14} /></span>
                   <span data-aek-trunc={route.id} className={cn('min-w-0 overflow-hidden text-ellipsis', labelsHidden && 'hidden')}>{route.label}</span>
                 </button>
                 {onRefresh !== undefined ? (
@@ -489,6 +516,13 @@ export function PluginSubNav({ active, onSelect, labelsHidden = false, hidden = 
           })}
         </ul>
 
+        {/* N round (m03493 ②): a hairline separates the UPPER section (the
+            fixed routes) from the LOWER section (the page's own controls — the
+            gallery rail / the extras below). */}
+        {(extras.length > 0 || (family === 'art' && active === 'art')) ? (
+          <div className="flex flex-none px-1 pt-0.5"><div className="h-px w-full bg-border/60" /></div>
+        ) : null}
+
         {/* BH round Plan C: plugin-filled extras sections (the agent sub-list
             with brand icons, optional Projects group). BI round: icon-only
             mode keeps them (the user's 3rd ruling: hiding the labels must not
@@ -519,8 +553,10 @@ export function PluginSubNav({ active, onSelect, labelsHidden = false, hidden = 
                             tabIndex={hidden ? -1 : undefined}
                             className={cn(
                               'relative flex h-8.5 w-full items-center gap-2 rounded-sm px-2 text-aek-13 font-medium text-text-secondary bg-transparent border-0 text-left whitespace-nowrap cursor-pointer transition-colors duration-140 ease-aek hover:bg-surface-hover hover:text-text focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2',
-                              row.active
-                                && 'text-accent-ink bg-accent-soft hover:bg-accent-soft hover:text-accent-ink before:absolute before:content-[""] before:left-0 before:top-1.5 before:bottom-1.5 before:w-0.75 before:rounded-r-aek-bar before:bg-primary',
+                              // N round (m03493 ②): extras are the LOWER section —
+                              // a calm accent tint, distinct from the upper routes'
+                              // strong orange.
+                              row.active && LOWER_ACTIVE,
                               labelsHidden && 'justify-center px-0',
                               row.className,
                             )}
@@ -528,7 +564,7 @@ export function PluginSubNav({ active, onSelect, labelsHidden = false, hidden = 
                             title={row.label}
                             onClick={() => { row.onClick?.() }}
                           >
-                            {row.icon !== undefined ? <span className="inline-flex flex-none items-center justify-center text-text-muted">{row.icon}</span> : null}
+                            {row.icon !== undefined ? <span className={cn(ROW_ICON_BOX, 'text-text-muted')}>{row.icon}</span> : null}
                             <span data-aek-trunc={row.id} className={cn('min-w-0 flex-1 overflow-hidden text-ellipsis text-left', labelsHidden && 'hidden')}>{row.label}</span>
                             {row.badge !== undefined && row.badge !== null && row.badge > 0 ? <span className={cn('min-w-4.5 flex-none rounded-full bg-surface-hover px-1.5 text-aek-11 tabular-nums text-text-muted', labelsHidden && 'hidden')}>{String(row.badge)}</span> : null}
                           </button>
@@ -567,11 +603,15 @@ export function PluginSubNav({ active, onSelect, labelsHidden = false, hidden = 
           </div>
         ) : null}
 
-        {/* BQ14 (m01855 ①): the style-gallery's filter controls now live in
-            this rail — the SPA posts its model up (`aek-gallery-rail`) and
-            this block renders it; user actions post back (`aek-gallery-cmd`). */}
-        {family === 'art' ? (
-          <GalleryRail labelsHidden={labelsHidden} />
+        {/* BQ14 (m01855 ①) + N round (m03493 ②): the style-gallery's filter
+            controls live in the LOWER section — the SPA posts its model up
+            (`aek-gallery-rail`), this block renders it; user actions post back
+            (`aek-gallery-cmd`). Only on the art HOME route (the settings page
+            shows nothing below). The host's own search box filters the rows
+            locally, so no per-keystroke round-trip to the SPA (the m03493 ⑧
+            lag fix). */}
+        {family === 'art' && active === 'art' ? (
+          <GalleryRail labelsHidden={labelsHidden} needle={query} />
         ) : null}
       </div>
 

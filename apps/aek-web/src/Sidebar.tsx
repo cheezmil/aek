@@ -51,6 +51,7 @@ import { ROW_ACTIONS_HIDE_GRACE_MS, RowActionsFloat } from './RowActionsFloat.ts
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { parseBaseTheme } from './base-theme.ts'
 import type { BaseTheme } from './base-theme.ts'
+import { clearGlobalThemeOverride } from './art-global-theme.ts'
 import { cn } from '@/lib/utils'
 import { RAIL_SEARCH_INPUT as NAV_SEARCH_INPUT, RAIL_SEARCH_ICON as NAV_SEARCH_ICON, RAIL_SEARCH_WRAP as NAV_SEARCH_WRAP } from './rail-searchbox.ts'
 
@@ -248,7 +249,13 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
   const [baseTheme, setBaseTheme] = usePref<BaseTheme>('aek-home.baseTheme', 'light', parseBaseTheme)
   const NEXT_BASE_THEME: Record<BaseTheme, BaseTheme> = { light: 'dark', dark: 'auto', auto: 'light' }
   /** @returns cycles the base appearance to its next state. */
-  const cycleBaseTheme = (): void => { setBaseTheme(current => NEXT_BASE_THEME[current]) }
+  const cycleBaseTheme = (): void => {
+    setBaseTheme(current => NEXT_BASE_THEME[current])
+    // N round (m03493 ③): a pinned gallery global skin (the 21 inlined --aek-*
+    // source tokens on <html>) masks the base palette, so a light/dark change
+    // looks like nothing happened. Clear the override so the base theme shows.
+    clearGlobalThemeOverride()
+  }
   // BP round ⑧: the footer tooltip names ONLY what the click triggers —
   // the next state in the cycle, never an enumeration of all options.
   const themeNextKey = baseTheme === 'light'
