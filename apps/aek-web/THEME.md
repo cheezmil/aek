@@ -25,21 +25,24 @@
 
 | 变量 | 值 | 用途 |
 | --- | --- | --- |
-| `--aek-bg` | `#f6f7f9` | 页面底（body / main 背景） |
-| `--aek-surface` | `#ffffff` | 卡 / 面板主面（`--card`） |
-| `--aek-surface-subtle` | `#fafafa` | 次级面 / muted 底（`--secondary` `--muted`） |
-| `--aek-surface-hover` | `#f4f4f5` | 行 / 按钮 hover 底 |
-| `--aek-border` | `#e9e9ee` | 默认描边 |
-| `--aek-border-strong` | `#dcdce3` | 输入框 / 强调描边（`--input`） |
+| `--aek-bg` | `oklch(1 0 0)`（`#ffffff`） | 页面底（body / main 背景） |
+| `--aek-surface` | `oklch(1 0 0)`（`#ffffff`） | 卡 / 面板主面（`--card`） |
+| `--aek-surface-subtle` | `oklch(0.985 0 0)` | 次级面 / muted 底（`--secondary` `--muted`） |
+| `--aek-surface-hover` | `oklch(0.967 0.0029 264.54)` | 行 / 按钮 hover 底 |
+| `--aek-border` | `oklch(0.9276 0.0058 264.53)` | 默认描边 |
+| `--aek-border-strong` | `oklch(0.922 0 0)` | 输入框 / 强调描边（`--input`） |
+
+> 2026-12-04（shadcnspace demo 对齐）：浅色底改为**纯白 `oklch(1 0 0)`，禁止灰底**；
+> 各层 tint / 描边 / 文字直接取 demo 的 oklch 刻度（近黑 navy 前景 + 单一中灰 muted）。
 
 文字（text）—— 四档层级：
 
 | 变量 | 值 | 用途 |
 | --- | --- | --- |
-| `--aek-text` | `#18181b` | 主文字（`--foreground` `--card-foreground`） |
-| `--aek-text-secondary` | `#52525b` | 次级文字（`--secondary-foreground`） |
-| `--aek-text-muted` | `#a1a1aa` | 弱化 / 占位（`--muted-foreground`） |
-| `--aek-text-inverse` | `#ffffff` | 反白（`--primary-foreground`） |
+| `--aek-text` | `oklch(0.1296 0.0274 261.69)` | 主文字（`--foreground` `--card-foreground`） |
+| `--aek-text-secondary` | `oklch(0.35 0.0263 256.8)` | 次级文字（`--secondary-foreground`） |
+| `--aek-text-muted` | `oklch(0.4461 0.0263 256.8)` | 弱化 / 占位（`--muted-foreground`） |
+| `--aek-text-inverse` | `#ffffff` | 反白（`--primary-foreground`，主色仍为品牌橙，故保持纯白对比） |
 
 品牌（brand，accent 一族）—— 全站主操作 / 高亮只用这一色：
 
@@ -56,7 +59,7 @@
 | 变量 | 值 | 用途 |
 | --- | --- | --- |
 | `--aek-success` / `-soft` / `-border` | `#16a34a` / `#ecfdf3` / `#bbf7d0` | 成功（`--chart-2`） |
-| `--aek-danger` / `-soft` / `-border` | `#dc2626` / `#fef2f2` / `#fecaca` | 危险（`--destructive` `--chart-4`） |
+| `--aek-danger` / `-soft` / `-border` | `oklch(0.6368 0.2078 25.33)` / `#fef2f2` / `#fecaca` | 危险（`--destructive` `--chart-4`） |
 
 图表（chart-3/5）直接借文字色：`--chart-3`=`text-secondary`，`--chart-5`=`text-muted`。
 

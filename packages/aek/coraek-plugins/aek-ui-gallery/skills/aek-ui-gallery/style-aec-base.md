@@ -10,10 +10,10 @@ aek-web index.css :root · 浅色默认
 
 | 角色 | 色值 |
 | ---- | ---- |
-| bg | #f6f7f9 |
+| bg | #ffffff |
 | surface | #ffffff |
-| text | #18181b |
-| muted | #a1a1aa |
+| text | #030712 |
+| muted | #4b5563 |
 | accent | #ea580c |
 | accent2 | #c2410c |
 
@@ -30,10 +30,10 @@ aek-web index.css :root · 浅色默认
 ```css
 /* AEK 基础样式 — layer */
 .aek-stage {
-  --p-bg: #f6f7f9;
+  --p-bg: #ffffff;
   --p-surface: #ffffff;
-  --p-text: #18181b;
-  --p-muted: #a1a1aa;
+  --p-text: #030712;
+  --p-muted: #4b5563;
   --p-accent: #ea580c;
   --p-accent2: #c2410c;
   --sg-radius: 12px;

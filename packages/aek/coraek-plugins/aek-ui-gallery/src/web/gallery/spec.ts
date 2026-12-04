@@ -85,7 +85,8 @@ export const AEC_BASE_SPECS: StageSpec[] = [
     radius: '12px',
     blur: 0,
     dark: false,
-    p: ['#f6f7f9', '#ffffff', '#18181b', '#a1a1aa', '#ea580c', '#c2410c'],
+    // shadcnspace demo aligned (2026-12-04): white base, near-black text.
+    p: ['#ffffff', '#ffffff', '#030712', '#4b5563', '#ea580c', '#c2410c'],
   },
   {
     id: 'style-aec-base-dark',
@@ -97,7 +98,7 @@ export const AEC_BASE_SPECS: StageSpec[] = [
     radius: '12px',
     blur: 0,
     dark: true,
-    p: ['#131519', '#1b1e24', '#e8eaef', '#6e717c', '#f8843c', '#e06a26'],
+    p: ['#030712', '#030712', '#e5e7eb', '#d1d5db', '#f8843c', '#e06a26'],
   },
 ]
 

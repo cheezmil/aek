@@ -35,32 +35,38 @@
 :root {
   color-scheme: light;
 
-  /* surfaces */
-  --aek-bg: #f6f7f9;
-  --aek-surface: #ffffff;
-  --aek-surface-subtle: #fafafa;
-  --aek-surface-hover: #f4f4f5;
-  --aek-border: #e9e9ee;
-  --aek-border-strong: #dcdce3;
+  /* surfaces — shadcnspace demo aligned (2026-12-04): pure white background,
+     NO gray wash; layered blue-gray tints straight from the demo's oklch
+     palette (the user's standing rule: no gray background colors). */
+  --aek-bg: oklch(1 0 0);
+  --aek-surface: oklch(1 0 0);
+  --aek-surface-subtle: oklch(0.985 0 0);
+  --aek-surface-hover: oklch(0.967 0.0029 264.54);
+  --aek-border: oklch(0.9276 0.0058 264.53);
+  --aek-border-strong: oklch(0.922 0 0);
 
-  /* text */
-  --aek-text: #18181b;
-  --aek-text-secondary: #52525b;
-  --aek-text-muted: #a1a1aa;
+  /* text — demo foreground (near-black navy); AEK splits secondary/muted,
+     both kept on the demo's single mid-gray scale (secondary darker, muted
+     = the demo's exact --muted-foreground). */
+  --aek-text: oklch(0.1296 0.0274 261.69);
+  --aek-text-secondary: oklch(0.35 0.0263 256.8);
+  --aek-text-muted: oklch(0.4461 0.0263 256.8);
   --aek-text-inverse: #ffffff;
 
-  /* brand */
+  /* brand — AEK orange kept (product identity, not part of the demo's
+     neutral wash). The demo's own primary is near-black; if a full
+     monochrome accent is wanted this family is the one to swap. */
   --aek-accent: #ea580c;
   --aek-accent-hover: #c2410c;
   --aek-accent-soft: #fff2e8;
   --aek-accent-border: #fed7aa;
   --aek-accent-ink: #9a3412;
 
-  /* status */
+  /* status — destructive aligned to the shadcnspace demo red */
   --aek-success: #16a34a;
   --aek-success-soft: #ecfdf3;
   --aek-success-border: #bbf7d0;
-  --aek-danger: #dc2626;
+  --aek-danger: oklch(0.6368 0.2078 25.33);
   --aek-danger-soft: #fef2f2;
   --aek-danger-border: #fecaca;
 
@@ -122,19 +128,21 @@
 .dark {
   color-scheme: dark;
 
-  /* surfaces — layered grays: each tier a step lighter than the one under */
-  --aek-bg: #131519;
-  --aek-surface: #1b1e24;
-  --aek-surface-subtle: #17191f;
-  --aek-surface-hover: #23262e;
-  --aek-border: #2b2e38;
-  --aek-border-strong: #3c3f4b;
+  /* surfaces — shadcnspace demo dark aligned (2026-12-04): near-black navy
+     base (the demo's bg/card are the same oklch, depth comes from the
+     layered tints + borders, NOT a gray wash). */
+  --aek-bg: oklch(0.1296 0.0274 261.69);
+  --aek-surface: oklch(0.1296 0.0274 261.69);
+  --aek-surface-subtle: oklch(0.205 0 0);
+  --aek-surface-hover: oklch(0.2781 0.0296 256.85);
+  --aek-border: oklch(0.2781 0.0296 256.85);
+  --aek-border-strong: oklch(0.3729 0.0306 259.73);
 
-  /* text — near-white, never pure #fff */
-  --aek-text: #e8eaef;
-  --aek-text-secondary: #a2a5b0;
-  --aek-text-muted: #6e717c;
-  --aek-text-inverse: #0e1013;
+  /* text — demo dark foreground (near-white, never pure #fff) */
+  --aek-text: oklch(0.9276 0.0058 264.53);
+  --aek-text-secondary: oklch(0.8 0.0093 258.34);
+  --aek-text-muted: oklch(0.8717 0.0093 258.34);
+  --aek-text-inverse: oklch(0.1296 0.0274 261.69);
 
   /* brand — refined orange, one step lighter + slightly desaturated for
      dark surfaces (reads as 轻奢 rather than neon) */
@@ -144,11 +152,12 @@
   --aek-accent-border: rgba(248, 132, 60, 0.42);
   --aek-accent-ink: #ffc59a;
 
-  /* status — desaturated tones that sit on the dark layers */
+  /* status — desaturated tones that sit on the dark layers; destructive is
+     the same demo red in both modes (shadcnspace demo uses one red). */
   --aek-success: #34d399;
   --aek-success-soft: rgba(52, 211, 153, 0.15);
   --aek-success-border: rgba(52, 211, 153, 0.35);
-  --aek-danger: #f87171;
+  --aek-danger: oklch(0.6368 0.2078 25.33);
   --aek-danger-soft: rgba(248, 113, 113, 0.15);
   --aek-danger-border: rgba(248, 113, 113, 0.35);
 

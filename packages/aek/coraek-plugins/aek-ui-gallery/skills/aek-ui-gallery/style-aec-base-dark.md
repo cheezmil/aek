@@ -10,10 +10,10 @@ aek-web index.css .dark
 
 | 角色 | 色值 |
 | ---- | ---- |
-| bg | #131519 |
-| surface | #1b1e24 |
-| text | #e8eaef |
-| muted | #6e717c |
+| bg | #030712 |
+| surface | #030712 |
+| text | #e5e7eb |
+| muted | #d1d5db |
 | accent | #f8843c |
 | accent2 | #e06a26 |
 
@@ -30,10 +30,10 @@ aek-web index.css .dark
 ```css
 /* AEK 基础样式 · 深色 — layer (dark) */
 .aek-stage {
-  --p-bg: #131519;
-  --p-surface: #1b1e24;
-  --p-text: #e8eaef;
-  --p-muted: #6e717c;
+  --p-bg: #030712;
+  --p-surface: #030712;
+  --p-text: #e5e7eb;
+  --p-muted: #d1d5db;
   --p-accent: #f8843c;
   --p-accent2: #e06a26;
   --sg-radius: 12px;
