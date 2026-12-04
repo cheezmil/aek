@@ -19,7 +19,10 @@ const ROW_BASE =
   'relative flex h-8.5 w-full items-center gap-2 rounded-sm px-2 text-aek-13 font-medium bg-transparent border-0 text-left whitespace-nowrap cursor-pointer transition-colors duration-140 ease-aek focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2'
 /** Idle row: secondary text, hover wash + full text. */
 const ROW_INACTIVE = 'text-text-secondary hover:bg-surface-hover hover:text-text'
-/** The one true selection (the current style row): full orange state. */
+/** The one true selection (the current style row): the full orange state.
+    It is the ONLY strong-selected row in the art family's secondary rail —
+    the art route rows are demoted to accent-text in PluginSubNav (M2 round,
+    m03335 「二级侧边栏只能选中一个」). */
 const ROW_ACTIVE =
   'text-accent-ink bg-accent-soft hover:bg-accent-soft hover:text-accent-ink before:absolute before:content-[""] before:left-0 before:top-1.5 before:bottom-1.5 before:w-0.75 before:rounded-r-aek-bar before:bg-primary'
 /** Filter toggles (tabs / view chips) in their current position: a calm accent

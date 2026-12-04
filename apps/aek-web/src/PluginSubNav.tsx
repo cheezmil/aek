@@ -437,8 +437,16 @@ export function PluginSubNav({ active, onSelect, labelsHidden = false, hidden = 
                   tabIndex={hidden ? -1 : undefined}
                   className={cn(
                     'relative flex h-8.5 w-full items-center gap-2 rounded-sm px-2 text-aek-13 font-medium text-text-secondary bg-transparent border-0 text-left whitespace-nowrap cursor-pointer transition-colors duration-140 ease-aek hover:bg-surface-hover hover:text-text focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2',
+                    // M2 round (m03335 「二级侧边栏只能选中一个」): the art family
+                    // carries the rich GalleryRail below, whose current-style row is
+                    // this rail's ONE strong selection. For art the route row keeps
+                    // the accent text only (no orange wash / left bar) so the whole
+                    // secondary rail reads as a single selected row; every other
+                    // family keeps the standard route-active state.
                     routeActive
-                      && 'text-accent-ink bg-accent-soft hover:bg-accent-soft hover:text-accent-ink before:absolute before:content-[""] before:left-0 before:top-1.5 before:bottom-1.5 before:w-0.75 before:rounded-r-aek-bar before:bg-primary',
+                      && (family !== 'art'
+                        ? 'text-accent-ink bg-accent-soft hover:bg-accent-soft hover:text-accent-ink before:absolute before:content-[""] before:left-0 before:top-1.5 before:bottom-1.5 before:w-0.75 before:rounded-r-aek-bar before:bg-primary'
+                        : 'text-accent-ink'),
                     labelsHidden && 'justify-center px-0',
                   )}
                   aria-current={routeActive ? 'page' : undefined}
