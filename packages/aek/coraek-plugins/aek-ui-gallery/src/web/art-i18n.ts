@@ -16,6 +16,11 @@ export const ART_I18N: Record<ArtLocale, ArtDict> = {
     'art.chipDark': '深色',
     'art.chipUnclass': '程序无法分类',
     'art.chipUnclassEmpty': '所有项都已标识',
+    // BQ14 (m01855 ①): the host secondary-rail section titles — the retired
+    // sidebar's controls (tabs / chips / search / stat) lead the rail, then
+    // the grouped style pool follows.
+    'art.railViews': '筛选',
+    'art.railList': '风格目录',
     'art.card.skills': '技能',
     'art.card.styles': '风格',
     'art.card.modes': '质感',
@@ -301,6 +306,11 @@ export const ART_I18N: Record<ArtLocale, ArtDict> = {
     'art.chipDark': 'Dark',
     'art.chipUnclass': 'Unclassifiable',
     'art.chipUnclassEmpty': 'All items are marked',
+    // BQ14 (m01855 ①): the host secondary-rail section titles — the retired
+    // sidebar's controls (tabs / chips / search / stat) lead the rail, then
+    // the grouped style pool follows.
+    'art.railViews': 'Filter',
+    'art.railList': 'Style catalog',
     'art.card.skills': 'Skills',
     'art.card.styles': 'Styles',
     'art.card.modes': 'Textures',

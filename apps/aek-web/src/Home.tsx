@@ -56,6 +56,7 @@ import {
   panelLabelOf,
 } from './plugin-panels.ts'
 import { registerThemeIframe, unregisterThemeIframe } from './art-global-theme.ts'
+import { registerArtIframe } from './gallery-rail.ts'
 import { WebSearchPanel } from './WebSearchPanel.tsx'
 import { IconManagerPanel } from './IconManagerPanel.tsx'
 import { useWebsearchStatus } from './useWebsearchStatus.ts'
@@ -483,6 +484,7 @@ function Console() {
       const { t } = useI18n()
       return (
         <iframe
+          ref={registerArtIframe}
           className="h-full w-full border-0 bg-background"
           src="/ui/ui-gallery/"
           title={t('panel.art')}

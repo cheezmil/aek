@@ -2,9 +2,11 @@
  * The aek-ui-gallery panel — aek-web's own port of the style-gallery
  * reference frontend IA (P16: same layout/interaction/info density; aek's
  * own widgets + stage.css skin table, no reference source copied):
- *   Sidebar (BQ13: carries the retired TopBar's style/compare pills + search
- *   + visible/total stat at its head; then the 4 chip pools
- *   收藏/浅色/深色/程序无法分类 + grouped rows)
+ *   Host rail (BQ14/M: the retired TopBar's style/compare tabs + the 4 pool
+ *   chips 收藏/浅色/深色/程序无法分类 + the N/N stat + the grouped style
+ *   list all render in the HOST secondary rail (`PluginSubNav`'s
+ *   `<GalleryRail/>`, posted up via the aek-gallery-rail postMessage bridge);
+ *   the pool search box lives in this panel's main area (M round))
  *   + CompareGrid (one-screen re-skinned mini cards) / Stage (header +
  *     spec strip + 4 live tabs) driven by the current item's spec.
  *
@@ -34,7 +36,6 @@ import {
   writeFavGroups,
   galleryItems,
   ALL_STYLE_KINDS,
-  kindDisplayName,
   readToneOverrides,
   writeToneOverride,
   effectiveToneOf,
@@ -47,7 +48,7 @@ import {
   type ViewSel,
   type StageSpec,
 } from './spec.ts'
-import { GallerySidebar, type GalleryTab, type RepoGroup } from './GallerySidebar.tsx'
+import type { GalleryTab } from './spec.ts'
 import { CompareGrid } from './CompareGrid.tsx'
 import {
   globalThemeId,
@@ -56,9 +57,24 @@ import {
 } from './global-client.ts'
 import { GallerySwitcher } from './GallerySwitcher.tsx'
 import { Stage, type StageCounts } from './Stage.tsx'
+import { Input } from '@/components/ui/input'
+import {
+  postRailModel,
+  listenRailCmd,
+  type RailModel,
+  type RailSectionModel,
+  type RailRowModel,
+} from './rail-client.ts'
 
 /** The reference's "detail" stage id for skills when no favorite is set. */
 const DEFAULT_SKILL = 'skill-impeccable::impeccable'
+
+// BQ14 (m01855 ①): the retired sidebar's pool grouping — an item groups by its
+// OWN family field (skill items carry a repo, style items a kind) so a
+// cross-family favorites list groups cleanly instead of collapsing under one
+// empty group. Reused here to build the host rail's grouped pool sections.
+const groupOf = (item: GalleryItem): string => item.repoId ?? item.kindId ?? ''
+const groupName = (item: GalleryItem): string => item.repoName ?? item.kindName ?? ''
 
 export function ArtGalleryPanel({
   active,
@@ -82,20 +98,9 @@ export function ArtGalleryPanel({
   // the host's slim art-global-theme engine reads that pref itself; the panel
   // no longer syncs it (it can't reach the host DOM from the SPA).
   const { styles, skills } = useMemo(() => galleryItems(), [])
-  // BQ4 round: the repo filter chips are retired — only kind groups remain,
-  // feeding the sidebar row group-header colors.
-  const kindGroups = useMemo<RepoGroup[]>(
-    () => ALL_STYLE_KINDS.map(k => ({
-      id: k.id,
-      // BP round ⑨: display-layer rename map (raw generated name stays in
-      // the data; the chip shows the mapped label).
-      name: kindDisplayName(k.name) ?? k.name,
-      color: k.color,
-      count: k.count,
-    })),
-    [],
-  )
-
+  // BQ14 (m01855 ①): the sidebar's kind-group color map retired with the
+  // sidebar — the host rail's grouped pool sections carry each item's own
+  // swatch colors instead. `ALL_STYLE_KINDS` is still read for stage counts.
   const [tab, setTab] = useState<GalleryTab>('style')
   // BQ4 round (m00001): the chip-row 4-way pool selector replaces the retired
   // src-family / repoFilter / kindFilter / favOnly / tone states. Default is
@@ -103,6 +108,9 @@ export function ArtGalleryPanel({
   // BQ5 round: the active chip pool is remembered across restarts (host yml).
   const [viewSel, setViewSel] = useState<ViewSel>(() => readViewSel() ?? 'light')
   const [search, setSearch] = useState('')
+  // M round (m01855): the pool search box returned to the panel's main area,
+  // so its ref + the `/` focus shortcut came back with it.
+  const searchRef = useRef<HTMLInputElement>(null)
   // BO round (m00001 ⑪): favorites are groupable. The single shared
   // `favs` set is now derived (union of every group), so all existing
   // consumers (sidebar stars, compare grid, fav chip, favOnly filter) keep
@@ -183,7 +191,6 @@ export function ArtGalleryPanel({
   const [toast, setToast] = useState<{ msg: string; key: number } | null>(null)
   const [globalId, setGlobalId] = useState<string | null>(() => globalThemeId())
   const pendingId = useRef<string | null>(null)
-  const searchRef = useRef<HTMLInputElement>(null)
   const toastTimer = useRef<number>(0)
 
   // BQ4 round (m00001): the gallery is now cross-family — every pool (收藏 /
@@ -364,6 +371,140 @@ export function ArtGalleryPanel({
     notify(`${item ? `${item.spec.name} — ` : ''}${has ? t('art.favRemove') : t('art.favAdd')}`)
   }
 
+  // BQ14 (m01855 ①) + M round: build the HOST secondary-rail model from the
+  // panel's own state. The rail shows, top to bottom:
+  //   • one `views` section — the retired TopBar's style/compare tabs, the 4
+  //     pool chips and the `N / N` stat row (a read-only `kind: 'stat'` row,
+  //     no command — the pool search box lives in THIS panel's main area, so
+  //     no search row / command crosses the wire anymore);
+  //   • one section per pool group — the grouped style list (swatch + label +
+  //     desc + mode), the active one highlighted.
+  // The SPA stays the source of truth: it emits the model up (postRailModel)
+  // and applies the host's clicks back (listenRailCmd → switchTab / selectViewSel /
+  // setCurId).
+  const buildRailModel = (): RailModel => {
+    const viewRows: RailRowModel[] = [
+      {
+        id: 'tab:style',
+        label: t('art.tab.style'),
+        badge: styles.length,
+        active: tab === 'style',
+        cmd: { action: 'tab', tab: 'style' },
+      },
+      {
+        id: 'tab:compare',
+        label: t('art.tab.compare'),
+        active: tab === 'compare',
+        cmd: { action: 'tab', tab: 'compare' },
+      },
+      {
+        id: 'view:fav',
+        label: t('art.fav'),
+        badge: chipCounts.fav || null,
+        active: viewSel === 'fav',
+        cmd: { action: 'view', view: 'fav' },
+      },
+      {
+        id: 'view:light',
+        label: t('art.chipLight'),
+        badge: chipCounts.light || null,
+        active: viewSel === 'light',
+        cmd: { action: 'view', view: 'light' },
+      },
+      {
+        id: 'view:dark',
+        label: t('art.chipDark'),
+        badge: chipCounts.dark || null,
+        active: viewSel === 'dark',
+        cmd: { action: 'view', view: 'dark' },
+      },
+      {
+        id: 'view:unclass',
+        label: t('art.chipUnclass'),
+        badge: chipCounts.unclass || null,
+        active: viewSel === 'unclass',
+        cmd: { action: 'view', view: 'unclass' },
+      },
+      {
+        // Read-only count line (no command — the host renders it as plain text).
+        id: 'stat',
+        label: `${pool.length} / ${allItems.length}`,
+        kind: 'stat',
+      },
+    ]
+    // Group the visible pool the way the retired sidebar did: contiguous per
+    // group in first-seen order, each with its group color + total count.
+    const groupOrder = new Map<string, number>()
+    pool.forEach((x, i) => {
+      const k = groupOf(x)
+      if (!groupOrder.has(k)) groupOrder.set(k, i)
+    })
+    const ordered = [...pool].sort(
+      (a, b) => (groupOrder.get(groupOf(a)) ?? 0) - (groupOrder.get(groupOf(b)) ?? 0),
+    )
+    const groups = new Map<string, GalleryItem[]>()
+    for (const x of ordered) {
+      const k = groupOf(x)
+      const arr = groups.get(k)
+      if (arr === undefined) { groups.set(k, [x]) } else { arr.push(x) }
+    }
+    const listSections: RailSectionModel[] = [...groups.entries()].map(([k, items]) => {
+      const head = items[0]
+      const name = k === '' ? t('art.fav') : groupName(head)
+      return {
+        key: `group:${k}`,
+        title: name,
+        defaultOpen: true,
+        rows: items.map(x => ({
+          id: x.id,
+          label: x.spec.name,
+          colors: [x.spec.p[0], x.spec.p[4], x.spec.p[5]],
+          active: x.id === curId,
+          cmd: { action: 'select', id: x.id },
+        })),
+      }
+    })
+    return {
+      sections: [
+        { key: 'views', title: t('art.railViews'), rows: viewRows },
+        ...listSections,
+      ],
+    }
+  }
+
+  useEffect(() => {
+    postRailModel(buildRailModel())
+    // The model reflects the live panel state; re-emit on every state change
+    // that the rail mirrors (tab / view / the search-filtered pool / selection).
+  }, [tab, viewSel, search, curId, pool, chipCounts, styles.length])
+
+  // BQ14: apply the host rail's commands back into the panel state. The host
+  // posts its own origin, so a foreign-origin message is ignored in
+  // listenRailCmd. (M round: the `search` command is gone — the search box
+  // lives in this panel's main area and writes its own state directly.)
+  useEffect(() => {
+    const un = listenRailCmd((cmd) => {
+      switch (cmd.action) {
+        case 'tab':
+          if (cmd.tab !== undefined) switchTab(cmd.tab)
+          break
+        case 'view':
+          if (cmd.view !== undefined) selectViewSel(cmd.view)
+          break
+        case 'select':
+          if (cmd.id !== undefined) {
+            if (tab === 'compare') { pickFromCompare(cmd.id) } else { setCurId(cmd.id) }
+          }
+          break
+        default:
+          break
+      }
+    })
+    return un
+    // The handlers close over the fresh state each render; re-bind when any
+    // command's routing inputs change so a stale closure never mis-routes.
+  }, [tab])
+
   useEffect(() => {
     // BT round (m12567 ②): the panel is keep-alive mounted (Home renders every
     // visited panel, the inactive ones with display:none but their effects
@@ -392,6 +533,8 @@ export function ArtGalleryPanel({
           break
         }
         case '/':
+          // M round (m01855): the search box is back in this panel's main
+          // area — `/` focuses it again.
           e.preventDefault()
           searchRef.current?.focus()
           break
@@ -423,66 +566,59 @@ export function ArtGalleryPanel({
       ) : null}
 
       <div className="flex min-h-0 flex-1">
-        {/* BQ13 (m01855): the sidebar is now ALWAYS shown (the immersive /
-            exit-immersive mode is retired); it carries the retired TopBar's
-            tabs / search / stat at its head, so the chrome stays reachable
-            from the compare grid too. onSelect routes through the compare
-            pick when the grid is up. */}
-        <GallerySidebar
-          tab={tab}
-          onTab={switchTab}
-          styleCount={styles.length}
-          search={search}
-          onSearch={setSearch}
-          searchRef={searchRef}
-          stat={`${pool.length} / ${allItems.length}`}
-          viewSel={viewSel}
-          onViewSel={selectViewSel}
-          counts={chipCounts}
-          kindGroups={kindGroups}
-          favs={favs}
-          visible={pool}
-          curId={curId}
-          onSelect={tab === 'compare' ? pickFromCompare : setCurId}
-        />
-
-        {/* BQ11 (m00951): the switcher pill moved into the shell TopBar row,
-            so no pb-24 "scroll past the pill" space is needed anymore — the
-            stage's min-h-full now reaches the viewport bottom and the grid
-            texture (`.aek-stage::before` inset:0) covers it. */}
-        <main className="min-w-0 flex-1 overflow-auto">
-          {tab === 'compare' ? (
-            <CompareGrid
-              visible={pool}
-              curId={curId}
-              counts={{ styles: styles.length, skills: skills.length, modes: MODE_COUNT }}
-              favs={favs}
-              onPick={pickFromCompare}
-              onToggleFav={toggleFav}
+        {/* BQ14/M (m01855): the filter controls (the retired TopBar's tabs /
+            stat + the 4 pool chips + the grouped style list) live in the HOST
+            secondary rail (`PluginSubNav`'s `<GalleryRail/>`, posted up via
+            the aek-gallery-rail bridge; the host echoes actions back as
+            `aek-gallery-cmd`). The pool SEARCH box stays in this panel's main
+            area, where it filters the pool — and therefore the rail's
+            grouped list — live. */}
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className="flex flex-none items-center gap-2 border-b bg-background px-4 py-2">
+            <Input
+              ref={searchRef}
+              type="text"
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              placeholder={t('art.search')}
+              aria-label={t('art.search')}
+              className="max-w-72"
             />
-          ) : curItem ? (
-            <div
-              className="aek-stage min-h-full"
-              style={specStyle(curItem.spec)}
-              data-mode={curItem.spec.mode}
-              data-font={curItem.spec.font}
-            >
-              {/* BP round (BP-13): Stage no longer owns the global apply/reset
+          </div>
+          <main className="min-w-0 flex-1 overflow-auto">
+            {tab === 'compare' ? (
+              <CompareGrid
+                visible={pool}
+                curId={curId}
+                counts={{ styles: styles.length, skills: skills.length, modes: MODE_COUNT }}
+                favs={favs}
+                onPick={pickFromCompare}
+                onToggleFav={toggleFav}
+              />
+            ) : curItem ? (
+              <div
+                className="aek-stage min-h-full"
+                style={specStyle(curItem.spec)}
+                data-mode={curItem.spec.mode}
+                data-font={curItem.spec.font}
+              >
+                {/* BP round (BP-13): Stage no longer owns the global apply/reset
                     button — it moved into the floating pill (BO round ⑦), so the
                     panel passes no global props to Stage. BQ11: the pill now
                     lives in the shell TopBar row (no floating layer). */}
-              <Stage
-                item={curItem}
-                counts={counts}
-                faved={favs.has(curItem.id)}
-                onToggleFav={() => { toggleFav(curItem.id) }}
-                onNotify={notify}
-              />
-            </div>
-          ) : (
-            <div className="text-muted-foreground p-10 text-center text-xs">{t('art.empty')}</div>
-          )}
-        </main>
+                <Stage
+                  item={curItem}
+                  counts={counts}
+                  faved={favs.has(curItem.id)}
+                  onToggleFav={() => { toggleFav(curItem.id) }}
+                  onNotify={notify}
+                />
+              </div>
+            ) : (
+              <div className="text-muted-foreground p-10 text-center text-xs">{t('art.empty')}</div>
+            )}
+          </main>
+        </div>
       </div>
 
       <GallerySwitcher

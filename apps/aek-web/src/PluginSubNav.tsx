@@ -45,6 +45,7 @@ import { useI18n } from './i18n.tsx'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useRailExtras } from './rail-extras.ts'
 import type { RailExtraRow } from './rail-extras.ts'
+import { GalleryRail } from './GalleryRail.tsx'
 import {
   NAV,
   RAIL_COMPACT_WIDTH_KEY,
@@ -373,35 +374,43 @@ export function PluginSubNav({ active, onSelect, labelsHidden = false, hidden = 
           ABOVE the scrolling body so it never scrolls away, and rendered
           in every mode, icon-only included. */}
       {/* BS round: identical box to the first-level rail (rail-searchbox.ts). */}
-      <div className={cn(RAIL_SEARCH_WRAP, labelsHidden && 'justify-center')}>
-        <span className={RAIL_SEARCH_ICON}><Icon name="search" size={16} /></span>
-        <input
-          type="text"
-          className={cn(RAIL_SEARCH_INPUT)}
-          value={query}
-          aria-label={t('nav.pluginSearch')}
-          onChange={(event) => { setQuery(event.target.value) }}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') { setQuery('') }
-            if (event.key === 'Enter' && needle !== '') {
-              const hit = visibleRoutes.length > 0
-                ? { kind: 'route' as const, route: visibleRoutes[0] }
-                : visibleExtras.length > 0
-                  ? { kind: 'extra' as const, row: visibleExtras[0].rows[0] }
-                  : undefined
-              if (hit !== undefined) {
-                if (hit.kind === 'route') {
-                  onSelect(hit.route.id)
-                  record(family, hit.route.id)
-                } else {
-                  hit.row.onClick?.()
+      {/* BQ14/M (m01855 ①): the style-gallery's pool has its OWN search box in
+          the panel's main area (inside the art iframe, where it filters the pool
+          and, through it, the rail's grouped list live). For the art family that
+          pool search is the only meaningful one — the generic route search would
+          just filter the 2 art sub-routes, so hide it to keep a single, clean
+          box. Every other family still gets the box here. */}
+      {family !== 'art' ? (
+        <div className={cn(RAIL_SEARCH_WRAP, labelsHidden && 'justify-center')}>
+          <span className={RAIL_SEARCH_ICON}><Icon name="search" size={16} /></span>
+          <input
+            type="text"
+            className={cn(RAIL_SEARCH_INPUT)}
+            value={query}
+            aria-label={t('nav.pluginSearch')}
+            onChange={(event) => { setQuery(event.target.value) }}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') { setQuery('') }
+              if (event.key === 'Enter' && needle !== '') {
+                const hit = visibleRoutes.length > 0
+                  ? { kind: 'route' as const, route: visibleRoutes[0] }
+                  : visibleExtras.length > 0
+                    ? { kind: 'extra' as const, row: visibleExtras[0].rows[0] }
+                    : undefined
+                if (hit !== undefined) {
+                  if (hit.kind === 'route') {
+                    onSelect(hit.route.id)
+                    record(family, hit.route.id)
+                  } else {
+                    hit.row.onClick?.()
+                  }
+                  setQuery('')
                 }
-                setQuery('')
               }
-            }
-          }}
-        />
-      </div>
+            }}
+          />
+        </div>
+      ) : null}
       {/* The rows fade with the fold (`.aek-rail-fold ul` in index.css);
           the clipping of the zero-width column does the rest. BI round: the
           body scrolls (per-axis bars hidden by default, the
@@ -548,6 +557,13 @@ export function PluginSubNav({ active, onSelect, labelsHidden = false, hidden = 
               )
             })}
           </div>
+        ) : null}
+
+        {/* BQ14 (m01855 ①): the style-gallery's filter controls now live in
+            this rail — the SPA posts its model up (`aek-gallery-rail`) and
+            this block renders it; user actions post back (`aek-gallery-cmd`). */}
+        {family === 'art' ? (
+          <GalleryRail labelsHidden={labelsHidden} />
         ) : null}
       </div>
 
