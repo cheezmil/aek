@@ -1,4 +1,4 @@
-import { Component as ReactComponent, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Component as ReactComponent, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Code, Component, Eye, Loader2, Search } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { components as sideItems } from './ported/config/registry/components/sidebar-data'
@@ -291,10 +291,14 @@ export default function App() {
       on ? 'border-primary/40 bg-primary/10 text-primary' : 'border-border text-muted-foreground hover:bg-muted',
     )
 
+  // BQ11 (m00951): the gallery switcher pill + dropdowns portal into this
+  // TopBar row instead of floating bottom-right over the stage.
+  const topBarRef = useRef<HTMLDivElement>(null)
+
   return (
     <AppBoundary>
       <div className="flex h-screen flex-col bg-background text-foreground">
-        <div className="flex flex-none items-center gap-2 border-b bg-card px-4 py-2">
+        <div ref={topBarRef} className="flex flex-none items-center gap-2 border-b bg-card px-4 py-2">
           <button type="button" className={tabPill(topTab === 'style')} onClick={() => { setTopTab('style') }}>
             {t('art.tab.style')}
           </button>
@@ -310,6 +314,7 @@ export default function App() {
                 active
                 onShowShadcn={() => { setTopTab('shadcn') }}
                 onSpecChange={(s) => { setSpec(s) }}
+                actionsSlot={topBarRef.current}
               />
             ) : (
               <div className="flex h-full items-center justify-center text-muted-foreground">

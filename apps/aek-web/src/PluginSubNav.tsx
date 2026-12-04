@@ -246,24 +246,37 @@ export function PluginSubNav({ active, onSelect, labelsHidden = false, hidden = 
   // the width transition below, so a panel switch into a tucked-away rail
   // reads as a smooth collapse instead of a one-frame layout jump.
   const width = hidden ? 0 : (labelsHidden ? railCompactWidth : (resized ?? railWidth))
+  // BQ11 (m00951 ③): pointer-capture resize (house rule 定案 80, the main
+  // rail's W-round pattern) — window pointer listeners LOST the pointerup
+  // while the 风格画廊's full-bleed iframe sat right of this rail: the
+  // pointer entered the iframe document, the host window stopped seeing
+  // move/up, and the drag never settled (width "stuck" to the last value,
+  // the cursor visually trapped). Capturing the pointer on the handle
+  // retargets every event of the drag to this element, iframe or not.
+  const resizingRef = useRef(false)
+  const resizeStartXRef = useRef(0)
+  const resizeStartWRef = useRef(0)
+
   /** @param event - the pointerdown on the rail's right-edge handle. */
   const startResize = (event: ReactPointerEvent<HTMLDivElement>): void => {
     event.preventDefault()
-    const startX = event.clientX
-    const startWidth = width
-    setResized(startWidth)
-    const onMove = (move: globalThis.PointerEvent): void => {
-      setResized(parseRailWidth(startWidth + move.clientX - startX))
-    }
-    const onUp = (up: globalThis.PointerEvent): void => {
-      window.removeEventListener('pointermove', onMove)
-      window.removeEventListener('pointerup', onUp)
-      const finalWidth = parseRailWidth(startWidth + up.clientX - startX)
-      setResized(undefined)
-      if (finalWidth !== undefined) setRailWidth(finalWidth)
-    }
-    window.addEventListener('pointermove', onMove)
-    window.addEventListener('pointerup', onUp)
+    resizingRef.current = true
+    resizeStartXRef.current = event.clientX
+    resizeStartWRef.current = width
+    setResized(width)
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
+  const onResizeMove = (event: ReactPointerEvent<HTMLDivElement>): void => {
+    if (!resizingRef.current) return
+    setResized(parseRailWidth(resizeStartWRef.current + event.clientX - resizeStartXRef.current))
+  }
+  const endResize = (event: ReactPointerEvent<HTMLDivElement>): void => {
+    if (!resizingRef.current) return
+    resizingRef.current = false
+    try { event.currentTarget.releasePointerCapture(event.pointerId) } catch { /* already released */ }
+    const finalWidth = parseRailWidth(resizeStartWRef.current + event.clientX - resizeStartXRef.current)
+    setResized(undefined)
+    if (finalWidth !== undefined) setRailWidth(finalWidth)
   }
 
   // A round: the bottom operation hint. ONE boolean owns it (no cross-state
@@ -574,6 +587,9 @@ export function PluginSubNav({ active, onSelect, labelsHidden = false, hidden = 
             aria-orientation="vertical"
             title={t('nav.resizeHint')}
             onPointerDown={startResize}
+            onPointerMove={onResizeMove}
+            onPointerUp={endResize}
+            onPointerCancel={endResize}
           />
         )
         : null}

@@ -10,7 +10,6 @@ export const ART_I18N: Record<ArtLocale, ArtDict> = {
     'art.tab.compare': '对比',
     'art.tab.shadcn': 'shadcn/ui',
     'art.immersive': '沉浸模式',
-    'art.reset': '重置筛选',
     'art.fav': '收藏',
     'art.favHint': '还没有收藏，点卡片星标或按 f 收藏',
     'art.empty': '没有匹配项',

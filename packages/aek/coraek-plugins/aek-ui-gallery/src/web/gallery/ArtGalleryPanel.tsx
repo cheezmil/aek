@@ -64,6 +64,7 @@ export function ArtGalleryPanel({
   active,
   onShowShadcn,
   onSpecChange,
+  actionsSlot,
 }: {
   active?: boolean
   /** BQ10: open the SPA's top-level shadcn/ui 组件 tab (the panel no longer
@@ -72,6 +73,9 @@ export function ArtGalleryPanel({
   /** BQ10: report the selected spec up to the SPA shell so the sibling
       shadcn demo grid re-skins live (same document, no postMessage). */
   onSpecChange?: (spec: { p: string[]; radius: string; dark: boolean } | null) => void
+  /** BQ11 (m00951): the SPA shell's TopBar row element — the switcher pill
+      portals into it (no floating layer); absent = floating fallback. */
+  actionsSlot?: HTMLElement | null
 }): JSX.Element {
   const { t } = useI18n()
   // BQ10: the skin-switch glide (`aek-home.skinAnim`) is now gated host-side —
@@ -240,10 +244,6 @@ export function ArtGalleryPanel({
     }
     return { fav: favs.size, light, dark, unclass }
   }, [allItems, favs, toneOverrides])
-
-  const defaultItem = (): GalleryItem =>
-    styles.find(i => i.id === DEFAULT_SKILL) ?? styles[0]
-
 
   /** BQ4 round: the top tab is chrome only (stage vs the compare grid) — the
   /** pool selector moved to the sidebar chips, so no family reset happens.
@@ -415,14 +415,6 @@ export function ArtGalleryPanel({
     return () => { window.removeEventListener('keydown', onKey) }
   })
 
-  /** BQ4 round: reset clears the search and lands on 浅色 + the default item. */
-  const reset = (): void => {
-    setSearch('')
-    setViewSel('light')
-    writeViewSel('light')
-    setCurId(defaultItem().id)
-  }
-
   return (
     <div className="relative flex h-full min-h-0 flex-col">
       {toast ? (
@@ -460,41 +452,31 @@ export function ArtGalleryPanel({
           />
         ) : null}
 
-        {/* BO round (m00001 ⑩): the floating switcher pill sits bottom-right
-            over this scroll container — the extra bottom padding lets the
-            content scroll PAST the pill so it never hides the last row.
-            BG-fix (BQ round ①): that padding now lives on each CHILD, not on
-            `main` itself. With it on `main`, `.aek-stage`'s `min-h-full`
-            (=100% of main's content box, which excludes the 96px padding)
-            stopped 96px short of the bottom and the cyber grid texture —
-            painted on `.aek-stage::before` inset:0 — never covered that
-            strip, so it showed `main`'s white background (the "网格下面留白"
-            bug). Moving pb-24 into the children puts the scroll-past-pill
-            space INSIDE the textured `.aek-stage`, so the grid now fills the
-            whole viewport. The empty/compare views keep an equivalent
-            pb-24 wrapper so the pill still never hides their last row. */}
+        {/* BQ11 (m00951): the switcher pill moved into the shell TopBar row,
+            so no pb-24 "scroll past the pill" space is needed anymore — the
+            stage's min-h-full now reaches the viewport bottom and the grid
+            texture (`.aek-stage::before` inset:0) covers it. */}
         <main className="min-w-0 flex-1 overflow-auto">
           {tab === 'compare' ? (
-            <div className="pb-24">
-              <CompareGrid
-                visible={pool}
-                curId={curId}
-                counts={{ styles: styles.length, skills: skills.length, modes: MODE_COUNT }}
-                favs={favs}
-                onPick={pickFromCompare}
-                onToggleFav={toggleFav}
-              />
-            </div>
+            <CompareGrid
+              visible={pool}
+              curId={curId}
+              counts={{ styles: styles.length, skills: skills.length, modes: MODE_COUNT }}
+              favs={favs}
+              onPick={pickFromCompare}
+              onToggleFav={toggleFav}
+            />
           ) : curItem ? (
             <div
-              className="aek-stage min-h-full pb-24"
+              className="aek-stage min-h-full"
               style={specStyle(curItem.spec)}
               data-mode={curItem.spec.mode}
               data-font={curItem.spec.font}
             >
               {/* BP round (BP-13): Stage no longer owns the global apply/reset
                     button — it moved into the floating pill (BO round ⑦), so the
-                    panel passes no global props to Stage. */}
+                    panel passes no global props to Stage. BQ11: the pill now
+                    lives in the shell TopBar row (no floating layer). */}
               <Stage
                 item={curItem}
                 counts={counts}
@@ -504,9 +486,7 @@ export function ArtGalleryPanel({
               />
             </div>
           ) : (
-            <div className="pb-24">
-              <div className="text-muted-foreground p-10 text-center text-xs">{t('art.empty')}</div>
-            </div>
+            <div className="text-muted-foreground p-10 text-center text-xs">{t('art.empty')}</div>
           )}
         </main>
       </div>
@@ -522,7 +502,6 @@ export function ArtGalleryPanel({
         onSelect={(id) => { if (tab === 'compare') { pickFromCompare(id) } else { setCurId(id) } }}
         onExitImmersive={() => { setImmersive(false) }}
         onToggleImmersive={() => { setImmersive(v => !v) }}
-        onReset={reset}
         onGlobal={onGlobal}
         globalActive={globalId === curId}
         viewSel={viewSel}
@@ -540,6 +519,7 @@ export function ArtGalleryPanel({
         onRemoveGroup={removeGroup}
         onAssignGroup={assignGroup}
         onUnassignGroup={unassignGroup}
+        actionsSlot={actionsSlot}
       />
     </div>
   )
