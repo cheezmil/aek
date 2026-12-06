@@ -213,8 +213,11 @@ export default class SearchCommand extends Command {
     // for ~3 key fallback attempts before the whole command exits, so a network
     // that never responds can't hang the CLI. We hold the controller so we can
     // call .abort() on the signal.
+    // The budget timer is ref'd, so it must be cleared on exit: otherwise it
+    // pins the event loop and the process hangs for the full 30 s even after
+    // the search succeeded (regression from 3966131f).
     const totalCtrl = new AbortController()
-    setTimeout(() => totalCtrl.abort(), DEFAULT_ATTEMPT_TIMEOUT_MS * 3)
+    const totalTimer = setTimeout(() => totalCtrl.abort(), DEFAULT_ATTEMPT_TIMEOUT_MS * 3)
     const signal = totalCtrl.signal
     const provider = flags.exa ? 'exa' : 'tavily'
     const pool = new KeyPool(provider)
@@ -228,6 +231,6 @@ export default class SearchCommand extends Command {
       const status = err?.status, msg = err?.message ?? String(err)
       if (status) this.error(`Error [${status}]: ${msg}`)
       else this.error(`Error: ${msg}`)
-    } finally { pool.close() }
+    } finally { clearTimeout(totalTimer); pool.close() }
   }
 }
