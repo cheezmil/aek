@@ -99,12 +99,12 @@ for (const t of localTags) {
 
 if (prune.length === 0) {
   console.log(`[prune-tags] 本地 ${localTags.length} 个 tag 全部属于保留类（结构钉位 / 轮钉${INCLUDE_STRUCTURAL ? '' : ' / 未知形状'}），无需清理`)
-  if (pin) console.log(`[prune-tags] 稳定树现钉 ${pin.pin}（${pin.tree}）——结构 tag 保持不动`)
+  if (pin) console.log(`[prune-tags] current 树现钉 ${pin.pin}（${pin.tree}）——结构 tag 保持不动`)
   process.exit(0)
 }
 
 if (!YES) {
-  console.log(`[prune-tags] 本地共 ${localTags.length} 个 tag：保留 ${keep.length}（含稳定树现钉${pin ? ` ${pin.pin}` : ''}）、待删 ${prune.length}`)
+  console.log(`[prune-tags] 本地共 ${localTags.length} 个 tag：保留 ${keep.length}（含 current 树现钉${pin ? ` ${pin.pin}` : ''}）、待删 ${prune.length}`)
   for (const t of prune) console.log(`  删 ${t}`)
   if (keep.length > 0) {
     console.log('  保留：')

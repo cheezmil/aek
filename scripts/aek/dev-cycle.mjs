@@ -399,7 +399,7 @@ function verify(devMode, json) {
         ok: evidences.length > 0 && evidences.every((e) => e.ok),
         detail: evidences.length === 0
           ? '无证据（aek plist 与 pid 文件都不在）——current 可能由人工方式启动'
-          : evidences.map((e) => `${e.label}: ${e.ok ? '指向 stable 树' : '指向开发树！current 会在 dev 编辑下变脆'}`).join('；'),
+          : evidences.map((e) => `${e.label}: ${e.ok ? '指向 current 树' : '指向 next 树！current 会在 next 树编辑下变脆'}`).join('；'),
       })
       // dev mode: if the next slot's agent is registered it must point at
       // THIS tree (the dev tree), never at the stable one.
@@ -410,7 +410,7 @@ function verify(devMode, json) {
         checks.push({
           rule: 'next-plist-points-dev',
           ok,
-          detail: ok ? 'next LaunchAgent 指向开发树' : 'next LaunchAgent 指向的不是开发树（开发改动会经自启动落进 current 侧）',
+          detail: ok ? 'next LaunchAgent 指向 next 树' : 'next LaunchAgent 指向的不是 next 树（next 树改动会经自启动落进 current 侧）',
         })
       }
     } else {
