@@ -2,9 +2,9 @@
  * Host API for the AI AUTO-RELEASE SWITCH (S7, 2026-11-15) + the AUTO-CLOSE
  * NEXT switch (S9, 2026-11-18).
  *
- * The operator can pre-authorize the AI agent to merge a finished dev tree
- * build into the stable tree and run it (`release.mjs --yes`, which
- * interrupts the live stable instance). The authorizations themselves are a
+ * The operator can pre-authorize the AI agent to merge a finished current
+ * tree build into the next tree and run it (`release.mjs --yes`, which
+ * interrupts the live next-tree instance). The authorizations themselves are a
  * persisted file read directly by scripts and the AI agent (`<AEK_HOME>/
  * ai-release.json`, see `ai-release.mjs`); this route only serves the
  * console's switches:

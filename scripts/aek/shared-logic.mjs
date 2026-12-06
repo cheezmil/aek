@@ -45,27 +45,27 @@ export const APP_ROOT = join(PROJECT_ROOT, 'apps', 'aek-desktop', 'v0')
 
 // ── Dual-tree layout (S round) ───────────────────────────────────────────────
 /**
- * Derive the dev/stable tree pair from the git worktree structure — zero
+ * Derive the current/next tree pair from the git worktree structure — zero
  * hardcoding. The main worktree's .git is a DIRECTORY; a linked worktree's
- * .git is a FILE (`gitdir: <main>/.git/worktrees/<name>`). The stable tree
- * is the detached-HEAD linked worktree pinned to a release tag; the dev tree
- * is the main worktree.
+ * .git is a FILE (`gitdir: <main>/.git/worktrees/<name>`). The next tree
+ * is the detached-HEAD linked worktree pinned to a release tag; the current
+ * tree is the main worktree.
  * @param {string} root - the tree the caller operates from.
- * @returns {{ dev: string, stable: string | null, operating: 'dev' | 'stable' }}
- *   `stable` is null when the layout is not dual-tree (single tree, or more
+ * @returns {{ current: string, next: string | null, operating: 'current' | 'next' }}
+ *   `next` is null when the layout is not dual-tree (single tree, or more
  *   than one detached linked worktree — pass an explicit override then).
  */
 export function dualTreeLayout(root) {
   const dotgit = join(root, '.git')
   if (existsSync(dotgit) && !statSync(dotgit).isDirectory()) {
-    // linked worktree: this tree is the stable one; the main worktree's path
+    // linked worktree: this tree is the next one; the main worktree's path
     // is derivable from the .git gitdir file.
     const gd = readFileSync(dotgit, 'utf8').trim().replace(/^gitdir:\s*/, '')
     const mainGit = gd.replace(/(?:\/|\\)worktrees(?:\/|\\)[^/\\]+$/, '')
-    return { dev: dirname(mainGit), stable: root, operating: 'stable' }
+    return { current: dirname(mainGit), next: root, operating: 'next' }
   }
   // main worktree: linked worktrees are the `detached` entries of `worktree list`.
-  let stable = null
+  let next = null
   try {
     const out = execFileSync('git', ['worktree', 'list', '--porcelain'], { cwd: root, encoding: 'utf8' })
     const linked = []
@@ -73,16 +73,16 @@ export function dualTreeLayout(root) {
       const lines = block.split('\n')
       if (lines.some((l) => l === 'detached')) linked.push(lines[0].replace(/^worktree /, ''))
     }
-    if (linked.length === 1) stable = linked[0]
+    if (linked.length === 1) next = linked[0]
   } catch { /* not a git worktree layout */ }
-  return { dev: root, stable, operating: 'dev' }
+  return { current: root, next, operating: 'current' }
 }
 
 /**
  * The two-tree layout rooted at THIS script's tree (the tree the caller runs
- * from), in both directions: `dualTreeLayout` from a stable tree yields its
- * main worktree, and from the dev tree yields the linked stable worktree.
- * @returns {{dev: string, stable: string|null, operating: 'dev'|'stable'}}
+ * from), in both directions: `dualTreeLayout` from a next tree yields its
+ * main worktree, and from the current tree yields the linked next worktree.
+ * @returns {{current: string, next: string|null, operating: 'current'|'next'}}
  */
 export function repoTreeRoots() {
   return dualTreeLayout(PROJECT_ROOT)
@@ -1439,7 +1439,7 @@ export function distAppPath(slot = 'aek') {
  *
  * @param {string} slot - 'aek' | 'next' (or a registered lane).
  * @param {string} [root] - repo root to scan (defaults to this script's tree;
- *   pass the stable tree's root to audit IT, which this tree's own prune
+ *   pass the next tree's root to audit IT, which this tree's own prune
  *   never reaches).
  * @returns {string[]} existing `.app` bundles under `dist/<slot>/`
  *   (depth 3: `dist/<slot>/<arch-dir>/<name>.app`).
@@ -1504,7 +1504,7 @@ export function isBuildFresh(slot = 'aek') {
  *
  * @param {string} slot - 'aek' | 'next'.
  * @param {string} [root] - repo root to prune (defaults to this script's
- *   tree; the STABLE tree's dist is pruned with `pruneDistApp(slot, STABLE_DIR)`
+ *   tree; the NEXT tree's dist is pruned with `pruneDistApp(slot, NEXT_DIR)`
  *   because this tree's scripts never reach it otherwise).
  * @returns {boolean} true when at least one bundle was removed.
  */

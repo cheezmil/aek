@@ -53,7 +53,7 @@ export type PluginBucket = 'plugins' | 'public' | 'base' | 'extensions' | 'commu
 
 /**
  * How the running host was installed (BQ11 round): `dev` = the main git
- * worktree (local dev tree), `built` = the release-pinned stable tree
+ * worktree (local current tree), `built` = the release-pinned next tree
  * (local build), `global` = a pnpm global install. Absent on older hosts.
  */
 export type PluginOrigin = 'dev' | 'built' | 'global'

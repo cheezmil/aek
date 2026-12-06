@@ -168,7 +168,7 @@ const NOTE_ICON = 'shrink-0 grow-0 text-primary'
 /**
  * BQ11 round (2026-11-24): how the RUNNING HOST was installed — every roster
  * row (plugins + entries) carries this chip so the user sees at a glance
- * whether they are on the dev tree, a local build, or a pnpm global install.
+ * whether they are on the current tree, a local build, or a pnpm global install.
  * The hover carries the explanation (the label is deliberately short).
  */
 function OriginChip({ origin, t }: { origin: PluginOrigin; t: (key: string) => string }): ReactNode {

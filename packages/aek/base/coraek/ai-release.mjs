@@ -2,9 +2,9 @@
  * `@cheezmil/coraek/ai-release` — the AI auto-release switch (S7, 2026-11-15)
  * + the auto-close-next switch (S9, 2026-11-18).
  *
- * The operator can pre-authorize the AI agent to merge a finished dev tree
- * build into the stable tree and run it (`release.mjs --yes`, which
- * interrupts the live stable instance). That authorization is a persisted,
+ * The operator can pre-authorize the AI agent to merge a finished current
+ * tree build into the next tree and run it (`release.mjs --yes`, which
+ * interrupts the live next-tree instance). That authorization is a persisted,
  * machine-readable fact: `<AEK_HOME>/ai-release.json` =
  * `{ "allowed": false, "autoCloseNext": true }`.
  *

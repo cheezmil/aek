@@ -49,8 +49,8 @@ npm install -g @cheezmil/coraek @cheezmil/aek-prompt-manager @cheezmil/aek-webse
 ## 3. 部署形态
 
 - **后端 = web host**：默认槽 `aek` 端口 1685；开发槽 `next` 端口 1687。`aek web`（前台）或 LaunchAgent（自启动；
-  仓库 `scripts/aek/service.mjs`）。**给 current 槽装 LaunchAgent 时，`service.mjs install` 必须在 current 树 cwd 下跑**
-  （plist 的 programArguments 由执行脚本的树决定；在 next 树 cwd 装会指向 next 树 → 门禁 FAIL「指向 next 树」）。
+  仓库 `scripts/aek/service.mjs`）。**给 current 槽装 LaunchAgent 时，`service.mjs install` 必须在 next 树 cwd 下跑**
+  （plist 的 programArguments 由执行脚本的树决定；在 current 树 cwd 装会指向 current 树 → 门禁 FAIL「指向 current 树」）。
 - **桌面壳 = `AEK.app`（Electron）**：窗口 `loadURL` 指到后端，**壳 asar 不含 webui**——UI 全部由后端 HTTP 服务，
   换血后端后在跑壳自动重载出新 UI。壳产物走 GitHub release（三平台×双架构；`.github/workflows/electron.yml`
   只接受手动 `workflow_dispatch`，绝不 push 触发，也不发 gitea）。
@@ -99,8 +99,8 @@ npm install -g @cheezmil/coraek @cheezmil/aek-prompt-manager @cheezmil/aek-webse
 | 现象 | 真相 / 解法 |
 |---|---|
 | 壳启动瞬间 `ERR_CONNECTION_REFUSED` / `boot stalled: module system not created after 5s` | 壳先于后端就绪开窗口，reconnect watcher 会自动重载恢复，无需处理 |
-| 探测 aekpm「未检测到」但实际装了 | 本机 aekpm 是 bare 链接指向 current 树代码，`--version` 面是 promote 后才有的；下一轮 release 后转绿（环境事实，非 bug） |
-| LaunchAgent 重装后 verify FAIL「aek LaunchAgent plist: 指向 next 树」 | `service.mjs install` 在 next 树 cwd 跑了；从 current 树 cwd 重装 |
+| 探测 aekpm「未检测到」但实际装了 | 本机 aekpm 是 bare 链接指向 next 树代码，`--version` 面是 promote 后才有的；下一轮 release 后转绿（环境事实，非 bug） |
+| LaunchAgent 重装后 verify FAIL「aek LaunchAgent plist: 指向 current 树」 | `service.mjs install` 在 current 树 cwd 跑了；从 next 树 cwd 重装 |
 | 重装 agent 时 launchd 装不上 / 端口抢注 | 旧 job 子进程还占着 1685；先把占用者清掉（端口空了）再 bootstrap |
 | 开发壳（`~/.aek/next/dev/AEK Next.app`）被 slots 自动拉起 | dev-cycle 收尾会停 next 槽；残留 dev 壳 kill 掉即可（`shell-instances.mjs --check` 核对） |
 | `pnpm add -g @cheezmil/*` 报 workspace 解析错 | 见 §2 已知坑：旧版 manifest 坏了，装新版 |

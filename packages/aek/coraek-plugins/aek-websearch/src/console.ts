@@ -105,7 +105,7 @@ export type PluginBucket = 'plugins' | 'public' | 'base' | 'extensions' | 'commu
 
 /**
  * How the RUNNING AEK host was put on this machine (BQ11 round, 2026-11-24):
- * `dev` = the main git worktree (local dev tree, next slot), `built` = the
+ * `dev` = the main git worktree (local current tree, next slot), `built` = the
  * detached linked worktree pinned to a release tag (local build, current
  * slot), `global` = a pnpm global install (no repository checkout at all —
  * the flat install layout). A host-level fact: every roster row of one host
@@ -305,9 +305,9 @@ const ROOT = repoRoot(dirname(fileURLToPath(import.meta.url)))
  * - no repository checkout (`packages/aek` absent) → the flat install
  *   layout, i.e. a pnpm global install → `global`
  * - a checkout whose `.git` is a real directory → the main worktree =
- *   the local DEV tree → `dev`
+ *   the local current tree → `dev`
  * - a checkout whose `.git` is a file (gitdir: …) → a linked worktree =
- *   the release-pinned STABLE tree → `built`
+ *   the release-pinned next tree → `built`
  *
  * A host-level fact: the layout cannot change under a running process, so
  * the answer is computed once and cached. No path is hardcoded — everything

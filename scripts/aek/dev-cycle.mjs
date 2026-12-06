@@ -233,7 +233,7 @@ function verify(devMode, json) {
         ok: loaded,
         detail: loaded
           ? 'current LaunchAgent 已加载（重启后 1685 自启）'
-          : 'current LaunchAgent 未加载——重启后 1685 不会自启；手动：node <stable 树>/scripts/aek/service.mjs install aek --yes',
+          : 'current LaunchAgent 未加载——重启后 1685 不会自启；手动：node <next 树>/scripts/aek/service.mjs install aek --yes',
       })
     } else {
       checks.push({
@@ -335,47 +335,47 @@ function verify(devMode, json) {
     })
   }
 
-  // ── Dual-tree rules (S round): current must be crash-proof against dev edits.
-  // The stable tree is the detached linked worktree; when it is not resolvable
+  // ── Dual-tree rules (S round): current must be crash-proof against current 树 edits.
+  // The next tree is the detached linked worktree; when it is not resolvable
   // (pre-migration single-tree layout) the rules skip with a note.
   {
     const layout = dualTreeLayout(ROOT)
-    const stableDir = process.env.AEK_STABLE_TREE ?? layout.stable
-    if (stableDir && existsSync(join(stableDir, 'pnpm-workspace.yaml'))) {
+    const nextDir = process.env.AEK_NEXT_TREE ?? layout.next
+    if (nextDir && existsSync(join(nextDir, 'pnpm-workspace.yaml'))) {
       const tracked = execFileSync('git', ['status', '--porcelain', '--untracked-files=no'], {
-        cwd: stableDir, encoding: 'utf8',
+        cwd: nextDir, encoding: 'utf8',
       }).trim()
       checks.push({
-        rule: 'stable-tracked-clean',
+        rule: 'next-tracked-clean',
         ok: tracked === '',
         detail: tracked === ''
-          ? 'stable 树 tracked 干净（未跟踪的构建产物不算）'
-          : `stable 树 tracked 漂移 ${String(tracked.split('\n').length)} 条——冻结树被手改了`,
+          ? 'next 树 tracked 干净（未跟踪的构建产物不算）'
+          : `next 树 tracked 漂移 ${String(tracked.split('\n').length)} 条——冻结树被手改了`,
       })
       let pin = ''
       try {
         pin = execFileSync('git', ['describe', '--tags', '--exact-match', 'HEAD'], {
-          cwd: stableDir, encoding: 'utf8',
+          cwd: nextDir, encoding: 'utf8',
         }).trim()
       } catch { /* HEAD is not exactly on a tag */ }
       checks.push({
-        rule: 'stable-pinned-to-tag',
+        rule: 'next-pinned-to-tag',
         ok: Boolean(pin),
-        detail: pin ? `stable HEAD = tag ${pin}` : 'stable HEAD 不在 tag 上（S 轮要求钉已验收 tag）',
+        detail: pin ? `next HEAD = tag ${pin}` : 'next HEAD 不在 tag 上（S 轮要求钉已验收 tag）',
       })
-      // current must execute from the stable tree: the slot's LaunchAgent
+      // current must execute from the next tree: the slot's LaunchAgent
       // plist (static) and/or the live web pid's cwd (dynamic).
       const evidences = []
       if (process.platform === 'darwin' && existsSync(plistFor('aek'))) {
         const out = execFileSync('plutil', ['-p', plistFor('aek')], { encoding: 'utf8' })
         const mjsArgs = out.match(/"([^"]+\.mjs)"/g) ?? []
-        // Boundary-aware: the stable dir is a path PREFIX of the dev dir
-        // (`…/aek` vs `…/aek-next`), so a bare startsWith accepts dev-tree
-        // paths as "stable" — the exact miss this check must not make.
-        const isStable = (p) => p === stableDir || p.startsWith(stableDir + '/')
+        // Boundary-aware: the next dir is a path PREFIX of the current dir
+        // (`…/aek` vs `…/aek-next`), so a bare startsWith accepts current-tree
+        // paths as "next" — the exact miss this check must not make.
+        const inNext = (p) => p === nextDir || p.startsWith(nextDir + '/')
         evidences.push({
           label: 'aek LaunchAgent plist',
-          ok: mjsArgs.length > 0 && mjsArgs.every((a) => isStable(a.replace(/^"/, ''))),
+          ok: mjsArgs.length > 0 && mjsArgs.every((a) => inNext(a.replace(/^"/, ''))),
         })
       }
       const pidFile = join(slotHome('aek'), '.aek-runtime.pid')
@@ -391,47 +391,47 @@ function verify(devMode, json) {
               cwd = out.split('\n').map((l) => l.slice(1)).find((l) => l.length > 0) ?? null
             } catch { /* lsof unavailable */ }
           }
-          if (cwd) evidences.push({ label: `current web pid ${String(pid)} cwd`, ok: cwd === stableDir || cwd.startsWith(stableDir + '/') })
+          if (cwd) evidences.push({ label: `current web pid ${String(pid)} cwd`, ok: cwd === nextDir || cwd.startsWith(nextDir + '/') })
         }
       }
       checks.push({
-        rule: 'current-exe-in-stable',
+        rule: 'current-exe-in-next',
         ok: evidences.length > 0 && evidences.every((e) => e.ok),
         detail: evidences.length === 0
           ? '无证据（aek plist 与 pid 文件都不在）——current 可能由人工方式启动'
-          : evidences.map((e) => `${e.label}: ${e.ok ? '指向 current 树' : '指向 next 树！current 会在 next 树编辑下变脆'}`).join('；'),
+          : evidences.map((e) => `${e.label}: ${e.ok ? '指向 next 树' : '指向 current 树！current 会在 current 树编辑下变脆'}`).join('；'),
       })
       // dev mode: if the next slot's agent is registered it must point at
-      // THIS tree (the dev tree), never at the stable one.
+      // THIS tree (the current 树), never at the next one.
       if (devMode && state.next.plist && process.platform === 'darwin') {
         const out = execFileSync('plutil', ['-p', plistFor('next')], { encoding: 'utf8' })
         const mjsArgs = out.match(/"([^"]+\.mjs)"/g) ?? []
         const ok = mjsArgs.length > 0 && mjsArgs.every((a) => a.replace(/^"/, '').startsWith(ROOT))
         checks.push({
-          rule: 'next-plist-points-dev',
+          rule: 'next-plist-points-current',
           ok,
-          detail: ok ? 'next LaunchAgent 指向 next 树' : 'next LaunchAgent 指向的不是 next 树（next 树改动会经自启动落进 current 侧）',
+          detail: ok ? 'next LaunchAgent 指向 current 树' : 'next LaunchAgent 指向的不是 current 树（next 槽应跑 current 树开发代码；自启动指向 next 树钉版代码则编辑改动不生效）',
         })
       }
     } else {
       checks.push({
         rule: 'dual-tree-layout',
         ok: true,
-        detail: '单树布局（S1 迁移未执行或 >1 个 detached worktree，双树规则不生效；AEK_STABLE_TREE 可显式指定）',
+        detail: '单树布局（S1 迁移未执行或 >1 个 detached worktree，双树规则不生效；AEK_NEXT_TREE 可显式指定）',
       })
     }
   }
   {
-    // ── CLI isolation (dual-tree): the DEV tree is reachable ONLY via the
+    // ── CLI isolation (dual-tree): the CURRENT 树 is reachable ONLY via the
     // `aeknext` runner. Every bare aek* command on this machine's PATH must
-    // resolve somewhere ELSE — a stable-tree symlink, a pnpm/npm global install
-    // of the published package, etc. — never into the dev checkout. This is
-    // what keeps current crash-proof against dev edits (S-round rule) at the
-    // command surface. Self-skipping: no bare aek* on PATH → nothing to check.
+    // resolve somewhere ELSE — a next-tree symlink, a pnpm/npm global install
+    // of the published package, etc. — never into the current checkout. This is
+    // what keeps current crash-proof against current 树 edits (S-round rule) at
+    // the command surface. Self-skipping: no bare aek* on PATH → nothing to check.
     const BARE_NAMES = ['aek', 'aeksm', 'aekws', 'aekpm', 'aek-prompt-manager']
-    // Boundary-aware: the dev dir is a path PREFIX of the stable dir
+    // Boundary-aware: the current dir is a path PREFIX of the next dir
     // (`…/aek` vs `…/aek-next`), so the trailing slash keeps them apart.
-    const inDev = (p) => p === ROOT || p.startsWith(ROOT + '/')
+    const inCurrent = (p) => p === ROOT || p.startsWith(ROOT + '/')
     /** @param {string} name @returns {string[]} every distinct realpath on PATH. */
     const allOnPath = (name) => {
       const out = []
@@ -445,27 +445,27 @@ function verify(devMode, json) {
       }
       return out
     }
-    const bareInDev = BARE_NAMES.flatMap((n) => allOnPath(n).filter(inDev))
+    const bareInCurrent = BARE_NAMES.flatMap((n) => allOnPath(n).filter(inCurrent))
     const bareLocations = BARE_NAMES.flatMap((n) => allOnPath(n).map((t) => `${n} -> ${t}`))
     checks.push({
-      rule: 'bare-bins-not-in-dev',
-      ok: bareInDev.length === 0,
+      rule: 'bare-bins-not-in-current',
+      ok: bareInCurrent.length === 0,
       detail: bareLocations.length === 0
         ? '本 PATH 无 bare aek* 可执行（全局 clone / 未安装）——无错接可查'
-        : (bareInDev.length === 0
-          ? `${bareLocations.length} 处 bare aek* 均未落进 dev 树（stable 软链或全局 packed 安装皆可）`
-          : `bare 名落进 dev 树，隔离被破坏：${bareInDev.join('；')}`),
+        : (bareInCurrent.length === 0
+          ? `${bareLocations.length} 处 bare aek* 均未落进 current 树（next 软链或全局 packed 安装皆可）`
+          : `bare 名落进 current 树，隔离被破坏：${bareInCurrent.join('；')}`),
     })
     const aeknextOnPath = allOnPath('aeknext')
-    const aeknextBad = aeknextOnPath.filter((t) => !inDev(t))
+    const aeknextBad = aeknextOnPath.filter((t) => !inCurrent(t))
     checks.push({
-      rule: 'aeknext-points-dev',
+      rule: 'aeknext-points-current',
       ok: aeknextBad.length === 0,
       detail: aeknextOnPath.length === 0
         ? 'aeknext 未装入 PATH（`node scripts/aek/aeknext.mjs link --yes` 可装）——运行器检查跳过'
         : (aeknextBad.length === 0
-          ? `aeknext 全部指向 dev 树（next 槽运行器接线正确）：${aeknextOnPath.join('；')}`
-          : `aeknext 指向的不是 dev 树：${aeknextBad.join('；')}`),
+          ? `aeknext 全部指向 current 树（next 槽运行器接线正确）：${aeknextOnPath.join('；')}`
+          : `aeknext 指向的不是 current 树：${aeknextBad.join('；')}`),
     })
   }
   const ok = checks.every(check => check.ok)
@@ -555,33 +555,33 @@ async function runCycle() {
   if (!runStep('slots.mjs', ['--only', 'aek', '--yes'])) return 1
 
   // Non-fatal by design: the app is already running, losing only login autostart.
-  // The current slot's LaunchAgent must point at the STABLE tree's serve-slot:
+  // The current slot's LaunchAgent must point at the NEXT tree's serve-slot:
   // service.mjs renders ITS OWN tree's .mjs path into the plist, so installing
-  // from the dev tree would make current boot dev code (the exact regression
-  // this file's catch-up verify must prevent). Install from the stable tree's
-  // script when resolvable; fall back to the dev tree with a loud note.
+  // from the current 树 would make current boot current 树 code (the exact regression
+  // this file's catch-up verify must prevent). Install from the next tree's
+  // script when resolvable; fall back to the current 树 with a loud note.
   const layout = dualTreeLayout(ROOT)
-  const stableDir = process.env.AEK_STABLE_TREE ?? layout.stable
-  const stableService = stableDir && existsSync(join(stableDir, 'scripts', 'aek', 'service.mjs'))
-    ? join(stableDir, 'scripts', 'aek', 'service.mjs')
+  const nextDir = process.env.AEK_NEXT_TREE ?? layout.next
+  const nextService = nextDir && existsSync(join(nextDir, 'scripts', 'aek', 'service.mjs'))
+    ? join(nextDir, 'scripts', 'aek', 'service.mjs')
     : null
-  if (stableService === null) {
-    console.warn('[dev-cycle] 注意：stable 树不可解析——current 的 agent 从 dev 树安装（current 将运行 dev 代码，直到下次发布）。')
+  if (nextService === null) {
+    console.warn('[dev-cycle] 注意：next 树不可解析——current 的 agent 从 current 树安装（current 将运行 current 树代码，直到下次发布）。')
   }
-  const installScript = stableService ?? SCRIPT('service.mjs')
+  const installScript = nextService ?? SCRIPT('service.mjs')
   // Y round: the install used to be fire-and-forget with only an exit-code
   // check — but `service.mjs` swallowed bootstrap failures (exit 0, agent
   // NOT loaded), leaving current without login autostart: the silent failure
   // behind the A/B/C-round sightings (14 total). Now: verify the REAL launchd
-  // state after the attempt, auto-retry ONCE from the stable tree, and only
+  // state after the attempt, auto-retry ONCE from the next tree, and only
   // then degrade to a loud, actionable warning.
   const doInstall = () => spawnSync(NODE, [installScript, 'install', 'aek', '--yes'], {
-    cwd: stableService ?? ROOT, stdio: 'inherit', timeout: 120_000,
+    cwd: nextService ?? ROOT, stdio: 'inherit', timeout: 120_000,
   })
   const first = doInstall()
   let loaded = agentLoaded('aek')
   if (process.platform === 'darwin' && loaded !== true) {
-    console.warn('[dev-cycle] current 的 LaunchAgent 注册后未加载（静默失败实查）——自动补装重试一次（stable 树）')
+    console.warn('[dev-cycle] current 的 LaunchAgent 注册后未加载（静默失败实查）——自动补装重试一次（next 树）')
     doInstall()
     loaded = agentLoaded('aek')
   }
@@ -590,7 +590,7 @@ async function runCycle() {
       console.log(`[dev-cycle] current 的 LaunchAgent 已加载（${first.status === 0 ? '尝试 1 成功' : '补装成功'}）`)
     } else {
       console.warn('[dev-cycle] 警告：current 的 LaunchAgent 补装后仍未加载——web 已在跑，但下次开机/重启 1685 不会自启。')
-      console.warn(`            手动：launchctl bootstrap gui/${String(process.getuid())} "${plistFor('aek')}"  （或 node <stable 树>/scripts/aek/service.mjs install aek --yes）`)
+      console.warn(`            手动：launchctl bootstrap gui/${String(process.getuid())} "${plistFor('aek')}"  （或 node <next 树>/scripts/aek/service.mjs install aek --yes）`)
       console.warn(`            原 plist 备份：${backup}`)
     }
   }

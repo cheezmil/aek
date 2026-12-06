@@ -2,29 +2,29 @@
 /**
  * release.mjs — the S-round release loop (git-native, zero pointer files).
  *
- * Shape (user-ruling, S round): the DEV tree (main worktree) is where work
- * happens; the STABLE tree (a linked git worktree, never hand-edited) runs
- * the `current` slot. Releasing = cut a tag on the dev tree, check that tag
- * out in the stable tree, rebuild it from the frozen checkout, gate the
+ * Shape (user-ruling, S round): the CURRENT 树 (main worktree) is where work
+ * happens; the NEXT 树 (a linked git worktree, never hand-edited) runs
+ * the `current` slot. Releasing = cut a tag on the current 树, check that tag
+ * out in the next 树, rebuild it from the frozen checkout, gate the
  * candidate web behind a smoke probe, and ONLY THEN swap current. Rollback
  * = check an old tag out + rebuild + swap. The current slot is never left
- * crashable by dev edits; a failed release touches current not one byte.
+ * crashable by current 树 edits; a failed release touches current not one byte.
  *
  * Layout derivation (zero hardcoding): run the script from either tree.
- *   - this tree is the MAIN worktree  → it is the dev tree; the stable tree
- *     is the sole linked worktree of the shared repo (or --stable-dir)
- *   - this tree is a linked worktree   → it is the stable tree; the dev tree
- *     is the main worktree (or --dev-dir / $AEK_DEV_TREE)
- *   Overrides: --dev-dir / $AEK_DEV_TREE, --stable-dir / $AEK_STABLE_TREE.
+ *   - this tree is the MAIN worktree  → it is the current 树; the next 树
+ *     is the sole linked worktree of the shared repo (or --next-dir)
+ *   - this tree is a linked worktree   → it is the next 树; the current 树
+ *     is the main worktree (or --current-dir / $AEK_CURRENT_TREE)
+ *   Overrides: --current-dir / $AEK_CURRENT_TREE, --next-dir / $AEK_NEXT_TREE.
  *
  * Machine-local state (NOT in the repo): <slot data root>/release-state.json
  * records currentTag / previousTag so `--rollback` without a ref restores
  * the pre-release pin.
  *
  * THE RUN (only with --yes, in this order — the dev-cycle order is kept):
- *   1  dev: tag dev-HEAD (auto name aek-<shortsha>, or --tag <ref>)
- *   2  stable: tracked-clean check → git checkout <tag> (detached)
- *   3  stable bootstrap (the verified cold-tree recipe):
+ *   1  current 树: tag current-HEAD (auto name aek-<shortsha>, or --tag <ref>)
+ *   2  next 树: tracked-clean check → git checkout <tag> (detached)
+ *   3  next 树 bootstrap (the verified cold-tree recipe):
  *        pnpm install --frozen-lockfile   (+ one lefthook re-anchor retry)
  *        tsx scripts/generate-typert.ts   (typert artifacts, pre-tsc)
  *        pnpm -r --filter './packages/aek/**' --filter './apps/aek-web' run build      (tsc/tsdown libs + aek-web vite dist)
@@ -32,16 +32,16 @@
  *        pnpm -r --filter './packages/aek/**' run bundle     (no AEK package carries it anymore)
  *        lib/types backfill (package-level host tsconfigs, discovered)
  *        pnpm run build:artifacts
- *   4  smoke gate: candidate web from the stable tree on port 1689,
+ *   4  smoke gate: candidate web from the next 树 on port 1689,
  *      probe / until 200, then every resource the page references (plugin
  *      combos + app assets) until all 200 (90s cap); kill immediately.
  *      Fail = current untouched.
  *   5  swap: service.mjs uninstall all --yes → slots.mjs --stop-all --yes
  *      → slots.mjs --only aek --yes --health-timeout 90000 → service.mjs install aek --yes
- *      (the agent is installed FROM the stable tree, so its plist points at
- *       the stable tree's serve-slot.mjs) → wait for 1685, and the listener
+ *      (the agent is installed FROM the next 树, so its plist points at
+ *       the next 树's serve-slot.mjs) → wait for 1685, and the listener
  *      must belong to the agent's child chain (`serve-slot.mjs` in the
- *      ancestors) — a foreign dev-era holder does NOT pass the gate (II
+ *      ancestors) — a foreign current 树-era holder does NOT pass the gate (II
  *      round: the 2026-11-17 false-positive left current wedged 43 min)
  *   6  record state (previousTag = old currentTag) and print the rollback ref
  *
@@ -51,10 +51,10 @@
  * SAFETY
  *   - no arguments = plan only (read-only, zero side effects)
  *   - `--yes` executes; `--skip-smoke` weakens the gate (printed as a warning)
- *   - the stable worktree must be tracked-clean before checkout (build
+ *   - the next worktree must be tracked-clean before checkout (build
  *     artifacts are untracked and never block)
  *   - aek-* tags are local structural refs: created with plain `git tag`
- *     (same exemption as `git worktree add` in stable-migrate.mjs)
+ *     (same exemption as `git worktree add` in two-tree-migrate.mjs)
  *
  * @module scripts/aek/release
  */
@@ -83,8 +83,8 @@ const SKIP_SMOKE = flag('skip-smoke')
 const ROLLBACK = flag('rollback')
 const ROLLBACK_REF = value('rollback') // `--rollback <tag>` (explicit target)
 const TAG_ARG = value('tag')
-const DEV_DIR_ARG = value('dev-dir')
-const STABLE_DIR_ARG = value('stable-dir')
+const CURRENT_DIR_ARG = value('current-dir')
+const NEXT_DIR_ARG = value('next-dir')
 
 /** @param {string} message @returns {never} */
 function fail(message) {
@@ -104,19 +104,19 @@ function findRepoRoot(start) {
   return start
 }
 
-// ── Layout (dev / stable trees, derived — never hardcoded) ─────────────────
+// ── Layout (current / next trees, derived — never hardcoded) ─────────────────
 
 const THIS_ROOT = findRepoRoot(HERE)
-const layout = dualTreeLayout(THIS_ROOT) // main worktree = dev; detached linked worktree = stable
+const layout = dualTreeLayout(THIS_ROOT) // main worktree = current 树; detached linked worktree = next 树
 
-const DEV_DIR = resolve(DEV_DIR_ARG ?? process.env.AEK_DEV_TREE ?? layout.dev)
-const STABLE_DIR = resolve(
-  STABLE_DIR_ARG ?? process.env.AEK_STABLE_TREE ?? (layout.stable ?? ''),
+const CURRENT_DIR = resolve(CURRENT_DIR_ARG ?? process.env.AEK_CURRENT_TREE ?? layout.current)
+const NEXT_DIR = resolve(
+  NEXT_DIR_ARG ?? process.env.AEK_NEXT_TREE ?? (layout.next ?? ''),
 )
 
-if (!DEV_DIR || !existsSync(join(DEV_DIR, 'pnpm-workspace.yaml'))) fail(`无法确定 dev 树（--dev-dir / $AEK_DEV_TREE 可覆盖）：${DEV_DIR}`)
-if (!STABLE_DIR || !existsSync(join(STABLE_DIR, 'pnpm-workspace.yaml'))) fail(`无法确定 stable 树：本仓 detached linked worktree 数 ≠ 1（或布局异常）；请用 --stable-dir / $AEK_STABLE_TREE 显式指定`)
-if (DEV_DIR === STABLE_DIR) fail('dev 与 stable 解析到同一棵树，布局异常：请显式 --dev-dir / --stable-dir')
+if (!CURRENT_DIR || !existsSync(join(CURRENT_DIR, 'pnpm-workspace.yaml'))) fail(`无法确定 current 树（--current-dir / $AEK_CURRENT_TREE 可覆盖）：${CURRENT_DIR}`)
+if (!NEXT_DIR || !existsSync(join(NEXT_DIR, 'pnpm-workspace.yaml'))) fail(`无法确定 next 树：本仓 detached linked worktree 数 ≠ 1（或布局异常）；请用 --next-dir / $AEK_NEXT_TREE 显式指定`)
+if (CURRENT_DIR === NEXT_DIR) fail('current 与 next 解析到同一棵树，布局异常：请显式 --current-dir / --next-dir')
 
 // ── Git helpers ──────────────────────────────────────────────────────────────
 
@@ -132,9 +132,9 @@ function trackedStatus(root) {
   return { clean: lines.length === 0, dirtyLines: lines }
 }
 
-/** @returns {string} dev tree HEAD sha. */
-function devHead() {
-  return git(['rev-parse', 'HEAD'], DEV_DIR)
+/** @returns {string} current 树 HEAD sha. */
+function currentHead() {
+  return git(['rev-parse', 'HEAD'], CURRENT_DIR)
 }
 
 // ── Release state (machine-local, per-slot data root) ───────────────────────
@@ -157,29 +157,29 @@ function writeState(state) {
   writeFileSync(STATE_FILE, JSON.stringify(state, null, 2) + '\n', 'utf8')
 }
 
-/** @returns {string} the tag the stable tree currently pins, if any. */
-function stablePin() {
+/** @returns {string} the tag the next 树 currently pins, if any. */
+function nextPin() {
   try {
-    return git(['describe', '--tags', '--exact-match', 'HEAD'], STABLE_DIR)
+    return git(['describe', '--tags', '--exact-match', 'HEAD'], NEXT_DIR)
   } catch {
-    return git(['rev-parse', '--short', 'HEAD'], STABLE_DIR)
+    return git(['rev-parse', '--short', 'HEAD'], NEXT_DIR)
   }
 }
 
 // ── Target resolution ───────────────────────────────────────────────────────
 
 const state = readState()
-let TARGET // tag name (or sha-ish ref) the stable tree will check out
+let TARGET // tag name (or sha-ish ref) the next 树 will check out
 let CREATES_TAG = false
 
 if (ROLLBACK) {
   TARGET = ROLLBACK_REF ?? state.previousTag ?? null
 } else {
-  const head = devHead()
+  const head = currentHead()
   const auto = `aek-${head.slice(0, 7)}`
   if (TAG_ARG) {
     TARGET = TAG_ARG
-  } else if (existsSync(join(DEV_DIR, '.git')) && git(['tag', '-l'], DEV_DIR).split('\n').includes(auto)) {
+  } else if (existsSync(join(CURRENT_DIR, '.git')) && git(['tag', '-l'], CURRENT_DIR).split('\n').includes(auto)) {
     fail(`自动 tag 名 ${auto} 已存在：提交新内容或 --tag <name> 显式命名`)
   } else {
     TARGET = auto
@@ -187,13 +187,13 @@ if (ROLLBACK) {
   }
   // resolve to verify it points somewhere
   try {
-    git(['rev-parse', '--verify', '--quiet', `${TARGET}^{commit}`], DEV_DIR)
-    if (git(['rev-parse', TARGET], DEV_DIR) === head) {
-      console.log(`[release] 提示：目标 ${TARGET} 即 dev HEAD，stable 当前钉 ${stablePin()}（相同则本次为空发布）`)
+    git(['rev-parse', '--verify', '--quiet', `${TARGET}^{commit}`], CURRENT_DIR)
+    if (git(['rev-parse', TARGET], CURRENT_DIR) === head) {
+      console.log(`[release] 提示：目标 ${TARGET} 即 current HEAD，next 当前钉 ${nextPin()}（相同则本次为空发布）`)
     }
   } catch {
     if (CREATES_TAG) CREATES_TAG = true // auto name: will be created now
-    else fail(`${TAG_ARG} 解析不到 commit（打 tag 前确认它指向 dev 树已知 ref）`)
+    else fail(`${TAG_ARG} 解析不到 commit（打 tag 前确认它指向 current 树已知 ref）`)
   }
 }
 
@@ -233,16 +233,16 @@ function bootstrap(root) {
   if (!installed) {
     // Lefthook re-anchor self-heal: a worktree-scoped core.hooksPath that
     // outlived a directory move makes the postinstall refuse. Clear both
-    // trees, re-anchor the dev tree, retry once.
+    // trees, re-anchor the current 树, retry once.
     console.warn('[release] pnpm install 失败；尝试 lefthook 重锚后重试一次')
-    for (const r of [DEV_DIR, root]) {
+    for (const r of [CURRENT_DIR, root]) {
       try { execFileSync('git', ['config', '--worktree', '--unset', 'core.hooksPath'], { cwd: r, stdio: 'ignore' }) } catch { /* not set */ }
     }
-    const reanchor = spawnSync(NODE, [join(DEV_DIR, 'scripts', 'install-lefthook.mjs')], {
-      cwd: DEV_DIR, stdio: 'inherit', timeout: 120_000,
+    const reanchor = spawnSync(NODE, [join(CURRENT_DIR, 'scripts', 'install-lefthook.mjs')], {
+      cwd: CURRENT_DIR, stdio: 'inherit', timeout: 120_000,
     })
-    if (reanchor.status !== 0) console.warn('[release] dev 树 lefthook 重锚失败（不影响构建）')
-    if (!pnpmRun(root, ['install', '--frozen-lockfile'])) fail('stable 树 pnpm install 失败；current 未动')
+    if (reanchor.status !== 0) console.warn('[release] current 树 lefthook 重锚失败（不影响构建）')
+    if (!pnpmRun(root, ['install', '--frozen-lockfile'])) fail('next 树 pnpm install 失败；current 未动')
   }
   if (!pnpmRun(root, ['exec', 'tsx', 'scripts/generate-typert.ts'])) fail('typert 产物生成失败；current 未动')
   // The AEK runtime artifact surface. pnpm -r run <script> skips packages
@@ -283,7 +283,7 @@ function bootstrap(root) {
     fail('lib/types 补发（包级 host tsc）失败；current 未动')
   }
 
-  if (!pnpmRun(root, ['run', 'build:artifacts'])) fail('stable 树构建失败；current 未动')
+  if (!pnpmRun(root, ['run', 'build:artifacts'])) fail('next 树构建失败；current 未动')
 }
 
 /** @param {string} root @returns {Promise<boolean>} start candidate web, probe /, kill. */
@@ -379,7 +379,7 @@ function describePid(pid) {
  * II round: the ownership probe for the health gate. A listener belongs to the
  * slot's agent when its ANCESTOR CHAIN contains the slot's `serve-slot.mjs`
  * supervisor (launchd → serve-slot.mjs → launch.mjs → … → the web host).
- * Anything else — a terminal dev session, a stale holder, a dev-era tsx —
+ * Anything else — a terminal current-树 session, a stale holder, a current-树-era tsx —
  * may be missing the launcher flags the agent passes (`--trusted-host`),
  * which degrades the backend silently.
  * @param {string} slot
@@ -406,7 +406,7 @@ function listenerOwnedBySlot(slot, pid) {
 
 /**
  * Wait until the port answers AND the listener belongs to the slot's agent.
- * II round: the 2026-11-17 release false-positive — a stray dev-era tsx held
+ * II round: the 2026-11-17 release false-positive — a stray current-树-era tsx held
  * the slot port, so a plain "someone is listening" check reported success
  * while the real agent child stayed wedged behind the supervisor for 43
  * minutes (the user's "新建运行时白屏" incident). Foreign holders are reported
@@ -451,20 +451,20 @@ async function waitSlotWebUp(slot, timeoutMs) {
 // ── Plan (read-only) ────────────────────────────────────────────────────────
 
 function plan() {
-  const head = devHead()
-  const pin = stablePin()
-  const stableClean = trackedStatus(STABLE_DIR)
+  const head = currentHead()
+  const pin = nextPin()
+  const nextClean = trackedStatus(NEXT_DIR)
   const smokeBusy = listenPids(SMOKE_PORT).length > 0
   const lines = []
-  lines.push(`[release] 动作 = ${ROLLBACK ? `回滚 → ${TARGET ?? '（无目标：state 无 previousTag 且未显式给 --rollback <tag>，执行会拒）'}` : `发布 ${CREATES_TAG ? `（新建 tag ${TARGET} @ dev HEAD ${String(head).slice(0, 8)}）` : `（现有 ref ${TARGET}）`}`}`)
-  lines.push(`  dev     ${DEV_DIR}（HEAD ${String(head).slice(0, 8)}）`)
-  lines.push(`  stable  ${STABLE_DIR}（现钉 ${pin}；tracked ${stableClean.clean ? '干净' : `不干净 ${String(stableClean.dirtyLines.length)} 条——冻结树漂移，执行会先拒`}）`)
+  lines.push(`[release] 动作 = ${ROLLBACK ? `回滚 → ${TARGET ?? '（无目标：state 无 previousTag 且未显式给 --rollback <tag>，执行会拒）'}` : `发布 ${CREATES_TAG ? `（新建 tag ${TARGET} @ current 树 HEAD ${String(head).slice(0, 8)}）` : `（现有 ref ${TARGET}）`}`}`)
+  lines.push(`  current ${CURRENT_DIR}（HEAD ${String(head).slice(0, 8)}）`)
+  lines.push(`  next    ${NEXT_DIR}（现钉 ${pin}；tracked ${nextClean.clean ? '干净' : `不干净 ${String(nextClean.dirtyLines.length)} 条——冻结树漂移，执行会先拒`}）`)
   lines.push(`  state   ${STATE_FILE} → current=${state.currentTag ?? '（无）'} previous=${state.previousTag ?? '（无）'}`)
   if (ROLLBACK) {
-    lines.push(`  2  stable: checkout ${TARGET}（detached）+ 冷树引导 + build:artifacts`)
+    lines.push(`  2  next: checkout ${TARGET}（detached）+ 冷树引导 + build:artifacts`)
   } else {
-    lines.push(CREATES_TAG ? `  1  dev: git tag ${TARGET}` : '  1  dev: 使用现有 ref')
-    lines.push(`  2  stable: checkout ${TARGET}（detached）+ 冷树引导 + build:artifacts`)
+    lines.push(CREATES_TAG ? `  1  current: git tag ${TARGET}` : '  1  current: 使用现有 ref')
+    lines.push(`  2  next: checkout ${TARGET}（detached）+ 冷树引导 + build:artifacts`)
   }
   lines.push(`  3  冒烟门禁：候选 web ${SMOKE_PORT} 探针${SKIP_SMOKE ? '（已 --skip-smoke，注意门禁被削弱）' : smokeBusy ? `（${SMOKE_PORT} 当前被占用，执行时会先要求腾空或 --skip-smoke）` : ''}`)
   lines.push('  4  换 current：service.mjs uninstall all → slots.mjs --stop-all → service.mjs install aek（agent 起 web）→ 等 web 健康（darwin 再加 agent-child 属主门）')
@@ -483,10 +483,10 @@ if (JSON_OUT) {
     action: ROLLBACK ? 'rollback' : 'release',
     target: TARGET,
     createsTag: CREATES_TAG,
-    dev: DEV_DIR,
-    stable: STABLE_DIR,
-    devHead: devHead(),
-    stablePin: stablePin(),
+    current: CURRENT_DIR,
+    next: NEXT_DIR,
+    currentHead: currentHead(),
+    nextPin: nextPin(),
     state,
     skipSmoke: SKIP_SMOKE,
   }, null, 2))
@@ -507,33 +507,33 @@ if (ROLLBACK && !TARGET) {
 }
 
 if (!ROLLBACK && CREATES_TAG) {
-  git(['tag', TARGET], DEV_DIR)
-  console.log(`[release] dev 树已打 tag ${TARGET}`)
+  git(['tag', TARGET], CURRENT_DIR)
+  console.log(`[release] current 树已打 tag ${TARGET}`)
 }
 
 try {
-  git(['rev-parse', '--verify', '--quiet', `${TARGET}^{commit}`], STABLE_DIR)
+  git(['rev-parse', '--verify', '--quiet', `${TARGET}^{commit}`], NEXT_DIR)
 } catch {
   fail(`目标 ${TARGET} 解析不到 commit（tag 是仓级 ref，两树可见）；current 未动`)
 }
 
-const stableStatus = trackedStatus(STABLE_DIR)
-if (!stableStatus.clean) {
-  fail(`stable 树 tracked 不干净（${String(stableStatus.dirtyLines.length)} 条：${stableStatus.dirtyLines.slice(0, 3).join(' / ')}…）——冻结树漂移了；先人工修复（checkout 旧 tag 或清理）再发布/回滚，current 未动`)
+const nextStatus = trackedStatus(NEXT_DIR)
+if (!nextStatus.clean) {
+  fail(`next 树 tracked 不干净（${String(nextStatus.dirtyLines.length)} 条：${nextStatus.dirtyLines.slice(0, 3).join(' / ')}…）——冻结树漂移了；先人工修复（checkout 旧 tag 或清理）再发布/回滚，current 未动`)
 }
-git(['checkout', TARGET], STABLE_DIR)
-console.log(`[release] stable 树已钉 ${TARGET}`)
+git(['checkout', TARGET], NEXT_DIR)
+console.log(`[release] next 树已钉 ${TARGET}`)
 
-bootstrap(STABLE_DIR)
+bootstrap(NEXT_DIR)
 
-// Prune EVERY dist .app left in the STABLE tree (all arch halves — the x64
+// Prune EVERY dist .app left in the NEXT 树 (all arch halves — the x64
 // half `dist/<slot>/mac/` was the one the old single-path prune missed,
-// 复盘 §200 坑 131/132). The stable tree is where release builds happen, and
+// 复盘 §200 坑 131/132). The next 树 is where release builds happen, and
 // its dist copies had no cleanup flow, so an 8-day-old 0.1.0 .app survived
 // in a Spotlight-indexed path (user principle m02053: one app per slot).
 for (const s of Object.keys(SLOTS)) {
-  if (pruneDistApp(s, STABLE_DIR)) {
-    console.log(`[release] stable 树 dist 里的 ${s} .app 副本已清理（全 arch）`)
+  if (pruneDistApp(s, NEXT_DIR)) {
+    console.log(`[release] next 树 dist 里的 ${s} .app 副本已清理（全 arch）`)
   }
 }
 
@@ -541,14 +541,14 @@ if (SKIP_SMOKE) {
   console.warn(`[release] 冒烟被 --skip-smoke 跳过（门禁已削弱，请知悉）`)
 } else if (listenPids(SMOKE_PORT).length > 0) {
   fail(`冒烟端口 ${SMOKE_PORT} 被占用，无法验证候选代码；current 未动（先腾空端口或 --skip-smoke 自担风险）`)
-} else if (!(await smokeWeb(STABLE_DIR))) {
-  fail('冒烟失败：候选 web 90s 内没回 200。current 未动；回退：git -C stable 树 checkout 旧 tag 即可')
+} else if (!(await smokeWeb(NEXT_DIR))) {
+  fail('冒烟失败：候选 web 90s 内没回 200。current 未动；回退：git -C next 树 checkout 旧 tag 即可')
 }
 console.log('[release] 冒烟通过：候选代码可启动')
 
 // The ONLY swap point: candidate built + smoked. Now (dev-cycle order):
-if (!runStep(STABLE_DIR, 'service.mjs', ['uninstall', 'all', '--yes'])) fail('卸 LaunchAgent 失败；current 已停但 agent 未卸——手动：node scripts/aek/service.mjs uninstall all --yes（stable 树）')
-if (!runStep(STABLE_DIR, 'slots.mjs', ['--stop-all', '--yes'])) fail('stop-all 失败；current 已停——手动：node scripts/aek/slots.mjs --stop-all --yes（stable 树）')
+if (!runStep(NEXT_DIR, 'service.mjs', ['uninstall', 'all', '--yes'])) fail('卸 LaunchAgent 失败；current 已停但 agent 未卸——手动：node scripts/aek/service.mjs uninstall all --yes（next 树）')
+if (!runStep(NEXT_DIR, 'slots.mjs', ['--stop-all', '--yes'])) fail('stop-all 失败；current 已停——手动：node scripts/aek/slots.mjs --stop-all --yes（next 树）')
 // BQ12: stop-all SIGTERMs both slots' shells with a short 3s bounded wait and
 // reports a survivor as `stuck` without escalating. The CURRENT slot's web is
 // re-claimed by the LaunchAgent right below, so a current shell self-heals —
@@ -573,8 +573,8 @@ if (!runStep(STABLE_DIR, 'slots.mjs', ['--stop-all', '--yes'])) fail('stop-all �
 // Y round: the old code trusted the exit code alone, but service.mjs used to
 // swallow bootstrap failures (agent left UNLOADED while exit 0 said OK) —
 // now verify the real launchd state, auto-retry ONCE, then warn loudly.
-const svcInstall = [join(STABLE_DIR, 'scripts', 'aek', 'service.mjs'), 'install', 'aek', '--yes']
-const runSvcInstall = () => spawnSync(NODE, svcInstall, { cwd: STABLE_DIR, stdio: 'inherit', timeout: 120_000 })
+const svcInstall = [join(NEXT_DIR, 'scripts', 'aek', 'service.mjs'), 'install', 'aek', '--yes']
+const runSvcInstall = () => spawnSync(NODE, svcInstall, { cwd: NEXT_DIR, stdio: 'inherit', timeout: 120_000 })
 const agentLoadedAek = () => {
   if (process.platform !== 'darwin') return null // no launchd → nothing to check
   try {
@@ -589,22 +589,22 @@ const agentLoadedAek = () => {
 runSvcInstall()
 let agentLoaded = agentLoadedAek()
 if (agentLoaded === false) {
-  console.warn('[release] current 的 LaunchAgent 注册后未加载（静默失败实查）——自动补装重试一次（stable 树）')
+  console.warn('[release] current 的 LaunchAgent 注册后未加载（静默失败实查）——自动补装重试一次（next 树）')
   runSvcInstall()
   agentLoaded = agentLoadedAek()
 }
 if (agentLoaded === false) {
-  console.warn('[release] 警告：LaunchAgent 补装后仍未加载（开机自启需手动：node <stable 树>/scripts/aek/service.mjs install aek --yes 或 launchctl bootstrap gui/<uid> <plist>）——下方健康门仍会拦住未起服的 current')
+  console.warn('[release] 警告：LaunchAgent 补装后仍未加载（开机自启需手动：node <next 树>/scripts/aek/service.mjs install aek --yes 或 launchctl bootstrap gui/<uid> <plist>）——下方健康门仍会拦住未起服的 current')
 }
 if (agentLoaded === null) {
   // non-darwin: there is no launchd supervisor — fall back to the arbiter
   // start; since the BF round its web child logs to a file and survives the
   // arbiter exit, so the health gate below can actually pass.
-  if (!runStep(STABLE_DIR, 'slots.mjs', ['--only', 'aek', '--yes', '--health-timeout', '90000'])) fail('起 current 失败（90s 内未健康）——回滚：node scripts/aek/release.mjs --rollback --yes')
+  if (!runStep(NEXT_DIR, 'slots.mjs', ['--only', 'aek', '--yes', '--health-timeout', '90000'])) fail('起 current 失败（90s 内未健康）——回滚：node scripts/aek/release.mjs --rollback --yes')
 }
 if (!(await waitSlotWebUp('aek', 90_000))) fail('起 current 失败（web 90s 内未健康）——回滚：node scripts/aek/release.mjs --rollback --yes')
 if (agentLoaded !== null && !(await waitForPortOwned('aek', CURRENT_WEB_PORT, 90_000))) fail(`current web（${CURRENT_WEB_PORT}）90s 内没有由槽 agent 的子进程持有（外部长占进程会在上方逐次告警）——先 kill 告警里的 pid（或 reload 该槽 LaunchAgent）后重跑本步骤；或回滚：node scripts/aek/release.mjs --rollback --yes`)
-console.log(`[release] current 已起（${CURRENT_WEB_PORT}，${STABLE_DIR} @ ${TARGET}）`)
+console.log(`[release] current 已起（${CURRENT_WEB_PORT}，${NEXT_DIR} @ ${TARGET}）`)
 
 // record state
 const prev = state.currentTag

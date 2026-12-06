@@ -4,7 +4,7 @@
  *
  * Background: this repo's dev cycle keeps two kinds of local tags:
  *   - structural pins `aek-<sha7>` (created by release.mjs, one per round;
- *     the stable tree's current slot is pinned to one of these) and round
+ *     the next tree's current slot is pinned to one of these) and round
  *     pins `aek-s<N>` — both in active use, NEVER pruned by default
  *   - named version tags (`v1.2.3`, `aek@v0.1.6`, `aek-websearch@v0.2.3`,
  *     …) — release markers that lose their meaning once the corresponding
@@ -62,8 +62,8 @@ function git(args) {
   return execFileSync(runner.cmd, [...runner.prefix, ...args], { encoding: 'utf8', cwd: CWD }).trim()
 }
 
-/** @returns {string} the stable tree's current pin (the structural tag in use). */
-function stablePin() {
+/** @returns {string} the next tree's current pin (the structural tag in use). */
+function nextPin() {
   const out = execFileSync('git', ['worktree', 'list', '--porcelain'], { encoding: 'utf8', cwd: CWD })
   const wtDirs = out.split('\n').filter((l) => l.startsWith('worktree ')).map((l) => l.slice(9))
   for (const w of wtDirs.reverse()) {
@@ -75,14 +75,14 @@ function stablePin() {
   return null
 }
 
-const STRUCTURAL = /^aek-[0-9a-f]{7}$/ // release.mjs dev-HEAD pins
+const STRUCTURAL = /^aek-[0-9a-f]{7}$/ // release.mjs current-HEAD pins
 const ROUND = /^aek-s\d+$/ // round pins (aek-s1, aek-s2, …)
 const VERSION = /^(v\d|aek[^@]*@v)/ // named version tags: v* or pkg@v*
 
 const localTags = git(['tag', '-l']).split('\n').filter(Boolean)
 if (localTags.length === 0) fail('本地没有任何 tag，无事可做')
 
-const pin = stablePin()
+const pin = nextPin()
 const keep = []
 const prune = []
 for (const t of localTags) {
@@ -99,12 +99,12 @@ for (const t of localTags) {
 
 if (prune.length === 0) {
   console.log(`[prune-tags] 本地 ${localTags.length} 个 tag 全部属于保留类（结构钉位 / 轮钉${INCLUDE_STRUCTURAL ? '' : ' / 未知形状'}），无需清理`)
-  if (pin) console.log(`[prune-tags] current 树现钉 ${pin.pin}（${pin.tree}）——结构 tag 保持不动`)
+  if (pin) console.log(`[prune-tags] next 树现钉 ${pin.pin}（${pin.tree}）——结构 tag 保持不动`)
   process.exit(0)
 }
 
 if (!YES) {
-  console.log(`[prune-tags] 本地共 ${localTags.length} 个 tag：保留 ${keep.length}（含 current 树现钉${pin ? ` ${pin.pin}` : ''}）、待删 ${prune.length}`)
+  console.log(`[prune-tags] 本地共 ${localTags.length} 个 tag：保留 ${keep.length}（含 next 树现钉${pin ? ` ${pin.pin}` : ''}）、待删 ${prune.length}`)
   for (const t of prune) console.log(`  删 ${t}`)
   if (keep.length > 0) {
     console.log('  保留：')

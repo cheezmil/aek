@@ -73,7 +73,7 @@ export type InventoryGroup = 'plugin' | 'base'
  * per user-visible row on the About page):
  * - `dev`    — local dev mode: the main source checkout (main worktree).
  * - `build`  — local build mode: a locally built / pinned install (the
- *              stable worktree, a release layout, or the packaged asar).
+ *              next (pinned) worktree, a release layout, or the packaged asar).
  * - `global` — `pnpm add -g` mode: a package-manager install under
  *              `node_modules` (global prefix or a user project).
  */
@@ -130,7 +130,7 @@ function manifestOf(file: string): { name?: string; version?: string } | undefin
  * under a `node_modules` segment. Anything else is a source checkout: the
  * workspace root owns a `.git` entry that distinguishes the main worktree
  * (a DIRECTORY — local dev mode) from a linked worktree (a FILE — the pinned
- * stable tree, i.e. a local build). A copy with no workspace root at all
+ * next tree, i.e. a local build). A copy with no workspace root at all
  * (release layout / asar) is also a local build.
  * @param path - a package directory or file path.
  * @returns the install kind.
