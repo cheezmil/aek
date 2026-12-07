@@ -251,41 +251,7 @@ export const SETTINGS_SCHEMA: readonly SettingField[] = [
     labelKey: 'settings.skinAnimMs', hintKey: 'settings.skinAnimMsHint',
     default: 320, min: 0, max: 1000, step: 20, unit: 'ms',
   },
-  {
-    // A round: the per-plugin route rail (PluginSubNav) width. Dragging the
-    // rail's right edge writes this pref; the CSS variable below carries the
-    // number into the layout, same as every other sidebar metric.
-    key: 'aek-home.pluginRailWidth', kind: 'range', group: 'sidebar',
-    labelKey: 'settings.pluginRailWidth', hintKey: 'settings.pluginRailWidthHint',
-    default: 200, min: 140, max: 360, step: 2, unit: 'px', cssVar: '--aek-plugin-rail-width',
-  },
-  {
-    // A round addendum: the compact icon-only column width used while the
-    // rail's labels are hidden. Settings-owned (no CSS variable — the value
-    // drives PluginSubNav's layout property directly).
-    key: 'aek-home.pluginRailCompactWidth', kind: 'range', group: 'sidebar',
-    labelKey: 'settings.pluginRailCompactWidth', hintKey: 'settings.pluginRailCompactWidthHint',
-    default: 64, min: 48, max: 96, step: 2, unit: 'px',
-  },
-  {
-    // BI round: the plugin rail's per-axis scrollbars are HIDDEN by default
-    // (the content still scrolls) — these two toggles bring each bar back,
-    // the plugin-rail twin of the main rail's `aek-home.sidebarHScroll`.
-    key: 'aek-home.pluginRailHScroll', kind: 'toggle', group: 'sidebar',
-    labelKey: 'settings.pluginRailHScroll', hintKey: 'settings.pluginRailHScrollHint', default: false,
-  },
-  {
-    key: 'aek-home.pluginRailVScroll', kind: 'toggle', group: 'sidebar',
-    labelKey: 'settings.pluginRailVScroll', hintKey: 'settings.pluginRailVScrollHint', default: false,
-  },
-  {
-    // A round: base switch for the plugin route rail's bottom operation hint
-    // ("single-click the main rail row = show/hide this rail; double-click =
-    // hide the labels"). The hint can also be dismissed inline with its ×;
-    // flipping this ON re-arms it.
-    key: 'aek-home.railHint', kind: 'toggle', group: 'navigation',
-    labelKey: 'settings.railHint', hintKey: 'settings.railHintHint', default: true,
-  },
+
   {
     // BI round: the content column's padding (was a hard-coded px-20 / py-12
     // the user found too wide). The CSS variable lands on the layout root

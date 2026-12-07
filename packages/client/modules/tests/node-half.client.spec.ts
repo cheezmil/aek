@@ -10,9 +10,9 @@ import { pathToFileURL } from 'node:url'
 import { runInNewContext } from 'node:vm'
 import { Context, FiberState, type Fiber } from '@deepseek-ai/cordis'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { renderIndexInjections, type WebServer, type WebRoute } from '@deepseek-ai/dsh-host-webserver'
+import { renderIndexInjections, type WebServer, type WebRoute, type IndexInjection } from '@deepseek-ai/dsh-host-webserver'
 import * as modulesClient from '../src/client/index.ts'
-import { ClientModuleRegistry, bootInjections, orderByModuleGraph } from '../src/index.ts'
+import { ClientModuleRegistry, bootInjections, orderByModuleGraph, type Config as ModulesConfig } from '../src/index.ts'
 import type { ClientModuleLoaderTarget, WebBootEntry, WebBootGraph } from '../src/client/index.ts'
 
 /**
@@ -131,6 +131,21 @@ it('publishes this package version and the build commit as the Host release in e
   expect((await mount(undefined)).release).toEqual({ version })
 })
 
+it('contributes index rows by default and suppresses them when indexInjections is disabled', () => {
+  writeBuiltPackage(UI_RENDERER_ID, {})
+  const enabled = constructWithRoute([UI_RENDERER_ID])
+  const enabledRows: IndexInjection[] = []
+  enabled.context.emit('webserver/index-inject', enabledRows)
+  expect(enabledRows.length).toBeGreaterThan(0)
+
+  const disabled = constructWithRoute([UI_RENDERER_ID], { config: { indexInjections: false } })
+  const disabledRows: IndexInjection[] = []
+  disabled.context.emit('webserver/index-inject', disabledRows)
+  expect(disabledRows).toEqual([])
+  // The graph still composes: consumers of the service (client-hmr) keep it.
+  expect(disabled.service.graph().entries.map(entry => entry.id)).toEqual([UI_RENDERER_ID])
+})
+
 /** Create a resolvable package whose client export points at the returned path. */
 function writePackage(
   packageName: string,
@@ -165,6 +180,7 @@ function constructWithRoute(
     contextBaseUrl?: string
     entryBaseUrl?: string
     internal?: NonNullable<Context['loader']['internal']>
+    config?: ModulesConfig
   } = {},
 ): { context: Context; service: ClientModuleRegistry; route: Promise<WebRoute> } {
   const ctx = new Context()
@@ -194,7 +210,7 @@ function constructWithRoute(
     tapIndex: () => () => {},
   }
   ctx.provide('webServer', webServer as WebServer)
-  const service = new ClientModuleRegistry(ctx)
+  const service = new ClientModuleRegistry(ctx, options.config)
   owned.ready = route.promise
   return { context: ctx, service, route: route.promise }
 }

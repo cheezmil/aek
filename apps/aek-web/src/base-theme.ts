@@ -8,9 +8,10 @@
  *
  * @module @cheezmil/aek-web/src/base-theme
  */
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 
 import { usePref } from './preferences.tsx'
+import { clearGlobalThemeOverride } from './art-global-theme.ts'
 
 export type BaseTheme = 'light' | 'dark' | 'auto'
 
@@ -46,5 +47,18 @@ export function applyBaseTheme(theme: BaseTheme): () => void {
  */
 export function useBaseTheme(): void {
   const [theme] = usePref<BaseTheme>('aek-home.baseTheme', 'light', parseBaseTheme)
-  useEffect(() => applyBaseTheme(theme), [theme])
+  // N round (m03493 ③) + this round: the SAME `aek-home.baseTheme` value is
+  // also written by the settings page's base-appearance control, not just the
+  // primary-sidebar footer cycle. A pinned gallery skin inlines 21 `--aek-*`
+  // source tokens on `<html>` that mask `.dark`, so a light/dark flip looks
+  // like nothing happened until the override is cleared. The footer cycle
+  // already clears it; mirror that here so the settings-page path clears too.
+  const prevRef = useRef<BaseTheme>(theme)
+  useEffect(() => {
+    if (prevRef.current !== theme) {
+      prevRef.current = theme
+      clearGlobalThemeOverride()
+    }
+    return applyBaseTheme(theme)
+  }, [theme])
 }

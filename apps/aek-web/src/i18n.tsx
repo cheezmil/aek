@@ -340,16 +340,16 @@ const ZH: Record<string, string | undefined> = {
   'skills.menu.update': '更新',
   'skills.menu.distribute': '分发',
   'skills.menu.undistribute': '取消分发',
-  'skills.menu.archive': '归档',
   'skills.menu.categorize': '分类',
   'skills.menu.more': '更多操作',
   'skills.tooltip.detail': '查看该技能的详情',
   'skills.tooltip.update': '将该技能更新到上游最新版本',
   'skills.tooltip.distribute': '分发到 AI 工具或项目',
   'skills.tooltip.undistribute': '移除该技能已分发到的 AI 工具或项目',
-  'skills.tooltip.archive': '归档该技能（非破坏性：本体保留，可随时找回）',
+
   'skills.tooltip.categorize': '编辑该技能的分类',
-  'skills.batch.archive': '归档',
+  'skills.tooltip.toggle': '切换该技能的开启/关闭状态',
+
   'skills.batch.categorize': '分类',
   'skills.addDone': '已安装',
   'skills.add.title': '添加技能',
@@ -379,10 +379,7 @@ const ZH: Record<string, string | undefined> = {
   'skills.detail.addCategory': '输入分类，回车添加',
   'skills.detail.notDistributed': '尚未分发到任何 agent / 项目',
   'skills.categorizeDone': '已更新 {n} 项技能的分类',
-  'skills.archive.title': '归档技能',
-  'skills.archive.consequence': '将归档 {skills} 个技能及其 {agents} 个 agent 接入（非破坏性：技能本体保留，可随时找回）。',
-  'skills.archive.confirm': '确认归档',
-  'skills.archiveDone': '已归档 {n} 项技能',
+
   'skills.categorize.title': '批量分类',
   'skills.categorize.placeholder': '分类值',
   'skills.categorize.hint': '将把「{name}」加到 {n} 个技能的分类上（不覆盖已有分类）。',
@@ -555,8 +552,6 @@ const ZH: Record<string, string | undefined> = {
   'settings.group.access': '访问设置',
   'settings.group.sidebarFirst': '一级侧栏（主导航）',
   'settings.group.sidebarFirstHint': '最左侧的竖向列表：列出所有页面，点行即切页；按住任意行拖动可调整顺序（松手后落盘，刷新仍保持）；行尾的图钉可把行固定到「已固定」组。点左上角 logo 可收起/展开整栏，悬停可预览展开。字号、宽度、间距、圆角、logo 与品牌文字都在这里调。',
-  'settings.group.sidebarSecond': '二级侧栏（插件板块列）',
-  'settings.group.sidebarSecondHint': '插件页面（如 Web Search）右侧出现的子板块列，列该插件自己的小板块。用法：只有处在该插件页面时，单击一级侧栏的家族行才会显/隐这一列；家族行悬停操作框的「隐藏文字」图标可把它的文字收成图标；不在该页面时点击只做切页、不影响这一列。宽度（展开/紧凑两档）可拖右缘或在这里调；「引导条」是首次出现的用法提示。',
   'settings.group.navigation': '导航',
   'settings.group.general': '通用',
   'settings.group.motion': '动态效果',
@@ -574,22 +569,8 @@ const ZH: Record<string, string | undefined> = {
   'settings.sidebarHScroll': '侧栏横向滚动条',
   'settings.sidebarHScrollHint': '勾选后侧栏内容超宽时底部显示横向滚动条；默认不勾选——滚动条隐藏，内容仍可横向滚动。',
   'nav.pluginRoutes': '插件内板块',
-  /* A round: the plugin route rail's bottom operation hint (single-click =
-     show/hide the rail, double-click = hide the labels) + its dismiss button. */
-  'nav.railHint.text': '单击主侧栏的插件行可收起 / 展开这里的侧栏；悬停家族行点「隐藏文字」图标可把文字收成图标',
-  'nav.railHint.dismiss': '关闭提示',
-  /* A round: the plugin route rail's width + the hint's base setting. */
-  'settings.pluginRailWidth': '插件板块宽度',
-  'settings.pluginRailWidthHint': '插件内板块侧栏的宽度；也可直接拖拽该侧栏的右缘调节（自动保存）。',
-  'settings.pluginRailCompactWidth': '紧凑宽度（隐藏文字时）',
-  'settings.pluginRailCompactWidthHint': '「隐藏文字」后，二级侧栏收成图标列的宽度；可在此细分调节。',
-  'settings.railHint': '侧栏操作提示',
-  'settings.railHintHint': '在插件内板块侧栏底部显示操作提示（单击显 / 隐、隐藏文字图标）；关掉后可随时重新打开。',
-  /* BI round: 二级侧栏滚动条显隐 + 内容区留白。 */
-  'settings.pluginRailHScroll': '二级侧栏横向滚动条',
-  'settings.pluginRailHScrollHint': '勾选后二级侧栏内容超宽时底部显示横向滚动条；默认不勾选——滚动条隐藏，内容仍可横向滚动。',
-  'settings.pluginRailVScroll': '二级侧栏纵向滚动条',
-  'settings.pluginRailVScrollHint': '勾选后二级侧栏内容超高时右缘显示纵向滚动条；默认不勾选——滚动条隐藏，内容仍可纵向滚动。',
+
+
   'settings.contentPad': '内容区留白',
   // BQ round (m10857 item 5): base light/dark appearance, default light.
   'settings.baseTheme': '基础外观',
@@ -996,16 +977,17 @@ const EN: Record<string, string> = {
   'skills.menu.update': 'Update',
   'skills.menu.distribute': 'Distribute',
   'skills.menu.undistribute': 'Undistribute',
-  'skills.menu.archive': 'Archive',
+
   'skills.menu.categorize': 'Categorize',
   'skills.menu.more': 'More actions',
   'skills.tooltip.detail': 'View this skill’s details',
   'skills.tooltip.update': 'Update this skill to the latest upstream version',
   'skills.tooltip.distribute': 'Distribute to AI tools or projects',
   'skills.tooltip.undistribute': 'Remove this skill from the AI tools or projects it was distributed to',
-  'skills.tooltip.archive': 'Archive this skill (non-destructive: the body is kept and can be recovered)',
+
   'skills.tooltip.categorize': 'Edit this skill’s categories',
-  'skills.batch.archive': 'Archive',
+  'skills.tooltip.toggle': 'Toggle this skill on or off',
+
   'skills.batch.categorize': 'Categorize',
   'skills.addDone': 'Installed',
   'skills.add.title': 'Add a skill',
@@ -1035,10 +1017,7 @@ const EN: Record<string, string> = {
   'skills.detail.addCategory': 'Type a category and press Enter',
   'skills.detail.notDistributed': 'Not distributed anywhere yet',
   'skills.categorizeDone': 'Updated the categories of {n} skill(s)',
-  'skills.archive.title': 'Archive skill(s)',
-  'skills.archive.consequence': 'This archives {skills} skill(s) and their {agents} agent link(s). Non-destructive: the skill bodies are kept and can be recovered later.',
-  'skills.archive.confirm': 'Confirm archive',
-  'skills.archiveDone': 'Archived {n} skill(s)',
+
   'skills.categorize.title': 'Batch categorize',
   'skills.categorize.placeholder': 'Category value',
   'skills.categorize.hint': 'This adds "{name}" to the categories of {n} skill(s) (existing categories are kept).',
@@ -1211,8 +1190,6 @@ const EN: Record<string, string> = {
   'settings.group.access': 'Access',
   'settings.group.sidebarFirst': 'First-level rail (main navigation)',
   'settings.group.sidebarFirstHint': 'The vertical list on the far left: it lists every page — clicking a row switches to it; hold and drag any row to reorder it (the new order is saved and survives a reload); the pin icon at a row\'s end moves it into the "Pinned" group. Click the top-left logo to collapse / expand the whole rail; hovering previews the expansion. Font size, width, spacing, corner radius, logo and brand text are all adjusted here.',
-  'settings.group.sidebarSecond': 'Second-level rail (plugin route column)',
-  'settings.group.sidebarSecondHint': 'The sub-route column that appears at the right of a plugin page (e.g. Web Search), listing that plugin\'s own sub-sections. Usage: only WHILE ON that plugin\'s page does a single click on its family row in the first-level rail show / hide this column, and the "hide labels" icon in that row\'s hover action box collapses its labels to icons; from any other page a click only switches pages and never touches this column. Its width (expanded and compact bounds) is set by dragging the right edge or here; the "hint bar" is the one-time usage notice.',
   'settings.group.navigation': 'Navigation',
   'settings.group.general': 'General',
   'settings.group.motion': 'Motion',
@@ -1230,21 +1207,7 @@ const EN: Record<string, string> = {
   'settings.sidebarHScroll': 'Sidebar horizontal scrollbar',
   'settings.sidebarHScrollHint': 'When on, a horizontal scrollbar appears at the bottom of the rail when the content overflows; when off (default) the bar is hidden but the content still scrolls horizontally.',
   'nav.pluginRoutes': 'Plugin sections',
-  /* A round: the plugin route rail's bottom operation hint + its dismiss button. */
-  'nav.railHint.text': 'Click a plugin row in the main rail to show / hide this rail; hover its row and use the "hide labels" icon to collapse the labels',
-  'nav.railHint.dismiss': 'Dismiss hint',
-  /* A round: the plugin route rail's width + the hint's base setting. */
-  'settings.pluginRailWidth': 'Plugin rail width',
-  'settings.pluginRailWidthHint': 'Width of the plugin route rail; you can also drag its right edge (saved automatically).',
-  'settings.pluginRailCompactWidth': 'Compact width (labels hidden)',
-  'settings.pluginRailCompactWidthHint': 'Width of the mini rail when labels are hidden; adjust it here.',
-  'settings.railHint': 'Rail operation hint',
-  'settings.railHintHint': 'Show the operation hint at the bottom of the plugin route rail (click, hide-labels icon); can be re-enabled anytime.',
-  /* BI round: plugin rail scrollbar toggles + content padding. */
-  'settings.pluginRailHScroll': 'Plugin rail horizontal scrollbar',
-  'settings.pluginRailHScrollHint': 'When on, a horizontal scrollbar appears at the bottom of the plugin rail when the content overflows; off by default — the bar is hidden but the content still scrolls horizontally.',
-  'settings.pluginRailVScroll': 'Plugin rail vertical scrollbar',
-  'settings.pluginRailVScrollHint': 'When on, a vertical scrollbar appears at the right edge of the plugin rail when the content overflows; off by default — the bar is hidden but the content still scrolls vertically.',
+
   'settings.contentPad': 'Content padding',
   // BQ round (m10857 item 5): base light/dark appearance, default light.
   'settings.baseTheme': 'Base appearance',

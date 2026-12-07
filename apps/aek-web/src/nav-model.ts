@@ -52,7 +52,7 @@ export type PanelId = 'runtime' | 'websearch' | 'plugins' | 'skills' | 'prompts'
   // BQ14-3: the second-level rail of the 基础设置 family — one DIFFERENT
   // PAGE per settings section (no anchor; each row renders its own
   // SettingsShell group, the R2 anchor mechanism stays for skills).
-  | 'settingsSidebarFirst' | 'settingsSidebarSecond' | 'settingsNavigation'
+  | 'settingsSidebarFirst' | 'settingsNavigation'
   | 'settingsGeneral' | 'settingsAccess' | 'settingsPermissions' | 'settingsDefaults' | 'settingsMotion'
   | 'settings' | 'about'
 
@@ -184,7 +184,6 @@ export const NAV: readonly NavEntry[] = [
   // "one different page per row" split is gone; the shared draft/toolbar/
   // restore engine still lives in the shell, never copied.
   { id: 'settingsSidebarFirst', labelKey: 'settings.group.sidebarFirst', icon: NAV_ICONS.settings, group: 'other', subOf: 'settings', anchor: 'sidebarFirst', keywords: ['sidebar', '侧栏'] },
-  { id: 'settingsSidebarSecond', labelKey: 'settings.group.sidebarSecond', icon: NAV_ICONS.settings, group: 'other', subOf: 'settings', anchor: 'sidebarSecond', keywords: ['plugin rail', '二级侧栏'] },
   { id: 'settingsNavigation', labelKey: 'settings.group.navigation', icon: NAV_ICONS.settings, group: 'other', subOf: 'settings', anchor: 'navigation', keywords: ['navigation', '导航'] },
   { id: 'settingsGeneral', labelKey: 'settings.group.general', icon: NAV_ICONS.settings, group: 'other', subOf: 'settings', anchor: 'general', keywords: ['general', '通用'] },
   // 2026-11-19: the MOTION section of 基础设置 (the app-wide front-end
@@ -305,20 +304,6 @@ export function useLastSubMemory(): {
  * list-valued keys hold comma-separated FAMILY ids (the row owning plugin
  * routes — today only `websearch`).
  */
-/** `aek-home.pluginRailHidden`: family ids whose route rail is hidden. */
-export const RAIL_HIDDEN_KEY = 'aek-home.pluginRailHidden'
-/** `aek-home.pluginRailLabelsHidden`: family ids whose route labels are hidden (icon-only rows). */
-export const RAIL_LABELS_HIDDEN_KEY = 'aek-home.pluginRailLabelsHidden'
-/**
- * `aek-home.railHint`: the base switch of the rail's bottom operation hint
- * (one boolean owns it: the × button switches it off, the Settings row
- * switches it back on; unset = default on).
- */
-export const RAIL_HINT_KEY = 'aek-home.railHint'
-/** `aek-home.pluginRailWidth`: the dragged rail width in px (settings-schema row). */
-export const RAIL_WIDTH_KEY = 'aek-home.pluginRailWidth'
-/** `aek-home.pluginRailCompactWidth`: the icon-only column width used while the labels are hidden. */
-export const RAIL_COMPACT_WIDTH_KEY = 'aek-home.pluginRailCompactWidth'
 
 /** @param raw - the raw pref value. @returns the stored comma list ("" when unset). */
 export function parseCommaList(raw: unknown): string {

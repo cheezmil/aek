@@ -85,7 +85,6 @@ export const NAV_ICONS: Record<PanelId, IconName> = {
    * labels (一级侧栏 / 二级侧栏 / 导航 / …) carry the distinction.
    */
   settingsSidebarFirst: 'settings',
-  settingsSidebarSecond: 'settings',
   settingsNavigation: 'settings',
   settingsGeneral: 'settings',
   settingsAccess: 'settings',

@@ -44,9 +44,7 @@ import { AddView } from './skill-manager/views/AddView.tsx'
 import { EmptyStateView } from './skill-manager/views/EmptyStateView.tsx'
 import { DashboardView } from './skill-manager/views/DashboardView.tsx'
 import { AgentWorkspaceView } from './skill-manager/views/AgentWorkspaceView.tsx'
-import { AgentIcon } from './skill-manager/views/AgentIcon.tsx'
-import { agentSkillCounts } from './skill-manager/domain/workspace.ts'
-import { setRailExtras, type RailExtraSection } from './rail-extras.ts'
+
 import { SkillsPanel } from './ConsolePanels.tsx'
 import { NAV_IDS, type PanelId } from './nav-model.ts'
 import { oneOf, PREF_KEYS, usePref } from './preferences.tsx'
@@ -101,7 +99,6 @@ export function SkillsManagerPanel({ refreshSignal, railNavSignal }: { refreshSi
  * views' own buttons) drive.
  */
 function SkillsPanelBody({ skills, railNavSignal }: { skills: ReturnType<typeof useSkills>; railNavSignal: number }) {
-  const { t } = useI18n()
   const [panel, setPanel] = usePref<PanelId>(PREF_KEYS.panel, 'runtime', oneOf([...NAV_IDS, 'plugins'] as readonly PanelId[]))
   const [drill, setDrill] = useState<SkillNav | null>(null)
   // BL-12 round: a drill click that brings the DASHBOARD face forward (the
@@ -173,71 +170,9 @@ function SkillsPanelBody({ skills, railNavSignal }: { skills: ReturnType<typeof 
 
   const nav: SkillNav = drill !== null ? drill : { view: skillViewOfPanel(panel) }
 
-  // Plan C: fill the host rail's extras sections — 全局工作区 (the agent
-  // sub-list with brand icons) + optional Projects groups (the
-  // agentSkillCounts badges, the active-row highlight). BI round: the
-  // reference's Preset section is dropped (ADR-0019 stays engine-side only).
-  const overview = skills.overview
-  useEffect(() => {
-    if (overview === undefined) return
-    const counts = agentSkillCounts(overview.agents, overview.skills, overview.distributionBySkill)
-    const sections: RailExtraSection[] = [
-      {
-        key: 'workspace',
-        title: t('skills.nav.globalWorkspace'),
-        rows: [
-          {
-            id: 'allAgents',
-            label: t('skills.nav.allAgents'),
-            icon: <AgentIcon agentId="all" label={t('skills.nav.allAgents')} />,
-            badge: overview.skills.length,
-            active: nav.view === 'workspace' && (nav.agentId === null || nav.agentId === undefined),
-            suppressActive: panel,
-            onClick: () => { goNav({ view: 'workspace', agentId: null }) },
-          },
-          ...overview.agents.map(agent => ({
-            id: agent.id,
-            label: agent.label,
-            icon: <AgentIcon agentId={agent.id} label={agent.label} />,
-            badge: counts.get(agent.id) ?? null,
-            active: nav.view === 'workspace' && nav.agentId === agent.id,
-            suppressActive: panel,
-            onClick: () => { goNav({ view: 'workspace', agentId: agent.id }) },
-            className: agent.detected ? undefined : 'opacity-60',
-          })),
-        ],
-      },
-    ]
-    if (overview.projects.length > 0) {
-      sections.push({
-        key: 'projects',
-        title: t('skills.nav.projects'),
-        rows: [
-          ...overview.projects.map(root => ({
-            id: `project:${root}`,
-            label: root,
-            icon: <Icon name="puzzle" size={14} />,
-            active: nav.view === 'project' && nav.projectRoot === root,
-            suppressActive: panel,
-            onClick: () => { goNav({ view: 'project', projectRoot: root }) },
-          })),
-          {
-            id: 'addProject',
-            label: t('skills.nav.addProject'),
-            icon: <Icon name="plus" size={14} />,
-            active: nav.view === 'project' && (nav.projectRoot === null || nav.projectRoot === undefined),
-            suppressActive: panel,
-            onClick: () => { goNav({ view: 'project', projectRoot: null }) },
-          },
-        ],
-      })
-    }
-    setRailExtras('skills', sections)
-  }, [overview, nav, panel, t, goNav])
-
-  // Unmount: hand the host rail back its flat routes only.
-  useEffect(() => () => { setRailExtras('skills', []) }, [])
-
+  // M-round: the secondary rail (PluginSubNav + rail-extras) was deleted —
+  // the skills agent / project rows now live as NESTED leaf rows inside the
+  // primary rail's collapsible folder, not in a separate column.
   return (
     <SkillViewProvider env={{ skills, nav, goNav, notify }}>
       {/* BO round (m07690 item 5): the old outer frame card

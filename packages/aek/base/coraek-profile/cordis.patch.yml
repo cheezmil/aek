@@ -41,6 +41,17 @@
     debounce: 100
     ignored: ['**/*.map']
 
+# modules: the dsh client-module service stays mounted (the client-hmr row
+# injects it), but the AEK profile does not serve the module-based client
+# shell — the console is the standalone @cheezmil/aek-web SPA, whose index
+# never consumes the boot protocol. Suppress the index rows so the host stops
+# injecting the dsh boot protocol into aek-web: the queue script's
+# "boot stalled" watchdog and Chromium's preload-not-used warning both go
+# away, while the /plugins bundle route and the HMR face keep working.
+- id: modules
+  config:
+    indexInjections: false
+
 - insert:
     # ── AEK identity ─────────────────────────────────────────────────────────
 

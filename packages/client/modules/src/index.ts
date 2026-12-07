@@ -32,6 +32,7 @@ import { dirname, isAbsolute, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { Service } from '@deepseek-ai/cordis'
 import type { Context } from '@deepseek-ai/cordis'
+import z from '@deepseek-ai/schemastery'
 import type { Entry } from '@deepseek-ai/cordis-plugin-loader'
 import type { IndexInjection } from '@deepseek-ai/dsh-host-webserver'
 import { exactPackageSpecifier, parseDshClient, stripClientSuffix } from './client/manifest.ts'
@@ -620,6 +621,23 @@ setTimeout(()=>{
 }
 
 /**
+ * Plugin config, validated by the same-named schemastery schema.
+ */
+export interface Config {
+  /**
+   * Contribute the dsh boot-protocol rows (the module-loader queue script,
+   * the bundle preload/bootstrap rows, and the `__DSH_BOOT__` graph global)
+   * to the `webserver/index-inject` table. `true` by default. Hosts whose
+   * index page never runs the module-based client shell — for example a
+   * profile that serves a standalone SPA console — set this to `false`:
+   * the queue's boot-stalled watchdog and the Chromium preload-not-used
+   * warning both go away, while the service itself (and the `/plugins`
+   * bundle route) stays up for rows that inject it.
+   */
+  indexInjections?: boolean
+}
+
+/**
  * The web plugin table service: incremental `dsh.client` scan + wire composition
  * + bundle route + index injection rows. Construction runs the activation scan
  * synchronously — a malformed declaration or missing bundle among the
@@ -628,6 +646,10 @@ setTimeout(()=>{
  */
 export class ClientModuleRegistry extends Service {
   static inject = ['loader']
+
+  static Config: z<Config> = z.object({
+    indexInjections: z.boolean().default(true),
+  })
 
   /**
    * Host release identity published in every graph: this package's version, which releases share
@@ -653,8 +675,10 @@ export class ClientModuleRegistry extends Service {
    * Build the service: subscribe, seed, and run the activation flush.
    * Bundle routes follow the optional Web carrier's injected lifecycle.
    * @param ctx - plugin context carrying Loader and an optional Web carrier.
+   * @param config - validated {@link Config}; a raw argument-less
+   * construction (tests) keeps the default `indexInjections` behavior.
    */
-  constructor(ctx: Context) {
+  constructor(ctx: Context, config: Config = {}) {
     super(ctx, 'clientModules')
     const { version } = createRequire(import.meta.url)('../package.json') as { version: string }
     // The client build fixes this read into the built Host artifact.
@@ -693,9 +717,14 @@ export class ClientModuleRegistry extends Service {
       )
     }
     ctx.inject(['webServer'], registerWebCarrier)
-    ctx.on('webserver/index-inject', (table) => {
-      table.push(...bootInjections(this.composed))
-    })
+    // Hosts that serve a standalone SPA index (the AEK console profile) never
+    // run the module-based client shell; contribute no boot-protocol rows, so
+    // the queue watchdog and the bundle preloads emit nothing on that page.
+    if (config.indexInjections !== false) {
+      ctx.on('webserver/index-inject', (table) => {
+        table.push(...bootInjections(this.composed))
+      })
+    }
   }
 
   /**

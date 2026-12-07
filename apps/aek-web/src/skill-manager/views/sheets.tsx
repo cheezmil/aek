@@ -2,8 +2,7 @@
  * The library view's overlay sheets: the agent picker (user/project scope,
  * per-scope memory = the last confirmed apply), the undistribute confirm,
  * the skill detail (markdown / source, source meta, the operable category
- * axis, distribution), and the two BH-round write faces — the non-
- * destructive archive confirm and the batch categorize.
+ * axis, distribution), and the batch categorize.
  *
  * Every confirm is in-UI (P15/P16 + the no-native-dialog rule): the host's
  * 428 confirm-required rule is satisfied by `useSkills` sending
@@ -18,7 +17,6 @@ import {
 import { sourceLink } from '../domain/sourceLink.ts'
 import { distCountsText } from '../domain/distribution.ts'
 import { removeConsequence } from '../domain/remove.ts'
-import { archiveConsequence } from '../domain/archiveAsk.ts'
 import { togglePreviewView, type PreviewView } from '../domain/previewView.ts'
 import {
   clearVisible,
@@ -206,11 +204,10 @@ export function UndistributeSheet({ overview, skills, busy, onConfirm, onClose }
 
 /** One skill's detail sheet: the light-markdown body + source meta + the
  *  operable category axis + distribution wiring. */
-export function DetailSheet({ skill, onClose, onUndistribute, onArchive }: {
+export function DetailSheet({ skill, onClose, onUndistribute }: {
   skill: string
   onClose: () => void
   onUndistribute: (skill: string) => void
-  onArchive: (skill: string) => void
 }) {
   const { t, tf } = useI18n()
   const { skills } = useSkillView()
@@ -273,7 +270,6 @@ export function DetailSheet({ skill, onClose, onUndistribute, onArchive }: {
           {wiring !== undefined && wiring.targets.length > 0 && (
             <Button size="sm" variant="secondary" onClick={() => { onUndistribute(skill) }}>{t('skills.undistribute')}</Button>
           )}
-          <Button size="sm" variant="ghost" onClick={() => { onArchive(skill) }}>{t('skills.menu.archive')}</Button>
         </div>
 
         <div>
@@ -358,47 +354,6 @@ export function DetailSheet({ skill, onClose, onUndistribute, onArchive }: {
           ) : (
             <div className="mt-2 text-xs text-muted-foreground">{t('skills.detail.notDistributed')}</div>
           )}
-        </div>
-      </div>
-    </SheetFrame>
-  )
-}
-
-/** The non-destructive archive confirm (there is no delete in the engine). */
-export function ArchiveSheet({ skillsNames, onDone, onClose }: {
-  skillsNames: string[]
-  onDone: () => void
-  onClose: () => void
-}) {
-  const { t, tf } = useI18n()
-  const { skills } = useSkillView()
-  const runWrite = useRunWrite()
-  const overview = skills.overview as SkillsOverview
-  const consequence = archiveConsequence(
-    skillsNames,
-    skillsNames.map(name => ({ skill: name, agents: wiringOf(overview.distributionBySkill, name)?.agents ?? [] })),
-  )
-
-  const confirm = (): void => {
-    void runWrite(tf('skills.archiveDone', { n: consequence.skillCount }), async () => {
-      const ok = await skills.archive(skillsNames)
-      if (ok) onDone()
-      return ok
-    })
-  }
-
-  return (
-    <SheetFrame title={t('skills.archive.title')} onClose={onClose}>
-      <div className="flex flex-col gap-3">
-        <div className="rounded-md bg-secondary/40 px-3 py-2 text-xs text-muted-foreground">
-          {tf('skills.archive.consequence', { skills: consequence.skillCount, agents: consequence.agentCount })}
-        </div>
-        <ul className="text-sm text-text">
-          {skillsNames.map(name => <li key={name} className="py-0.5">{name}</li>)}
-        </ul>
-        <div className="flex justify-end gap-2">
-          <Button size="sm" variant="ghost" onClick={onClose}>{t('skills.cancel')}</Button>
-          <Button size="sm" variant="destructive" disabled={skills.busy} onClick={confirm}>{t('skills.archive.confirm')}</Button>
         </div>
       </div>
     </SheetFrame>

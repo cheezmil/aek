@@ -42,7 +42,7 @@ import {
   ViewHeader,
   wiringOf,
 } from './shared.tsx'
-import { AgentPickerSheet, ArchiveSheet, CategorizeSheet, DetailSheet, UndistributeSheet } from './sheets.tsx'
+import { AgentPickerSheet, CategorizeSheet, DetailSheet, UndistributeSheet } from './sheets.tsx'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -83,7 +83,7 @@ function buildRows(overview: SkillsOverview, updatePlan: ReadonlyArray<{ skills:
 }
 
 /** The row / tile overflow menu's actions. */
-type CardAction = 'detail' | 'update' | 'distribute' | 'undistribute' | 'archive' | 'categorize'
+type CardAction = 'detail' | 'update' | 'distribute' | 'undistribute' | 'categorize' | 'toggle'
 
 /** The per-row badges (only the exceptional states earn one). */
 function RowBadges({ row, status }: { row: RowState; status: RowStatus }) {
@@ -140,10 +140,10 @@ function RowActions({ row, onAction }: {
   const items: Array<{ icon: IconName; action: CardAction; label: string; tip: string }> = [
     { icon: 'eye', action: 'detail', label: t('skills.menu.detail'), tip: t('skills.tooltip.detail') },
     ...(row.hasUpdate ? [{ icon: 'refresh' as const, action: 'update' as const, label: t('skills.menu.update'), tip: t('skills.tooltip.update') }] : []),
-    { icon: 'users', action: 'distribute', label: t('skills.menu.distribute'), tip: t('skills.tooltip.distribute') },
-    ...(linked ? [{ icon: 'userMinus' as const, action: 'undistribute' as const, label: t('skills.menu.undistribute'), tip: t('skills.tooltip.undistribute') }] : []),
-    { icon: 'archive', action: 'archive', label: t('skills.menu.archive'), tip: t('skills.tooltip.archive') },
+    { icon: 'link2', action: 'distribute', label: t('skills.menu.distribute'), tip: t('skills.tooltip.distribute') },
+    ...(linked ? [{ icon: 'link2Off' as const, action: 'undistribute' as const, label: t('skills.menu.undistribute'), tip: t('skills.tooltip.undistribute') }] : []),
     { icon: 'tags', action: 'categorize', label: t('skills.menu.categorize'), tip: t('skills.tooltip.categorize') },
+    { icon: 'power', action: 'toggle', label: t('skills.tooltip.toggle'), tip: t('skills.tooltip.toggle') },
   ]
   return (
     <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label={t('skills.menu.more')}>
@@ -152,8 +152,10 @@ function RowActions({ row, onAction }: {
           <TooltipTrigger asChild>
             <Button
               size="icon-sm"
-              variant="ghost"
+              variant={action === 'toggle' ? (linked ? 'secondary' : 'ghost') : 'ghost'}
+              className={cn(action === 'toggle' && !linked && 'text-muted-foreground')}
               aria-label={label}
+              aria-pressed={action === 'toggle' ? linked : undefined}
               onClick={() => { onAction(action) }}
             >
               <Icon name={icon} size={16} />
@@ -207,7 +209,6 @@ export function LibraryView() {
   const [detailSkill, setDetailSkill] = useState<string | null>(null)
   const [picker, setPicker] = useState<{ skills: string[] } | null>(null)
   const [undistribute, setUndistribute] = useState<{ skills: string[] } | null>(null)
-  const [archiving, setArchiving] = useState<string[] | null>(null)
   const [categorizing, setCategorizing] = useState<string[] | null>(null)
 
   const rows = useMemo(() => buildRows(overview, skills.updatePlan), [overview, skills.updatePlan])
@@ -229,11 +230,10 @@ export function LibraryView() {
   useEffect(() => {
     const onKeydown = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape') return
-      if (detailSkill !== null || picker !== null || undistribute !== null || archiving !== null || categorizing !== null) {
+      if (detailSkill !== null || picker !== null || undistribute !== null || categorizing !== null) {
         setDetailSkill(null)
         setPicker(null)
         setUndistribute(null)
-        setArchiving(null)
         setCategorizing(null)
         return
       }
@@ -241,7 +241,7 @@ export function LibraryView() {
     }
     window.addEventListener('keydown', onKeydown)
     return () => { window.removeEventListener('keydown', onKeydown) }
-  }, [detailSkill, picker, undistribute, archiving, categorizing])
+  }, [detailSkill, picker, undistribute, categorizing])
 
   // Selection-bar writes exit the selection mode on success.
   const runSelectionWrite = (label: string, action: () => Promise<boolean>): void => {
@@ -267,7 +267,18 @@ export function LibraryView() {
         return
       case 'distribute': setPicker({ skills: names }); return
       case 'undistribute': setUndistribute({ skills: names }); return
-      case 'archive': setArchiving(names); return
+      case 'toggle': {
+        const linked = names.some(n => overview?.distributionBySkill[n])
+        if (linked) {
+          setUndistribute({ skills: names })
+        } else {
+          runSelectionWrite(tf('skills.distributeDone', { n: names.length }), async () => {
+            const ok = await skills.distribute({ to: 'user', skills: names })
+            return ok
+          })
+        }
+        return
+      }
       case 'categorize': setCategorizing(names); return
     }
   }
@@ -482,10 +493,9 @@ export function LibraryView() {
       {selection.active && (
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-primary/40 bg-secondary/40 px-3.5 py-2.5">
           <Badge variant="secondary" className="tabular-nums text-2xxs">{selectionCount(selection)} {t('skills.selected')}</Badge>
-          <Button size="sm" variant="secondary" onClick={() => { openAction('distribute', [...selection.names]) }}><Icon name="users" size={14} />{t('skills.distribute')}</Button>
+          <Button size="sm" variant="secondary" onClick={() => { openAction('distribute', [...selection.names]) }}><Icon name="link2" size={14} />{t('skills.distribute')}</Button>
           <Button size="sm" variant="secondary" onClick={() => { openAction('undistribute', [...selection.names]) }}>{t('skills.undistribute')}</Button>
           <Button size="sm" variant="secondary" onClick={() => { runSelectionWrite(t('skills.updateSelected'), () => skills.update({ skills: updatableNames(selectedRows) })) }}><Icon name="refresh" size={14} />{t('skills.updateSelected')}</Button>
-          <Button size="sm" variant="secondary" onClick={() => { openAction('archive', [...selection.names]) }}>{t('skills.batch.archive')}</Button>
           <Button size="sm" variant="secondary" onClick={() => { openAction('categorize', [...selection.names]) }}>{t('skills.batch.categorize')}</Button>
           <Button size="sm" variant="ghost" className="ml-auto" onClick={() => { setSelection(exitSelection(selection)) }}>{t('skills.clearSelection')}</Button>
         </div>
@@ -537,10 +547,6 @@ export function LibraryView() {
             setUndistribute({ skills: [skillName] })
             setDetailSkill(null)
           }}
-          onArchive={(skillName) => {
-            setArchiving([skillName])
-            setDetailSkill(null)
-          }}
         />
       )}
       {picker !== null && (
@@ -573,16 +579,6 @@ export function LibraryView() {
             })
           }}
           onClose={() => { setUndistribute(null) }}
-        />
-      )}
-      {archiving !== null && (
-        <ArchiveSheet
-          skillsNames={archiving}
-          onDone={() => {
-            setArchiving(null)
-            setSelection(exitSelection)
-          }}
-          onClose={() => { setArchiving(null) }}
         />
       )}
       {categorizing !== null && (

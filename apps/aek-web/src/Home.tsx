@@ -33,13 +33,8 @@ import type { PanelId } from './nav-model.ts'
 import {
   NAV_IDS,
   panelAnchorOf,
-  panelFamilyOf,
   panelRenderIdOf,
-  parseCommaList,
-  RAIL_HIDDEN_KEY,
-  RAIL_LABELS_HIDDEN_KEY,
 } from './nav-model.ts'
-import { PluginSubNav } from './PluginSubNav.tsx'
 import { RuntimeModePanel } from './RuntimeModePanel.tsx'
 import { PluginsPanel } from './InfoPanels.tsx'
 import { SetupWizard } from './Setup.tsx'
@@ -50,13 +45,11 @@ import { useCurrentSlot } from './useRuntimeMode.ts'
 import { useConsoleFacts } from './useConsoleFacts.ts'
 import type { ConsolePanel } from './useConsoleFacts.ts'
 import {
-  declaredFamilyOf,
   declaredPanelsOf,
   panelFollowsHostStyle,
   panelLabelOf,
 } from './plugin-panels.ts'
 import { registerThemeIframe, unregisterThemeIframe } from './art-global-theme.ts'
-import { registerArtIframe } from './gallery-rail.ts'
 import { WebSearchPanel } from './WebSearchPanel.tsx'
 import { IconManagerPanel } from './IconManagerPanel.tsx'
 import { useWebsearchStatus } from './useWebsearchStatus.ts'
@@ -384,31 +377,11 @@ function Console() {
 
   const signalFor = (id: PanelId): number => refreshTicks[id] ?? 0
 
-  // Z round: a panel owned by a plugin that has internal routes (a family
-  // root like `websearch`, or one of its routes like `websearchSettings`)
-  // gets the plugin's OWN route rail next to its content; plain panels get
-  // no rail. The class switches the main area from a column to a row.
-  // A round: the rail can be HIDDEN by single-clicking the family row in the
-  // main rail (host pref `aek-home.pluginRailHidden`), and its labels can be
-  // collapsed to icons by double-clicking (host pref
-  // `aek-home.pluginRailLabelsHidden`). Both live in `nav-model.ts`.
-  // 2026-11-18: hidden is a zero-width ANIMATION on the mounted rail, not a
-  // conditional render (see the `railHidden` note below).
-  // BQ20-4: a plugin-declared panel owns its family the same way a static
-  // root does — the static model knows nothing about it, so the declaration
-  // itself answers (`declaredFamilyOf`): a sub-route maps to its parent, a
-  // root that owns declared sub-routes is its own family.
-  const family = (panelFamilyOf(panel) ?? declaredFamilyOf(panel, declaredPanels)) as PanelId | undefined
-  const [hiddenRails] = usePref<string>(RAIL_HIDDEN_KEY, '', parseCommaList)
-  const [labelsHidden] = usePref<string>(RAIL_LABELS_HIDDEN_KEY, '', parseCommaList)
-  // 2026-11-18 flicker fix: the rail stays MOUNTED for every family panel;
-  // the per-family tucked-away state is passed down as `hidden` and renders
-  // as a zero-width ANIMATED column (PluginSubNav), never an unmount. A
-  // panel switch into a tucked-away rail was the old "sudden fold" (one
-  // frame of full width, then the column vanishes and the content reflows)
-  // — the user called it out; the fold now animates like the main rail's.
-  const railHidden = family !== undefined && hiddenRails.split(',').filter(Boolean).includes(family)
-  const labelsCollapsed = family !== undefined && labelsHidden.split(',').filter(Boolean).includes(family)
+  // M-round file-tree (2026-12-05): the secondary route rail (PluginSubNav)
+  // was DELETED on user demand — every family now collapses / expands
+  // INSIDE the single primary Sidebar as a VS Code file tree. The per-family
+  // tuck-away prefs (`aek-home.pluginRailHidden` / `…pluginRailLabelsHidden`)
+  // and the flex-row column switch are gone with it.
 
   /**
    * B round: the panel → content mapping lives in ONE function so the
@@ -484,7 +457,6 @@ function Console() {
       const { t } = useI18n()
       return (
         <iframe
-          ref={registerArtIframe}
           className="h-full w-full border-0 bg-background"
           src="/ui/ui-gallery/"
           title={t('panel.art')}
@@ -518,7 +490,6 @@ function Console() {
     if (renderId === 'plugins'
       || renderId === 'settings'
       || renderId === 'settingsSidebarFirst'
-      || renderId === 'settingsSidebarSecond'
       || renderId === 'settingsNavigation'
       || renderId === 'settingsGeneral'
       || renderId === 'settingsMotion'
@@ -557,63 +528,49 @@ function Console() {
         panels={facts.facts?.panels}
       />
 
-      <div className={cn('flex flex-1 flex-col min-w-0', family !== undefined && 'flex-row')}>
-        {family !== undefined
-          ? (
-            <PluginSubNav
-              active={panel}
-              onSelect={handleRailSelect}
-              labelsHidden={labelsCollapsed}
-              hidden={railHidden}
-              onRefresh={requestRefresh}
-              declaredPanels={declaredPanels}
-            />
-          )
-          : null}
-        <div className="flex flex-1 flex-col min-w-0">
-          {/* BO round (m07690 item 5): the old 1320px cap (FF round,
+      <div className="flex flex-1 flex-col min-w-0">
+        {/* BO round (m07690 item 5): the old 1320px cap (FF round,
               max-w-330) left wide windows as a centered column — the
               user read the capped content as 「干净显示一半」. Lifting
               the cap: the content column now spans the full width of
               the window and the page keeps a single ground color.
               @media (max-width: 860px) padding: 20px 16px → max-[860px]:px-4 max-[860px]:py-5. */}
-          {/* III round +: 左右外边距 32 (p-8) → 24 (px-6) → px-20 / py-12，
+        {/* III round +: 左右外边距 32 (p-8) → 24 (px-6) → px-20 / py-12，
               用户点破「左右padding呢」；BI round 起留白改走基础设置。 */}
-          {/* BI round: the padding used to be hard-coded (py-12 px-20) and the
+        {/* BI round: the padding used to be hard-coded (py-12 px-20) and the
               user found it too wide — it now comes from the base setting
               `aek-home.contentPad` (index.css `.aek-content-main`, default 24px).
               Small screens keep a FIXED padding: the max-[860px] utilities on
               the same element beat the components-layer rule. */}
-          <main className="aek-content-main mx-auto min-h-0 flex-1 w-full max-[860px]:px-8 max-[860px]:py-10" data-pad={padOverrides[panel] ?? 'default'}>
-            {/* EE round: keep-alive — every visited panel renders; only the
+        <main className="aek-content-main mx-auto min-h-0 flex-1 w-full max-[860px]:px-8 max-[860px]:py-10" data-pad={padOverrides[panel] ?? 'default'}>
+          {/* EE round: keep-alive — every visited panel renders; only the
                 active one is visible. Hidden trees keep their state, so a
                 switch back never rebuilds the elements from nothing.
                 R2 round: the mount set is keyed by RENDER target — every
                 ANCHOR tab of one page dedupes into that page's single tree
                 (the tabs only differ in scroll position, the anchor scroll
                 effect above). */}
-            {[...new Set(visitedPanels.map(panelRenderIdOf))].map((renderId) => {
-              // BT round (m12567 ②): keep-alive visibility — true only while
-              // this render target is the shown panel; the gate below keeps
-              // visited panels mounted but hidden. BQ10: the gallery's
-              // window-level keyboard binding moved into the SPA iframe, so
-              // the content no longer receives `active` — only the display
-              // gate uses it.
-              const active = renderId === panelRenderIdOf(panel)
-              // BQ20-4: a plugin-declared panel is full-bleed like art/skills.
-              const fullBleed = renderId === 'art' || renderId === 'skills' || declaredIds.includes(renderId)
-              return (
-                /* The art gallery AND the skills faces pin to the full content
+          {[...new Set(visitedPanels.map(panelRenderIdOf))].map((renderId) => {
+            // BT round (m12567 ②): keep-alive visibility — true only while
+            // this render target is the shown panel; the gate below keeps
+            // visited panels mounted but hidden. BQ10: the gallery's
+            // window-level keyboard binding moved into the SPA iframe, so
+            // the content no longer receives `active` — only the display
+            // gate uses it.
+            const active = renderId === panelRenderIdOf(panel)
+            // BQ20-4: a plugin-declared panel is full-bleed like art/skills.
+            const fullBleed = renderId === 'art' || renderId === 'skills' || declaredIds.includes(renderId)
+            return (
+            /* The art gallery AND the skills faces pin to the full content
                  height: their virtual list / grid stretches to the window
                  bottom instead of a fixed 420px, so main's bottom padding is
                  the only space left below the content (no dead band). */
-                <div key={renderId} className={fullBleed ? 'h-full' : undefined} style={{ display: active ? 'block' : 'none' }}>
-                  {renderPanelContent(renderId as PanelId)}
-                </div>
-              )
-            })}
-          </main>
-        </div>
+              <div key={renderId} className={fullBleed ? 'h-full' : undefined} style={{ display: active ? 'block' : 'none' }}>
+                {renderPanelContent(renderId as PanelId)}
+              </div>
+            )
+          })}
+        </main>
       </div>
     </div>
   )

@@ -208,7 +208,7 @@ import { RuntimesBlock, fmtBytes } from './RuntimesPanel.tsx'
 /** Panels handled here. */
 export type InfoPanelId = 'plugins' | 'settings' | 'websearchSettings' | 'about'
   | 'skillsSettings' | 'promptsSettings' | 'iconsSettings' | 'artSettings'
-  | 'settingsSidebarFirst' | 'settingsSidebarSecond' | 'settingsNavigation'
+  | 'settingsSidebarFirst' | 'settingsNavigation'
   | 'settingsGeneral' | 'settingsMotion' | 'settingsAccess'
   | 'settingsPermissions' | 'settingsDefaults'
 
@@ -681,7 +681,7 @@ function useOutsideClosePref(): boolean {
 
 /** BQ14-3: the settings shell group keys (one per section). */
 type SettingsGroup =
-  | 'sidebarFirst' | 'sidebarSecond' | 'navigation'
+  | 'sidebarFirst' | 'navigation'
   | 'general' | 'motion' | 'test'
   | 'access' | 'permissions' | 'defaults'
 
@@ -694,11 +694,10 @@ type SettingsGroup =
  *  `data-nav-anchor` markers in this file), not by which groups render. The
  *  sub-route keys below are retained only so a direct sub-route dispatch still
  *  resolves to the full page; in practice the dedupe always lands on 'settings'. */
-const ALL_SETTINGS_GROUPS: readonly SettingsGroup[] = ['sidebarFirst', 'sidebarSecond', 'navigation', 'general', 'motion', 'test', 'access', 'permissions', 'defaults']
+const ALL_SETTINGS_GROUPS: readonly SettingsGroup[] = ['sidebarFirst', 'navigation', 'general', 'motion', 'test', 'access', 'permissions', 'defaults']
 const SETTINGS_PAGE_GROUPS: Record<string, readonly SettingsGroup[] | undefined> = {
   settings: ALL_SETTINGS_GROUPS,
   settingsSidebarFirst: ALL_SETTINGS_GROUPS,
-  settingsSidebarSecond: ALL_SETTINGS_GROUPS,
   settingsNavigation: ALL_SETTINGS_GROUPS,
   settingsGeneral: ALL_SETTINGS_GROUPS,
   settingsMotion: ALL_SETTINGS_GROUPS,
@@ -716,26 +715,11 @@ const SETTINGS_PAGE_GROUPS: Record<string, readonly SettingsGroup[] | undefined>
 /** BQ14-3: the set of settings page ids (Home.tsx uses this for the InfoPanels if-chain). */
 export const SETTINGS_PAGE_IDS: ReadonlySet<string> = new Set(Object.keys(SETTINGS_PAGE_GROUPS))
 
-/** E round: the console has TWO side rails and the basic-settings page must
- *  say which row drives which. The first rail is the main navigation; the
- *  second is the per-plugin route column (PluginSubNav) that appears on
- *  family pages. The second-rail rows are the plugin-rail width pair plus
- *  the one-time usage hint — they are filed under a dedicated section
- *  instead of the plain "sidebar" / "navigation" groups they came from. */
-const SECOND_RAIL_KEYS = new Set([
-  'aek-home.pluginRailWidth',
-  'aek-home.pluginRailCompactWidth',
-  'aek-home.railHint',
-  'aek-home.pluginRailHScroll',
-  'aek-home.pluginRailVScroll',
-])
-
 /** UI-behaviour keys that commit immediately (no draft staging). */
 const IMMEDIATE_KEYS = new Set(['aek-home.autoSave', 'aek-home.dirtyPopoverOutsideClose'])
 
 /** Map a SettingField to its shell group key (null = not in any shell group, e.g. 'websearch'). */
 function fieldGroupKey(field: SettingField): SettingsGroup | null {
-  if (SECOND_RAIL_KEYS.has(field.key)) return 'sidebarSecond'
   switch (field.group) {
     case 'sidebar': return 'sidebarFirst'
     case 'navigation': return 'navigation'
@@ -853,7 +837,6 @@ function SettingsShell({ groups, refreshSignal }: {
   )
 
   const firstRailRows = visible.filter(f => fieldGroupKey(f) === 'sidebarFirst')
-  const secondRailFields = visible.filter(f => fieldGroupKey(f) === 'sidebarSecond')
   const navigationRows = visible.filter(f => fieldGroupKey(f) === 'navigation')
   const generalRows = visible.filter(f => fieldGroupKey(f) === 'general')
   // 2026-11-19: the MOTION group — AEK's own app-wide kill switch for front-end
@@ -908,17 +891,6 @@ function SettingsShell({ groups, refreshSignal }: {
               <p className={HINT}>{t('settings.group.sidebarFirstHint')}</p>
               <ul className="m-0 flex flex-col gap-1.5 list-none p-0">
                 {firstRailRows.map(fieldRow)}
-              </ul>
-            </section>
-          )
-          : null}
-        {secondRailFields.length > 0
-          ? (
-            <section className="mb-8 last:mb-0" data-nav-anchor="sidebarSecond">
-              <h3 className="relative mt-8 first:mt-0 mb-4 pl-3 text-base font-bold tracking-normal text-text before:content-[''] before:absolute before:left-0 before:top-0.75 before:w-1 before:h-4 before:rounded-3xs before:bg-primary">{t('settings.group.sidebarSecond')}</h3>
-              <p className={HINT}>{t('settings.group.sidebarSecondHint')}</p>
-              <ul className="m-0 flex flex-col gap-1.5 list-none p-0">
-                {secondRailFields.map(fieldRow)}
               </ul>
             </section>
           )

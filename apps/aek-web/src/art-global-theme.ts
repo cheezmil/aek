@@ -35,6 +35,24 @@ export interface HostThemeSpec {
 const GLOBAL_KEY = 'aek-art-global-theme'
 const MSG_TYPE = 'aek-art-global-theme'
 
+/**
+ * The two AEK base gallery specs (aek-ui-gallery `AEC_BASE_SPECS`). They
+ * mirror index.css's shadcnspace-demo-aligned `:root` / `.dark` palette, so
+ * inlining their derived hex set on `<html>` would pin ONE fixed mode and
+ * mask the `.dark` class that base-theme.ts toggles (the user's light/dark
+ * flip would silently do nothing). They therefore apply as a CSS-base
+ * no-op: `applyGlobalTheme` clears the 21-token override and lets index.css
+ * drive the palette — the base-theme toggle keeps working under a pinned
+ * base spec.
+ */
+const AEK_BASE_SPEC_IDS: ReadonlySet<string> = new Set([
+  'style-aec-base',
+  'style-aec-base-dark',
+])
+
+const isAekBaseSpec = (spec: HostThemeSpec): boolean =>
+  AEK_BASE_SPEC_IDS.has(spec.id)
+
 /* ---- pure color helpers (same math as the SPA spec.ts palette kit) ---- */
 
 const hexRgb = (hex: string): [number, number, number] | null => {
@@ -287,7 +305,7 @@ export const applyGlobalTheme = (spec: HostThemeSpec | null): void => {
   for (const k of ALL_KEYS) el.style.removeProperty(k)
   el.style.removeProperty('--aek-radius')
   el.style.removeProperty('--font-sans')
-  if (spec) {
+  if (spec && !isAekBaseSpec(spec)) {
     const t = deriveTokens(spec)
     for (const [k, v] of Object.entries(t)) if (v) el.style.setProperty(k, v)
     const radius = spec.radius ? normRadius(spec.radius) : ''
@@ -297,6 +315,9 @@ export const applyGlobalTheme = (spec: HostThemeSpec | null): void => {
     if (font) el.style.setProperty('--font-sans', font)
     else el.style.removeProperty('--font-sans')
   }
+  // Base specs fall through: the 21-token override stays cleared, so
+  // index.css's :root/.dark palette (shadcnspace demo aligned) drives the
+  // page and the base-theme light/dark toggle remains live.
   if (skinAnimTimer) clearTimeout(skinAnimTimer)
   const cls = glide ? 'aek-skin-anim' : 'aek-skin-swap'
   const dur = glide ? skinAnimMs : 120

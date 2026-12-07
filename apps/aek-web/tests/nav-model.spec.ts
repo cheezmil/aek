@@ -1,7 +1,6 @@
 /**
  * Shared navigation model: the two-level rail contract and the family-of-panel
- * resolution the per-plugin route rail (PluginSubNav) and the main rail both
- * depend on.
+ * resolution the per-plugin route rail and the main rail both depend on.
  *
  * Pins the Z round ruling in machine-checkable form:
  * - the main rail never surfaces `subOf` entries (NAV_TOP);
@@ -94,18 +93,32 @@ describe('nav-model R2 round: the second-level rail contract', () => {
   })
 
   it('anchored routes position their FAMILY page (render = family, anchor = position)', () => {
-    for (const entry of NAV.filter(item => item.anchor !== undefined)) {
+    for (const entry of NAV.filter(item => item.anchor !== undefined && item.subOf !== undefined)) {
       expect(entry.subOf, `anchored route "${entry.id}" must hang off a family`).toBeDefined()
       expect(panelRenderIdOf(entry.id)).toBe(entry.subOf)
       expect(panelAnchorOf(entry.id)).toBe(entry.anchor)
     }
   })
 
+  it('BQ33-FIX round: the settings root positions its OWN page to the top', () => {
+    // 4eed95bb (BQ33-FIX): the 基础设置 root gained `anchor: 'top'` — clicking
+    // it renders the full settings page and scrolls it to the top. It is NOT
+    // a family route (no `subOf`), so it is exempt from the FAMILY-page
+    // contract above: it answers its own id and carries the 'top' position.
+    const settings = NAV.find(entry => entry.id === 'settings')
+    expect(settings?.anchor).toBe('top')
+    expect(settings?.subOf).toBeUndefined()
+    expect(panelRenderIdOf('settings')).toBe('settings')
+    expect(panelAnchorOf('settings')).toBe('top')
+  })
+
   it('plain panels render themselves', () => {
     // BQ13 round: 'runtime' left this list — the family root now owns NO
     // page of its own (`rendersAs`); 'runtimeRuntimes' / 'runtimePlugins'
     // joined it (their anchor tabs were promoted to different pages).
-    for (const id of ['websearch', 'settings', 'about', 'skillsSettings', 'runtimeRuntimes', 'runtimePlugins'] as const) {
+    // BQ33-FIX round: 'settings' left this list too — its root now carries
+    // the 'top' positioning anchor (see the BQ33-FIX test above).
+    for (const id of ['websearch', 'about', 'skillsSettings', 'runtimeRuntimes', 'runtimePlugins'] as const) {
       expect(panelRenderIdOf(id)).toBe(id)
       expect(panelAnchorOf(id)).toBeUndefined()
     }
@@ -120,7 +133,9 @@ describe('nav-model R2 round: the second-level rail contract', () => {
     expect(panelAnchorOf('runtime')).toBeUndefined()
     const runtime = NAV.find(entry => entry.id === 'runtime')
     expect(runtime?.noHome).toBe(true)
-    expect(subEntriesOf('runtime').map(entry => entry.id)).toEqual(['runtimeRuntimes', 'runtimePlugins'])
+    // 25f80f86: 插件与程序 leads the rail (it is the root's `rendersAs`
+    // landing page); 运行实例 follows.
+    expect(subEntriesOf('runtime').map(entry => entry.id)).toEqual(['runtimePlugins', 'runtimeRuntimes'])
     for (const entry of subEntriesOf('runtime')) expect(entry.anchor).toBeUndefined()
   })
 

@@ -42,16 +42,17 @@ import { BrandMark, Icon } from './Icons.tsx'
 import type { BrandVariant } from './Icons.tsx'
 import { useI18n } from './i18n.tsx'
 import type { Locale } from './i18n.tsx'
-import { NAV, NAV_TOP, RAIL_HIDDEN_KEY, RAIL_LABELS_HIDDEN_KEY, parseCommaList, subEntriesOf, toggleInCommaList, useLastSubMemory } from './nav-model.ts'
+import { NAV, NAV_TOP, subEntriesOf, useLastSubMemory } from './nav-model.ts'
 import type { NavEntry, PanelId } from './nav-model.ts'
 import { declaredPanelsOf, declaredSubEntriesOf, declaredTopPanels, panelIconOf, panelLabelOf } from './plugin-panels.ts'
+import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible'
+import { File as FileIcon } from 'lucide-react'
 import type { ConsolePanel } from './useConsoleFacts.ts'
 import { parseBoolean, PREF_KEYS, usePrefLanded, usePref, useSettings } from './preferences.tsx'
 import { ROW_ACTIONS_HIDE_GRACE_MS, RowActionsFloat } from './RowActionsFloat.tsx'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { parseBaseTheme } from './base-theme.ts'
 import type { BaseTheme } from './base-theme.ts'
-import { clearGlobalThemeOverride } from './art-global-theme.ts'
 import { cn } from '@/lib/utils'
 import { RAIL_SEARCH_INPUT as NAV_SEARCH_INPUT, RAIL_SEARCH_ICON as NAV_SEARCH_ICON, RAIL_SEARCH_WRAP as NAV_SEARCH_WRAP } from './rail-searchbox.ts'
 
@@ -67,6 +68,11 @@ const RAIL_ITEM = 'aek-rail-item relative flex items-center h-10 w-full font-med
 const RAIL_ITEM_GEOM_EXPANDED = 'rounded-(--aek-sidebar-radius) pl-(--aek-sidebar-pad-x) pr-(--aek-sidebar-pad-x) gap-(--aek-sidebar-icon-gap)'
 const RAIL_ITEM_GEOM_COMPACT = 'rounded-(--aek-sidebar-radius) gap-0 p-0 justify-center'
 const RAIL_ITEM_ACTIVE = 'text-accent-ink bg-accent-soft hover:text-accent-ink hover:bg-accent-soft before:content-[""] before:absolute before:left-0 before:top-2.25 before:bottom-2.25 before:w-0.75 before:rounded-r-aek-bar before:bg-primary'
+/* M-round file-tree: the nested LEAF row under a collapsible folder — a small
+   indented, file-icon row (VS Code file-tree feel). Shallow enough to read at
+   any rail width; `SUB_ROW_ACTIVE` mirrors the folder highlight. */
+const SUB_ROW = 'relative flex items-center gap-1.5 w-full h-7 rounded-xs pl-5 pr-2 text-xs text-text-secondary cursor-pointer whitespace-nowrap hover:text-text hover:bg-surface-hover'
+const SUB_ROW_ACTIVE = 'text-accent-ink bg-accent-soft hover:text-accent-ink hover:bg-accent-soft'
 const NAV_ROW = 'group relative flex items-center gap-0.5 cursor-grab active:cursor-grabbing'
 const NAV_ROW_DROP_BEFORE = 'before:content-[""] before:absolute before:left-1 before:right-1 before:-top-0.75 before:h-0.5 before:rounded-3xs before:bg-primary before:shadow-aek-ring'
 const NAV_ROW_DROP_AFTER = 'after:content-[""] after:absolute after:left-1 after:right-1 after:-bottom-0.75 after:h-0.5 after:rounded-3xs after:bg-primary after:shadow-aek-ring'
@@ -251,10 +257,10 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
   /** @returns cycles the base appearance to its next state. */
   const cycleBaseTheme = (): void => {
     setBaseTheme(current => NEXT_BASE_THEME[current])
-    // N round (m03493 ③): a pinned gallery global skin (the 21 inlined --aek-*
-    // source tokens on <html>) masks the base palette, so a light/dark change
-    // looks like nothing happened. Clear the override so the base theme shows.
-    clearGlobalThemeOverride()
+    // This round: the settings-page and footer paths both write the same
+    // `aek-home.baseTheme` pref; Home's useBaseTheme() now clears a pinned
+    // gallery skin on change (a pinned spec's 21 inlined --aek-* tokens mask
+    // `.dark`), so no clear is needed here — see base-theme.ts.
   }
   // BP round ⑧: the footer tooltip names ONLY what the click triggers —
   // the next state in the cycle, never an enumeration of all options.
@@ -302,6 +308,9 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
   const [suppressPeek, setSuppressPeek] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [manualOpen, setManualOpen] = useState<Record<string, boolean>>({})
+  // M-round file-tree: explicit per-folder expanded state (a folder defaults
+  // open when it owns the active panel; the user can override it either way).
+  const [folderState, setFolderState] = useState<Record<string, boolean | undefined>>({})
   const [dragId, setDragId] = useState<PanelId | undefined>(undefined)
   /**
    * The dragged id ALSO lives in a ref: pointer events within one frame are
@@ -395,7 +404,7 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
    * `nav-model`). A family-row click in THIS rail re-opens the remembered
    * route; the plugin's own side rail records visits.
    */
-  const { lastSub } = useLastSubMemory()
+  const { record } = useLastSubMemory()
   /**
    * H round: whether the host settings map has landed. The row order is a
    * persisted setting that arrives AFTER the first paint — until then the
@@ -405,59 +414,51 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
    */
   const prefLanded = usePrefLanded()
   /**
-   * A round: the per-family plugin route rail states (comma lists, shared
-   * keys in `nav-model.ts`). BJ round: a single click on the family row
-   * TOGGLES the rail show/hide from ANY page (the D-round on-family gate is
-   * retired — "click a row to collapse the rail" is the user's expectation).
-   * BI round: the old double-click "collapse labels" shortcut is retired
-   * (it now lives in the row's hover action box as a dedicated icon).
+   * M-round file-tree (2026-12-05): the per-family plugin route rail was
+   * DELETED (no more secondary `PluginSubNav` column). A family row now is a
+   * collapsible FOLDER inside this single primary rail; its routes render as
+   * nested leaf rows. The `aek-home.pluginRailHidden` / `…pluginRailLabelsHidden`
+   * comma-list prefs are gone with the secondary rail.
    */
-  const [railHidden, setRailHidden] = usePref<string>(RAIL_HIDDEN_KEY, '', parseCommaList)
-  const [railLabelsHidden, setRailLabelsHidden] = usePref<string>(RAIL_LABELS_HIDDEN_KEY, '', parseCommaList)
-
   /**
-   * One click on a row. BO round (m07690 item 1): the plugin rail toggles
-   * ONLY when the clicked family row is the row that is lit right now —
-   * "the sidebar's own selected item" hiding / showing the sub-rail.
-   * Clicking a DIFFERENT family row just navigates (its remembered route),
-   * never toggling the rail, so "A → B" clicks no longer collapse B's rail.
-   * BO round 2026-11-23 (m00001 ②): the BK-round 400 ms rolling window is
-   * RETIRED — it kept rapid successive clicks from re-toggling the rail, but
-   * the user wants fast clicks to flip show / hide freely, so every lit-row
-   * click now toggles immediately. Plain rows select immediately.
-   * The label collapse is the dedicated icon in the hover box (BI round).
-   * @param entry - the row clicked.
-   * @param subIds - the row's plugin routes (empty = plain row).
-   * @param active - the panel currently lit (this sidebar's `active` prop).
+   * @param id - a folder row id. @param subIds - its route ids.
+   * @returns whether the folder renders its nested leaves (an explicit
+   *   override wins; otherwise it is open when the folder owns the active panel).
    */
-  const handleRowClick = (entry: NavEntry, subIds: readonly string[], active: PanelId): void => {
+  const isFolderOpen = (id: string, subIds: readonly string[]): boolean => {
+    const explicit = folderState[id]
+    if (explicit !== undefined) return explicit
+    return active === id || subIds.includes(active)
+  }
+  /** @param id - a folder row id. @param subIds - its route ids. */
+  const toggleFolder = (id: string, subIds: readonly string[]): void => {
+    const next = !isFolderOpen(id, subIds)
+    setFolderState(current => ({ ...current, [id]: next }))
+  }
+  /**
+   * One click on a row. Plain rows navigate immediately; a FOLDER row toggles
+   * its expansion (VS Code file-tree feel — the nested leaf rows are the
+   * navigable pages and they `record` the remembered route).
+   * @param entry - the row clicked. @param subIds - its routes (empty = plain).
+   */
+  const handleRowClick = (entry: NavEntry, subIds: readonly string[]): void => {
     if (subIds.length === 0) {
       onSelect(entry.id)
       return
     }
-    const remembered = lastSub.get(entry.id)
-    onSelect(remembered ?? entry.id)
-    const rowActive = active === entry.id || subIds.includes(active)
-    if (!rowActive) return
-    setRailHidden(current => toggleInCommaList(current, entry.id))
+    toggleFolder(entry.id, subIds)
   }
   /**
-   * BQ20-4: the declared-row twin of {@link handleRowClick} — same semantics
-   * (plain rows select; folder rows re-open the remembered sub-route and
-   * toggle the plugin rail when the row is the lit one), data-driven.
-   * @param id - the declared panel id. @param subIds - its declared routes.
-   * @param active2 - the panel currently lit.
+   * BQ20-4: the declared-row twin of {@link handleRowClick} — same folder /
+   * leaf semantics, data-driven.
+   * @param id - the declared panel id. @param subIds - its routes.
    */
-  const handleDeclaredRowClick = (id: PanelId, subIds: readonly string[], active2: PanelId): void => {
+  const handleDeclaredRowClick = (id: PanelId, subIds: readonly string[]): void => {
     if (subIds.length === 0) {
       onSelect(id)
       return
     }
-    const remembered = lastSub.get(id)
-    onSelect(remembered ?? id)
-    const rowActive = active2 === id || subIds.includes(active2)
-    if (!rowActive) return
-    setRailHidden(current => toggleInCommaList(current, id))
+    toggleFolder(id, subIds)
   }
   /** X round: the base setting that restores the bottom horizontal scrollbar (default off). */
   const hScroll = prefs[H_SCROLL_KEY] === true
@@ -682,6 +683,30 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
     set(ORDER_KEY, next.join(','))
   }
 
+  /**
+   * M-round file-tree: one nested LEAF row under a folder. Clicking it selects
+   * the sub-route and records it as the folder's remembered route.
+   * @param leafId - the sub-route panel id. @param leafLabel - its display label.
+   * @param parentKey - the owning folder (for the `lastSub` memory).
+   * @returns the leaf `<li>`.
+   */
+  const renderSubLeaf = (leafId: PanelId, leafLabel: string, parentKey: PanelId): ReactNode => {
+    const leafActive = active === leafId
+    return (
+      <li key={leafId} data-panel={leafId}>
+        <button
+          type="button"
+          className={cn(SUB_ROW, leafActive && SUB_ROW_ACTIVE)}
+          aria-current={leafActive ? 'page' : undefined}
+          onClick={() => { onSelect(leafId); record(parentKey, leafId) }}
+        >
+          <FileIcon size={13} className="shrink-0 opacity-60" />
+          <span className="flex-1 min-w-0 truncate">{leafLabel}</span>
+        </button>
+      </li>
+    )
+  }
+
   /** @param entry - one row. @param pinnedNow - whether it is pinned. @returns the row. */
   const renderRow = (entry: NavEntry, pinnedNow: boolean): ReactNode => {
     // Z round: the rail is at most two levels. A row that owns plugin routes
@@ -689,7 +714,6 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
     // routes), while plain rows keep the usual self-highlight.
     const subIds = subEntriesOf(entry.id).map(item => item.id)
     const rowActive = active === entry.id || subIds.includes(active)
-    const railNowHidden = railHidden.split(',').includes(entry.id)
     return (
       <li
         key={entry.id}
@@ -704,11 +728,11 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
         onDragStart={(event) =>{  handleDragStart(event, entry.id) }}
         onDragEnd={() => { dragIdRef.current = undefined; dropAtRef.current = undefined; setDragId(undefined); setDropMark(undefined) }}
       >
-        {/* Z round: family rows light up for the whole family; the plugin's
-            own routes live in its side rail (PluginSubNav), not in this one.
-            A round: a FAMILY row's click is single / double-click sensitive
-            (single = select the remembered route + toggle the plugin's route
-            rail; double = toggle that rail's labels); plain rows select. */}
+        {/* M-round file-tree: a row that owns routes is a FOLDER — it lights
+            up for the whole family, and its routes render as NESTED leaf rows
+            inside this single primary rail (the secondary PluginSubNav column
+            was deleted). The chevron rotates to mirror the folder's open /
+            closed state; a plain row keeps the usual self-highlight. */}
         <button
           type="button"
           className={cn(
@@ -718,12 +742,30 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
             'grow shrink min-w-0',
           )}
           aria-current={rowActive ? 'page' : undefined}
-          onClick={() => { handleRowClick(entry, subIds, active) }}
+          aria-expanded={subIds.length > 0 ? isFolderOpen(entry.id, subIds) : undefined}
+          onClick={() => { handleRowClick(entry, subIds) }}
           title={`${t(entry.labelKey)} · ${t('nav.dragHint')}`}
         >
-          <span className='inline-flex shrink-0 items-center justify-center opacity-90'><Icon name={entry.icon} size={18} /></span>
+          <span className='inline-flex shrink-0 items-center justify-center opacity-90'>
+            {subIds.length > 0 && !compact
+              ? <Icon name="chevronRight" size={14} className={cn('transition-transform duration-150', isFolderOpen(entry.id, subIds) && 'rotate-90')} />
+              : <Icon name={entry.icon} size={18} />}
+          </span>
           <span className={cn(LABEL_FADE, 'flex-1 min-w-0 max-w-50 text-ellipsis', compact && cn(LABEL_FADE_HIDDEN, 'max-w-0 p-0'))}>{t(entry.labelKey)}</span>
         </button>
+        {/* M-round file-tree: the folder's nested leaf rows — a controlled
+            radix Collapsible so the VS Code file-tree expands / collapses with
+            an animate-in / out glide; hidden entirely in compact (icon-only)
+            mode so the thin rail stays a flat icon column. */}
+        {subIds.length > 0 && !compact && (
+          <Collapsible open={isFolderOpen(entry.id, subIds)} onOpenChange={() => undefined}>
+            <CollapsibleContent>
+              <ul className="flex flex-col gap-0.5 list-none m-0 p-0 mt-0.5">
+                {subEntriesOf(entry.id).map(leaf => renderSubLeaf(leaf.id, t(leaf.labelKey), entry.id))}
+              </ul>
+            </CollapsibleContent>
+          </Collapsible>
+        )}
         {/* Y round: the refresh + pin actions no longer sit at the row's
             tail (the user: "别放到外面") — they live in ONE floating card
             that fades in on row hover (the base setting `navActionsFade`
@@ -771,52 +813,6 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
               <TooltipContent>{pinnedNow ? t('nav.unpin') : t('nav.pin')}</TooltipContent>
             </Tooltip>
           </TooltipProvider>
-          {/* BI round: a dedicated icon replaces the retired double-click —
-              collapse / restore this family's plugin-rail labels. Family
-              rows only (plain rows own no plugin routes). */}
-          {subIds.length > 0 && (
-            <TooltipProvider delayDuration={300}>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    className={cn(ROW_ICON_BUTTON, !railLabelsHidden.split(',').includes(entry.id) && 'text-primary')}
-                    onClick={() =>{  setRailLabelsHidden(current => toggleInCommaList(current, entry.id)) }}
-                    aria-label={t('nav.labelsToggle')}
-                  >
-                    <Icon name="type" size={13} />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent>{t('nav.labelsToggle')}</TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-          )}
-          {/* BQ6 round: the columns icon is ALWAYS present on family rows.
-              Plain ROW_ICON_BUTTON styling (no accent): it expands the stowed
-              sub-rail or collapses the visible one (same toggle as a click on
-              the lit row); the tooltip names the action. BQ11 round: while
-              this row's sub-rail is stowed (railNowHidden) a small red dot
-              marks the button's top-right corner — the rail awaits. */}
-          {subIds.length > 0 && (
-            <TooltipProvider delayDuration={300}>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    className={cn(ROW_ICON_BUTTON, 'relative')}
-                    onClick={() =>{  setRailHidden(current => toggleInCommaList(current, entry.id)) }}
-                    aria-label={railNowHidden ? t('nav.railExpand') : t('nav.railCollapse')}
-                  >
-                    <Icon name="columns" size={13} />
-                    {railNowHidden && (
-                      <span aria-hidden className="absolute right-0.5 top-0.5 size-1.5 rounded-full bg-destructive" />
-                    )}
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent>{railNowHidden ? t('nav.railExpand') : t('nav.railCollapse')}</TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-          )}
         </RowActionsFloat>
       </li>
     )
@@ -835,7 +831,6 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
     const subIds = declaredSubEntriesOf(panel.id, declared).map(item => item.id)
     const label = panelLabelOf(panel, locale)
     const rowActive = active === id || subIds.includes(active)
-    const railNowHidden = railHidden.split(',').includes(panel.id)
     return (
       <li
         key={panel.id}
@@ -850,6 +845,9 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
         onDragStart={(event) => { handleDragStart(event, id) }}
         onDragEnd={() => { dragIdRef.current = undefined; dropAtRef.current = undefined; setDragId(undefined); setDropMark(undefined) }}
       >
+        {/* M-round file-tree: a declared row that owns sub-routes is a FOLDER
+            too — the secondary rail was deleted, so its routes render as nested
+            leaf rows under this single primary rail (same as the NAV families). */}
         <button
           type="button"
           className={cn(
@@ -859,12 +857,28 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
             'grow shrink min-w-0',
           )}
           aria-current={rowActive ? 'page' : undefined}
-          onClick={() => { handleDeclaredRowClick(id, subIds, active) }}
+          aria-expanded={subIds.length > 0 ? isFolderOpen(panel.id, subIds) : undefined}
+          onClick={() => { handleDeclaredRowClick(id, subIds) }}
           title={`${label} · ${t('nav.dragHint')}`}
         >
-          <span className='inline-flex shrink-0 items-center justify-center opacity-90'><Icon name={panelIconOf(panel)} size={18} /></span>
+          <span className='inline-flex shrink-0 items-center justify-center opacity-90'>
+            {subIds.length > 0 && !compact
+              ? <Icon name="chevronRight" size={14} className={cn('transition-transform duration-150', isFolderOpen(panel.id, subIds) && 'rotate-90')} />
+              : <Icon name={panelIconOf(panel)} size={18} />}
+          </span>
           <span className={cn(LABEL_FADE, 'flex-1 min-w-0 max-w-50 text-ellipsis', compact && cn(LABEL_FADE_HIDDEN, 'max-w-0 p-0'))}>{label}</span>
         </button>
+        {subIds.length > 0 && !compact && (
+          <Collapsible open={isFolderOpen(panel.id, subIds)} onOpenChange={() => undefined}>
+            <CollapsibleContent>
+              <ul className="flex flex-col gap-0.5 list-none m-0 p-0 mt-0.5">
+                {declaredSubEntriesOf(panel.id, declared).map(leaf => (
+                  renderSubLeaf(leaf.id as PanelId, panelLabelOf(leaf, locale), panel.id as PanelId)
+                ))}
+              </ul>
+            </CollapsibleContent>
+          </Collapsible>
+        )}
         <RowActionsFloat
           graceMs={animHoverGrace}
           rowId={panel.id}
@@ -900,43 +914,6 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
               <TooltipContent>{pinnedNow ? t('nav.unpin') : t('nav.pin')}</TooltipContent>
             </Tooltip>
           </TooltipProvider>
-          {subIds.length > 0 && (
-            <TooltipProvider delayDuration={300}>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    className={cn(ROW_ICON_BUTTON, !railLabelsHidden.split(',').includes(panel.id) && 'text-primary')}
-                    onClick={() => { setRailLabelsHidden(current => toggleInCommaList(current, panel.id)) }}
-                    aria-label={t('nav.labelsToggle')}
-                  >
-                    <Icon name="type" size={13} />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent>{t('nav.labelsToggle')}</TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-          )}
-          {subIds.length > 0 && (
-            <TooltipProvider delayDuration={300}>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    className={cn(ROW_ICON_BUTTON, 'relative')}
-                    onClick={() => { setRailHidden(current => toggleInCommaList(current, panel.id)) }}
-                    aria-label={railNowHidden ? t('nav.railExpand') : t('nav.railCollapse')}
-                  >
-                    <Icon name="columns" size={13} />
-                    {railNowHidden && (
-                      <span aria-hidden className="absolute right-0.5 top-0.5 size-1.5 rounded-full bg-destructive" />
-                    )}
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent>{railNowHidden ? t('nav.railExpand') : t('nav.railCollapse')}</TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-          )}
         </RowActionsFloat>
       </li>
     )
