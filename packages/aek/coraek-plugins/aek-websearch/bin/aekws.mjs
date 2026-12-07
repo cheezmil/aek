@@ -20,7 +20,7 @@ import { resolve, dirname, join } from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { readFileSync, existsSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { resolveAekHome } from '@cheezmil/coraek/home'
+import { resolveAekHomeStrict } from '@cheezmil/coraek/home'
 
 // Resolve REAL script path (follows symlinks — resolve() does NOT)
 let SCRIPT_PATH
@@ -46,7 +46,10 @@ function findRepoRoot(start) {
 }
 const REPO_ROOT = findRepoRoot(SCRIPT_DIR)
 
-const AEK_HOME = resolveAekHome()
+// STRICT home: the mode file lives in the slot's own data root. A foreign
+// AEK_HOME (an unrelated project exporting $PWD/.aekws-home) must not turn
+// the mode switch — and with it the whole CLI — into a second install.
+const AEK_HOME = resolveAekHomeStrict()
 const MODE_FILE = join(AEK_HOME, 'aekws-mode')
 const TSX_BIN = REPO_ROOT ? join(REPO_ROOT, 'node_modules', '.bin', 'tsx') : null
 // bin/ and src/ sit together inside the package — no hardcoded repo paths.

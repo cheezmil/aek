@@ -30,10 +30,35 @@ export declare function resolveDefaultSlotHome(
 ): string
 
 /**
+ * Is this absolute path a data root a slot on this machine may actually use
+ * (manifest-declared slot, historical `<container>/current|next`, or a lane
+ * root `<container>/lanes/<name>`)?
+ */
+export declare function isAekSlotRoot(
+  home: string,
+  env?: Record<string, string | undefined>,
+): boolean
+
+/**
+ * `resolveAekHome` with a foreign-root check: an `AEK_HOME` value is honored
+ * only when {@link isAekSlotRoot} accepts it; anything else is ignored with a
+ * one-time warning and the container manifest's default slot is used.
+ */
+export declare function resolveAekHomeStrict(
+  env?: Record<string, string | undefined>,
+): string
+
+/**
  * Join segments under the data root. The FIRST segment is looked up in the
  * manifest `dirs` table, so a renamed folder is followed automatically.
  */
 export declare function aekHomePath(...segments: string[]): string
+
+/**
+ * `aekHomePath` on the strict root: manifest-aware, and a foreign `AEK_HOME`
+ * can never scatter data into the caller's working directory.
+ */
+export declare function strictAekHomePath(...segments: string[]): string
 
 /** Absolute path of the container's backups directory. */
 export declare function aekBackupsPath(...segments: string[]): string

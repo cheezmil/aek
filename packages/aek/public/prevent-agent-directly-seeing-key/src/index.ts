@@ -23,7 +23,7 @@ import Database from 'better-sqlite3-multiple-ciphers'
 import { readFileSync, existsSync, chmodSync, renameSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
-import { aekHomePath } from '@cheezmil/coraek/home'
+import { strictAekHomePath } from '@cheezmil/coraek/home'
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
@@ -50,7 +50,11 @@ export function maskKey(key: string): string {
 // ── Path helpers ─────────────────────────────────────────────────────────────
 
 function aekDir(): string {
-  return aekHomePath('websearch')
+  // STRICT: the key pool must live in the slot's own websearch dir. A foreign
+  // AEK_HOME (e.g. $PWD/.aekws-home from an unrelated project) must never
+  // spawn a second, empty pool — strictAekHomePath refuses it and falls back
+  // to the declared slot, with a one-time warning.
+  return strictAekHomePath('websearch')
 }
 
 function dbPath(provider: string): string {
