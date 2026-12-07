@@ -13,7 +13,7 @@
  */
 
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
@@ -24,7 +24,7 @@ import {
   resolveManifestPath,
   writeDefaultManifest,
 } from '../paths.mjs'
-import { aekHomePath, resolveAekHome } from '../home.mjs'
+import { aekHomePath, normalizeAekHomeEnvValue, resolveAekHome, resolveAekRoot } from '../home.mjs'
 import { containerForHome, resolveSlot, slotHome } from '../slots.mjs'
 
 /** @type {string[]} */
@@ -205,5 +205,48 @@ describe('safety', () => {
     expect(text).not.toMatch(/\/(?:Users|home)\//u)
     expect(text).not.toMatch(/[A-Za-z]:[\\/]{1,2}Users/u)
     expect(text).not.toContain(makeContainer())
+  })
+})
+
+describe('relative / ~ env values anchor to $HOME, never the CWD', () => {
+  // The whole point of the fix: a relative `AEK_HOME` / `AEK_ROOT` (which only
+  // ever arrives when a human typed it — the launcher always pins an absolute
+  // path) must resolve under the OS home directory, never against the caller's
+  // working directory. These assertions are CWD-independent: they pin the
+  // result to `homedir()`, so they hold no matter where the suite runs.
+
+  it('normalizeAekHomeEnvValue is the shared primitive', () => {
+    const home = homedir()
+    expect(normalizeAekHomeEnvValue('')).toBe('')
+    expect(normalizeAekHomeEnvValue('   ')).toBe('')
+    expect(normalizeAekHomeEnvValue('~')).toBe(home)
+    expect(normalizeAekHomeEnvValue('~/x/y')).toBe(join(home, 'x', 'y'))
+    expect(normalizeAekHomeEnvValue('.aekws-home')).toBe(join(home, '.aekws-home'))
+    expect(normalizeAekHomeEnvValue('aek/rel')).toBe(join(home, 'aek', 'rel'))
+    expect(normalizeAekHomeEnvValue('/abs/def')).toBe('/abs/def')
+  })
+
+  it('a relative AEK_ROOT resolves under $HOME without touching the filesystem', () => {
+    const home = homedir()
+    expect(resolveAekRoot({ AEK_ROOT: '.aek' })).toBe(join(home, '.aek'))
+    expect(resolveAekRoot({ AEK_ROOT: '~/else/root' })).toBe(join(home, 'else', 'root'))
+    // Unset → the historical default container.
+    expect(resolveAekRoot({})).toBe(join(home, '.aek'))
+  })
+
+  it('a relative AEK_HOME that is not the container root wins, under $HOME', () => {
+    const home = homedir()
+    // Distinct sub-paths that will not equal the default root, so no manifest
+    // read happens and the result is deterministic + CWD-independent.
+    expect(resolveAekHome({ AEK_HOME: 'some/data/root' })).toBe(join(home, 'some', 'data', 'root'))
+    expect(resolveAekHome({ AEK_HOME: '~/custom/current' })).toBe(join(home, 'custom', 'current'))
+  })
+
+  it('slotHome follows a relative AEK_ROOT into $HOME for a fresh container', () => {
+    const home = homedir()
+    // A container name that has no manifest on any machine → default layout.
+    const container = join(home, 'aek-rel-env-test')
+    expect(slotHome('aek', { AEK_ROOT: 'aek-rel-env-test' })).toBe(join(container, 'current'))
+    expect(slotHome('next', { AEK_ROOT: 'aek-rel-env-test' })).toBe(join(container, 'next'))
   })
 })

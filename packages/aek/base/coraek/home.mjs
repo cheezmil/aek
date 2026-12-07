@@ -52,7 +52,7 @@
  */
 
 import { homedir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { isAbsolute, join, resolve } from 'node:path'
 import { DEFAULT_BACKUPS_DIR, DEFAULT_SLOT_DIRS, manifestFor, readAekManifest, resolveDir } from './paths.mjs'
 
 /** Environment variable set by the AEK launcher for the running app slot. */
@@ -88,13 +88,39 @@ export const AEK_HOME_DIRNAME = '.aek'
 export const AEK_DEFAULT_SLOT_DIRNAME = DEFAULT_SLOT_DIRS.aek
 
 /**
+ * Normalize a raw `AEK_HOME` / `AEK_ROOT` environment value into an absolute
+ * path that is NEVER anchored to the caller's working directory.
+ *
+ * The launcher always pins these variables to an absolute path, so a *relative*
+ * value can only arrive when a human typed one by hand (for example
+ * `AEK_HOME=.aekws`). A bare `resolve(value)` would anchor that to
+ * `process.cwd()`, which is the whole bug behind the stray `.aekws-home` folder
+ * that showed up in an arbitrary working directory. Such a value is therefore
+ * anchored to the OS HOME directory instead, and a leading `~` is expanded.
+ * Absolute values are stable and CWD-independent, so they pass through
+ * unchanged (canonicalized). An empty value stays empty for the caller to apply
+ * its default to.
+ * @param {string} value - the trimmed env value.
+ * @returns {string} an absolute path (or `''` when the input was empty).
+ */
+export function normalizeAekHomeEnvValue(value) {
+  const raw = String(value ?? '').trim()
+  if (raw === '') return ''
+  if (raw === '~') return homedir()
+  if (raw.startsWith('~/') || raw.startsWith('~\\')) return resolve(join(homedir(), raw.slice(2)))
+  if (isAbsolute(raw)) return resolve(raw)
+  // Bare relative value: anchor to $HOME, never to process.cwd().
+  return resolve(join(homedir(), raw))
+}
+
+/**
  * Resolve the container that holds every slot's data root.
  * @param {Record<string, string | undefined>} [env] - environment override.
  * @returns {string} an absolute path to the container.
  */
 export function resolveAekRoot(env = process.env) {
-  const configured = (env[AEK_ROOT_ENV] || '').trim()
-  return configured ? resolve(configured) : join(homedir(), AEK_HOME_DIRNAME)
+  const configured = normalizeAekHomeEnvValue(env[AEK_ROOT_ENV])
+  return configured || join(homedir(), AEK_HOME_DIRNAME)
 }
 
 /**
@@ -120,7 +146,7 @@ export function resolveAekHome(env = process.env) {
   const root = resolveAekRoot(env)
   const configured = (env[AEK_HOME_ENV] || '').trim()
   if (configured) {
-    const resolved = resolve(configured)
+    const resolved = normalizeAekHomeEnvValue(configured)
     if (resolved !== root) return resolved
     // Degenerate: AEK_HOME === the container root. Fall through to the
     // manifest / default slot so data folders never scatter into the
@@ -189,7 +215,7 @@ export function aekBackupsPath(...segments) {
  */
 export function applyAekHomeEnvironment(env = process.env) {
   const home = resolveAekHome(env)
-  const root = env[AEK_ROOT_ENV]?.trim() ? resolve(env[AEK_ROOT_ENV]) : resolveAekRoot(env)
+  const root = env[AEK_ROOT_ENV]?.trim() ? normalizeAekHomeEnvValue(env[AEK_ROOT_ENV]) : resolveAekRoot(env)
   env[AEK_ROOT_ENV] = root
   env[AEK_HOME_ENV] = home
   env[DSH_HOME_ENV] = home

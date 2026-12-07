@@ -79,26 +79,28 @@ export const AEC_BASE_SPECS: StageSpec[] = [
     id: 'style-aec-base',
     kind: 'theme',
     name: 'AEK 基础样式',
-    sub: 'aek-web index.css :root · 浅色默认',
+    sub: 'index.css :root · 纯白底 · shadcnspace demo 对齐',
     mode: 'layer',
     font: 'sans',
     radius: '12px',
     blur: 0,
     dark: false,
     // shadcnspace demo aligned (2026-12-04): white base, near-black text.
-    p: ['#ffffff', '#ffffff', '#030712', '#4b5563', '#ea580c', '#c2410c'],
+    // p[] = index.css oklch tokens converted to hex (stage preview only —
+    // the host treats this id as a CSS-base no-op, see art-global-theme.ts).
+    p: ['#ffffff', '#ffffff', '#000b01', '#455c46', '#ea580c', '#c2410c'],
   },
   {
     id: 'style-aec-base-dark',
     kind: 'theme',
     name: 'AEK 基础样式 · 深色',
-    sub: 'aek-web index.css .dark',
+    sub: 'index.css .dark · 需基础主题切到深色才显示',
     mode: 'layer',
     font: 'sans',
     radius: '12px',
     blur: 0,
     dark: true,
-    p: ['#030712', '#030712', '#e5e7eb', '#d1d5db', '#f8843c', '#e06a26'],
+    p: ['#000b01', '#000b01', '#e4e9e3', '#cfd8cf', '#f8843c', '#fa9d5f'],
   },
 ]
 

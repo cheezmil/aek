@@ -24,10 +24,11 @@
  * @module @cheezmil/coraek/slots
  */
 
-import { basename, join, resolve } from 'node:path'
+import { basename, join } from 'node:path'
 import {
   AEK_HOME_ENV,
   AEK_ROOT_ENV,
+  normalizeAekHomeEnvValue,
   resolveAekHome,
   resolveAekRoot,
   resolveDefaultSlotHome,
@@ -198,10 +199,10 @@ export function bindHost() {
  * @returns {string} the absolute container path.
  */
 function aekContainer(env) {
-  const explicitRoot = (env[AEK_ROOT_ENV] || '').trim()
-  if (explicitRoot) return resolve(explicitRoot)
+  const explicitRoot = normalizeAekHomeEnvValue(env[AEK_ROOT_ENV])
+  if (explicitRoot) return explicitRoot
 
-  const raw = (env[AEK_HOME_ENV] || '').trim()
+  const raw = normalizeAekHomeEnvValue(env[AEK_HOME_ENV])
   if (raw) return containerForHome(raw)
   return resolveAekRoot(env)
 }

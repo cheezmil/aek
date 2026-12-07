@@ -6,6 +6,14 @@ export declare const DSH_HOME_ENV: 'DSH_HOME'
 export declare const AEK_HOME_DIRNAME: '.aek'
 export declare const AEK_DEFAULT_SLOT_DIRNAME: 'current'
 
+/**
+ * Normalize a raw `AEK_HOME` / `AEK_ROOT` env value to an absolute path that is
+ * NEVER anchored to the caller's working directory: a bare relative value (or a
+ * leading `~`) is anchored to the OS home directory; absolute values pass
+ * through unchanged; an empty value stays empty.
+ */
+export declare function normalizeAekHomeEnvValue(value: string): string
+
 /** The container that holds every slot's data root (`~/.aek`). */
 export declare function resolveAekRoot(
   env?: Record<string, string | undefined>,
