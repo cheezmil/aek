@@ -19,7 +19,6 @@ import { sourceLink } from '../domain/sourceLink.ts'
 import { distCountsText } from '../domain/distribution.ts'
 import { removeConsequence } from '../domain/remove.ts'
 import { archiveConsequence } from '../domain/archiveAsk.ts'
-import { agentDots } from '../domain/agentDots.ts'
 import { togglePreviewView, type PreviewView } from '../domain/previewView.ts'
 import {
   clearVisible,
@@ -243,7 +242,6 @@ export function DetailSheet({ skill, onClose, onUndistribute, onArchive }: {
       ref: source.ref ?? null,
     })
     : null
-  const dots = agentDots(overview.agents, row !== undefined ? wiring?.agents ?? [] : [])
 
   const addCategory = (): void => {
     const value = newCategory.trim()
@@ -356,7 +354,6 @@ export function DetailSheet({ skill, onClose, onUndistribute, onArchive }: {
                   </li>
                 ))}
               </ul>
-              <AgentDotRow dots={dots} />
             </div>
           ) : (
             <div className="mt-2 text-xs text-muted-foreground">{t('skills.detail.notDistributed')}</div>
@@ -364,24 +361,6 @@ export function DetailSheet({ skill, onClose, onUndistribute, onArchive }: {
         </div>
       </div>
     </SheetFrame>
-  )
-}
-
-/** The per-agent sync-dot row (catalog order, capped, overflow +N). */
-export function AgentDotRow({ dots }: { dots: ReturnType<typeof agentDots> }) {
-  return (
-    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-      <span className="flex items-center gap-0.5">
-        {dots.dots.map(dot => (
-          <span
-            key={dot.id}
-            title={dot.label}
-            className={cn('h-1.5 w-1.5 rounded-full', dot.on ? 'bg-chart-2' : 'bg-chart-5')}
-          />
-        ))}
-      </span>
-      {dots.more > 0 && <span className="text-2xxs">+{dots.more}</span>}
-    </div>
   )
 }
 
