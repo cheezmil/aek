@@ -1,12 +1,11 @@
 /**
  * The library filter pill row: the hub's category vocabulary as count pills,
- * the synthetic untagged bucket, the per-source-type pills, and the row
- * filter they drive.
+ * the per-source-type pills, and the row filter they drive.
  *
  * @module aek-web/tests/skill-manager/categoryPills.spec
  */
 import { describe, expect, it } from 'vitest'
-import { UNTAGGED, buildCategoryPills, buildSourcePills, filterByPills } from '../../src/skill-manager/domain/categoryPills.ts'
+import { buildCategoryPills, buildSourcePills, filterByPills } from '../../src/skill-manager/domain/categoryPills.ts'
 import type { CategoryCount, SkillRow } from '../../src/useSkills.ts'
 
 function skill(name: string, categories: string[] = [], source?: NonNullable<SkillRow['source']>): SkillRow {
@@ -24,32 +23,19 @@ function skill(name: string, categories: string[] = [], source?: NonNullable<Ski
 }
 
 describe('buildCategoryPills', () => {
-  it('orders by count (ties alphabetical) and appends the untagged bucket last-in-order rules', () => {
-    const skills = [
-      skill('a', ['web']),
-      skill('b', ['web', 'ops']),
-      skill('c', []),
-      skill('d', []),
-      skill('e', ['ops']),
-    ]
+  it('orders the registry vocabulary by count (ties alphabetical)', () => {
     const counts: CategoryCount[] = [
       { category: 'web', count: 2 },
       { category: 'ops', count: 2 },
       { category: 'infra', count: 1 },
     ]
-    const pills = buildCategoryPills(skills, counts)
-    expect(pills.map(pill => pill.label)).toEqual(['ops', UNTAGGED, 'web', 'infra'])
-    expect(pills[1].count).toBe(2)
-    expect(pills[1].untagged).toBe(true)
+    const pills = buildCategoryPills(counts)
+    expect(pills.map(pill => pill.label)).toEqual(['ops', 'web', 'infra'])
+    expect(pills[0].count).toBe(2)
   })
 
-  it('omits the untagged bucket when every skill carries a category', () => {
-    const skills = [skill('a', ['web'])]
-    expect(buildCategoryPills(skills, [{ category: 'web', count: 1 }]).map(pill => pill.label)).toEqual(['web'])
-  })
-
-  it('yields an empty row for an empty hub', () => {
-    expect(buildCategoryPills([], [])).toEqual([])
+  it('yields an empty row for an empty vocabulary', () => {
+    expect(buildCategoryPills([])).toEqual([])
   })
 })
 
@@ -86,11 +72,7 @@ describe('filterByPills', () => {
     expect(filterByPills(skills, new Set(['web', 'ops']))).toHaveLength(3)
   })
 
-  it('treats the untagged key as the category-less bucket only', () => {
-    expect(filterByPills(skills, new Set([UNTAGGED]))).toEqual([skills[2]])
-  })
-
-  it('mixes untagged with real categories (original order preserved)', () => {
-    expect(filterByPills(skills, new Set([UNTAGGED, 'ops']))).toEqual([skills[1], skills[2], skills[3]])
+  it('excludes the category-less skill once any real category is active', () => {
+    expect(filterByPills(skills, new Set(['web']))).toEqual([skills[0], skills[1]])
   })
 })

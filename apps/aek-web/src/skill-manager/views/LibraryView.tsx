@@ -3,15 +3,15 @@
  * 2026-11-24: "那些 shadcn ui 用起来"): the hub-state card, the search +
  * pill-filter toolbar, and every row / tile control now render through the
  * app's own shadcn component set (Card, Input, Badge, Button, Checkbox,
- * DropdownMenu, Separator) instead of hand-rolled boxes. The data flow
+ * Separator) instead of hand-rolled boxes. The data flow
  * (useSkills, the domain modules, the overlay sheets) is untouched — only the
- * rendering layer changed. The overflow menu is a real radix DropdownMenu,
- * controlled per-row from the view (one open menu at a time, Esc priority
- * preserved: menu → sheet → selection).
+ * rendering layer changed. Per-row / per-tile actions are an inline icon
+ * cluster (RowActions, 2026-12-07 user ruling: options are icons, not a text
+ * menu), each a real affordance with a tooltip naming its function.
  */
 import { useEffect, useMemo, useState } from 'react'
 import { useI18n } from '../../i18n.tsx'
-import { Icon } from '../../Icons.tsx'
+import { Icon, type IconName } from '../../Icons.tsx'
 import { formatDisplayPath, parsePathStyle } from '../../paths.ts'
 import { PREF_KEYS, usePref } from '../../preferences.tsx'
 import { useConsoleFacts } from '../../useConsoleFacts.ts'
@@ -33,7 +33,6 @@ import {
   type SelectionState,
 } from '../domain/selection.ts'
 import { sourceLink } from '../domain/sourceLink.ts'
-import { agentDots } from '../domain/agentDots.ts'
 import {
   type RowState,
   statusDotClass,
@@ -43,19 +42,12 @@ import {
   ViewHeader,
   wiringOf,
 } from './shared.tsx'
-import { AgentPickerSheet, ArchiveSheet, AgentDotRow, CategorizeSheet, DetailSheet, UndistributeSheet } from './sheets.tsx'
+import { AgentPickerSheet, ArchiveSheet, CategorizeSheet, DetailSheet, UndistributeSheet } from './sheets.tsx'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -134,42 +126,43 @@ function SourceChip({ row }: { row: RowState }) {
   return <span className="max-w-44 shrink-0 truncate text-2xxs text-muted-foreground">{link.label}</span>
 }
 
-/** One row / tile's overflow menu (radix DropdownMenu, view-controlled). */
-function RowMenu({ row, open, onOpenChange, onAction }: {
+/** The inline action cluster (2026-12-07 user ruling: the row's options are
+ *  icons, not a text menu — "将这些选项变成图标…指针放在图标上需要提示这个
+ *  图标是什么功能"). Each icon is a real, tested affordance (its onClick fires
+ *  the same CardAction pipeline the old dropdown did), with a tooltip naming
+ *  the function. */
+function RowActions({ row, onAction }: {
   row: RowState
-  open: boolean
-  onOpenChange: (open: boolean) => void
   onAction: (action: CardAction) => void
 }) {
   const { t } = useI18n()
   const linked = row.distributedAgents.length > 0 || row.distribution.length > 0
+  const items: Array<{ icon: IconName; action: CardAction; label: string; tip: string }> = [
+    { icon: 'eye', action: 'detail', label: t('skills.menu.detail'), tip: t('skills.tooltip.detail') },
+    ...(row.hasUpdate ? [{ icon: 'refresh' as const, action: 'update' as const, label: t('skills.menu.update'), tip: t('skills.tooltip.update') }] : []),
+    { icon: 'users', action: 'distribute', label: t('skills.menu.distribute'), tip: t('skills.tooltip.distribute') },
+    ...(linked ? [{ icon: 'userMinus' as const, action: 'undistribute' as const, label: t('skills.menu.undistribute'), tip: t('skills.tooltip.undistribute') }] : []),
+    { icon: 'archive', action: 'archive', label: t('skills.menu.archive'), tip: t('skills.tooltip.archive') },
+    { icon: 'tags', action: 'categorize', label: t('skills.menu.categorize'), tip: t('skills.tooltip.categorize') },
+  ]
   return (
-    <DropdownMenu open={open} onOpenChange={onOpenChange}>
-      <DropdownMenuTrigger asChild>
-        <Button
-          size="icon-sm"
-          variant="ghost"
-          className="shrink-0"
-          aria-label={t('skills.menu.more')}
-        >
-          <Icon name="ellipsis" size={16} />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuItem onSelect={() => { onAction('detail') }}>{t('skills.menu.detail')}</DropdownMenuItem>
-        {row.hasUpdate && (
-          <DropdownMenuItem onSelect={() => { onAction('update') }}>{t('skills.menu.update')}</DropdownMenuItem>
-        )}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => { onAction('distribute') }}>{t('skills.menu.distribute')}</DropdownMenuItem>
-        {linked && (
-          <DropdownMenuItem onSelect={() => { onAction('undistribute') }}>{t('skills.menu.undistribute')}</DropdownMenuItem>
-        )}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => { onAction('archive') }}>{t('skills.menu.archive')}</DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => { onAction('categorize') }}>{t('skills.menu.categorize')}</DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label={t('skills.menu.more')}>
+      {items.map(({ icon, action, label, tip }) => (
+        <Tooltip key={action} delayDuration={300}>
+          <TooltipTrigger asChild>
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              aria-label={label}
+              onClick={() => { onAction(action) }}
+            >
+              <Icon name={icon} size={16} />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{tip}</TooltipContent>
+        </Tooltip>
+      ))}
+    </div>
   )
 }
 
@@ -210,7 +203,6 @@ export function LibraryView() {
   const [activeSrcs, setActiveSrcs] = useState<ReadonlySet<string>>(new Set())
   const [view, setView] = useState<'list' | 'grid'>('list')
   const [selection, setSelection] = useState<SelectionState>(idleSelection)
-  const [menuFor, setMenuFor] = useState<string | null>(null)
   // Overlays: at most one open; each keeps its session payload separately.
   const [detailSkill, setDetailSkill] = useState<string | null>(null)
   const [picker, setPicker] = useState<{ skills: string[] } | null>(null)
@@ -220,7 +212,7 @@ export function LibraryView() {
 
   const rows = useMemo(() => buildRows(overview, skills.updatePlan), [overview, skills.updatePlan])
   const agents = useMemo(() => toPickerAgents(overview.agents), [overview.agents])
-  const catPills = useMemo(() => buildCategoryPills(rows, skills.categories), [rows, skills.categories])
+  const catPills = useMemo(() => buildCategoryPills(skills.categories), [skills.categories])
   const srcPills = useMemo(() => buildSourcePills(rows), [rows])
 
   const searched = useMemo(() => filterSkills(rows, query), [rows, query])
@@ -233,15 +225,10 @@ export function LibraryView() {
   const updatableCount = updatableNames(rows).length
   const selectedRows = useMemo(() => rows.filter(row => isSelected(selection, row.name)), [rows, selection])
 
-  // Esc: the row menu (radix closes it itself; this keeps the view-level
-  // priority), then the topmost sheet, else the selection mode.
+  // Esc: the topmost sheet, else the selection mode.
   useEffect(() => {
     const onKeydown = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape') return
-      if (menuFor !== null) {
-        setMenuFor(null)
-        return
-      }
       if (detailSkill !== null || picker !== null || undistribute !== null || archiving !== null || categorizing !== null) {
         setDetailSkill(null)
         setPicker(null)
@@ -254,7 +241,7 @@ export function LibraryView() {
     }
     window.addEventListener('keydown', onKeydown)
     return () => { window.removeEventListener('keydown', onKeydown) }
-  }, [menuFor, detailSkill, picker, undistribute, archiving, categorizing])
+  }, [detailSkill, picker, undistribute, archiving, categorizing])
 
   // Selection-bar writes exit the selection mode on success.
   const runSelectionWrite = (label: string, action: () => Promise<boolean>): void => {
@@ -273,7 +260,6 @@ export function LibraryView() {
   }
 
   const openAction = (action: CardAction, names: string[]): void => {
-    setMenuFor(null)
     switch (action) {
       case 'detail': setDetailSkill(names[0]); return
       case 'update':
@@ -324,11 +310,8 @@ export function LibraryView() {
   const rowProps = (row: RowState, status: RowStatus) => ({
     row,
     status,
-    overview,
     checked: isSelected(selection, row.name),
     tokens: skillResidentTokens(cost ?? null, row.name),
-    menuOpen: menuFor === row.name,
-    onMenuChange: (open: boolean): void => { setMenuFor(open ? row.name : null) },
     onAction: (action: CardAction): void => { openAction(action, [row.name]) },
     onSelectToggle: () => { setSelection(prev => toggleSelection(prev, row.name)) },
     onOpen: () => { setDetailSkill(row.name) },
@@ -619,13 +602,10 @@ export function LibraryView() {
 interface RowSlotProps {
   row: RowState
   status: RowStatus
-  overview: SkillsOverview
   checked: boolean
   /** The skill's resident tokens in one agent context, or null when it is
    *  not in the ledger (undistributed / ledger not loaded yet). */
   tokens: number | null
-  menuOpen: boolean
-  onMenuChange: (open: boolean) => void
   onAction: (action: CardAction) => void
   onSelectToggle: () => void
   onOpen: () => void
@@ -652,8 +632,7 @@ function SkillCostBadge({ tokens }: { tokens: number }) {
  *  88px slot (VirtualList wraps every row in a fixed-pitch slot); the slot's
  *  trailing 8px headroom is the inter-row gap — the card stays top-aligned so
  *  the row pitch is exact and the band never drifts off its virtual slots. */
-function SkillRowView({ row, status, overview, checked, tokens, menuOpen, onMenuChange, onAction, onSelectToggle, onOpen }: RowSlotProps) {
-  const dots = agentDots(overview.agents, row.distributedAgents)
+function SkillRowView({ row, status, checked, tokens, onAction, onSelectToggle, onOpen }: RowSlotProps) {
   return (
     <div className={cn(
       'relative flex h-20 flex-col justify-center gap-1.5 rounded-lg border border-border bg-card px-3 transition-colors hover:border-accent/40',
@@ -670,14 +649,13 @@ function SkillRowView({ row, status, overview, checked, tokens, menuOpen, onMenu
           {row.title || row.name}
         </button>
         <RowBadges row={row} status={status} />
-        <RowMenu row={row} open={menuOpen} onOpenChange={onMenuChange} onAction={onAction} />
+        <RowActions row={row} onAction={onAction} />
       </div>
       <div className="flex items-center gap-2 pl-11 pr-11">
         <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
           {row.description !== '' ? row.description : row.name}
         </span>
         {tokens !== null && <SkillCostBadge tokens={tokens} />}
-        <AgentDotRow dots={dots} />
         <SourceChip row={row} />
       </div>
     </div>
@@ -685,8 +663,7 @@ function SkillRowView({ row, status, overview, checked, tokens, menuOpen, onMenu
 }
 
 /** One virtual grid tile (VirtualGrid's fixed h-24 contract). */
-function SkillTileView({ row, status, overview, checked, tokens, menuOpen, onMenuChange, onAction, onSelectToggle, onOpen }: RowSlotProps) {
-  const dots = agentDots(overview.agents, row.distributedAgents)
+function SkillTileView({ row, status, checked, tokens, onAction, onSelectToggle, onOpen }: RowSlotProps) {
   return (
     <div className={cn(
       'relative flex h-24 flex-col gap-1 rounded-lg border border-border bg-card p-2.5 transition-colors hover:border-accent/40',
@@ -702,7 +679,7 @@ function SkillTileView({ row, status, overview, checked, tokens, menuOpen, onMen
         <button type="button" onClick={onOpen} className="min-w-0 flex-1 truncate text-left text-xs font-bold text-text hover:underline">
           {row.title || row.name}
         </button>
-        <RowMenu row={row} open={menuOpen} onOpenChange={onMenuChange} onAction={onAction} />
+        <RowActions row={row} onAction={onAction} />
       </div>
       <div className="line-clamp-2 text-xs text-muted-foreground">
         {row.description !== '' ? row.description : row.name}
@@ -710,7 +687,6 @@ function SkillTileView({ row, status, overview, checked, tokens, menuOpen, onMen
       <div className="mt-auto flex items-center gap-2">
         <RowBadges row={row} status={status} />
         {tokens !== null && <SkillCostBadge tokens={tokens} />}
-        <AgentDotRow dots={dots} />
         <span className="ml-auto"><SourceChip row={row} /></span>
       </div>
     </div>

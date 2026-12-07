@@ -17,6 +17,10 @@ export type ManagerSkillBundle = {
   version: string
   /** Canonical upstream repo URL — the seeded entry's update source. */
   repoUrl: string
+  /** Workspace-root-relative path of the bundled skill inside `repoUrl` —
+   *  the seeded entry's `source.subpath` (the update checkout must resolve
+   *  against the git repo, not an npm tarball). */
+  subpath: string
 }
 
 export type ManagerSkillSeedStatus =
@@ -107,7 +111,7 @@ export class ManagerSkillService {
     const source = {
       type: 'git' as const,
       url: bundle.repoUrl,
-      subpath: `skills/${MANAGER_SKILL_NAME}`,
+      subpath: bundle.subpath,
       ref: `v${bundle.version}`,
       upstream_commit: null,
       upstream_tree: null,

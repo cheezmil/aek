@@ -69,7 +69,7 @@ export interface RuntimesSnapshot {
   /** The host's `process.platform` — drives the per-OS memory wording. */
   platform?: string
   /** One row per discovered capability. */
-  pluginMemory: Record<string, PluginMemoryEntry>
+  pluginMemory: Record<string, PluginMemoryEntry | undefined>
 }
 
 /** Live runtimes state. */

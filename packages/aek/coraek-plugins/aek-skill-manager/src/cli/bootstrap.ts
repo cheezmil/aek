@@ -19,14 +19,22 @@ const pkg = createRequire(import.meta.url)('../../package.json') as {
   repository?: { url?: string }
 }
 const projectRoot = projectRootFromImportMeta(import.meta.url)
-const ownRepoUrl = normalizeGitSourceUrl((pkg.repository?.url ?? 'shenysun/skills-manager').replace(/^git\+/, ''))
+const ownRepoUrl = normalizeGitSourceUrl((pkg.repository?.url ?? 'cheezmil/aek').replace(/^git\+/, ''))
 
 const STARTER_PROMPT_ZH = '帮我看看我的 skills：有哪些、装到哪些 agent 了、有没有能更新的'
 const STARTER_PROMPT_EN = 'Take stock of my skills: what I have, which agents they are wired into, and what has updates'
 const IMPORT_PROMPT_ZH = '帮我把现有的 skills 导入 aek-skill-manager 并整理好来源'
 
 export function managerSkillBundle(): ManagerSkillBundle {
-  return { root: projectRoot, version: pkg.version, repoUrl: ownRepoUrl }
+  // The seeded entry's `git` source resolves against the upstream repo, not an
+  // npm tarball: use the workspace-root-relative subpath (when a workspace
+  // root is reachable from the package dir) so an `update` checkout finds the
+  // bundled skill; fall back to the tarball layout otherwise.
+  const wsRoot = findWorkspaceRoot(projectRoot)
+  const subpath = wsRoot
+    ? `${path.relative(wsRoot, projectRoot).split(path.sep).join('/')}/skills/${MANAGER_SKILL_NAME}`
+    : `skills/${MANAGER_SKILL_NAME}`
+  return { root: projectRoot, version: pkg.version, repoUrl: ownRepoUrl, subpath }
 }
 
 /**

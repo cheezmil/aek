@@ -1,6 +1,6 @@
 {
   "generatedFrom": "apps/aek-web/src/Icons.tsx",
-  "generatedAt": "2026-11-17T14:59:45.594Z",
+  "generatedAt": "2026-12-07T13:10:03.181Z",
   "source": "apps/aek-web/src/Icons.tsx (the host webui registry — import { Icon } from it in the host tree)",
   "style": "Lucide stroke style, 24×24 viewBox, stroke-width 2, ISC license (https://lucide.dev/license)",
   "usageHeader": "AEK frontend icons (registry apps/aek-web/src/Icons.tsx, Lucide stroke style, 24×24 viewBox; usage <Icon name=\"…\" size={18} />):",
@@ -148,6 +148,114 @@
     {
       "name": "bookOpenText",
       "usage": "<Icon name=\"bookOpenText\" size={18} />"
+    },
+    {
+      "name": "arrowLeft",
+      "usage": "<Icon name=\"arrowLeft\" size={18} />"
+    },
+    {
+      "name": "columns",
+      "usage": "<Icon name=\"columns\" size={18} />"
+    },
+    {
+      "name": "maximize",
+      "usage": "<Icon name=\"maximize\" size={18} />"
+    },
+    {
+      "name": "loader",
+      "usage": "<Icon name=\"loader\" size={18} />"
+    },
+    {
+      "name": "zap",
+      "usage": "<Icon name=\"zap\" size={18} />"
+    },
+    {
+      "name": "externalLink",
+      "usage": "<Icon name=\"externalLink\" size={18} />"
+    },
+    {
+      "name": "chevronLeft",
+      "usage": "<Icon name=\"chevronLeft\" size={18} />"
+    },
+    {
+      "name": "chevronRight",
+      "usage": "<Icon name=\"chevronRight\" size={18} />"
+    },
+    {
+      "name": "list",
+      "usage": "<Icon name=\"list\" size={18} />"
+    },
+    {
+      "name": "checkCircle",
+      "usage": "<Icon name=\"checkCircle\" size={18} />"
+    },
+    {
+      "name": "shuffle",
+      "usage": "<Icon name=\"shuffle\" size={18} />"
+    },
+    {
+      "name": "sun",
+      "usage": "<Icon name=\"sun\" size={18} />"
+    },
+    {
+      "name": "moon",
+      "usage": "<Icon name=\"moon\" size={18} />"
+    },
+    {
+      "name": "contrast",
+      "usage": "<Icon name=\"contrast\" size={18} />"
+    },
+    {
+      "name": "chart",
+      "usage": "<Icon name=\"chart\" size={18} />"
+    },
+    {
+      "name": "form",
+      "usage": "<Icon name=\"form\" size={18} />"
+    },
+    {
+      "name": "table",
+      "usage": "<Icon name=\"table\" size={18} />"
+    },
+    {
+      "name": "popover",
+      "usage": "<Icon name=\"popover\" size={18} />"
+    },
+    {
+      "name": "bell",
+      "usage": "<Icon name=\"bell\" size={18} />"
+    },
+    {
+      "name": "compass",
+      "usage": "<Icon name=\"compass\" size={18} />"
+    },
+    {
+      "name": "frame",
+      "usage": "<Icon name=\"frame\" size={18} />"
+    },
+    {
+      "name": "ellipsis",
+      "usage": "<Icon name=\"ellipsis\" size={18} />"
+    },
+    {
+      "name": "grid",
+      "usage": "<Icon name=\"grid\" size={18} />"
+    },
+    {
+      "name": "users",
+      "usage": "<Icon name=\"users\" size={18} />"
+    },
+    {
+      "name": "archive",
+      "usage": "<Icon name=\"archive\" size={18} />"
+    },
+    {
+      "name": "tags",
+      "usage": "<Icon name=\"tags\" size={18} />"
+    },
+    {
+      "name": "userMinus",
+      "usage": "<Icon name=\"userMinus\" size={18} />"
     }
   ]
 }
