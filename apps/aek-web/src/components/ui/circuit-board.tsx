@@ -27,7 +27,7 @@ const cardFadeUp: Variants = {
   },
 }
 
-export function CircuitBoard() {
+export function CircuitBoard({ coraekFooter }: { coraekFooter?: React.ReactNode }) {
   const id = useId()
 
   return (
@@ -637,6 +637,7 @@ export function CircuitBoard() {
       >
         <TechCard
           description="The runtime core AEK is built on — inherited from DeepSeek Harness's cordis architecture, then refactored for leaner web + desktop shells."
+          footer={coraekFooter}
           glowColor="rgba(0, 180, 216, 0.15)"
           glowDelay={0}
           href="https://github.com/cheezmil/aek"
@@ -669,6 +670,7 @@ function TechCard({
   href,
   icon,
   description,
+  footer,
   glowColor,
   glowDelay,
 }: {
@@ -676,6 +678,9 @@ function TechCard({
   href: string
   icon: React.ReactNode
   description: React.ReactNode
+  /** Optional content pinned to the card's bottom edge (grid rows stretch,
+      so `mt-auto` keeps the footer flush with the tallest sibling card). */
+  footer?: React.ReactNode
   glowColor: string
   glowDelay: number
 }) {
@@ -713,6 +718,11 @@ function TechCard({
       <p className="text-muted-foreground text-sm leading-relaxed">
         {description}
       </p>
+      {footer !== undefined ? (
+        <div className="mt-auto flex flex-col gap-1 border-t border-border/40 pt-4">
+          {footer}
+        </div>
+      ) : null}
     </motion.a>
   )
 }

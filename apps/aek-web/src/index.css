@@ -53,9 +53,11 @@
   --aek-text-muted: oklch(0.4461 0.0263 256.8);
   --aek-text-inverse: #ffffff;
 
-  /* fixed dark stage for the About "Circuit Board" illustration: the demo is
-     designed on a dark canvas, so the stage keeps this value in BOTH themes */
-  --aek-circuit-board: oklch(0.1296 0.0274 261.69);
+  /* About "Circuit Board" illustration stage — theme-aware (2026-12-07
+     m01196 user ruling: it must follow the user's light/dark setting, never a
+     fixed dark stage). Light: same pure white as the containing card; dark:
+     deep navy so the glowing traces read clearly. */
+  --aek-circuit-board: var(--aek-surface);
 
   /* brand — AEK orange kept (product identity, not part of the demo's
      neutral wash). The demo's own primary is near-black; if a full
@@ -147,8 +149,10 @@
   --aek-text-secondary: oklch(0.8 0.0093 258.34);
   --aek-text-muted: oklch(0.8717 0.0093 258.34);
   --aek-text-inverse: oklch(0.1296 0.0274 261.69);
-  /* fixed dark stage for the About "Circuit Board" illustration (see :root) */
-  --aek-circuit-board: oklch(0.1296 0.0274 261.69);
+  /* About "Circuit Board" illustration stage — theme-aware (see :root): in
+     dark mode this is the same deep navy as the app surface, so the glowing
+     traces keep reading clearly. */
+  --aek-circuit-board: var(--aek-surface);
 
   /* brand — refined orange, one step lighter + slightly desaturated for
      dark surfaces (reads as 轻奢 rather than neon) */

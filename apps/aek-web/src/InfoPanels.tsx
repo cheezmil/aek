@@ -2136,23 +2136,21 @@ export function AboutPanel() {
       <div className={CARD_BODY}>
         <div className="flex flex-col gap-6">
           {/* Circuit Board illustration (@cult-ui/circuit-board, animated with
-             motion): the AEK stack — coraek · React 19 · Node.js. Rendered on a
-             self-contained dark backdrop (the `dark` class is scoped to this
-             subtree only) so the glowing traces and the "Powered By" chip read
-             clearly under BOTH the light and the dark app theme. */}
-          <div className="dark overflow-hidden rounded-2xl border border-border bg-circuit-board p-4 sm:p-6">
-            <CircuitBoard />
+             motion): the AEK stack — coraek · React 19 · Node.js. The stage
+             background follows the app theme (--aek-circuit-board: white in
+             light, deep navy in dark) — no forced `dark` class. The GitHub
+             link + thank-you line live INSIDE the first (coraek) card via the
+             coraekFooter prop, not as a standalone block below. */}
+          <div className="overflow-hidden rounded-2xl border border-border bg-circuit-board p-4 sm:p-6">
+            <CircuitBoard
+              coraekFooter={
+                <div className="flex flex-col gap-1">
+                  <span className="break-all font-mono text-xs text-muted-foreground">{GITHUB_REPO_URL}</span>
+                  <span className="text-sm text-muted-foreground">{t('panel.about.thanks')}</span>
+                </div>
+              }
+            />
           </div>
-          <a
-            className="inline-flex items-center gap-2 text-sm font-medium text-primary break-all underline-offset-4 hover:underline"
-            href={GITHUB_REPO_URL}
-            target="_blank"
-            rel="noreferrer noopener"
-          >
-            <Icon name="star" size={16} />
-            {GITHUB_REPO_URL}
-          </a>
-          <p className="text-sm text-text-muted">{t('panel.about.thanks')}</p>
         </div>
       </div>
     </PanelCard>
