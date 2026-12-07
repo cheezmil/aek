@@ -556,8 +556,16 @@ export function slotWebUp(slot, options = {}) {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const result = spawnSync('curl', ['-s', '-m', '3', `http://127.0.0.1:${s.webPort}/`], { encoding: 'utf8' })
-      if (result.status === 0 && typeof result.stdout === 'string' &&
-          (result.stdout.includes('aek') || result.stdout.includes('dsh'))) return true
+      // Lowercase the body before the marker test: the AEK web shell serves
+      // `<title>AEK …</title>` and (when serving the SPA) injected
+      // `__DSH_*__` globals — both UPPERCASE — so a case-sensitive
+      // includes('aek') / includes('dsh') never matches and the probe reads
+      // "down" while the server is actually healthy. Case-insensitive the
+      // markers still separate our shell from a squatter on our port.
+      if (result.status === 0 && typeof result.stdout === 'string') {
+        const body = result.stdout.toLowerCase()
+        if (body.includes('aek') || body.includes('dsh')) return true
+      }
     } catch { /* retry */ }
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 150)
   }
