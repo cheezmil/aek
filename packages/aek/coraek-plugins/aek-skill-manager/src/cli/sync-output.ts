@@ -25,6 +25,6 @@ export function renderSyncShare(result: SyncStatusResult): string {
     }
   }
   lines.push('Try/Reproduce: aeksm sync status --share')
-  lines.push('https://github.com/shenysun/skills-manager')
+  lines.push('https://github.com/cheezmil/aek')
   return `${lines.join('\n')}\n`
 }

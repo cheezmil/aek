@@ -27,6 +27,6 @@ export function renderDoctorShare(report: DoctorReport): string {
   }
   lines.push('Try: aeksm')
   lines.push('Reproduce: aeksm doctor --share')
-  lines.push('https://github.com/shenysun/skills-manager')
+  lines.push('https://github.com/cheezmil/aek')
   return `${lines.join('\n')}\n`
 }

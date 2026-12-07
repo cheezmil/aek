@@ -122,7 +122,7 @@ const REGISTRY = `skills:
     consumers: []
     source:
       type: git
-      repo: shenysun/skills-manager
+      repo: cheezmil/aek
     update_policy: manual
     description: ""
 `
@@ -155,9 +155,9 @@ at(legacy, () => {
   const after = readFileSync(join(legacy.home, 'skill-manager/registry.yaml'), 'utf8')
   check('2e 执行后 changed=true', applied.changed === true)
   check('2f 版本记到目标', readSchemaVersion(legacy.home) === SCHEMA_VERSION)
-  check('2g 推导出 url', after.includes('url: https://github.com/shenysun/skills-manager'))
+  check('2g 推导出 url', after.includes('url: https://github.com/cheezmil/aek'))
   check('2h 补齐全部规范字段', ['subpath', 'ref', 'upstream_commit', 'upstream_tree', 'baseline_hash'].every(k => after.includes(`${k}: null`)), after)
-  check('2i 保留 repo 作为来源记录', after.includes('repo: shenysun/skills-manager'))
+  check('2i 保留 repo 作为来源记录', after.includes('repo: cheezmil/aek'))
   check('2j 其它内容一字未动（原文件的每一行仍按原顺序存在）', isSubsequence(REGISTRY.split('\n'), after.split('\n')), after)
   check('2k 生成了快照并保留原始字节', applied.snapshot !== null && readdirSync(legacy.backups).some(name => name.includes('pre-schema-v')), String(applied.snapshot))
   const snapshotBytes = applied.snapshot === null
@@ -175,8 +175,8 @@ at(legacy, () => {
 // ── 4. A real url is never replaced by a guess; unknown shapes are skipped ────
 const withUrl = layout('with-url', {
   'skill-manager/registry.yaml': REGISTRY.replace(
-    '      repo: shenysun/skills-manager',
-    '      url: https://gitlab.example.com/x/y\n      repo: shenysun/skills-manager',
+    '      repo: cheezmil/aek',
+    '      url: https://gitlab.example.com/x/y\n      repo: cheezmil/aek',
   ),
 })
 at(withUrl, () => {
@@ -187,8 +187,8 @@ at(withUrl, () => {
 
 const urlNull = layout('url-null', {
   'skill-manager/registry.yaml': REGISTRY.replace(
-    '      repo: shenysun/skills-manager',
-    '      url: null\n      repo: shenysun/skills-manager',
+    '      repo: cheezmil/aek',
+    '      url: null\n      repo: cheezmil/aek',
   ),
 })
 at(urlNull, () => {
@@ -199,7 +199,7 @@ at(urlNull, () => {
 })
 
 const weirdRepo = layout('weird-repo', {
-  'skill-manager/registry.yaml': REGISTRY.replace('repo: shenysun/skills-manager', 'repo: just-a-local-folder'),
+  'skill-manager/registry.yaml': REGISTRY.replace('repo: cheezmil/aek', 'repo: just-a-local-folder'),
 })
 at(weirdRepo, () => {
   check('4c 非 owner/name 的 repo：不猜', planSchema(weirdRepo.home).writes.filter(w => w.file.endsWith('registry.yaml')).length === 0)

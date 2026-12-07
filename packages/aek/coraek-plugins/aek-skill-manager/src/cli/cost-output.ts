@@ -106,6 +106,6 @@ export function renderCostShare(ledger: CostLedger): string {
   if (ledger.unmanaged > 0) lines.push(`${ledger.unmanaged} unmanaged skill(s) not counted`)
   lines.push('Try: aeksm')
   lines.push('Reproduce: aeksm cost --share')
-  lines.push('https://github.com/shenysun/skills-manager')
+  lines.push('https://github.com/cheezmil/aek')
   return `${lines.join('\n')}\n`
 }
