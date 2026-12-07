@@ -130,7 +130,7 @@ function manifestOf(file: string): { name?: string; version?: string } | undefin
  * under a `node_modules` segment. Anything else is a source checkout: the
  * workspace root owns a `.git` entry that distinguishes the main worktree
  * (a DIRECTORY — local dev mode) from a linked worktree (a FILE — the pinned
- * next tree, i.e. a local build). A copy with no workspace root at all
+ * release tree, i.e. a local build). A copy with no workspace root at all
  * (release layout / asar) is also a local build.
  * @param path - a package directory or file path.
  * @returns the install kind.

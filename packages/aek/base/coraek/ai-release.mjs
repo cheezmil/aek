@@ -3,8 +3,8 @@
  * + the auto-close-next switch (S9, 2026-11-18).
  *
  * The operator can pre-authorize the AI agent to merge a finished current
- * tree build into the next tree and run it (`release.mjs --yes`, which
- * interrupts the live next-tree instance). That authorization is a persisted,
+ * tree build into the release tree and run it (`release.mjs --yes`, which
+ * interrupts the live release-tree instance). That authorization is a persisted,
  * machine-readable fact: `<AEK_HOME>/ai-release.json` =
  * `{ "allowed": false, "autoCloseNext": true }`.
  *

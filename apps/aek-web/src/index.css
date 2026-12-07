@@ -53,6 +53,10 @@
   --aek-text-muted: oklch(0.4461 0.0263 256.8);
   --aek-text-inverse: #ffffff;
 
+  /* fixed dark stage for the About "Circuit Board" illustration: the demo is
+     designed on a dark canvas, so the stage keeps this value in BOTH themes */
+  --aek-circuit-board: oklch(0.1296 0.0274 261.69);
+
   /* brand — AEK orange kept (product identity, not part of the demo's
      neutral wash). The demo's own primary is near-black; if a full
      monochrome accent is wanted this family is the one to swap. */
@@ -143,6 +147,8 @@
   --aek-text-secondary: oklch(0.8 0.0093 258.34);
   --aek-text-muted: oklch(0.8717 0.0093 258.34);
   --aek-text-inverse: oklch(0.1296 0.0274 261.69);
+  /* fixed dark stage for the About "Circuit Board" illustration (see :root) */
+  --aek-circuit-board: oklch(0.1296 0.0274 261.69);
 
   /* brand — refined orange, one step lighter + slightly desaturated for
      dark surfaces (reads as 轻奢 rather than neon) */
@@ -251,6 +257,7 @@
   --color-text-secondary: var(--aek-text-secondary);
   --color-text-muted: var(--aek-text-muted);
   --color-inverse: var(--aek-text-inverse);
+  --color-circuit-board: var(--aek-circuit-board);
   --color-accent-hover: var(--aek-accent-hover);
   --color-accent-soft: var(--aek-accent-soft);
   --color-accent-border: var(--aek-accent-border);

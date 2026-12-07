@@ -2,31 +2,31 @@
 /**
  * aeknext — the NEXT-slot runner (dual-tree CLI isolation).
  *
- * The bare commands (`aeksm`, `aekws`, …) always point at the NEXT tree and
- * the `current` slot. `aeknext` is the ONLY entry into the CURRENT tree's CLIs: it
- * runs a command's current-tree bin against the `next` slot's data root, so
+ * The bare commands (`aeksm`, `aekws`, …) always point at the RELEASE tree and
+ * the `current` (aek) slot. `aeknext` is the ONLY entry into the WORK tree's CLIs: it
+ * runs a command's work-tree bin against the `next` slot's data root, so
  * developing a CLI never touches the current slot's config or data.
  *
- * It is name-agnostic by design: the current tree's command set is DISCOVERED from
+ * It is name-agnostic by design: the work tree's command set is DISCOVERED from
  * the `bin` field of every `package.json` under `packages/aek/`, so an in-repo
- * plugin needs no fixed prefix and no `-next` variant. A command that is NOT in the current
+ * plugin needs no fixed prefix and no `-next` variant. A command that is NOT in the work
  * tree (an installed third-party tool, for example) is refused, never
  * "helpfully" resolved to an installed bin — that is the isolation the runner
  * exists to enforce.
  *
  * How it resolves (no absolute path is hardcoded; a global clone can run it):
- *   current tree — the repo root ABOVE this runner (walk up to pnpm-workspace).
- *                It must be the CURRENT / main worktree (`.git` is a directory);
- *                a linked/next checkout is refused, so `aeknext` can never
- *                silently run the next tree's CLIs.
+ *   work tree — the repo root ABOVE this runner (walk up to pnpm-workspace).
+ *                It must be the WORK / main worktree (`.git` is a directory);
+ *                a linked/release checkout is refused, so `aeknext` can never
+ *                silently run the release tree's CLIs.
  *   data root  — the `next` slot's home (`slotHome('next')`); `AEK_HOME`,
  *                `AEK_ROOT` and `DSH_HOME` are pinned to it for the child, the
  *                same way `launch.mjs` does for a slot.
  *
  * Subcommands:
- *   aeknext <cmd> [args...]          run <cmd>'s current-tree bin in the next slot
+ *   aeknext <cmd> [args...]          run <cmd>'s work-tree bin in the next slot
  *   aeknext <cmd> [args...] --check  dry run: print the resolved bin + env, run nothing
- *   aeknext registry                 list the discovered current-tree commands (read-only)
+ *   aeknext registry                 list the discovered work-tree commands (read-only)
  *   aeknext link [--yes] [--dir D]   symlink this runner into ~/.local/bin (needs --yes)
  *
  * SAFETY: no args = usage only. `registry` and `--check` are read-only. `link`
@@ -43,16 +43,16 @@ import { resolveAekRoot } from '../../packages/aek/base/coraek/home.mjs'
 
 const NODE = process.execPath
 
-const USAGE = `aeknext — run a CURRENT-tree CLI against the NEXT slot (current is never touched)
+const USAGE = `aeknext — run a WORK-tree CLI against the next slot (the current slot is never touched)
 
-  aeknext <cmd> [args...]            run <cmd>'s current-tree bin with AEK_HOME=<next data root>
+  aeknext <cmd> [args...]            run <cmd>'s work-tree bin with AEK_HOME=<next data root>
   aeknext <cmd> [args...] --check    dry run: show the resolved bin + slot env, execute nothing
-  aeknext registry                   list the current-tree commands aeknext can run (read-only)
+  aeknext registry                   list the work-tree commands aeknext can run (read-only)
   aeknext link [--yes] [--dir D]     symlink this runner into ~/.local/bin (state change, needs --yes)
 
-  <cmd> is any command declared in a current-tree package.json "bin" field
+  <cmd> is any command declared in a work-tree package.json "bin" field
   (name-agnostic: aek, aeksm, aekws, aekpm, and any in-repo plugin). A name that
-  is not in the current tree is refused — aeknext never falls back to an installed
+  is not in the work tree is refused — aeknext never falls back to an installed
   third-party bin. The bare command (without aeknext) stays pinned to current.`
 
 /** @param {string} start @returns {string|null} the repo root, or null. */
@@ -68,11 +68,11 @@ function findRepoRoot(start) {
 }
 
 /**
- * The CURRENT tree this runner lives in. Must be the main worktree (`.git` is a
- * directory); a linked/next checkout is refused so `aeknext` can never run
- * the next tree's CLIs by accident.
- * @returns {string} the current tree root.
- * @throws {Error} when the root or the current-tree role cannot be established.
+ * The WORK tree this runner lives in. Must be the main worktree (`.git` is a
+ * directory); a linked/release checkout is refused so `aeknext` can never run
+ * the release tree's CLIs by accident.
+ * @returns {string} the work tree root.
+ * @throws {Error} when the root or the work-tree role cannot be established.
  */
 function currentTreeRoot() {
   let script
@@ -83,8 +83,8 @@ function currentTreeRoot() {
   const dotgit = join(root, '.git')
   if (!existsSync(dotgit) || !statSync(dotgit).isDirectory()) {
     throw new Error(
-      'aeknext: this checkout is a linked/next tree (`.git` is not a directory). '
-      + 'aeknext must be linked into the CURRENT (main worktree) tree so it runs the current CLIs, not the next ones.',
+      'aeknext: this checkout is a linked/release tree (`.git` is not a directory). '
+      + 'aeknext must be linked into the WORK (main worktree) tree so it runs the work-tree CLIs, not the release ones.',
     )
   }
   return root
@@ -103,7 +103,7 @@ function* walkPackages(dir) {
 }
 
 /**
- * Discover the current tree's command set from the `bin` field of every
+ * Discover the work tree's command set from the `bin` field of every
  * `package.json` under `packages/aek/`. Returns `{ name -> absolute bin path }`
  * plus any collisions.
  * @param {string} root - repo root.
@@ -150,14 +150,14 @@ function runCommand({ cmd, rest, check }) {
   if (!bin) {
     const known = [...map.keys()].sort()
     console.error(
-      `aeknext: "${cmd}" is not a command in the current tree (current bin set: ${known.join(', ') || '(none)'}).`
-      + '\n  aeknext only runs the current tree\'s own CLIs — it never falls back to an installed third-party bin.',
+      `aeknext: "${cmd}" is not a command in the work tree (current bin set: ${known.join(', ') || '(none)'}).`
+      + '\n  aeknext only runs the work tree\'s own CLIs — it never falls back to an installed third-party bin.',
       `  To run an installed tool against the next data root, do it yourself:  AEK_HOME=${slotHome('next')} ${cmd} …`,
     )
     process.exit(2)
   }
   for (const [name, paths] of collisions) {
-    if (name === cmd) console.error(`aeknext: warning — multiple current-tree packages declare "${name}"; using ${paths[0]}`)
+    if (name === cmd) console.error(`aeknext: warning — multiple work-tree packages declare "${name}"; using ${paths[0]}`)
   }
   const env = nextSlotEnv()
   if (check) {
@@ -195,7 +195,7 @@ function link(args) {
   // symlink is runnable directly as `aeknext`.
   try { chmodSync(target, 0o755) } catch { /* best-effort; the runner still works via `node aeknext.mjs` */ }
   console.log(`${preview}   (created)`)
-  console.log('  bare commands are untouched; `aeknext <cmd>` now runs the current CLIs against the next slot.')
+  console.log('  bare commands are untouched; `aeknext <cmd>` now runs the work-tree CLIs against the next slot.')
   return 0
 }
 
@@ -207,7 +207,7 @@ function main() {
     const root = currentTreeRoot()
     const { map, collisions } = commandRegistry(root)
     const names = [...map.keys()].sort()
-    if (names.length === 0) { console.log('aeknext registry: no current-tree commands found (no package.json "bin" under packages/aek)'); return 0 }
+    if (names.length === 0) { console.log('aeknext registry: no work-tree commands found (no package.json "bin" under packages/aek)'); return 0 }
     for (const n of names) {
       const extra = collisions.has(n) ? `  [${collisions.get(n).length} collisions]` : ''
       console.log(`  ${n.padEnd(24)} ${map.get(n)}${extra}`)

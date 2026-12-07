@@ -4,7 +4,7 @@
  *
  * Spotlight (and Finder) list EVERY `<product>.app` on the volume, so a
  * leftover build artifact under EITHER tree's `apps/aek-desktop/v0/dist/`
- * (the current tree AND the next/release tree, where release builds run and
+ * (the work tree AND the next/release tree, where release builds run and
  * whose leftovers had no cleanup flow — 复盘 §200 坑 132) shows up as a
  * second "AEK" / "AEK Next" next to the installed one. This script answers
  * "what does the system currently see, and which of those is a duplicate?"
@@ -37,12 +37,12 @@ import {
 } from './shared-logic.mjs'
 
 const AEK_BUNDLE_PREFIX = 'com.aek.'
-// EVERY tree's build output counts as a "repo build copy": the current tree's dist
-// AND the next tree's dist (复盘 §200 坑 132 — release builds run in the
-// next tree and its leftovers had no cleanup flow, so a stale 0.1.0 .app
+// EVERY tree's build output counts as a "repo build copy": the work tree's dist
+// AND the release tree's dist (复盘 §200 坑 132 — release builds run in the
+// release tree and its leftovers had no cleanup flow, so a stale 0.1.0 .app
 // sat in a Spotlight-indexed path for 8 days).
-const { current: CURRENT_TREE, next: NEXT_TREE } = repoTreeRoots()
-const DIST_ROOTS = [CURRENT_TREE, NEXT_TREE]
+const { work: WORK_TREE, release: RELEASE_TREE } = repoTreeRoots()
+const DIST_ROOTS = [WORK_TREE, RELEASE_TREE]
   .filter(Boolean)
   .map(tree => join(tree, 'apps', 'aek-desktop', 'v0', 'dist'))
 

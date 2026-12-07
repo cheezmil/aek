@@ -416,8 +416,8 @@ function bootstrapTree(worktree) {
  * every /api/aek/* route answers 404 — the web serves the page shell but the
  * plugins fail to import, the exact symptom documented in
  * scripts/aek/repair-profile-links.mjs. The links must point at the LANE's
- * own worktree, never at the next tree: a lane agent that loaded the
- * next tree's coraek would serve stale routes and break lane isolation.
+ * own worktree, never at the release tree: a lane agent that loaded the
+ * release tree's coraek would serve stale routes and break lane isolation.
  * Idempotent: a warm, correctly-linked profile skips the pnpm install.
  */
 function provisionProfile(name, worktree) {

@@ -57,3 +57,6 @@ worktrees/
 .agents/worktrees/
 .typert-*/
 native/system/test/bin/
+
+# round-scan 产物（m00489 轮起，不入库）
+/out/

@@ -2,6 +2,12 @@
 /**
  * two-tree-migrate — one-shot migration to the two-tree layout.
  *
+ * LEGACY: this one-shot migration has already run on this machine. Its
+ * "current tree / next tree" wording describes the PRE-migration layout and is
+ * intentionally left as-is (history, not the live machine layer). The live
+ * tree names are the work tree (main worktree, edited) and the release tree
+ * (detached linked worktree pinned to a release tag) — see shared-logic.mjs.
+ *
  * WHY THIS EXISTS
  * Both slots currently run their code from the ONE live source tree: the
  * `aek` (current) slot's web backend is launched from this tree via tsx, and
@@ -13,7 +19,7 @@
  *
  * The layout is DERIVED, never hardcoded: the current root is this repo (found
  * by walking up to `pnpm-workspace.yaml`), and the next target is its SIBLING
- * directory named `aek-next` (override: `--next-dir <path>` or `AEK_NEXT_TREE`).
+ * directory named `aek-next` (override: `--release-dir <path>` or `AEK_RELEASE_TREE`).
  * Every developer clones wherever they like; nothing here spells out a home
  * directory or a project path.
  *
@@ -65,7 +71,7 @@
  *   node scripts/aek/two-tree-migrate.mjs --json              # plan, machine-readable
  *   node scripts/aek/two-tree-migrate.mjs --yes               # run the migration
  *   node scripts/aek/two-tree-migrate.mjs --yes --tag <ref>   # pin an explicit tag
- *   node scripts/aek/two-tree-migrate.mjs --next-dir <path>    # non-sibling next tree
+ *   node scripts/aek/two-tree-migrate.mjs --release-dir <path> # non-sibling release tree
  *   node scripts/aek/two-tree-migrate.mjs --skip-smoke --yes  # skip the smoke gate
  *   node scripts/aek/two-tree-migrate.mjs --rollback --yes    # undo a migration
  *
@@ -108,7 +114,7 @@ const JSON_OUT = flag('json')
 const ROLLBACK = flag('rollback')
 const SKIP_SMOKE = flag('skip-smoke')
 const TAG_ARG = value('tag')
-const NEXT_DIR_ARG = value('dev-dir')
+const NEXT_DIR_ARG = value('release-dir')
 
 /** @returns {string} */
 function fail(message) {
@@ -119,7 +125,7 @@ function fail(message) {
 // ── Derived layout (never hardcoded) ─────────────────────────────────────────
 
 const CURRENT_ROOT = findRepoRoot(HERE)
-const NEXT_TARGET = resolve(NEXT_DIR_ARG ?? process.env.AEK_NEXT_TREE ?? join(dirname(CURRENT_ROOT), 'aek-next'))
+const NEXT_TARGET = resolve(NEXT_DIR_ARG ?? process.env.AEK_RELEASE_TREE ?? join(dirname(CURRENT_ROOT), 'aek-next'))
 
 if (basename(CURRENT_ROOT) === 'aek-next' && existsSync(join(dirname(CURRENT_ROOT), 'aek', '.git'))) {
   fail(`this tree is already the NEXT tree (${CURRENT_ROOT}); the migration seems done — ` +

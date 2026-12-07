@@ -13,8 +13,8 @@
 AEK 致敬 `deepseek-harness`（简称 dsh）：主要采用了 dsh 优秀的 cordis 运行时架构 ，是一次性分叉，不是 dsh 的长期下游 ：
 
 - 保留 dsh 的 **cordis 运行时架构**（coraek 建立在它之上，这部分一个都不能少）
-- 改了 **web** 和 **desktop**，更节省运行内存，让webui和desktop能同时运行。
-- 加了 **aek 插件体系** 和 **coraek 架构**，相较于ztools这类插件工具，最大的区别就是能够极大程度地节约运行时内存，能够在浏览器中运行以便给服务器使用，避免成千上万个插件都多一份nodejs运行时。
+- 几乎完全重构过 **web** 和 **desktop**，更节省运行内存，让webui和desktop能同时运行。
+- 加了 **aek 插件体系** 和 **coraek 架构**，相较于ztools这类插件工具，最大的区别就是能够极大程度地节约运行时内存，能够在浏览器中运行以便给服务器使用，避免成千上万个插件都多一份nodejs运行时让内存爆炸。
 
 不需要「追平上游」，不需要把 dsh 的全套 CI / 文档站 / 双语规范 / 发版史搬回来。**目标是让 aek 自己写的代码能跑、能测、能发版。**
 
@@ -32,13 +32,13 @@ AEK 致敬 `deepseek-harness`（简称 dsh）：主要采用了 dsh 优秀的 co
 
 本仓的命令命名空间是**机械强制**的（`scripts/aek/verify-command-namespace.mjs` + `dev-cycle verify` 内嵌），读仓先记住四条口径：
 
-1. **本仓唯一的操作员命令是 `aek`**（`@cheezmil/coraek` 的 bin：`aek web` / `aek runtime` / `aek external` …）。能力 CLI 均为 `aek*` 前缀：`aekws`（web 搜索）、`aekpm` / `aek-prompt-manager`（提示注入）、`aeksm`（skill 管理）。
+1. **本仓唯一的操作员命令是 `aek`**（`@cheezmil/coraek` 的 bin：`aek web` / `aek runtime` / `aek external` …）。能力 CLI 均为 `aek*` 前缀：`aekws`（web 搜索）、`aekpm` / `aek-prompt-manager`（提示词管理）、`aeksm`（skill 管理）。
 2. **本仓永不发、不链、不调用任何 `dsh` 前缀命令**。`dsh` 是**真 DeepSeek Harness 软件**的命令（用户机器上与本仓共存，是另一个产品）；仓里出现 `dsh web` 之类 shell 命令一律视为**上游分叉时代的过时措辞**，实际动作面 = `aek` 命令族或 `node scripts/aek/launch.mjs`。
 3. `@deepseek-ai/dsh-*`（含 `apps/cli` = `@deepseek-ai/dsh`）只是**分叉壳的内部包名**（历史 fork 产物），不构成命令面；壳包已摘掉全局 bin（不再向 PATH 发任何命令）。
 4. `python/`、`snapshots/` 等**上游资产**文档里的 `dsh` 命令措辞 = 真 DSH 软件的合法上游描述，**不**强改；但 aek 活面（本文件、根 README、`scripts/aek/**`、`packages/aek/**` 的 README/AGENTS）**禁止**出现 shell 命令形态的 `dsh` 前缀。发现即改，并跑 `node scripts/aek/verify-command-namespace.mjs`（只读）确认。
 5. **命名边界 + `aeknext` 运行器（双树 CLI 隔离）**：`aek*` 前缀只是 AEK **自家**能力 CLI 的命名惯例（`aek{能力名}`）；**第三方 / 个人插件自由命名**（只占不冲突的命名空间即可），**机械上唯一被禁的是 `dsh` 前缀**（`verify-command-namespace` 维持只禁 `dsh`，**不**反向强制 `aek` 前缀——隔离机制必须名字无关）。
-   - **`aeknext` 是「current 树 / next 槽运行器」**：一个**开发期专用工具**（`scripts/aek/aeknext.mjs`），**不是**随发能力 CLI、**不是**「并存命令」，也不进发布 / 安装清单。它是**唯一**进入 current 树 CLI 的入口：`aeknext <cmd> [args…]` 运行 current 树的 `<cmd>` bin，并注入 `AEK_HOME`=next 数据根（命令集从 `packages/aek/` 各包 `bin` 字段自动发现，名字无关）。
-   - **bare 名（`aeksm` / `aekws` / …）永远钉在 current 槽**（next 树软链或全局 packed 安装，落 `~/.aek/current` 数据根）；`aeknext <cmd>` 则跑**current 树**的同名命令、落 next 数据根。二者在 PATH 上**不并存**（bare 名一个名字只有一个目标），`aeknext` 提供的是「显式够到 current 树」，不是「两个 aeksm 并排」。装机：`node scripts/aek/aeknext.mjs link --yes`；只读查命令集：`aeknext registry`。
+   - **`aeknext` 是「work 树 / next 槽运行器」**：一个**开发期专用工具**（`scripts/aek/aeknext.mjs`），**不是**随发能力 CLI、**不是**「并存命令」，也不进发布 / 安装清单。它是**唯一**进入 work 树 CLI 的入口：`aeknext <cmd> [args…]` 运行 work 树的 `<cmd>` bin，并注入 `AEK_HOME`=next 数据根（命令集从 `packages/aek/` 各包 `bin` 字段自动发现，名字无关）。
+   - **bare 名（`aeksm` / `aekws` / …）永远钉在 current 槽**（release 树软链或全局 packed 安装，落 `~/.aek/current` 数据根）；`aeknext <cmd>` 则跑**work 树**的同名命令、落 next 数据根。二者在 PATH 上**不并存**（bare 名一个名字只有一个目标），`aeknext` 提供的是「显式够到 work 树」，不是「两个 aeksm 并排」。装机：`node scripts/aek/aeknext.mjs link --yes`；只读查命令集：`aeknext registry`。
 
 > 命名面漂移检测 = 该脚本的 `command-surface` 面（断言本注释节存在 + 扫 aek 活面的 `dsh <命令>` 形态），已内嵌 `dev-cycle verify`。
 
@@ -72,8 +72,7 @@ AEK 致敬 `deepseek-harness`（简称 dsh）：主要采用了 dsh 优秀的 co
 - **双槽之间互传什么是封闭白名单，由代码定死，不是用户声明**：`promote.mjs` 的 `CATALOG`（skills/registry/prompts/mcp/preferences/plugins/permissions/websearch）= 开发流 next→current 的**全部**互传内容。槽数据根里的**其他目录是外来数据**（例如用户在 `<槽>/aekcdp/` 放自家工具的数据）：不晋升、不迁移、不校验、不搬动，AEK 对它们是惰性的。要给 AEK 新增一个「要随双槽走」的目录 = 改 `promote.mjs` 的 `CATALOG`（+ 必要时清单 `dirs:` 表），**没有用户侧的开放声明口**（不要加 `promote:` 自定义节之类的机制）。
 - **禁止硬编码任何绝对路径**——项目面向全球用户。源码与配置里的路径一律相对仓库根、由运行时解析；本文件同样不写开发者本机的绝对路径（笔记目录、临时目录、clone 目标等一律由使用者当轮提供，不预设）。**同样禁止出现任何真实用户名**：`/Users/<人名>`、`/home/<人名>`、`C:\Users\<人名>` 在代码、注释、文档、测试夹具、生成模板里都不允许——注释会进 fork 和截图，夹具会把作者身份固化进仓库，模板会把作者家目录复制进每个用户的数据目录。占位写 `<user>` / `~` / `$HOME` / `%USERPROFILE%`，测试用 `tester` / `fixture`。`node scripts/aek/verify-user-paths.mjs`（`pnpm verify:user-paths`）会扫 AEK 自有目录，`--all` 可扫全仓做人工复核，`--artifacts`（`pnpm verify:user-paths:artifacts`）再扫一遍构建产物。
 - **模块 id 是会被原样发布的字符串**：bundler 把样式表的**绝对路径**当虚拟模块 id 时，Rolldown 会把 id 写进产物的 `//#region` 注释，等于把打包者本机的家目录发给每个用户。进入模块 id 的路径一律相对化（客户端 CSS 相对仓库根、DevTools CSS 相对前端根），并在 `load()` 里还原成绝对路径；按 id 做后处理匹配的地方（如图片内联）必须复用同一套 id 生成函数。
-- **改 dsh 原来源码，优先通过 `aek-base` 插件（现包名 `@cheezmil/coraek`）扩展**；cordis 插件能做到的都在插件层做，实在解决不了才直接改源码。注意：cordis 插件是**运行时**扩展点，管不到 vitest spec 和 `run-gates` 这类构建期门禁，别硬套。
-- **框架直接装、别 vendor；别人 MIT 产品整体致敬（原样采纳其代码）后裁剪；只有 AEK 自己的能力自己写。** 例外：已存在的 `vendor/cordis/` 是本次分叉保留的运行时资产（dsh 优秀 cordis 架构的载体），属于 KEEP，不要按「别 vendor」这条去删它。
+- **改 dsh 原来源码，优先 `@cheezmil/coraek`）**；cordis 插件能做到的都在插件层做，实在解决不了才直接改源码。注意：cordis 插件是**运行时**扩展点，管不到 vitest spec 和 `run-gates` 这类构建期门禁，别硬套。
 - 插件接口分层：**CLI 必须**（`aek{能力名}`，入口 `bin/*.mjs`）、**MCP 只有 `aek-mcp-gateway` 需要**、**REST 可选**。
 - **插件受众分类（A1 / A2，硬规则）**：每个 `packages/aek/**` 的包都必须在 `package.json` 声明 `aek.distribution` —— `A1` = 将来发布到互联网给全球使用；`A2` = 个人独享的插件，不对外公开（exclusive）。**只有这两类，没有第三类、没有默认值、没有兜底**：未声明或非法值直接**编译不通过**（`verify-build-rules.mjs`），`launch.mjs` 在启动期也拒绝加载并给出提醒。
 - **A2 绝不发布**：`scripts/release/families.ts`、`scripts/release/verify.ts`、`scripts/aek/cicd.mjs` 与 `plugin-class.mjs publish-list` 都会把 A2 完全排除出 npm / release；`private: true` 是第二道独立保险。A1 ↔ A2 的变更**必须先询问用户、未经允许不得更改**；唯一写入口是 `node scripts/aek/plugin-class.mjs set <pkg> <A1|A2> --reason "..." --confirm`，每次变更写入槽内审计日志。
@@ -94,13 +93,12 @@ AEK 致敬 `deepseek-harness`（简称 dsh）：主要采用了 dsh 优秀的 co
 
 - 成品必须在 **Spotlight 和 Finder 里显示为 `AEK.app`**，不能是默认的「Electron」。
 - 本地 macOS 开发只准用 **自签名开发证书 / 自定义开发签名身份（self-signed development identity）**——在钥匙串里自己创建，可用 `AEK_SIGN_IDENTITY` 指定名字或 SHA-1；未指定时从 `security find-identity -v -p codesigning` 自动发现自定义身份（Apple 签发的 `Apple Development` / `Developer ID` 会被跳过）。**禁止 adhoc「临时匿名」签名**：`node scripts/aek/verify-build-rules.mjs` 在编译期（tsc / electron-builder / host 启动）就拦下，并返回友好提示引导开发者在本地创建自签名开发证书（`node scripts/aek/signing-identity.mjs guide`）。**证书名与指纹绝不写进源码**——每个开发者一张，项目面向全球用户。打开时不能出现「无法打开，你应该将它移到废纸篓」。
-- **只能有一个 AEK.app 实例**：开发测试启动新实例前必须先终止旧实例，不允许出现多个并排 / 重复。
+- **只能有一个 AEK.app 实例**
 - **壳实例检查 = `node scripts/aek/shell-instances.mjs`（W 轮 2026-11-15，机器强制面）**：起任何壳之前先跑 `--check`（同一槽的 production 安装与 dev-variant 包算同一槽，>1 个壳主进程即违规）。**禁止 `open -a AEK`**——本机注册了多个 `AEK.app` bundle（`~/Applications/AEK.app` + `~/.aek/<槽>/dev/AEK.app`），LaunchServices 可能解析到 dev-variant，拉起重复实例；一律用**显式 bundle 路径**启动。已内嵌 `dev-cycle verify`（`shell-single-instance` 面，只读，违规不自动杀）。
 - **webui 调试面 = Electron 壳，禁止系统浏览器（2026-11-15 用户立规）**：调试 / 验收 AEK 的 web UI 一律走槽自己的壳（`next` 槽 = next 壳，CDP 端口可用，`capture-ui.mjs` 截图就驱动它；`current` 槽 = 成品壳）。Windows / macOS 视为必有桌面，直接起壳；Linux 自动检测桌面环境（`DISPLAY` / `WAYLAND_DISPLAY` / `XDG_SESSION_TYPE`，任一非空 = 有桌面），有桌面起壳、纯命令行跳过（只打印 URL）。`dev-web` 已内建：`next` 槽宿主强制 `--no-open` + 复用运行中的 next 壳 / 自动起壳（`--no-shell` 逃生门）；服务器场景（裸 `aek web` 部署）保留上游开浏览器行为，不属于「调试」。
 - **调试时禁止触发系统默认浏览器打开 AEK 网页（2026-11-15 用户立规）**：AI / 操作员手动起宿主后端一律 `node scripts/aek/launch.mjs --slot <槽> web --no-open`（`launch.mjs` 会转发额外参数；漏 `--no-open` 宿主就 `open` 系统浏览器，反复弹窗）。`dev-web` / `dev-shell` 流已内建强制，此规则针对**手动散跑**的 `launch.mjs web` / `aek web` 形态。
 - **禁止任何 Electron 原生对话框（2026-11-15 用户立规，X2 轮）**：不允许用 Electron 调出任何系统原生 `dialog`（confirm / messageBox / 提示 / 询问）——我们是以 webui 为主的桌面壳，不是所有用户都有桌面环境；确认、提示、进度一律走**控制台内的悬浮组件**（行内确认条、notice 行、操作进度管道 `useOps` / `OpsPipeline` / in-flight 管道）。Electron main 进程 `import` 面禁止引入 `electron` 的 `dialog` 模块（`registerApplicationMenu` 等其余 menu API 不受限）；`window.confirm` / `alert` 在 web 代码里同样禁用。
 - 启动、重启、验证优先写 **`.mjs` 脚本**，不要每次手敲长命令。
-- macOS 一律 **arm64** 原生，不用 Intel/x86 转译（除非该依赖确实只有 x86 版本）。
 
 ## 6. 工程流程
 
@@ -112,7 +110,7 @@ AEK 致敬 `deepseek-harness`（简称 dsh）：主要采用了 dsh 优秀的 co
 ### 双槽开发循环（硬规则，2026-11-11 确立）
 
 - **开发 / 验收一律先在 `next` 槽做**（`node scripts/aek/launch.mjs --slot next dev-web`），不要直接在 `current` 上试改动。
-- **开发 / 验收 CLI（能力包）用 `aeknext` 运行器**（`aeknext <cmd> [args…]`）：它把 current 树的同名命令跑在 next 数据根，**绝不碰 current 槽**；bare 名永远钉在 current 槽（next 树软链，口径见 §2.5 第 5 条）。装机一次 `node scripts/aek/aeknext.mjs link --yes`，只读查命令集 `aeknext registry`。
+- **开发 / 验收 CLI（能力包）用 `aeknext` 运行器**（`aeknext <cmd> [args…]`）：它把 work 树的同名命令跑在 next 数据根，**绝不碰 current 槽**；bare 名永远钉在 current 槽（release 树软链，口径见 §2.5 第 5 条）。装机一次 `node scripts/aek/aeknext.mjs link --yes`，只读查命令集 `aeknext registry`。
 - 验收通过后执行收尾：`node scripts/aek/dev-cycle.mjs`（默认只读出计划）→ 确认后 `node scripts/aek/dev-cycle.mjs run --yes`。
 - 收尾的四步顺序**不可换**：先备份并卸载两槽 LaunchAgent（`KeepAlive=true` 会把刚停掉的后端拉回来）→ `slots.mjs --stop-all --yes` 让端口空闲 → `promote.mjs --yes` 把 next 的新配置同步进 current → `slots.mjs --only aek --yes` 只起 current，再把 current 的 LaunchAgent 装回自启动。
 - **最终状态只允许一个实例：`current`**。禁止长期双实例；开发期临时双开用 `slots.mjs --both --yes`，收尾时必须恢复。
@@ -122,16 +120,16 @@ AEK 致敬 `deepseek-harness`（简称 dsh）：主要采用了 dsh 优秀的 co
 - **已知上游缺陷**：`packages/experimental/ptc-runtime-python` 的 CPython worker 在 macOS 上会因宿主被硬杀变成孤儿并吃满一核（dsh 上游 Discussion #6661，2026-09 起 open 未修；父死后 Node 侧的 `dispose()` / 进程组信号全部不执行）。主防线是 `py/bootstrap.py` 的 `_start_orphan_watchdog()`（父 pid 变化即退出），**不要删、不要绕过**；它是独立 Python 子进程，cordis 插件层在架构上管不到，属于「实在解决不了才直接改源码」的例外。
 - 长时间 / 全量测试收尾执行 `node scripts/aek/process-guard.mjs --check` 做只读巡检；发现残留用 `--kill --yes`（SIGTERM 优雅退出，不自动升级 SIGKILL）。改动 Python 引导逻辑后必须跑 `--selftest`（含对照组）确认看门狗仍有效。
 - **「以后手动检查」不算解决方案**。反复出现 ≥2 次的环境问题，必须有自动生效的机制（子进程自检、入口隔离等），手动巡检只能当辅助；还要先上网查上游 issue 与开源方案，别只从本机现象推原因。
-- **壳重打包 = 仅 electron 层变更才做（X5 轮 2026-11-16 用户裁定）**：壳 asar 只含 electron main/preload（`lib/**` + package.json，≈13.7MB），**不含 webui**——壳窗口 `loadURL(1685)`，UI 由 1685 从 current 树 HTTP 服务。webui / 宿主代码改动（绝大多数轮）**零 electron 打包 / 签名 / 壳重拉**：release 换血 1685 → 在跑的壳自动重载出新 UI（W 轮 reconnect watcher）。仅当 electron 层（`apps/aek-desktop/v0/{src,lib,electron-builder.config.mjs,package.json}` + electron 版本）变更才跑 `desktop.mjs install` 重打包；`isBuildFresh` 指纹含**编译输入**（`src/` + builder 配置 + 应用 manifest + entitlements，**不含派生产物 `lib/`**——CI 云编译同样从 src 自行 tsc，本地重编译 lib 的 mtime 抖动不该让 dist 显得过期；X5 轮 2026-11-16 订正），「fresh 即跳打包」是正确行为，**不要加 install-marker 之类的强制重打包机制**（曾误加，commit `309f5c4c` 已 revert）。壳重打包不是 release 必做步。
+- **壳重打包 = 仅 electron 层变更才做（X5 轮 2026-11-16 用户裁定）**：壳 asar 只含 electron main/preload（`lib/**` + package.json，≈13.7MB），**不含 webui**——壳窗口 `loadURL(1685)`，UI 由 1685 从 release 树 HTTP 服务。webui / 宿主代码改动（绝大多数轮）**零 electron 打包 / 签名 / 壳重拉**：release 换血 1685 → 在跑的壳自动重载出新 UI（W 轮 reconnect watcher）。仅当 electron 层（`apps/aek-desktop/v0/{src,lib,electron-builder.config.mjs,package.json}` + electron 版本）变更才跑 `desktop.mjs install` 重打包；`isBuildFresh` 指纹含**编译输入**（`src/` + builder 配置 + 应用 manifest + entitlements，**不含派生产物 `lib/`**——CI 云编译同样从 src 自行 tsc，本地重编译 lib 的 mtime 抖动不该让 dist 显得过期；X5 轮 2026-11-16 订正），「fresh 即跳打包」是正确行为，**不要加 install-marker 之类的强制重打包机制**（曾误加，commit `309f5c4c` 已 revert）。壳重打包不是 release 必做步。
 - 跑重 CPU 的自检 / 验证脚本时**不要和带短超时的测试并行**（dsh 上游存在 5s 超时用例，CPU 被抢会假红）。串行跑；出现超时先单独复跑该用例，再判断是不是回归。
 
 ### AI 自动发布开关（硬规则，2026-11-15 S7 用户立规；2026-11-18 S9 扩双开关）
 
 - 开关事实 = `<AEK_HOME>/ai-release.json` 的 `{ "allowed": boolean, "autoCloseNext": boolean }`（**按 key 独立缺省**：缺失 / 损坏时 `allowed` = `false`（安全默认关），`autoCloseNext` = `true`（默认开，用户 2026-11-18 裁定）；合法文件缺某 key 只对该 key 落默认，禁止一刀切）。控制台「运行实例」节的两行开关写它（宿主路由 `GET/POST /api/aek/ai-release`，POST 沿用 428 confirm 规则，支持只改单个开关的部分 patch）；**AI 与发布脚本只读这个文件判定，不依赖任何宿主在跑**（零依赖读写见 `@cheezmil/coraek/ai-release`）。
-- **`allowed` 开 → AI 可自动执行发布链（`release.mjs --yes` + 运行/换槽），不再逐次询问用户**；**开关关或缺失 → AI 每次发布 / 合并进 current 树前必须在对话中征求用户同意**（这正是用户 2026-11-15 要求：别老问，让开关替用户做决定）。
-- **`autoCloseNext`（S9）开 → 开发验收完而本轮不发版时，AI 自动关闭它自己打开的 AEK Next 实例（next 槽后端 1687 + next 壳 1688）：跑 `node scripts/aek/close-next.mjs --yes`（内部再读一次开关做门控）**。完整收尾（`release.mjs` / `dev-cycle.mjs run`）尾部的 `slots.mjs --stop-all` 已覆盖 next 实例，close-next 的增量价值在「仅 next 树不 release」路径；无论哪条路径都**绝不碰生产安装** `~/Applications/AEK Next.app`。
+- **`allowed` 开 → AI 可自动执行发布链（`release.mjs --yes` + 运行/换槽），不再逐次询问用户**；**开关关或缺失 → AI 每次发布 / 合并进 release 树前必须在对话中征求用户同意**（这正是用户 2026-11-15 要求：别老问，让开关替用户做决定）。
+- **`autoCloseNext`（S9）开 → 开发验收完而本轮不发版时，AI 自动关闭它自己打开的 AEK Next 实例（next 槽后端 1687 + next 壳 1688）：跑 `node scripts/aek/close-next.mjs --yes`（内部再读一次开关做门控）**。完整收尾（`release.mjs` / `dev-cycle.mjs run`）尾部的 `slots.mjs --stop-all` 已覆盖 next 实例，close-next 的增量价值在「仅 next 槽未 release」路径；无论哪条路径都**绝不碰生产安装** `~/Applications/AEK Next.app`。
 - 该开关是**协作事实**，不是发布管道的一部分：`release.mjs` 本身不读它、不因它自动执行——执行与否由 AI / 操作员决定，脚本保持「显式 `--yes` 才动」的既有纪律；`close-next.mjs` 例外：它的「动」由 `--yes` 显式触发，但**是否允许动手由 `autoCloseNext` 开关门控**（关则拒绝并报告）。
-- 措辞去术语化（2026-11-15 S8；2026-12-06 m01224 用户裁定修订）：**用户可见文案禁用 git worktree 术语**（「主 worktree / linked worktree」之类），统一说「next 树 / current 树」（m01224 定死，覆盖 S8 旧「开发树 / 稳定树」）；源码注释面向开发者可保留准确 git 术语。
+- 措辞去术语化（2026-11-15 S8；2026-12-06 m01224；2026-12-07 m00489 用户裁定修订）：**用户可见文案禁用 git worktree 术语**（「主 worktree / linked worktree」之类），统一说「work 树 / release 树」（m00489 定死，覆盖 m01224「next 树 / current 树」与 S8 旧「开发树 / 稳定树」）；机器层树名（layout 键、env 变量、标识符）随同 work/release，槽名 aek/next 不变；源码注释面向开发者可保留准确 git 术语。
 
 ## 7. 笔记与 Todo
 
@@ -147,6 +145,6 @@ AEK 致敬 `deepseek-harness`（简称 dsh）：主要采用了 dsh 优秀的 co
 - **上网搜索只用 aek websearch skill**（`aekws`），且要**多次搜索交叉确认**；**禁止 `| head` 截断结果**；未经用户允许不用其它工具联网搜索。可配合 `gh` CLI。
 - **遇到不会的先上网搜**，棘手问题主动找解决办法，开源项目致敬（参考其方案），**不要全部自己写**。
 - 找 GitHub 仓库就 clone 下来看（必须 `--filter=blob:none`）；clone 到哪个目录由使用者当轮指定（不同操作系统位置不同，不预设）；有 release 就用 release，不要擅自编译；总结时写清编程语言、技术栈、star 数。
-- 下载二进制优先 `aria2`，GitHub 资源用 `gh` CLI；装软件默认 Homebrew。
-- 推荐跨平台开源工具时，按**网友评价推荐度 → 热度**综合排序，写明编程语言与真实依据（star / 仓库路径 / 日期），**不要凭印象编造**；默认偏好免费 + 开源 + 原生实现，避开付费墙。
+- 下载二进制优先 `aria2`，GitHub 资源用 `gh` CLI；装软件默认 Homebrew（mac），Scoop（win）
+- 推荐跨平台开源工具时，按**网友评价推荐度 → 热度**综合排序，写明编程语言与真实依据（star / 仓库路径 / 日期），**不要凭印象编造**；默认偏好弱copyleft + 开源 + 原生实现
 - 断言版本 / 兼容性等事实前**先检索核实**，拿不准就写「待核实」，禁止凭记忆下结论。

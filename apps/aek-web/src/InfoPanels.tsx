@@ -59,6 +59,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { CircuitBoard } from '@/components/ui/circuit-board'
 
 /* FF round: the old info-panel module classes, now literal Tailwind
    utilities (1:1 from Home.module.css; off-scale values live in index.css
@@ -168,7 +169,7 @@ const NOTE_ICON = 'shrink-0 grow-0 text-primary'
 /**
  * BQ11 round (2026-11-24): how the RUNNING HOST was installed — every roster
  * row (plugins + entries) carries this chip so the user sees at a glance
- * whether they are on the current tree, a local build, or a pnpm global install.
+ * whether they are on the work tree, a local build, or a pnpm global install.
  * The hover carries the explanation (the label is deliberately short).
  */
 function OriginChip({ origin, t }: { origin: PluginOrigin; t: (key: string) => string }): ReactNode {
@@ -2133,7 +2134,15 @@ export function AboutPanel() {
   return (
     <PanelCard>
       <div className={CARD_BODY}>
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-6">
+          {/* Circuit Board illustration (@cult-ui/circuit-board, animated with
+             motion): the AEK stack — coraek · React 19 · Node.js. Rendered on a
+             self-contained dark backdrop (the `dark` class is scoped to this
+             subtree only) so the glowing traces and the "Powered By" chip read
+             clearly under BOTH the light and the dark app theme. */}
+          <div className="dark overflow-hidden rounded-2xl border border-border bg-circuit-board p-4 sm:p-6">
+            <CircuitBoard />
+          </div>
           <a
             className="inline-flex items-center gap-2 text-sm font-medium text-primary break-all underline-offset-4 hover:underline"
             href={GITHUB_REPO_URL}
@@ -2182,7 +2191,8 @@ export function InfoPanels({ panel, refreshSignal }: InfoPanelsProps) {
   // community bucket now renders inside the 插件与程序 roster (PluginsPanel).
   // M round: the 关于 page was a stub (its content moved to 插件与程序管理).
   // R2 round (2026-11-18): only the desktop version number; BQ11 round
-  // (2026-11-24): the version row is gone too — the page carries ONLY the
-  // GitHub link and a thank-you line.
+  // (2026-11-24): the version row is gone too — the page carried ONLY the
+  // GitHub link and a thank-you line; it now also leads with a Circuit
+  // Board illustration (@cult-ui/circuit-board) showing the AEK stack.
   return <AboutPanel />
 }
