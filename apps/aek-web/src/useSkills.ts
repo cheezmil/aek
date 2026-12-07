@@ -156,6 +156,9 @@ export interface SkillsState {
   update: (options: { skills?: string[]; source?: string }) => Promise<boolean>
   /** One category-axis change: `set` replaces the whole list, `add`/`remove` adjust it. */
   applyCategories: (action: 'set' | 'add' | 'remove', skill: string, values: string[]) => Promise<boolean>
+  /** `aeksm archive` — non-destructive removal from the management plane
+   *  (content kept under `.skills/archive/…`; the `aeksm adopt` face restores). */
+  archive: (request: { skills: string[] }) => Promise<boolean>
 }
 
 /**
@@ -263,5 +266,6 @@ export function useSkills(refreshSignal = 0): SkillsState {
     add: (source, options = {}) => write('add', { source, ...options }),
     update: options => write('update', options),
     applyCategories: (action, skill, values) => write('categories', { action, skill, values }),
+    archive: request => write('archive', request),
   }
 }

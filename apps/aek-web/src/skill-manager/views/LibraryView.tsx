@@ -32,7 +32,6 @@ import {
   toggleSelection,
   type SelectionState,
 } from '../domain/selection.ts'
-import { sourceLink } from '../domain/sourceLink.ts'
 import {
   type RowState,
   statusDotClass,
@@ -84,7 +83,7 @@ function buildRows(overview: SkillsOverview, updatePlan: ReadonlyArray<{ skills:
 }
 
 /** The row / tile overflow menu's actions. */
-type CardAction = 'detail' | 'update' | 'distribute' | 'undistribute' | 'categorize' | 'toggle'
+type CardAction = 'detail' | 'update' | 'distribute' | 'undistribute' | 'categorize' | 'toggle' | 'archive'
 
 /** The per-row badges (only the exceptional states earn one). */
 function RowBadges({ row, status }: { row: RowState; status: RowStatus }) {
@@ -100,31 +99,6 @@ function RowBadges({ row, status }: { row: RowState; status: RowStatus }) {
       {row.archived && <Badge variant="ghost" className="shrink-0 text-2xxs">{t('skills.archived')}</Badge>}
     </>
   )
-}
-
-/** The source link chip (the row's second line / the tile's footer). */
-function SourceChip({ row }: { row: RowState }) {
-  const link = sourceLink({
-    type: row.source?.type ?? 'local',
-    url: row.source?.url ?? '',
-    subpath: row.source?.subpath ?? null,
-    ref: row.source?.ref ?? null,
-  })
-  if (link === null || row.source === null || row.source.url === null || row.source.url === '') return null
-  if (link.href !== null) {
-    return (
-      <a
-        href={link.href}
-        target="_blank"
-        rel="noreferrer"
-        onClick={(e) => { e.stopPropagation() }}
-        className="max-w-44 shrink-0 truncate text-2xxs text-primary underline"
-      >
-        {link.label}
-      </a>
-    )
-  }
-  return <span className="max-w-44 shrink-0 truncate text-2xxs text-muted-foreground">{link.label}</span>
 }
 
 /** The inline action cluster (2026-12-07 user ruling: the row's options are
@@ -145,6 +119,9 @@ function RowActions({ row, onAction }: {
     ...(row.hasUpdate ? [{ icon: 'refresh' as const, action: 'update' as const, label: t('skills.menu.update'), tip: t('skills.tooltip.update') }] : []),
     { icon: 'link2', action: 'distribute', label: t('skills.menu.distribute'), tip: t('skills.tooltip.distribute') },
     ...(linked ? [{ icon: 'link2Off' as const, action: 'undistribute' as const, label: t('skills.menu.undistribute'), tip: t('skills.tooltip.undistribute') }] : []),
+    // Archived skills hide the archive affordance (the 归档 badge is already
+    // on the row; the host route only accepts live hub skills).
+    ...(row.archived ? [] : [{ icon: 'archive' as const, action: 'archive' as const, label: t('skills.menu.archive'), tip: t('skills.tooltip.archive') }]),
     { icon: 'tags', action: 'categorize', label: t('skills.menu.categorize'), tip: t('skills.tooltip.categorize') },
   ]
   return (
@@ -296,6 +273,11 @@ export function LibraryView() {
         return
       }
       case 'categorize': setCategorizing(names); return
+      case 'archive':
+        // Non-destructive: the skill's content moves under `.skills/archive/…`
+        // (restored by `aeksm adopt`), same instant-write pipeline as update.
+        runSelectionWrite(t('skills.menu.archive'), () => skills.archive({ skills: names }))
+        return
     }
   }
 
@@ -667,7 +649,6 @@ function SkillRowView({ row, status, checked, tokens, onAction, onSelectToggle, 
           {row.description !== '' ? row.description : row.name}
         </span>
         {tokens !== null && <SkillCostBadge tokens={tokens} />}
-        <SourceChip row={row} />
       </div>
     </div>
   )
@@ -698,7 +679,6 @@ function SkillTileView({ row, status, checked, tokens, onAction, onSelectToggle,
       <div className="mt-auto flex items-center gap-2">
         <RowBadges row={row} status={status} />
         {tokens !== null && <SkillCostBadge tokens={tokens} />}
-        <span className="ml-auto"><SourceChip row={row} /></span>
       </div>
     </div>
   )

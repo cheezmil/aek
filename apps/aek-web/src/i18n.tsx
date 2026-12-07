@@ -341,12 +341,14 @@ const ZH: Record<string, string | undefined> = {
   'skills.menu.update': '更新',
   'skills.menu.distribute': '分发',
   'skills.menu.undistribute': '取消分发',
+  'skills.menu.archive': '归档',
   'skills.menu.categorize': '分类',
   'skills.menu.more': '更多操作',
   'skills.tooltip.detail': '查看该技能的详情',
   'skills.tooltip.update': '将该技能更新到上游最新版本',
   'skills.tooltip.distribute': '分发到 AI 工具或项目',
   'skills.tooltip.undistribute': '移除该技能已分发到的 AI 工具或项目',
+  'skills.tooltip.archive': '将该技能归档：内容保留在技能库，退出管理与分发面（aeksm adopt 可恢复）',
 
   'skills.tooltip.categorize': '编辑该技能的分类',
   'skills.tooltip.toggle': '切换该技能的开启/关闭状态',
@@ -980,12 +982,15 @@ const EN: Record<string, string> = {
   'skills.menu.distribute': 'Distribute',
   'skills.menu.undistribute': 'Undistribute',
 
+  'skills.menu.archive': 'Archive',
   'skills.menu.categorize': 'Categorize',
   'skills.menu.more': 'More actions',
   'skills.tooltip.detail': 'View this skill’s details',
   'skills.tooltip.update': 'Update this skill to the latest upstream version',
   'skills.tooltip.distribute': 'Distribute to AI tools or projects',
   'skills.tooltip.undistribute': 'Remove this skill from the AI tools or projects it was distributed to',
+
+  'skills.tooltip.archive': 'Archive this skill: content is kept in the hub, it leaves the management and distribution plane (restore with aeksm adopt)',
 
   'skills.tooltip.categorize': 'Edit this skill’s categories',
   'skills.tooltip.toggle': 'Toggle this skill on or off',
