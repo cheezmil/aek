@@ -370,6 +370,12 @@ export function spawnWebServerForSlot(slot, options = {}) {
  *   - the web server is spawned as `DSH_HOME=<root> … web --port <webPort>`;
  *   - the shell is spawned as `<bundle>/…/AEK <main.js>
  *     --remote-debugging-port=<cdpPort>`;
+ *   - a bare `web` launch carried by the AI (`tsx …/bin.ts web
+ *     --trusted-host <webHost> …`) may have NO `--port` flag in its command
+ *     line (the port is derived from the trusted-host / slot), so the
+ *     `--trusted-host <webHost>` marker is ALSO an ownership marker — without
+ *     it such a host is misclassified foreign and no cleanup tool can ever
+ *     see or stop it (a permanent, untrackable residual).
  *   - a process holding the port with neither marker is a squatter → foreign.
  * @param slot - 'aek' | 'next'.
  * @returns {{ ours: Array<{pid:number, port:number, kind:string, cmd:string}>,
@@ -397,6 +403,7 @@ export function slotProcesses(slot) {
       const owned =
         cmd.includes(`${home}/`) || cmd.trimEnd().endsWith(home) ||
         cmd.includes(`--port ${s.webPort}`) ||
+        cmd.includes(`--trusted-host ${s.webHost}`) ||
         cmd.includes(`--remote-debugging-port=${s.cdpPort}`)
       ;(owned ? ours : foreign).push(entry)
     }
