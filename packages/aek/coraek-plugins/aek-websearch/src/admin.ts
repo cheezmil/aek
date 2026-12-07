@@ -59,7 +59,7 @@ import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawn, spawnSync } from 'node:child_process'
-import { aekHomePath, resolveAekHome } from '@cheezmil/coraek/home'
+import { resolveAekHomeStrict, strictAekHomePath } from '@cheezmil/coraek/home'
 import { resolveSlot } from '@cheezmil/coraek/slots'
 import { parse, stringify } from 'yaml'
 import { KeyStore } from '@cheezmil/prevent-agent-directly-seeing-key'
@@ -183,21 +183,26 @@ export interface WebsearchStatus {
  * The AEK home directory. Every reader (key pool, providers config, CLI)
  * resolves the root through `@cheezmil/coraek/home`, so the management page
  * reports on the same directory the running app slot actually uses.
+ *
+ * STRICT variant: a foreign `AEK_HOME` (an unrelated project's directory) is
+ * refused — the slot's own data root is used instead — so this page can never
+ * report on, or scatter into, a second empty data root.
  * @returns the absolute AEK home directory.
  */
 function aekHome(): string {
-  return resolveAekHome()
+  return resolveAekHomeStrict()
 }
 
 /**
  * The `providers.yml` path inside the slot's `websearch` data folder.
- * Resolved through `aekHomePath` so it follows the path manifest (`dirs`
- * table) exactly like every other reader — never a hand-joined
- * `<home>/websearch`, which would ignore a renamed or relocated folder.
+ * Resolved through the strict twin of `aekHomePath` so it follows the path
+ * manifest (`dirs` table) exactly like every other reader — never a
+ * hand-joined `<home>/websearch`, which would ignore a renamed or relocated
+ * folder, AND a foreign `AEK_HOME` can never pull it into another directory.
  * @returns the absolute path of the providers configuration.
  */
 function providersFile(): string {
-  return aekHomePath('websearch', 'providers.yml')
+  return strictAekHomePath('websearch', 'providers.yml')
 }
 
 /** Cached `plugins.json` parse, keyed by mtime so an edit is seen at once. */
@@ -323,7 +328,7 @@ function countKeys(kind: string): number | undefined {
 export function readStatus(): WebsearchStatus {
   const flags = readEnabledFlags()
   const providers: ProviderStatus[] = PROVIDER_KINDS.map((kind) => {
-    const poolPath = aekHomePath('websearch', `${kind}.db`)
+    const poolPath = strictAekHomePath('websearch', `${kind}.db`)
     return {
       kind,
       enabled: flags.get(kind) === true,
@@ -761,7 +766,7 @@ export function apply(ctx: Context): void {
   // W round: the last successful board persists in the slot home so a
   // restarted backend answers the panel instantly (no first-paint GitHub
   // wait) and refreshes in the background.
-  registerRanking(ctx, blockedWhenOff, aekHomePath('websearch', 'ranking-board.json'))
+  registerRanking(ctx, blockedWhenOff, strictAekHomePath('websearch', 'ranking-board.json'))
   // R6: enforce the 7-day (configurable) recycle-bin TTL as soon as the host
   // boots, before any browser opens the console.
   purgeExpiredKeys()

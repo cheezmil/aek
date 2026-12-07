@@ -23,7 +23,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type { Context } from '@cheezmil/coraek/types'
-import { resolveAekHome } from '@cheezmil/coraek/home'
+import { resolveAekHomeStrict } from '@cheezmil/coraek/home'
 
 /** The settings route the console talks to. */
 export const PREFERENCES_API_PATH = '/api/aek/preferences'
@@ -61,7 +61,7 @@ function normalizeValue(value: unknown): PrefValue | undefined {
  * @returns the absolute path.
  */
 function prefsFile(): string {
-  return join(resolveAekHome(), 'preferences', 'aek-home.json')
+  return join(resolveAekHomeStrict(), 'preferences', 'aek-home.json')
 }
 
 /**

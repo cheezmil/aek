@@ -1,9 +1,11 @@
 import { Command } from '@oclif/core'
 import { KeyStore } from '@cheezmil/prevent-agent-directly-seeing-key'
 import { join } from 'node:path'
-import { aekHomePath } from '@cheezmil/coraek/home'
+import { strictAekHomePath } from '@cheezmil/coraek/home'
 
-const AEK_DIR = aekHomePath('websearch')
+// STRICT: the pool report must point at the slot's own websearch dir, never a
+// foreign AEK_HOME that would have spawned a second, empty pool.
+const AEK_DIR = strictAekHomePath('websearch')
 interface PoolEntry { id: number; key: string; disabled: boolean; failures: number; cooldownEnd: number }
 
 class KeyPool {

@@ -15,7 +15,7 @@
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   findManifestFor,
   parseYamlSubset,
@@ -24,7 +24,15 @@ import {
   resolveManifestPath,
   writeDefaultManifest,
 } from '../paths.mjs'
-import { aekHomePath, normalizeAekHomeEnvValue, resolveAekHome, resolveAekRoot } from '../home.mjs'
+import {
+  aekHomePath,
+  isAekSlotRoot,
+  normalizeAekHomeEnvValue,
+  resolveAekHome,
+  resolveAekHomeStrict,
+  resolveAekRoot,
+  strictAekHomePath,
+} from '../home.mjs'
 import { containerForHome, resolveSlot, slotHome } from '../slots.mjs'
 
 /** @type {string[]} */
@@ -248,5 +256,112 @@ describe('relative / ~ env values anchor to $HOME, never the CWD', () => {
     const container = join(home, 'aek-rel-env-test')
     expect(slotHome('aek', { AEK_ROOT: 'aek-rel-env-test' })).toBe(join(container, 'current'))
     expect(slotHome('next', { AEK_ROOT: 'aek-rel-env-test' })).toBe(join(container, 'next'))
+  })
+})
+
+describe('strict resolvers refuse foreign AEK_HOME values', () => {
+  // The incident this closes: a coding agent exported AEK_HOME=$PWD/.aekws-home
+  // inside an unrelated project, and the websearch key pool scattered into that
+  // second, empty data root ("no API keys available"). `resolveAekHome` /
+  // `aekHomePath` keep their historical "the env wins" contract for the host
+  // half (the launcher always pins a legitimate slot root); the STRICT twins
+  // are what the data-writing sides (aekws CLI, key pool, providers config)
+  // must use, so a foreign value can never create a second pool again.
+
+  let warn
+  beforeEach(() => {
+    warn = vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+  afterEach(() => {
+    warn.mockRestore()
+  })
+
+  // `strictAekHomePath` reads process.env (like its legacy twin), so these
+  // tests pin it with the same env-swap idiom the `dirs mapping` block uses.
+  function pinEnv(root, extra = {}) {
+    const saved = { AEK_ROOT: process.env.AEK_ROOT, AEK_HOME: process.env.AEK_HOME }
+    process.env.AEK_ROOT = root
+    for (const [key, value] of Object.entries(extra)) {
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+    return () => {
+      for (const [key, value] of Object.entries(saved)) {
+        if (value === undefined) delete process.env[key]
+        else process.env[key] = value
+      }
+    }
+  }
+
+  it('the incident shape: a relative AEK_HOME falls back to the declared slot', () => {
+    const outside = mkdtempSync(join(tmpdir(), 'aek-strict-slot-'))
+    created.push(outside)
+    const container = makeContainer(['version: 1', 'slots:', `  aek: ${outside}`, `  next: ${outside}-next`].join('\n'))
+    const env = { AEK_ROOT: container, AEK_HOME: '.aekws-home' }
+    // Strict: the foreign (now $HOME-anchored) value is refused…
+    expect(resolveAekHomeStrict(env)).toBe(outside)
+    // …while the legacy contract stays intact for callers that do not opt in.
+    expect(resolveAekHome(env)).toBe(join(homedir(), '.aekws-home'))
+    const restore = pinEnv(container, { AEK_HOME: '.aekws-home' })
+    try {
+      expect(strictAekHomePath('websearch', 'tavily.db')).toBe(join(outside, 'websearch', 'tavily.db'))
+    } finally {
+      restore()
+    }
+  })
+
+  it('a declared slot outside the container is accepted', () => {
+    const outside = mkdtempSync(join(tmpdir(), 'aek-strict-outside-'))
+    created.push(outside)
+    const container = makeContainer(['version: 1', 'slots:', `  aek: ${outside}`].join('\n'))
+    const env = { AEK_ROOT: container, AEK_HOME: outside }
+    expect(isAekSlotRoot(outside, env)).toBe(true)
+    expect(resolveAekHomeStrict(env)).toBe(outside)
+  })
+
+  it('the historical container slots are accepted without a manifest', () => {
+    const container = makeContainer()
+    const env = { AEK_ROOT: container }
+    expect(resolveAekHomeStrict(env)).toBe(join(container, 'current'))
+    expect(resolveAekHomeStrict({ ...env, AEK_HOME: join(container, 'next') })).toBe(join(container, 'next'))
+    expect(isAekSlotRoot(join(container, 'lanes', 'dev'), env)).toBe(true)
+  })
+
+  it('an unclaimed directory is refused even when absolute', () => {
+    const container = makeContainer()
+    const foreign = join(tmpdir(), 'aek-strict-foreign', 'x')
+    const env = { AEK_ROOT: container, AEK_HOME: foreign }
+    expect(isAekSlotRoot(foreign, env)).toBe(false)
+    expect(resolveAekHomeStrict(env)).toBe(join(container, 'current'))
+    const restore = pinEnv(container, { AEK_HOME: foreign })
+    try {
+      expect(strictAekHomePath('websearch')).toBe(join(container, 'current', 'websearch'))
+    } finally {
+      restore()
+    }
+  })
+
+  it('still follows the manifest dirs table under the strict root', () => {
+    const container = makeContainer(
+      ['version: 1', 'slots:', '  aek: current', '  next: next', 'dirs:', '  websearch: search'].join('\n'),
+    )
+    const restore = pinEnv(container, {})
+    try {
+      expect(strictAekHomePath('websearch', 'providers.yml')).toBe(join(container, 'current', 'search', 'providers.yml'))
+    } finally {
+      restore()
+    }
+  })
+
+  it('warns exactly once per foreign value, and never for the degenerate container root', () => {
+    const container = makeContainer()
+    const foreign = join(tmpdir(), 'aek-strict-once')
+    const env = { AEK_ROOT: container, AEK_HOME: foreign }
+    resolveAekHomeStrict(env)
+    resolveAekHomeStrict(env)
+    expect(warn).toHaveBeenCalledTimes(1)
+    const degenerate = { AEK_ROOT: container, AEK_HOME: container }
+    expect(resolveAekHomeStrict(degenerate)).toBe(join(container, 'current'))
+    expect(warn).toHaveBeenCalledTimes(1)
   })
 })

@@ -14,7 +14,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Context } from '@cheezmil/coraek/types'
-import { resolveAekHome } from '@cheezmil/coraek/home'
+import { resolveAekHomeStrict } from '@cheezmil/coraek/home'
 
 /** The read-only route the console talks to. */
 export const RELEASE_STATE_API_PATH = '/api/aek/release-state'
@@ -28,7 +28,7 @@ export interface ReleaseState {
 
 /** The release-state file inside the slot's data root. */
 export function releaseStateFile(): string {
-  return join(resolveAekHome(), 'release-state.json')
+  return join(resolveAekHomeStrict(), 'release-state.json')
 }
 
 /**

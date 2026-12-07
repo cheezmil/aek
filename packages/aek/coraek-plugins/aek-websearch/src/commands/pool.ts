@@ -1,9 +1,11 @@
 import { Command, Args } from '@oclif/core'
 import { KeyStore } from '@cheezmil/prevent-agent-directly-seeing-key'
 import { join } from 'node:path'
-import { aekHomePath } from '@cheezmil/coraek/home'
+import { strictAekHomePath } from '@cheezmil/coraek/home'
 
-const AEK_DIR = aekHomePath('websearch')
+// STRICT: pool management operates on the slot's own websearch dir; a foreign
+// AEK_HOME must not make it read or write a second, empty pool.
+const AEK_DIR = strictAekHomePath('websearch')
 interface PoolEntry { id: number; key: string; disabled: boolean; failures: number; cooldownEnd: number }
 
 // R1: keep the disable reason in the same SQLCipher database the console reads.

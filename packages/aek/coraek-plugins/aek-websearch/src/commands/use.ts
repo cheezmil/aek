@@ -1,9 +1,11 @@
 import { Command, Args } from '@oclif/core'
 import { writeFileSync, mkdirSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { resolveAekHome } from '@cheezmil/coraek/home'
+import { resolveAekHomeStrict } from '@cheezmil/coraek/home'
 
-const AEK_HOME = resolveAekHome()
+// STRICT: the mode file is aekws config, it stays in the slot's own data root.
+// A foreign AEK_HOME must not turn `use` into a second install elsewhere.
+const AEK_HOME = resolveAekHomeStrict()
 const MODE_FILE = join(AEK_HOME, 'aekws-mode')
 
 export default class UseCommand extends Command {

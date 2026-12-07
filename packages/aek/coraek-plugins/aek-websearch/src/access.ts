@@ -24,7 +24,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { resolveAekHome } from '@cheezmil/coraek/home'
+import { resolveAekHomeStrict } from '@cheezmil/coraek/home'
 
 /** Route serving the access settings (GET = read, POST = update). */
 export const ACCESS_API_PATH = '/api/aek/access'
@@ -78,7 +78,7 @@ const DEFAULT_ACCESS: StoredAccess = {
 
 /** @returns the settings file inside this slot's data root. */
 function accessFile(): string {
-  return join(resolveAekHome(), 'access-settings.json')
+  return join(resolveAekHomeStrict(), 'access-settings.json')
 }
 
 /**

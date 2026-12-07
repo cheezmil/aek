@@ -52,7 +52,7 @@
  */
 
 import { homedir } from 'node:os'
-import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path'
+import { isAbsolute, join, resolve, sep } from 'node:path'
 import { DEFAULT_BACKUPS_DIR, DEFAULT_SLOT_DIRS, findManifestFor, manifestFor, readAekManifest, resolveDir } from './paths.mjs'
 
 /** Environment variable set by the AEK launcher for the running app slot. */

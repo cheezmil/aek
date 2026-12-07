@@ -24,7 +24,7 @@ import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Context } from '@cheezmil/coraek/types'
-import { resolveAekHome } from '@cheezmil/coraek/home'
+import { resolveAekHomeStrict } from '@cheezmil/coraek/home'
 import { SLOT_NAMES, slotConfig, slotHome, webUrl, resolveSlot } from '@cheezmil/coraek/slots'
 import { readPluginMeta, scanLanguages, pluginClassOf } from '@cheezmil/coraek/plugin-meta'
 import { CapabilitySupervisor } from '@cheezmil/coraek/external-supervisor'
@@ -737,7 +737,7 @@ const LOCKED_PLUGINS: Record<string, '' | 'root'> = {
 
 /** @returns the persisted disabled plugin ids (`<AEK_HOME>/plugins.json`). */
 function pluginsStateFile(): string {
-  return join(resolveAekHome(), 'plugins.json')
+  return join(resolveAekHomeStrict(), 'plugins.json')
 }
 
 /**
@@ -1017,7 +1017,7 @@ function skillPath(): string {
  */
 function permissionSnapshot(): Record<string, unknown> {
   try {
-    const parsed = JSON.parse(readFileSync(join(resolveAekHome(), 'permissions.json'), 'utf-8')) as unknown
+    const parsed = JSON.parse(readFileSync(join(resolveAekHomeStrict(), 'permissions.json'), 'utf-8')) as unknown
     return typeof parsed === 'object' && parsed !== null ? parsed as Record<string, unknown> : {}
   } catch {
     return {}
@@ -1196,7 +1196,7 @@ export function registerConsole(ctx: Context): void {
       const child = spawn('open', [ACCESSIBILITY_DEEP_LINK], { stdio: 'ignore', detached: true })
       child.on('error', () => { /* surfaced as ok:false below is not possible post-send; logged via unref */ })
       child.unref()
-      const stamp = join(resolveAekHome(), 'permissions.json')
+      const stamp = join(resolveAekHomeStrict(), 'permissions.json')
       try {
         mkdirSync(dirname(stamp), { recursive: true })
         const previous = permissionSnapshot()
@@ -1263,7 +1263,7 @@ export function registerConsole(ctx: Context): void {
       //  - the plugin runs IN THE HOST → it cannot be restarted without
       //    restarting this process; the action is queued with
       //    `pendingHostRestart` and the host's boot hook closes it.
-      const aekHome = resolveAekHome()
+      const aekHome = resolveAekHomeStrict()
       const doc = readRuntimeDocV2(aekHome)
       const runtimeId = doc.assignments[id]
       if (runtimeId !== undefined) {

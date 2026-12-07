@@ -60,14 +60,15 @@ aekws pool reset [provider]
 | `npm` | 仓库 checkout 委托给全局安装的 CLI（pnpm global bin dir / `$NPM_PREFIX/bin` / 用户主目录下的 `.npm-global/bin`） |
 | installed | **自动判定**：真实路径落在 `node_modules/` 内时即为 installed，直接跑包内编译产物；`aekws use` 无法选，由路径决定 |
 
-- 默认模式写在 `$AEK_HOME/aekws-mode`（`dev` / `npm` 二选一）；`AEK_HOME` 未设置时为用户主目录下的 `.aek`。
-- `aekws use dev` 或 `aekws use npm` 切换默认模式；临时覆盖而不改用户配置可用 `AEK_HOME=$(mktemp -d) aekws doctor`。
-- `aekws status` 打印 `AEK_HOME`、包根、CLI bin 的实际路径，排障以它为准。
+- 默认模式写在数据根的 `aekws-mode`（`dev` / `npm` 二选一）；数据根即当前槽（默认 `~/.aek/current`，由 `~/.aek/aek.yaml` 清单声明）。
+- `aekws use dev` 或 `aekws use npm` 切换默认模式。
+- **aekws 的配置（模式文件、密钥池、providers.yml）只允许放在槽自己的数据根里**。导出到无关目录的 `AEK_HOME`（例如某项目导出 `$PWD/.aekws-home`）会被拒绝并打印警告，自动回落到槽数据根——不要试图绕过，也不要往别的目录放任何 aekws 配置。
+- `aekws status` 打印数据根、包根、CLI bin 的实际路径，排障以它为准。
 
 ### 配置与数据
 
-- 配置根目录：`$AEK_HOME`（默认用户主目录下的 `.aek`）。
-- 密钥池数据库：`$AEK_HOME/websearch/<provider>.db`。
+- 配置根目录：槽数据根（默认 `~/.aek/current`）。
+- 密钥池数据库：`<数据根>/websearch/<provider>.db`。
 - `aekws doctor` 会打印实际使用的路径，排障以它的输出为准。
 
 ### 安装
