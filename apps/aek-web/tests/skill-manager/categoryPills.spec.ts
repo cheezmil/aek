@@ -1,11 +1,22 @@
 /**
  * The library filter pill row: the hub's category vocabulary as count pills,
- * the per-source-type pills, and the row filter they drive.
+ * the link-state pseudo-pills (已启用/未启用), and the row filters they drive.
+ *
+ * 2026-12-08 user ruling (m05302 ①): the "来源" (source) pill group is gone —
+ * `buildSourcePills` / `SourcePill` were removed with it; the row is a single
+ * 分类 group (category vocabulary + 未启用/已启用 link-state pills).
  *
  * @module aek-web/tests/skill-manager/categoryPills.spec
  */
 import { describe, expect, it } from 'vitest'
-import { buildCategoryPills, buildSourcePills, filterByPills } from '../../src/skill-manager/domain/categoryPills.ts'
+import {
+  buildCategoryPills,
+  filterByLink,
+  filterByPills,
+  linkCounts,
+  rowLinked,
+  type LinkableRow,
+} from '../../src/skill-manager/domain/categoryPills.ts'
 import type { CategoryCount, SkillRow } from '../../src/useSkills.ts'
 
 function skill(name: string, categories: string[] = [], source?: NonNullable<SkillRow['source']>): SkillRow {
@@ -39,20 +50,54 @@ describe('buildCategoryPills', () => {
   })
 })
 
-describe('buildSourcePills', () => {
-  it('buckets by source type (absent source = local), ordered by count then name', () => {
-    const skills = [
-      skill('a'),
-      skill('b', [], { type: 'git', url: 'https://example.com/repo.git' }),
-      skill('c', [], { type: 'git', url: 'https://example.com/other.git' }),
-      skill('d', [], { type: 'github' }),
-      skill('e'),
+describe('rowLinked', () => {
+  it('a row is linked when it has at least one distributed agent', () => {
+    expect(rowLinked({ distributedAgents: ['amp'], distribution: [] })).toBe(true)
+  })
+
+  it('a row is linked when it has at least one distribution target', () => {
+    expect(rowLinked({ distributedAgents: [], distribution: [{ to: 'user' }] })).toBe(true)
+  })
+
+  it('a row without either wiring is not linked', () => {
+    expect(rowLinked({ distributedAgents: [], distribution: [] })).toBe(false)
+  })
+})
+
+describe('linkCounts', () => {
+  it('tallies the enabled vs disabled rows', () => {
+    const rows: LinkableRow[] = [
+      { distributedAgents: ['amp'], distribution: [] },
+      { distributedAgents: [], distribution: [] },
+      { distributedAgents: [], distribution: [{ to: 'user' }] },
+      { distributedAgents: [], distribution: [] },
     ]
-    expect(buildSourcePills(skills)).toEqual([
-      { type: 'git', count: 2 },
-      { type: 'local', count: 2 },
-      { type: 'github', count: 1 },
-    ])
+    expect(linkCounts(rows)).toEqual({ enabled: 2, disabled: 2 })
+  })
+
+  it('an empty row set tallies zero on both sides', () => {
+    expect(linkCounts([])).toEqual({ enabled: 0, disabled: 0 })
+  })
+})
+
+describe('filterByLink', () => {
+  const rows: LinkableRow[] = [
+    { distributedAgents: ['amp'], distribution: [] },
+    { distributedAgents: [], distribution: [] },
+    { distributedAgents: [], distribution: [{ to: 'user' }] },
+    { distributedAgents: [], distribution: [] },
+  ]
+
+  it('"all" passes every row through', () => {
+    expect(filterByLink(rows, 'all')).toHaveLength(4)
+  })
+
+  it('"enabled" keeps the linked rows', () => {
+    expect(filterByLink(rows, 'enabled')).toEqual([rows[0], rows[2]])
+  })
+
+  it('"disabled" keeps the unlinked rows', () => {
+    expect(filterByLink(rows, 'disabled')).toEqual([rows[1], rows[3]])
   })
 })
 

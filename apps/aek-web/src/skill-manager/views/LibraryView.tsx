@@ -19,7 +19,7 @@ import { VirtualList } from '../../VirtualList.tsx'
 import { VirtualGrid } from '../../VirtualGrid.tsx'
 import { type SkillsOverview } from '../../useSkills.ts'
 import { filterSkills } from '../domain/filterSkills.ts'
-import { buildCategoryPills, buildSourcePills, filterByPills } from '../domain/categoryPills.ts'
+import { buildCategoryPills, filterByLink, filterByPills, linkCounts, rowLinked, type LinkFilterKey } from '../domain/categoryPills.ts'
 import { deriveRowStatus, type RowStatus } from '../domain/rowStatus.ts'
 import { distCountsText } from '../domain/distribution.ts'
 import { showUpdateStrip, updatableNames } from '../domain/updateStrip.ts'
@@ -50,6 +50,7 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
+import { SkillSwitch } from '@/components/ui/skill-switch'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
 /** One virtual row slot: the 80px card + its 8px gap (the virtual pitch). */
@@ -130,32 +131,31 @@ function SourceChip({ row }: { row: RowState }) {
  *  icons, not a text menu — "将这些选项变成图标…指针放在图标上需要提示这个
  *  图标是什么功能"). Each icon is a real, tested affordance (its onClick fires
  *  the same CardAction pipeline the old dropdown did), with a tooltip naming
- *  the function. */
+ *  the function. 2026-12-08 ruling (m05302 ②): the enable/disable control is
+ *  a shadcn Switch (not an icon button) — it flips the skill's wiring
+ *  immediately, no confirmation sheet. */
 function RowActions({ row, onAction }: {
   row: RowState
   onAction: (action: CardAction) => void
 }) {
   const { t } = useI18n()
-  const linked = row.distributedAgents.length > 0 || row.distribution.length > 0
+  const linked = rowLinked(row)
   const items: Array<{ icon: IconName; action: CardAction; label: string; tip: string }> = [
     { icon: 'eye', action: 'detail', label: t('skills.menu.detail'), tip: t('skills.tooltip.detail') },
     ...(row.hasUpdate ? [{ icon: 'refresh' as const, action: 'update' as const, label: t('skills.menu.update'), tip: t('skills.tooltip.update') }] : []),
     { icon: 'link2', action: 'distribute', label: t('skills.menu.distribute'), tip: t('skills.tooltip.distribute') },
     ...(linked ? [{ icon: 'link2Off' as const, action: 'undistribute' as const, label: t('skills.menu.undistribute'), tip: t('skills.tooltip.undistribute') }] : []),
     { icon: 'tags', action: 'categorize', label: t('skills.menu.categorize'), tip: t('skills.tooltip.categorize') },
-    { icon: 'power', action: 'toggle', label: t('skills.tooltip.toggle'), tip: t('skills.tooltip.toggle') },
   ]
   return (
-    <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label={t('skills.menu.more')}>
+    <div className="flex shrink-0 items-center gap-1.5" role="group" aria-label={t('skills.menu.more')}>
       {items.map(({ icon, action, label, tip }) => (
         <Tooltip key={action} delayDuration={300}>
           <TooltipTrigger asChild>
             <Button
               size="icon-sm"
-              variant={action === 'toggle' ? (linked ? 'secondary' : 'ghost') : 'ghost'}
-              className={cn(action === 'toggle' && !linked && 'text-muted-foreground')}
+              variant="ghost"
               aria-label={label}
-              aria-pressed={action === 'toggle' ? linked : undefined}
               onClick={() => { onAction(action) }}
             >
               <Icon name={icon} size={16} />
@@ -164,6 +164,16 @@ function RowActions({ row, onAction }: {
           <TooltipContent>{tip}</TooltipContent>
         </Tooltip>
       ))}
+      <Tooltip delayDuration={300}>
+        <TooltipTrigger asChild>
+          <SkillSwitch
+            checked={linked}
+            ariaLabel={t('skills.tooltip.toggle')}
+            onCheckedChange={() => { onAction('toggle') }}
+          />
+        </TooltipTrigger>
+        <TooltipContent>{t('skills.tooltip.toggle')}</TooltipContent>
+      </Tooltip>
     </div>
   )
 }
@@ -202,7 +212,8 @@ export function LibraryView() {
 
   const [query, setQuery] = useState('')
   const [activeCats, setActiveCats] = useState<ReadonlySet<string>>(new Set())
-  const [activeSrcs, setActiveSrcs] = useState<ReadonlySet<string>>(new Set())
+  /** m05302 ①: the link-state pseudo-category (未启用/已启用) — one of two, exclusive. */
+  const [linkFilter, setLinkFilter] = useState<LinkFilterKey>('all')
   const [view, setView] = useState<'list' | 'grid'>('list')
   const [selection, setSelection] = useState<SelectionState>(idleSelection)
   // Overlays: at most one open; each keeps its session payload separately.
@@ -214,14 +225,13 @@ export function LibraryView() {
   const rows = useMemo(() => buildRows(overview, skills.updatePlan), [overview, skills.updatePlan])
   const agents = useMemo(() => toPickerAgents(overview.agents), [overview.agents])
   const catPills = useMemo(() => buildCategoryPills(skills.categories), [skills.categories])
-  const srcPills = useMemo(() => buildSourcePills(rows), [rows])
+  const linkTally = useMemo(() => linkCounts(rows), [rows])
 
   const searched = useMemo(() => filterSkills(rows, query), [rows, query])
   const filtered = useMemo(() => {
-    let out = filterByPills(searched, activeCats)
-    if (activeSrcs.size > 0) out = out.filter(row => activeSrcs.has(row.source?.type ?? 'local'))
-    return out
-  }, [searched, activeCats, activeSrcs])
+    const byCat = filterByPills(searched, activeCats)
+    return linkFilter === 'all' ? byCat : filterByLink(byCat, linkFilter)
+  }, [searched, activeCats, linkFilter])
 
   const updatableCount = updatableNames(rows).length
   const selectedRows = useMemo(() => rows.filter(row => isSelected(selection, row.name)), [rows, selection])
@@ -268,9 +278,15 @@ export function LibraryView() {
       case 'distribute': setPicker({ skills: names }); return
       case 'undistribute': setUndistribute({ skills: names }); return
       case 'toggle': {
-        const linked = names.some(n => overview?.distributionBySkill[n])
+        // m05302 ②: the row switch is instant — no confirmation sheet. ON
+        // distributes to the auto-detected agents; OFF clears every managed
+        // user-scope entry for the skill (agents omitted = all).
+        const linked = rows.some(row => names.includes(row.name) && rowLinked(row))
         if (linked) {
-          setUndistribute({ skills: names })
+          runSelectionWrite(tf('skills.undistributeDone', { n: names.length }), async () => {
+            const ok = await skills.undistribute({ to: 'user', skills: names })
+            return ok
+          })
         } else {
           runSelectionWrite(tf('skills.distributeDone', { n: names.length }), async () => {
             const ok = await skills.distribute({ to: 'user', skills: names })
@@ -295,7 +311,7 @@ export function LibraryView() {
   const doctor = overview.doctor
   const caliber = cost !== undefined ? costCaliber(cost) : null
   const skillsPath = overview.home.replace(/[/\\]+$/, '') + '/skills/'
-  const filtersActive = activeCats.size > 0 || activeSrcs.size > 0
+  const filtersActive = activeCats.size > 0 || linkFilter !== 'all'
 
   /** BO round: the path chip's copy button (m07690 item 2). */
   const copyPath = (): void => {
@@ -456,36 +472,35 @@ export function LibraryView() {
               <Badge variant="secondary" className="tabular-nums text-2xxs">{filtered.length}</Badge>
             </span>
           </div>
-          {(catPills.length > 0 || srcPills.length > 0) && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-2xxs font-bold text-muted-foreground">{t('skills.filter.category')}</span>
-              {catPills.map(pill => (
-                <FilterPill
-                  key={pill.key}
-                  label={pill.label}
-                  count={pill.count}
-                  active={activeCats.has(pill.key)}
-                  onToggle={() => { togglePill(activeCats, pill.key, setActiveCats) }}
-                />
-              ))}
-              {catPills.length > 0 && srcPills.length > 0 && <Separator orientation="vertical" className="h-4 w-px self-center" />}
-              <span className="text-2xxs font-bold text-muted-foreground">{t('skills.filter.source')}</span>
-              {srcPills.map(pill => (
-                <FilterPill
-                  key={pill.type}
-                  label={pill.type}
-                  count={pill.count}
-                  active={activeSrcs.has(pill.type)}
-                  onToggle={() => { togglePill(activeSrcs, pill.type, setActiveSrcs) }}
-                />
-              ))}
-              {filtersActive && (
-                <Button size="xs" variant="ghost" className="ml-auto" onClick={() => { setActiveCats(new Set()); setActiveSrcs(new Set()) }}>
-                  {t('skills.filter.clear')}
-                </Button>
-              )}
-            </div>
-          )}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-2xxs font-bold text-muted-foreground">{t('skills.filter.category')}</span>
+            {catPills.map(pill => (
+              <FilterPill
+                key={pill.key}
+                label={pill.label}
+                count={pill.count}
+                active={activeCats.has(pill.key)}
+                onToggle={() => { togglePill(activeCats, pill.key, setActiveCats) }}
+              />
+            ))}
+            <FilterPill
+              label={t('skills.filter.disabled')}
+              count={linkTally.disabled}
+              active={linkFilter === 'disabled'}
+              onToggle={() => { setLinkFilter(linkFilter === 'disabled' ? 'all' : 'disabled') }}
+            />
+            <FilterPill
+              label={t('skills.filter.enabled')}
+              count={linkTally.enabled}
+              active={linkFilter === 'enabled'}
+              onToggle={() => { setLinkFilter(linkFilter === 'enabled' ? 'all' : 'enabled') }}
+            />
+            {filtersActive && (
+              <Button size="xs" variant="ghost" className="ml-auto" onClick={() => { setActiveCats(new Set()); setLinkFilter('all') }}>
+                {t('skills.filter.clear')}
+              </Button>
+            )}
+          </div>
         </CardContent>
       </Card>
 
