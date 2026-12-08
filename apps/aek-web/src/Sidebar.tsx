@@ -1,11 +1,19 @@
 /**
  * The left navigation rail of the AEK console.
  *
+ * 2026-12-09 (m03069 — the CURRENT shape): THREE real levels in ONE library
+ * `NavTree` (ReUI c-tree-3 tree): 根组 (收藏项 / 官方 / 社区 / 独享 / 其他 —
+ * ALL FIVE ALWAYS RENDER) → family 组 (a pure container: only collapses /
+ * expands, never navigates; every one owns a home 条目) → 条目 (a navigable
+ * page). Favorited entries mirror under their owning family into the 收藏项
+ * root group. This file builds that tree's data plus the row chrome.
+ *
  * 2026-11-09 round:
  * - One flat menu no longer scales, so entries live in collapsible DRAWER
  *   groups. The plugin family is grouped under 插件, everything else under 其他.
  *   The default expanded state is a host-persisted setting.
- * - EVERY entry has a pin affordance; pinned entries float into their own group.
+ * - EVERY entry has a favorite (formerly pin) affordance; favorited entries
+ *   float into their own 收藏项 group.
  * - The logo (visibility / shape / the text beside it) and all rail metrics
  *   come from the schema-driven settings; CSS custom properties carry the
  *   numbers, so no dimension is hardcoded in JSX.
@@ -13,11 +21,11 @@
  * - The top search box filters the rail; panel-level search boxes live in the
  *   panels themselves.
  *
- * Z round: the rail is at most TWO levels (group → row). The third-level
- * boards (a plugin's own routes, e.g. its settings page) left the rail — a
- * plugin manages them in its OWN side rail (`PluginSubNav`). Clicking a
- * family row still re-opens the remembered route (Y round `lastSub` memory);
- * the X-round show/hide toggle of the third-level rows is gone with them.
+ * Z round: the rail was at most TWO levels (group → row) — the third-level
+ * boards left the rail. SUPERSEDED (m02023 / m03069): a family's entries nest
+ * under its group as level-2 rows of the single tree (`PluginSubNav` was
+ * deleted in the M round, so there is no second column); clicking a group
+ * still re-opens its remembered entry via `nav-model.ts`'s `lastSub` memory.
  * The shared model (NAV / family routes / last-sub memory) lives in
  * `nav-model.ts` so the rail and the plugin side rails read one source.
  *
@@ -39,13 +47,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, DragEvent as ReactDragEvent, PointerEvent as ReactPointerEvent } from 'react'
 import { BrandMark, Icon } from './Icons.tsx'
-import type { BrandVariant } from './Icons.tsx'
+import type { BrandVariant, IconName } from './Icons.tsx'
 import { useI18n } from './i18n.tsx'
 import type { Locale } from './i18n.tsx'
 import { NAV, NAV_TOP, subEntriesOf, useLastSubMemory } from './nav-model.ts'
 import type { NavEntry, PanelId } from './nav-model.ts'
 import { declaredPanelsOf, declaredSubEntriesOf, declaredTopPanels, panelIconOf, panelLabelOf } from './plugin-panels.ts'
-import { NavTree, type NavGroup, type NavNode } from './NavTree.tsx'
+import { NavTree, type NavGroup, type NavSubgroup, type NavEntryLeaf, type DropMark } from './NavTree.tsx'
 import type { ConsolePanel } from './useConsoleFacts.ts'
 import { parseBoolean, PREF_KEYS, usePrefLanded, usePref, useSettings } from './preferences.tsx'
 import { ROW_ACTIONS_HIDE_GRACE_MS } from './RowActionsFloat.tsx'
@@ -125,14 +133,19 @@ function parseAnimHoverGrace(raw: unknown): number | undefined {
  */
 export const GITHUB_REPO_URL = 'https://github.com/cheezmil/aek'
 
-/** Host preference holding comma-separated pinned panel ids. */
-const PINNED_KEY = 'aek-home.pinned'
+/** Host preference holding comma-separated FAVORITED panel ids (the 收藏项 root
+ * group mirrors any favorited ENTRY under its owning family — the pin feature
+ * is retired, m03069: groups are containers, only entries can be favorited). */
+const FAV_KEY = 'aek-home.favorites'
 /** Host preference holding the default tree-folder expanded state. */
 const DRAWER_KEY = 'aek-home.drawerExpanded'
 /**
- * Host preference holding the user's manual row order (comma-separated panel
- * ids). Rows can be dragged inside their drawer; the order is global so a row
- * keeps its slot when it is pinned / unpinned.
+ * Host preference holding the user's manual GLOBAL id order (comma-separated).
+ * It is one list of EVERY rail id — the family-group ids AND the entry ids.
+ * Families sort by their position in this list; entries sort by their
+ * position too. L1 (a family group) and L2 (an entry) drags each commit the
+ * reordered scope back into this single list by slot, so a row keeps its
+ * relative position across root groups / favorites mirrors.
  */
 const ORDER_KEY = 'aek-home.order'
 /**
@@ -143,20 +156,6 @@ const ORDER_KEY = 'aek-home.order'
 const H_SCROLL_KEY = 'aek-home.sidebarHScroll'
 /** The base setting that fades the floating action box in / out (default on). */
 const NAV_ACTIONS_FADE_KEY = PREF_KEYS.navActionsFade
-
-/**
- * A pending insertion: the new row order of one drawer plus the row the
- * indicator line is drawn against (`before` for "above this row", `after` for
- * "below the last row").
- */
-interface DropMark {
-  /** Row order after the move. */
-  ids: PanelId[]
-  /** Row the insertion line sits above. */
-  before?: PanelId | undefined
-  /** Row the insertion line sits below (insert at the very end). */
-  after?: PanelId | undefined
-}
 
 /** Props for {@link Sidebar}. */
 export interface SidebarProps {
@@ -263,14 +262,16 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
   // whole rail is one library tree whose folder (group / family) expand /
   // collapse state is owned by `@headless-tree`, seeded open by default
   // (`expandedByDefault` below) so the option level is never hidden.
-  const [dragId, setDragId] = useState<PanelId | undefined>(undefined)
+  /** The in-flight drag: WHICH id, at WHICH level (1 family-group / 2 entry)
+   * and in WHICH root group (an entry mirrored under 收藏项 + its home root). */
+  const [dragId, setDragId] = useState<{ id: string; level: 1 | 2; root?: string } | undefined>(undefined)
   /**
    * The dragged id ALSO lives in a ref: pointer events within one frame are
    * handled by closures from the SAME render, so state alone leaves `dragId`
    * stale in `dragover` / `drop` (observed with synthesised events, and a real
    * fast drag can hit the same window).
    */
-  const dragIdRef = useRef<PanelId | undefined>(undefined)
+  const dragIdRef = useRef<{ id: string; level: 1 | 2; root?: string } | undefined>(undefined)
   /**
    * The pending insertion, expressed as "the row this line sits above". It is
    * resolved from GEOMETRY on the whole rail (`navRef`), not from per-row
@@ -322,8 +323,8 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
 
   /** Seed every tree folder open at mount (the host's drawer default). */
   const expandedByDefault = prefs[DRAWER_KEY] !== false
-  const pinned = useMemo(() => (typeof prefs[PINNED_KEY] === 'string'
-    ? prefs[PINNED_KEY].split(',').filter(Boolean)
+  const favorites = useMemo(() => (typeof prefs[FAV_KEY] === 'string'
+    ? prefs[FAV_KEY].split(',').filter(Boolean)
     : []), [prefs])
   /**
    * BQ20-4 (console seam): the validated plugin-declared top rows. The host
@@ -334,24 +335,27 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
   const declared = useMemo(() => declaredPanelsOf(panels), [panels])
   const declaredTop = declaredTopPanels(declared)
   /**
-   * The complete row order. Stored ids that still exist come first in the
-   * user's sequence; anything added since the order was saved is appended in
-   * the default order, so a new panel never disappears. BQ20-4: declared ids
-   * join the order too, so pin / drag persistence works across both kinds.
+   * The complete GLOBAL id order. It is one flat list of every rail id — the
+   * family ids AND their entry ids — so a level-1 (family-group) drag and a
+   * level-2 (entry) drag each commit the reordered SCOPE back into this single
+   * list by slot. Stored ids that still exist come first in the user's
+   * sequence; anything added since the order was saved is appended in the
+   * default order, so a new panel never disappears.
    */
   const orderIds = useMemo<PanelId[]>(() => {
     const stored = typeof prefs[ORDER_KEY] === 'string' ? prefs[ORDER_KEY].split(',').filter(Boolean) : []
-    const all: string[] = [...NAV.map(entry => entry.id), ...declaredTop.map(item => item.id)]
+    const declaredSubs = declared.filter(item => item.subOf !== undefined)
+    const all: string[] = [
+      ...NAV.map(entry => entry.id),
+      ...declaredTop.map(item => item.id),
+      ...declaredSubs.map(item => item.id),
+    ]
     const ordered = stored.filter((id): id is PanelId => all.includes(id))
     for (const id of all) if (!ordered.includes(id as PanelId)) ordered.push(id as PanelId)
     return ordered
-  }, [prefs, declaredTop])
+  }, [prefs, declared, declaredTop])
   /** @param id - panel. @returns its position in the manual order. */
   const rankOf = (id: string): number => orderIds.indexOf(id as PanelId)
-  /** Sort helper: applies the manual order to any row slice. */
-  const byOrder = (a: NavEntry, b: NavEntry): number => rankOf(a.id) - rankOf(b.id)
-  /** BQ20-4: the same manual order applied to declared rows. */
-  const byOrderDeclared = (a: ConsolePanel, b: ConsolePanel): number => rankOf(a.id) - rankOf(b.id)
   /**
    * Z round: the per-plugin last-visited route memory (shared model,
    * `nav-model`). A family-row click in THIS rail re-opens the remembered
@@ -367,79 +371,154 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
    */
   const prefLanded = usePrefLanded()
   /**
-   * M-round file-tree (2026-12-05): the per-family plugin route rail was
-   * DELETED (no more secondary `PluginSubNav` column). A family row now is a
-   * collapsible FOLDER inside this single primary rail; its routes render as
-   * nested leaf rows. The `aek-home.pluginRailHidden` / `…pluginRailLabelsHidden`
-   * comma-list prefs are gone with the secondary rail.
-   */
-  /**
-   * 2026-12-09 (m02023 — ONE tree, nested group by group): the hand-written
-   * row handlers AND the drawer-group heading chrome are GONE — the rail
-   * renders ONE library `NavTree` tree (group folder → row → option), and
-   * this file only builds that tree's DATA. A group's top-level entries
-   * (static NAV families and/or plugin-declared panels) become the group
-   * folder's level-1 rows; an entry that owns sub-routes is a FOLDER whose
-   * `children` list the nested option ids (options carry `parent` so an
-   * option click records the family's last-visited route). Every row is
-   * tagged with its `group` key: the drag-reorder resolver scopes an
-   * insertion to the dragged row's own group folder.
+   * 2026-12-09 (m03069 — THREE real levels: 根组 → 组 → 条目): the rail is ONE
+   * library `NavTree`. This file builds ONLY that tree's data:
    *
-   * @param entries - the group's static NAV top-level rows (already filtered / sorted).
-   * @param groupKey - the owning group folder key (row `group` tag).
-   * @returns the group's row + node data: `rows` (level-1 `NavNode[]`) +
-   *   `nodes` (every level-1/level-2 id in the group → `NavNode`).
+   *   L0  ROOT GROUP  (the 根组 folders 收藏项 / 官方插件 / 社区插件 / 独享插件 /
+   *       其他 — ALL FIVE ALWAYS RENDER, even when empty)
+   *   L1  GROUP       (one folder per plugin / family — a pure container: it
+   *       is never navigated, only collapsed / expanded; a root group nests
+   *       GROUPS, never a bare entry)
+   *   L2  ENTRY       (a navigable page / option. EVERY group owns a HOME
+   *       entry — the one a never-opened group click jumps to)
+   *
+   * A family's ENTRIES are its navigable pages: the family root when it owns a
+   * page of its own, plus its sub-routes. A `noHome` family (its root owns no
+   * page) leads with its `rendersAs` target — else its first sub-route — as
+   * the home entry.
    */
-  const navBlockOf = (entries: NavEntry[], groupKey: string): { rows: NavNode[]; nodes: Record<string, NavNode> } => {
-    const nodes: Record<string, NavNode> = {}
-    const rows: NavNode[] = []
-    for (const entry of entries) {
-      const subs = subEntriesOf(entry.id)
-      nodes[entry.id] = { id: entry.id, label: t(entry.labelKey), icon: entry.icon, children: subs.map(item => item.id), group: groupKey }
-      rows.push(nodes[entry.id])
-      for (const sub of subs) nodes[sub.id] = {
-        id: sub.id, label: t(sub.labelKey), icon: sub.icon, children: [],
-        parent: entry.id, group: groupKey,
-      }
+  /** A rail family (one L1 GROUP folder) + its navigable L2 ENTRIES. */
+  interface RailFamily {
+    id: PanelId
+    label: string
+    icon: IconName
+    /** The root group the family's HOME copy lives under. */
+    homeRoot: 'official' | 'community' | 'exclusive' | 'other'
+    /** The family's L2 entries (display order applied later). */
+    entries: NavEntryLeaf[]
+    /** Search aliases. */
+    keywords: string[]
+  }
+  /** @param entry - a static NAV family. @returns its L2 entries, home first. */
+  const familyEntriesOf = (entry: NavEntry): NavEntryLeaf[] => {
+    const subs = subEntriesOf(entry.id)
+    if (entry.rendersAs !== undefined) {
+      // The root owns no page of its own: its HOME row is the `rendersAs`
+      // target (one of the sub routes, e.g. 插件与程序 for 插件与程序管理).
+      return subs.map(sub => ({ id: sub.id, label: t(sub.labelKey), icon: sub.icon, isHome: sub.id === entry.rendersAs }))
     }
-    return { rows, nodes }
+    // The root DOES render its own page (the family's 首页 — the full icon
+    // compendium, the full settings page, …): the home row is the family
+    // root itself, home first (m03069: 每个组都必须有一个首页).
+    return [
+      { id: entry.id, label: t(entry.labelKey), icon: entry.icon, isHome: true },
+      ...subs.map(sub => ({ id: sub.id, label: t(sub.labelKey), icon: sub.icon, isHome: false })),
+    ]
+  }
+  /** @param item - a declared family. @returns its L2 entries, home first. */
+  const declaredEntriesOf = (item: ConsolePanel): NavEntryLeaf[] => {
+    const subs = declaredSubEntriesOf(item.id, declared)
+    return [
+      { id: item.id, label: panelLabelOf(item, locale), icon: panelIconOf(item), isHome: true },
+      ...subs.map(sub => ({ id: sub.id, label: panelLabelOf(sub, locale), icon: panelIconOf(sub), isHome: false })),
+    ]
+  }
+  /** @param item - a declared top panel. @returns its audience root group. */
+  const pluginAudienceOf = (item: ConsolePanel): 'official' | 'community' | 'exclusive' => {
+    const bucket = item.bucket ?? 'plugins'
+    if (item.group === 'exclusive' || bucket === 'exclusive') return 'exclusive'
+    if (bucket === 'community') return 'community'
+    return 'official'
+  }
+  /** Every rail family (static NAV families + declared top panels). */
+  const families: RailFamily[] = []
+  for (const entry of NAV_TOP) {
+    families.push({
+      id: entry.id,
+      label: t(entry.labelKey),
+      icon: entry.icon,
+      homeRoot: entry.group === 'plugins' ? 'official' : 'other',
+      entries: familyEntriesOf(entry),
+      keywords: [...entry.keywords],
+    })
+  }
+  for (const item of declaredTop) {
+    families.push({
+      id: item.id,
+      label: panelLabelOf(item, locale),
+      icon: panelIconOf(item),
+      homeRoot: item.group === 'other' ? 'other' : pluginAudienceOf(item),
+      entries: declaredEntriesOf(item),
+      keywords: [...(item.keywords ?? [])],
+    })
+  }
+  const needle = query.trim().toLowerCase()
+  /** @param family - @returns whether the rail search keeps the family visible. */
+  const visibleFamily = (family: RailFamily): boolean => {
+    if (needle.length === 0) return true
+    const haystack = [
+      family.label, family.id, ...family.keywords,
+      ...family.entries.map(item => item.label), ...family.entries.map(item => item.id),
+    ].join(' ').toLowerCase()
+    return haystack.includes(needle)
+  }
+  const byFamilyOrder = (a: RailFamily, b: RailFamily): number => rankOf(a.id) - rankOf(b.id)
+  const byEntryOrder = (a: NavEntryLeaf, b: NavEntryLeaf): number => rankOf(a.id) - rankOf(b.id)
+  /**
+   * m03069: 每个组都必须有一个首页 — the home L2 entry is PINNED first inside
+   * its family; the remaining entries keep the global (drag) order. The home
+   * row is not itself re-draggable (it shares its panel id with the L1
+   * folder, so moving it would fight the folder over one global slot).
+   * @param list - a family's L2 entries. @returns home first, the rest by rank.
+   */
+  const entriesHomeFirst = (list: NavEntryLeaf[]): NavEntryLeaf[] => {
+    const home = list.find(entry => entry.isHome)
+    const rest = list.filter(entry => !entry.isHome).sort(byEntryOrder)
+    return home !== undefined ? [home, ...rest] : rest
   }
   /**
-   * BQ20-4: the declared-panel twin of {@link navBlockOf} — same shape, every
-   * value (label, icon, nesting) from the panel data, never a per-plugin
-   * literal in this file.
-   * @param items - the group's plugin-declared top-level panels.
-   * @param groupKey - the owning group folder key (row `group` tag).
-   * @returns the group's declared row + node data.
+   * @param root - a home root group. @returns its level-1 family folders, each
+   * holding its L2 entries — families AND entries both sorted by the global
+   * order.
    */
-  const declaredBlockOf = (items: ConsolePanel[], groupKey: string): { rows: NavNode[]; nodes: Record<string, NavNode> } => {
-    const nodes: Record<string, NavNode> = {}
-    const rows: NavNode[] = []
-    for (const item of items) {
-      const id = item.id as PanelId
-      const subs = declaredSubEntriesOf(item.id, declared)
-      nodes[id] = {
-        id, label: panelLabelOf(item, locale), icon: panelIconOf(item),
-        children: subs.map(sub => sub.id as PanelId), group: groupKey,
-      }
-      rows.push(nodes[id])
-      for (const sub of subs) {
-        const pid = sub.id as PanelId
-        nodes[pid] = { id: pid, label: panelLabelOf(sub, locale), icon: panelIconOf(sub), children: [], parent: id, group: groupKey }
-      }
-    }
-    return { rows, nodes }
-  }
+  const subgroupsOfRoot = (root: RailFamily['homeRoot']): NavSubgroup[] =>
+    families
+      .filter(family => family.homeRoot === root && visibleFamily(family))
+      .sort(byFamilyOrder)
+      .map(family => ({
+        key: `f:${family.id}`,
+        familyId: family.id,
+        label: family.label,
+        icon: family.icon,
+        entries: entriesHomeFirst(family.entries),
+      }))
   /**
-   * @param a - a block. @param b - a block.
-   * @returns their merge — one group folder (官方 / 独享 / 其他 …) mixes static NAV
-   *   rows and declared panels into its level-1 rows.
+   * The 收藏项 root group: the favorited ENTRIES mirrored under their owning
+   * family (only families that own ≥1 favorited entry get a 收藏项 copy; its
+   * entries are exactly the favorited ones).
    */
-  const mergeBlocks = (
-    a: { rows: NavNode[]; nodes: Record<string, NavNode> },
-    b: { rows: NavNode[]; nodes: Record<string, NavNode> },
-  ): { rows: NavNode[]; nodes: Record<string, NavNode> } =>
-    ({ rows: [...a.rows, ...b.rows], nodes: { ...a.nodes, ...b.nodes } })
+  const favoritesSubgroups = (): NavSubgroup[] =>
+    families
+      .filter(family => family.entries.some(entry => favorites.includes(entry.id)))
+      .sort(byFamilyOrder)
+      .map(family => ({
+        key: `fv:${family.id}`,
+        familyId: family.id,
+        label: family.label,
+        icon: family.icon,
+        entries: entriesHomeFirst(family.entries.filter(entry => favorites.includes(entry.id))),
+      }))
+  /**
+   * The five ROOT GROUP folders, top-down — ALL FIVE ALWAYS RENDER (even when
+   * empty), each nesting its level-1 family folders.
+   */
+  const groups: NavGroup[] = [
+    { key: 'favorites', label: t('nav.group.favorites'), icon: 'star', subgroups: favoritesSubgroups() },
+    { key: 'official', label: t('nav.group.official'), icon: 'puzzle', subgroups: subgroupsOfRoot('official') },
+    { key: 'community', label: t('nav.group.community'), icon: 'globe', subgroups: subgroupsOfRoot('community') },
+    { key: 'exclusive', label: t('nav.group.exclusive'), icon: 'lock', subgroups: subgroupsOfRoot('exclusive') },
+    { key: 'other', label: t('nav.group.other'), icon: 'layers', subgroups: subgroupsOfRoot('other') },
+  ]
   /** X round: the base setting that restores the bottom horizontal scrollbar (default off). */
   const hScroll = prefs[H_SCROLL_KEY] === true
   /** Y round: fade the floating refresh/pin box in and out (default on; off = instant). */
@@ -530,44 +609,33 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
     const ro = new ResizeObserver(measure)
     ro.observe(nav)
     return () => { ro.disconnect() }
-  }, [compact, railWidth, locale, query, prefLanded, orderIds, pinned])
+  }, [compact, railWidth, locale, query, prefLanded, orderIds, favorites])
 
-  const needle = query.trim().toLowerCase()
-  // Z round: the search box surfaces top-level rows only — a plugin's own
-  // routes are found in the plugin's side rail, not in the main nav.
-  const filtered = needle.length === 0
-    ? NAV_TOP
-    : NAV_TOP.filter((entry) => {
-      const haystack = [t(entry.labelKey), entry.id, ...entry.keywords].join(' ').toLowerCase()
-      return haystack.includes(needle)
-    })
   /**
-   * BQ20-4: the declared top rows through the SAME search. Labels / aliases
-   * come from the panel data (`titleZh` / `titleEn` by locale + `keywords`),
-   * never from a per-plugin literal here.
+   * The families that survive the rail search — the needle filters WHOLE family
+   * groups (label / id / keywords / entry labels); search never lands on a
+   * group itself, so Enter selects the first visible family's home entry.
    */
-  const filteredDeclared = needle.length === 0
-    ? declaredTop
-    : declaredTop.filter((item) => {
-      const haystack = [panelLabelOf(item, locale), item.id, ...(item.keywords ?? [])].join(' ').toLowerCase()
-      return haystack.includes(needle)
-    })
+  const visibleFamilies = families.filter(visibleFamily)
 
-  /** @param id - panel to pin/unpin. */
-  const togglePin = (id: PanelId): void => {
-    const next = pinned.includes(id) ? pinned.filter(item => item !== id) : [...pinned, id]
-    set(PINNED_KEY, next.join(','))
+  /** @param id - the entry to favorite / unfavorite (entries only — groups never are). */
+  const toggleFavorite = (id: PanelId): void => {
+    const next = favorites.includes(id) ? favorites.filter(item => item !== id) : [...favorites, id]
+    set(FAV_KEY, next.join(','))
   }
 
   /**
-   * 2026-12-08: the library `NavTree` row owns the `dataTransfer` payload (it
-   * sets `effectAllowed` + `setData` before calling this), so the Sidebar only
-   * tracks WHICH top-level row is in flight for the geometry drop resolver.
-   * @param id - the top-level row now being dragged.
+   * 2026-12-09 (m03069 three-layer): the library `NavTree` row owns the
+   * `dataTransfer` payload (it sets `effectAllowed` + `setData` before calling
+   * this), so the Sidebar only tracks WHICH row is in flight and AT WHICH
+   * LEVEL for the geometry drop resolver.
+   * @param id - the raw family (level 1) / entry (level 2) id being dragged.
+   * @param level - 1 = a family GROUP is dragged, 2 = an ENTRY is dragged.
+   * @param rootKey - the owning root-group key (disambiguates a mirrored entry).
    */
-  const handleDragStart = (id: PanelId): void => {
-    dragIdRef.current = id
-    setDragId(id)
+  const handleDragStart = (id: string, level: 1 | 2, rootKey?: string): void => {
+    dragIdRef.current = { id, level, root: rootKey }
+    setDragId({ id, level, root: rootKey })
     setDropMark(undefined)
   }
   /** End / cancel the in-flight drag (the library row's `dragend`). */
@@ -579,40 +647,46 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
   }
 
   /**
-   * Resolve the drop into the row order of the DRAGGED row's own drawer.
-   *
-   * The rail is grouped (pinned / plugins / other) and each group renders its
-   * rows sorted by the global order, so an insertion is only meaningful inside
-   * one group. Cross-group drops are clamped to that group's first/last slot
-   * instead of being thrown away — the user dragged, so something must move.
+   * Resolve a drop into the row order of the DRAGGED row's own scope:
+   *  - LEVEL 1: the family GROUP folders of the owning root group — the
+   *    `div[data-panel][data-aek-nav-level="1"][data-aek-root="<root>"]` rows
+   *    (`data-panel` = the raw family id)
+   *  - LEVEL 2: the ENTRIES of the owning family inside that root group — the
+   *    `div[data-panel][data-aek-nav-level="2"][data-aek-family="<family>"]`
+   *    rows of the dragged row's own root (`data-panel` = the raw entry id)
    *
    * @param clientY - pointer height in viewport coordinates.
-   * @param movingId - the row being dragged.
-   * @returns the resulting group order plus the row the indicator belongs to.
+   * @param moving - the row being dragged (raw id / level / owning root).
+   * @returns the resulting scope row order plus the insertion position.
    */
-  const resolveDrop = (clientY: number, movingId: PanelId): DropMark | undefined => {
+  const resolveDrop = (
+    clientY: number,
+    moving: { id: string; level: 1 | 2; root?: string },
+  ): DropMark | undefined => {
     const nav = navRef.current
     if (nav === null) return undefined
-    // E round: match rows by the STABLE `data-panel` attribute only. The old
-    // selector also demanded the `.navRow` class name — a CSS-MODULES source
-    // class that ships HASHED (e.g. `_5ZXMiG_navRow`), so the query matched
-    // nothing, resolveDrop bailed, and no drop ever committed an order
-    // ("按住拖动有反应，但顺序没实现").
-    // 2026-12-09 (m02023): rows are the library tree's `div[data-panel]`
-    // wrappers. Only LEVEL-1 rows (the group's own rows) reorder — a
-    // family's nested options never move, so the geometry indexes the
-    // dragged row's own GROUP folder's level-1 rows (the `data-aek-group`
-    // tag; the tree flattens expanded options into the same container, but
-    // they are filtered out here by the level attribute).
-    const source = [...nav.querySelectorAll<HTMLDivElement>('div[data-panel][data-aek-nav-level="1"]')]
-      .find(item => item.dataset.panel === movingId)
+    // Match the dragged row itself by its STABLE tags (`data-panel` = raw id,
+    // `data-aek-nav-level` + `data-aek-root` disambiguate a mirrored entry).
+    const source = [...nav.querySelectorAll<HTMLDivElement>('div[data-panel]')]
+      .find(row => row.dataset.panel === moving.id
+        && row.dataset.aekNavLevel === String(moving.level)
+        && row.dataset.aekRoot === (moving.root ?? ''))
     if (source === undefined) return undefined
-    const groupKey = source.dataset.aekGroup
-    if (groupKey === undefined) return undefined
-    const rows = [...nav.querySelectorAll<HTMLDivElement>('div[data-panel][data-aek-nav-level="1"]')]
-      .filter(row => row.dataset.aekGroup === groupKey)
+    const rootKey = source.dataset.aekRoot ?? ''
+    const familyKey = source.dataset.aekFamily
+    if (moving.level === 2 && (familyKey === undefined || familyKey === '')) return undefined
+    // The scope's rows: L1 = the root group's family folders, L2 = that
+    // family's entries inside the root group.
+    const rows = [...nav.querySelectorAll<HTMLDivElement>('div[data-panel]')]
+      .filter(row =>
+        row.dataset.aekNavLevel === String(moving.level)
+        && row.dataset.aekRoot === rootKey
+        && (moving.level !== 2 || row.dataset.aekFamily === familyKey)
+        // The pinned home row shares its panel id with the L1 folder — it is
+        // not part of the drag scope (m03069).
+        && row.dataset.aekHome !== 'true')
     if (rows.length === 0) return undefined
-    const order = rows.map(row => row.dataset.panel as PanelId)
+    const order = rows.map(row => row.dataset.panel as string)
     // Index of the row whose upper half holds the pointer; `rows.length` means
     // "below every row", which is a valid drop too.
     let index = rows.length
@@ -620,13 +694,13 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
       const rect = row.getBoundingClientRect()
       if (clientY < rect.top + rect.height / 2) { index = at; break }
     }
-    const removedBefore = order.indexOf(movingId) < index ? 1 : 0
-    const next = order.filter(id => id !== movingId)
+    const removedBefore = order.indexOf(moving.id) < index ? 1 : 0
+    const next = order.filter(id => id !== moving.id)
     const at = Math.max(0, Math.min(next.length, index - removedBefore))
-    next.splice(at, 0, movingId)
+    next.splice(at, 0, moving.id)
     const before = at < next.length ? next[at] : undefined
     const after = at >= next.length ? next[next.length - 1] : undefined
-    return { ids: next, before, after }
+    return { ids: next, before, after, root: rootKey, level: moving.level }
   }
 
   /**
@@ -643,15 +717,18 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
     const resolved = resolveDrop(event.clientY, moving)
     if (resolved === undefined) return
     dropAtRef.current = resolved
-    setDropMark(current => (current?.before === resolved.before && current?.after === resolved.after
-      ? current
-      : resolved))
+    setDropMark((current) => {
+      if (current !== undefined && current.level === resolved.level && current.root === resolved.root
+        && current.before === resolved.before && current.after === resolved.after) return current
+      return resolved
+    })
   }
 
   /**
-   * Commit the pending move. The group order is written back into the GLOBAL
-   * order by slot, so rows of the other drawer keep their positions and a row
-   * also keeps its slot when it is later pinned / unpinned.
+   * Commit the pending move. The dropped scope's new row order (L1 = the
+   * families of one root group, L2 = the entries of one family) is written
+   * back into the GLOBAL order by slot, so rows outside the scope keep their
+   * positions — and a row keeps its slot when it is later favorited.
    * @param event - the drop event.
    */
   const handleRailDrop = (event: ReactDragEvent<HTMLElement>): void => {
@@ -668,80 +745,17 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
       .map((id, at) => (resolved.ids.includes(id) ? at : -1))
       .filter(at => at >= 0)
     for (const [offset, slot] of slots.entries()) {
-      // The index can run past the end at runtime; keep the guard meaningful
-      // for both type systems (the array type omits `undefined`).
-      const id = resolved.ids[offset] as PanelId | undefined
-      if (id !== undefined) next[slot] = id
+      // `slots` is a subset of the order ids in scope, so its length never
+      // exceeds `resolved.ids.length` — every offset is a valid index.
+      next[slot] = resolved.ids[offset]
     }
     if (next.join(',') === orderIds.join(',')) return
     set(ORDER_KEY, next.join(','))
   }
 
-  const pinnedRows = filtered
-    .filter(entry => pinned.includes(entry.id) && entry.subOf === undefined)
-    .sort(byOrder)
-  const pluginRows = filtered.filter(entry => entry.group === 'plugins' && entry.subOf === undefined && !pinned.includes(entry.id)).sort(byOrder)
-  const otherRows = filtered.filter(entry => entry.group === 'other' && !pinned.includes(entry.id)).sort(byOrder)
-  /** BQ20-4: the declared rows of each drawer, in the same manual order. */
-  const pinnedDeclared = filteredDeclared.filter(item => pinned.includes(item.id)).sort(byOrderDeclared)
-  const otherDeclared = filteredDeclared.filter(item => item.group === 'other' && !pinned.includes(item.id)).sort(byOrderDeclared)
-  // 2026-12-04 (m06123 三分): the plugin drawer is split by AUDIENCE class —
-  // 官方 (official, first-party A1) / 社区 (community, third-party) / 独享
-  // (exclusive, A2 personal-only, not published). The audience reads off the
-  // panel's roster bucket: A2 packages land in the `exclusive` bucket and
-  // third-party ones in the `community` bucket (both set host-side); every
-  // other plugin is 官方. The static NAV plugin rows (pluginRows) are all
-  // first-party, so only the declared (out-of-repo) panels are split.
-  const pluginAudienceOf = (item: ConsolePanel): 'official' | 'community' | 'exclusive' => {
-    const bucket = item.bucket ?? 'plugins'
-    if (item.group === 'exclusive' || bucket === 'exclusive') return 'exclusive'
-    if (bucket === 'community') return 'community'
-    return 'official'
-  }
-  const inPluginAudience = (audience: 'official' | 'community' | 'exclusive') =>
-    filteredDeclared
-      .filter(item => item.group !== 'other' && pluginAudienceOf(item) === audience && !pinned.includes(item.id))
-      .sort(byOrderDeclared)
-  const officialDeclared = inPluginAudience('official')
-  const communityDeclared = inPluginAudience('community')
-  const exclusiveDeclared = inPluginAudience('exclusive')
-
-  /**
-   * 2026-12-09 (m02023 FULL library tree, groups AS folders): every row list
-   * below feeds ONE `NavTree` level-1 row inside its GROUP folder; the group
-   * folders themselves are real tree folders (level 0) rendered by the
-   * library, not hand-written drawer chrome.
-   */
-  const pinnedBlock = mergeBlocks(navBlockOf(pinnedRows, 'pinned'), declaredBlockOf(pinnedDeclared, 'pinned'))
-  const officialBlock = mergeBlocks(navBlockOf(pluginRows, 'official'), declaredBlockOf(officialDeclared, 'official'))
-  const communityBlock = declaredBlockOf(communityDeclared, 'community')
-  const exclusiveBlock = declaredBlockOf(exclusiveDeclared, 'exclusive')
-  const otherBlock = mergeBlocks(navBlockOf(otherRows, 'other'), declaredBlockOf(otherDeclared, 'other'))
-  /**
-   * The five GROUP folders, top-down. A folder only exists when its block has
-   * at least one level-1 row; pinned / community / exclusive are therefore
-   * conditional, official and other always render (other falls back to the
-   * static NAV rows when no declared panels are present).
-   * @returns the `NavTree` group list.
-   */
-  const groups: NavGroup[] = [
-    pinnedBlock.rows.length > 0 && { key: 'pinned', label: t('nav.group.pinned'), icon: 'pin', rows: pinnedBlock.rows },
-    officialBlock.rows.length > 0 && { key: 'official', label: t('nav.group.official'), icon: 'puzzle', rows: officialBlock.rows },
-    communityBlock.rows.length > 0 && { key: 'community', label: t('nav.group.community'), icon: 'globe', rows: communityBlock.rows },
-    exclusiveBlock.rows.length > 0 && { key: 'exclusive', label: t('nav.group.exclusive'), icon: 'lock', rows: exclusiveBlock.rows },
-    { key: 'other', label: t('nav.group.other'), icon: 'layers', rows: otherBlock.rows },
-  ].filter((item): item is NavGroup => item !== false)
-  /** Shared props the single `NavTree` renders with. */
-  const allNavNodes = {
-    ...pinnedBlock.nodes,
-    ...officialBlock.nodes,
-    ...communityBlock.nodes,
-    ...exclusiveBlock.nodes,
-    ...otherBlock.nodes,
-  }
+  /** Shared props the single `NavTree` renders with (three levels: 根组 → 组 → 条目). */
   const navTreeProps = {
     groups,
-    nodes: allNavNodes,
     expandedByDefault,
     searchActive: needle.length > 0,
     compact,
@@ -749,8 +763,8 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
     onSelect,
     record,
     onRefresh,
-    togglePin,
-    pinned,
+    toggleFavorite,
+    favorites,
     animHoverGrace,
     labelTrunc,
     t,
@@ -862,13 +876,12 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
             onChange={(event) =>{  setQuery(event.target.value) }}
             onKeyDown={(event) => {
               if (event.key === 'Escape') setQuery('')
-              if (event.key === 'Enter' && filtered.length > 0) {
-                onSelect(filtered[0].id)
-                setQuery('')
-              } else if (event.key === 'Enter' && filteredDeclared.length > 0) {
-                // BQ20-4: a hit among the plugin-declared rows — same
-                // select-and-clear behaviour, data-driven target.
-                onSelect(filteredDeclared[0].id as PanelId)
+              if (event.key === 'Enter' && visibleFamilies.length > 0) {
+                // Search never lands on a group (a group is a container) —
+                // Enter opens the first visible family's HOME entry.
+                const family = visibleFamilies[0]
+                // Enter lands on the family's HOME entry (never on a group).
+                if (family.entries.length > 0) onSelect((family.entries.find(item => item.isHome) ?? family.entries[0]).id as PanelId)
                 setQuery('')
               }
             }}
@@ -879,14 +892,13 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
             see `prefLanded`. The search box and the rail's own box stay
             visible so nothing shifts. */}
         <div style={{ visibility: prefLanded ? 'visible' : 'hidden' }}>
-          {/* 2026-12-09 (m02023): the whole rail is ONE library tree. The group
-              folders (置顶 / 官方 / 社区 / 独享 / 其他) are level-0 tree
-              folders; their rows nest level 1; options nest level 2. Every
-              drawer's hand-written heading + collapse toggle is gone — the
-              library chevron owns the fold now. */}
+          {/* 2026-12-09 (m03069 three-layer): the whole rail is ONE library
+              tree — 根组 (收藏项 / 官方插件 / 社区插件 / 独享插件 / 其他) at
+              level 0, the family 组 at level 1, the 条目 at level 2. The
+              library chevron owns every fold. */}
           <NavTree {...navTreeProps} />
 
-          {filtered.length === 0 && filteredDeclared.length === 0
+          {needle.length > 0 && visibleFamilies.length === 0
             ? <div className={cn(NAV_NO_MATCH, compact && 'basis-0 w-0 max-w-0 p-0 overflow-hidden opacity-0 pointer-events-none')}>{t('nav.noMatch')}</div>
             : null}
         </div>

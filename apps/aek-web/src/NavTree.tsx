@@ -2,23 +2,38 @@
  * The primary rail's ONE file tree (ReUI c-tree-3 `Tree`/`TreeItem` +
  * `@headless-tree/react`).
  *
- * 2026-12-09 (m02023 ruling — 一级一级嵌套, no hand-rolled collections):
- * the rail is ONE tree, nested group by group —
+ * 2026-12-09 (m03069 ruling — 组就是组，条目就是条目, three real levels):
+ * the rail is ONE tree, nested group by group, entry by entry —
  *
- *   GROUP folder   (level 0: 置顶 / 官方插件 / 社区插件 / 独享插件 / 其他)
- *   └─ ROW         (level 1: a static NAV family, a plugin-declared panel,
- *                    or a plain entry; a family that owns sub-routes is a FOLDER)
- *   └─ OPTION      (level 2: the family's sub-route, e.g. its 设置/库/备份 page)
+ *   ROOT GROUP  (level 0, the 根组 folders: 收藏项 / 官方插件 / 社区插件 /
+ *               独享插件 / 其他 — ALL FIVE ALWAYS RENDER, even empty)
+ *   └─ GROUP    (level 1: one folder per plugin / family — a 组, never a
+ *                plain row; a root group nests GROUPS, never entries)
+ *      └─ ENTRY (level 2: a navigable 条目 (page / option). EVERY group owns
+ *               a HOME entry — the first entry, or the family's `rendersAs`
+ *               target — that a never-opened group click jumps to)
+ *
+ * GROUPS (level 0 AND level 1) are pure containers: they are NEVER
+ * selected and never navigate by themselves. The tree toggles a folder
+ * natively AFTER this callback, so `isExpanded()` is still the pre-click
+ * state:
+ *   - clicking an OPEN group just collapses it (no jump to any home);
+ *   - clicking a group the user has never opened in this session expands it
+ *     AND selects that group's home entry;
+ *   - clicking an ENTRY selects that page; a nested entry records the
+ *     owning family's last-visited route first.
+ *
+ * The hover action card rides on ENTRIES ONLY (refresh + the FAVORITE star —
+ * the pin feature is retired, m03069): no card on a group, so a pointer over
+ * a group shows no favorite icon. Drag reordering works at BOTH levels —
+ * GROUPS reorder inside their root group, ENTRIES reorder inside their
+ * group; the host commits each scope into its own persisted order list.
  *
  * No hand-drawn group heading and no hand-drawn row layer anywhere: the
  * chevron, the indent and the expand/collapse are all owned by the library
  * `TreeItem`/`TreeItemLabel`. The c-tree-3 example's per-level gutter stripe
- * (`[data-slot="tree"]::before` + the label mask) is deliberately NOT used —
- * between rows it fragmented into a column of tiny dots behind the option
- * labels (m02714 ④). This file only wires AEK's data onto the tree
- * (groups → rows → options), carries the per-row affordances (the active-row
- * highlight, level-1 drag reorder, the floating action card on OPTION rows —
- * NOT on folders) and renders the compact icon-only column.
+ * is deliberately NOT used — between rows it fragmented into a column of
+ * tiny dots behind the entry labels (m02714 ④, withdrawn with the mask).
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { DragEvent as ReactDragEvent, ReactNode } from 'react'
@@ -33,81 +48,136 @@ import { RowActionsFloat } from './RowActionsFloat.tsx'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 
-/** The virtual root id every rail tree mounts its group folders under. */
+/** The virtual root id every rail tree mounts its root-group folders under. */
 const VROOT = '__aek_nav_root__'
-/** The per-level gutter width the c-tree-3 stripe + `--tree-padding` share. */
+/** The per-level gutter width the tree's `--tree-padding` shares. */
 const NAV_TREE_INDENT_PX = 20
-/** Prefix of a synthesized group-folder item id (`g:<groupKey>`). */
+/** Prefix of a synthesized ROOT GROUP folder id (`g:<rootKey>`). */
 const GROUP_PREFIX = 'g:'
-/** @param key - the group key. @returns its tree item id. */
-const gid = (key: string): string => `${GROUP_PREFIX}${key}`
+/** Tree-id prefix of an entry row living under the 收藏项 root group. */
+const FAV_ENTRY_PREFIX = 'fav:'
 
-export interface NavNode {
-  /** The panel id — or a synthesized group id (`g:<key>`, level 0). */
+/** A navigable 条目 (level 2) inside one family group. */
+export interface NavEntryLeaf {
+  /** The raw panel id — the same id in every root group. */
   id: string
   label: string
   icon: IconName
-  /** Nested OPTION ids under this row (empty = plain row). */
-  children: string[]
-  /** Owning family id, set on nested options only. */
-  parent?: string
-  /** Owning group key, set on level-1 rows only (drag-reorder scoping). */
-  group?: string
+  /** The group's HOME entry — the one a never-opened group click jumps to. */
+  isHome: boolean
 }
 
-/** One drawer GROUP as a real tree folder (level 0), with its rows beneath. */
-export interface NavGroup {
-  /** Stable group key: 'pinned' | 'official' | 'community' | 'exclusive' | 'other'. */
+/** One level-1 GROUP folder: a plugin / family owning its ENTRIES. */
+export interface NavSubgroup {
+  /** Tree item id: `f:<familyId>` in a home root group, `fv:<familyId>` under 收藏项. */
   key: string
+  /** The raw family id (a static top panel or a declared top panel). */
+  familyId: string
   label: string
   icon: IconName
-  /** Level-1 rows of this group, in the user's manual order. */
-  rows: NavNode[]
+  /** The group's entries, in display order. */
+  entries: NavEntryLeaf[]
+}
+
+/** The five level-0 ROOT GROUP folders, top-down. */
+export interface NavGroup {
+  key: 'favorites' | 'official' | 'community' | 'exclusive' | 'other'
+  label: string
+  icon: IconName
+  /** The level-1 GROUP folders nested inside this root group. */
+  subgroups: NavSubgroup[]
+}
+
+/**
+ * A pending drag insertion: the new id order of the drop scope plus the row
+ * the indicator line sits above / below it. L1 scope = the family groups of
+ * one root group (the host commits the global family order); L2 scope = the
+ * entries of one family group (the host commits the global entry order).
+ */
+export interface DropMark {
+  /** Id order after the move (raw family id at L1, raw entry id at L2). */
+  ids: string[]
+  /** The row the insertion line sits above. */
+  before?: string
+  /** The row the insertion line sits below (insert at the very end). */
+  after?: string
+  /** The owning root-group key. */
+  root: string
+  /** 1 = a family-group drop, 2 = an entry drop. */
+  level: 1 | 2
+}
+
+/** The per-item data the dataLoader resolves for the headless tree. */
+interface NavItemData {
+  /** The tree item id (prefixed for folders + favorites entries). */
+  id: string
+  /** The row's role — GROUPS (`root-group` / `group`) never navigate; only
+   * `entry` rows select a panel. */
+  kind: 'root-group' | 'group' | 'entry'
+  label: string
+  icon: IconName
+  /** Child tree ids (empty = a plain entry row). */
+  children: string[]
+  /** The raw panel id, entry rows only (their tree id may be `fav:`-prefixed). */
+  rawId?: string
+  /** The owning family id, group + entry rows. */
+  familyId?: string
+  /** The owning root-group key, group + entry rows. */
+  rootKey?: string
+  /** The home-entry flag, entry rows only. */
+  isHome?: boolean
 }
 
 interface NavTreeProps {
-  /** The VISIBLE groups, in display order (empty groups are dropped). */
+  /** ALL five root groups, in display order (empty ones render too). */
   groups: NavGroup[]
-  /** Every level-1/level-2 id (rows + their options), resolved. */
-  nodes: Record<string, NavNode>
   /**
    * Seed every folder OPEN at mount (the host's drawer default). When false,
-   * only the active panel's chain opens — the user's own toggles still win.
+   * only the active entry's chain opens — the user's own toggles still win.
    */
   expandedByDefault: boolean
-  /** While the rail's search box has a needle, keep every group folder open
-      so a matching level-1 row is visible. */
+  /** While the rail's search box has a needle, keep every group open so a
+   * matching entry is visible. */
   searchActive: boolean
-  /** Compact (icon-only) rail mode: level-1 rows as centred icons. */
+  /** Compact (icon-only) rail mode: the family-group icons, centred. */
   compact: boolean
   /** The active panel id. */
   active: PanelId
+  /** Select an entry's panel. */
   onSelect: (id: PanelId) => void
-  /** Record a nested-option visit so the family's next click re-opens it. */
+  /** Record a nested-entry visit so the family's home re-opens it. */
   record: (parent: PanelId, child: PanelId) => void
-  /** Refresh the option's panel data. */
+  /** Refresh the entry's panel data. */
   onRefresh: (id: PanelId) => void
-  togglePin: (id: PanelId) => void
-  pinned: string[]
+  /** Toggle an entry's membership in the 收藏项 root group. */
+  toggleFavorite: (id: PanelId) => void
+  /** The raw entry ids currently in the 收藏项 root group. */
+  favorites: string[]
   /** The 动画 hover grace (0 = hide the card immediately on leave). */
   animHoverGrace: number
   /** Row ids whose labels are ellipsized (the card then carries the name). */
   labelTrunc: Set<string>
   t: (key: string) => string
-  dragId: PanelId | undefined
-  dropMark: { before?: PanelId | undefined; after?: PanelId | undefined } | undefined
-  onDragStart: (id: PanelId) => void
+  /** The in-flight dragged row (undefined = nothing is being dragged). */
+  dragId: { id: string; level: 1 | 2; root?: string } | undefined
+  dropMark: DropMark | undefined
+  /**
+   * @param id - the raw family / entry id.
+   * @param level - 1 = dragging a family GROUP, 2 = dragging an ENTRY.
+   * @param rootKey - the owning root-group key (disambiguates an entry that
+   * is mirrored under 收藏项 AND its home root group; L1 groups are unique).
+   */
+  onDragStart: (id: string, level: 1 | 2, rootKey: string | undefined) => void
   onDragEnd: () => void
 }
 
 /**
- * One drawer GROUP as a real tree folder (level 0), with its rows beneath.
- * @param props - groups, their nodes and the rail's selection / order state.
+ * One rail tree: root-group folders nesting family groups nesting entries.
+ * @param props - the five root groups and the rail's selection / order state.
  * @returns the tree block.
  */
 export function NavTree({
   groups,
-  nodes,
   expandedByDefault,
   searchActive,
   compact,
@@ -115,8 +185,8 @@ export function NavTree({
   onSelect,
   record,
   onRefresh,
-  togglePin,
-  pinned,
+  toggleFavorite,
+  favorites,
   animHoverGrace,
   labelTrunc,
   t,
@@ -126,15 +196,24 @@ export function NavTree({
   onDragEnd,
 }: NavTreeProps): ReactNode {
   const NAV_TREE_CONTAINER = 'aek-nav-tree relative'
+  /**
+   * m03069④: the EXACT active entry only — a selected entry must NOT light
+   * up its group row above it or any adjacent row (no whole-group / whole
+   * family highlight). Group rows never take the active treatment.
+   */
   const ROW_ACTIVE = 'bg-accent-soft text-accent-ink'
-  /** The group folder's caption: the old drawer heading's small-caps treatment. */
+  /** The root-group folder's caption: the small-caps drawer heading treatment. */
   const GROUP_LABEL = 'text-2xs font-bold uppercase tracking-aek-label'
   /** Compact (icon-only) row: one centred glyph in a slim centred band. */
   const COMPACT_ROW = 'relative flex items-center justify-center w-full h-9 m-0.5 rounded-sm text-text-secondary cursor-pointer hover:text-text hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2'
+  /**
+   * m03069③: the action buttons are PLAIN ghost glyphs — the old painted
+   * mask (`bg-accent/70 hover:bg-accent border border-accent-soft`) is
+   * gone; only the color changes on hover.
+   */
   const ROW_ICON_BUTTON = [
     'shrink-0 inline-flex items-center justify-center w-6 h-6 rounded-md text-(--aek-row-actions-fg)',
-    'bg-accent/70 hover:bg-accent border border-accent-soft cursor-pointer',
-    'transition-[background-color,color,border-color,opacity] duration-150 ease-aek-out',
+    'cursor-pointer transition-[color,opacity] duration-150 ease-aek-out',
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60',
   ].join(' ')
   const DROP_BEFORE = 'before:z-10 before:content-[""] before:absolute before:inset-x-2 before:-top-0.5 before:h-0.5 before:rounded-sm before:bg-primary'
@@ -142,70 +221,159 @@ export function NavTree({
 
   /**
    * The per-drawer data is REF-BOUND: the headless dataLoader closure (created
-   * ONCE, see `useMemo`) must never capture a stale `groups`/`nodes`, or a
-   * re-render with new data (a plugin declaring panels, a locale switch)
-   * re-renders the SAME tree with the old rows — "declared entries not
-   * showing" is exactly that.
+   * ONCE, see `useMemo`) must never capture stale `groups`, or a re-render
+   * with new data (a plugin declaring panels, a locale switch, a favorite
+   * toggle) re-renders the SAME tree with the old rows.
    */
-  const groupIds = useMemo(() => groups.map(group => gid(group.key)), [groups])
-  const dataRef = useRef({ groups, nodes, groupIds })
-  dataRef.current = { groups, nodes, groupIds }
+  const view = useMemo(() => {
+    const subById = new Map<string, NavSubgroup & { rootKey: NavGroup['key'] }>()
+    const entryByTreeId = new Map<string, { entry: NavEntryLeaf; subgroup: NavSubgroup; rootKey: NavGroup['key'] }>()
+    for (const group of groups) {
+      const prefixed = group.key === 'favorites'
+      for (const subgroup of group.subgroups) {
+        subById.set(subgroup.key, { ...subgroup, rootKey: group.key })
+        for (const entry of subgroup.entries) {
+          entryByTreeId.set(prefixed ? `${FAV_ENTRY_PREFIX}${entry.id}` : entry.id, { entry, subgroup, rootKey: group.key })
+        }
+      }
+    }
+    return {
+      groups,
+      subById,
+      entryByTreeId,
+      groupIds: groups.map(group => `${GROUP_PREFIX}${group.key}`),
+    }
+  }, [groups])
+  const viewRef = useRef(view)
+  viewRef.current = view
+
   const dataLoader = useMemo(() => ({
     getItem: (itemId: string) => {
       if (itemId === VROOT) return undefined
+      const current = viewRef.current
       if (itemId.startsWith(GROUP_PREFIX)) {
-        const group = dataRef.current.groups.find(item => gid(item.key) === itemId)
+        const group = current.groups.find(item => `${GROUP_PREFIX}${item.key}` === itemId)
         if (group === undefined) return undefined
         return {
           id: itemId,
+          kind: 'root-group',
           label: group.label,
           icon: group.icon,
-          children: group.rows.map(row => row.id),
+          children: group.subgroups.map(sub => sub.key),
+          rootKey: group.key,
         }
       }
-      return dataRef.current.nodes[itemId]
+      const subgroup = current.subById.get(itemId)
+      if (subgroup !== undefined) {
+        const prefixed = subgroup.rootKey === 'favorites'
+        return {
+          id: itemId,
+          kind: 'group',
+          label: subgroup.label,
+          icon: subgroup.icon,
+          children: subgroup.entries.map(entry => (prefixed ? `${FAV_ENTRY_PREFIX}${entry.id}` : entry.id)),
+          familyId: subgroup.familyId,
+          rootKey: subgroup.rootKey,
+        }
+      }
+      const leaf = current.entryByTreeId.get(itemId)
+      if (leaf !== undefined) {
+        return {
+          id: itemId,
+          kind: 'entry',
+          rawId: leaf.entry.id,
+          label: leaf.entry.label,
+          icon: leaf.entry.icon,
+          children: [],
+          familyId: leaf.subgroup.familyId,
+          rootKey: leaf.rootKey,
+          isHome: leaf.entry.isHome,
+        }
+      }
+      return undefined
     },
     getChildren: (itemId: string) => {
-      if (itemId === VROOT) return dataRef.current.groupIds
+      if (itemId === VROOT) return viewRef.current.groupIds
       if (itemId.startsWith(GROUP_PREFIX)) {
-        return dataRef.current.groups.find(group => gid(group.key) === itemId)?.rows.map(row => row.id) ?? []
+        return viewRef.current.groups.find(group => `${GROUP_PREFIX}${group.key}` === itemId)?.subgroups.map(sub => sub.key) ?? []
       }
-      // A virtual / unknown id has no node entry — the `Record` typing omits
-      // the `undefined` case, so widen it back for the guard.
-      return (dataRef.current.nodes[itemId] as NavNode | undefined)?.children ?? []
+      const subgroup = viewRef.current.subById.get(itemId)
+      if (subgroup !== undefined) {
+        const prefixed = subgroup.rootKey === 'favorites'
+        return subgroup.entries.map(entry => (prefixed ? `${FAV_ENTRY_PREFIX}${entry.id}` : entry.id))
+      }
+      return []
     },
   }), [])
 
-  /** Seed the expand set ONCE at mount: open every folder, or only the
-      active panel's chain (group → owning family) when the host default is
-      closed. Later toggles are the user's own (headless-tree state). */
-  const [seededExpanded] = useState<string[]>(() => {
-    const folders: string[] = []
+  /** @param panelId - an entry's raw id. @returns the chain of folder tree ids that shows it. */
+  const chainOf = (panelId: string): string[] => {
     for (const group of groups) {
-      if (expandedByDefault && group.rows.length > 0) folders.push(gid(group.key))
-      for (const row of group.rows) {
-        if (expandedByDefault && row.children.length > 0) folders.push(row.id)
-        if (!expandedByDefault && row.children.includes(active)) folders.push(row.id)
+      for (const subgroup of group.subgroups) {
+        if (subgroup.entries.some(entry => entry.id === panelId)) {
+          return [`${GROUP_PREFIX}${group.key}`, subgroup.key]
+        }
       }
     }
-    if (!expandedByDefault) {
-      const activeGroup = groups.find(group => group.rows.some(row => row.id === active || row.children.includes(active)))
-      if (activeGroup !== undefined) folders.push(gid(activeGroup.key))
+    return []
+  }
+
+  /** Seed the expand set ONCE at mount: open every folder, or only the
+   * active entry's chain when the host default is closed. Later toggles are
+   * the user's own (headless-tree state). */
+  const [seededExpanded] = useState<string[]>(() => {
+    const folders: string[] = []
+    if (expandedByDefault) {
+      for (const group of groups) {
+        if (group.subgroups.length > 0) folders.push(`${GROUP_PREFIX}${group.key}`)
+        for (const subgroup of group.subgroups) if (subgroup.entries.length > 0) folders.push(subgroup.key)
+      }
+      return folders
     }
+    folders.push(...chainOf(active))
     return folders
   })
+  /**
+   * m03069: the "已经打开过" memory — the tree folders this session has
+   * already opened (the seed + every forced expand + every user click that
+   * opened one). Seeded once; never reset.
+   */
+  const openedRef = useRef<Set<string> | null>(null)
+  if (openedRef.current === null) openedRef.current = new Set(seededExpanded)
 
-  const tree = useTree<NavNode>({
+  /** @param groupId - a `g:` root-group or `f:` / `fv:` family-group tree id. @returns the group's home entry raw id. */
+  const groupHomeOf = (groupId: string): string | undefined => {
+    if (groupId.startsWith(GROUP_PREFIX)) {
+      const group = viewRef.current.groups.find(item => `${GROUP_PREFIX}${item.key}` === groupId)
+      for (const subgroup of group?.subgroups ?? []) {
+        // A subgroup with zero entries has no home to jump to — skip it.
+        if (subgroup.entries.length === 0) continue
+        const home = subgroup.entries.find(entry => entry.isHome) ?? subgroup.entries[0]
+        return home.id
+      }
+      return undefined
+    }
+    const subgroup = viewRef.current.subById.get(groupId)
+    return subgroup?.entries.find(entry => entry.isHome)?.id ?? subgroup?.entries[0]?.id
+  }
+
+  const tree = useTree<NavItemData>({
     rootItemId: VROOT,
     indent: NAV_TREE_INDENT_PX,
     getItemName: (item) => {
-      const data = item.getItemData() as NavNode | undefined
+      const data = item.getItemData() as NavItemData | undefined
       if (data === undefined || data.id === VROOT) return ''
       return data.label
     },
+    /**
+     * m03069: a GROUP row (root group OR family group) is a folder EVEN WHEN
+     * empty — the five root groups all render, chevron included, so an empty
+     * 社区插件 can still be opened (and later populated). Only entry rows are
+     * leaves.
+     */
     isItemFolder: (item) => {
-      const data = item.getItemData() as NavNode | undefined
-      return (data?.children.length ?? 0) > 0
+      const data = item.getItemData() as NavItemData | undefined
+      return data !== undefined && data.kind !== 'entry'
     },
     initialState: {
       expandedItems: seededExpanded,
@@ -215,179 +383,199 @@ export function NavTree({
     /**
      * The tree's own click semantics: a leaf fires `onPrimaryAction` ONLY, a
      * folder fires it AND toggles expand/collapse natively.
-     * - GROUP folders (level 0) do nothing but the native toggle.
-     * - FAMILY folders (level 1, owning options) navigate to the family's
-     *   HOME panel — the pre-m02714 row-click semantics (the host's
-     *   `onSelect` resolves `noHome` / the remembered `lastSub`) — while the
-     *   native toggle still expands / collapses the options below. Without
-     *   this, clicking a plugin folder no longer opened its home page.
-     * - A leaf selects its panel; a nested option records the family's
-     *   last-visited route first.
+     * - GROUP folders (level 0 root groups AND level 1 family groups) are
+     *   pure containers (m03069): closing never navigates; opening jumps to
+     *   the group's home entry only the FIRST time the session opens it.
+     * - An ENTRY leaf selects its panel; a nested entry records the owning
+     *   family's last-visited route first.
      */
     onPrimaryAction: (item) => {
-      const data = item.getItemData() as NavNode | undefined
+      const data = item.getItemData() as NavItemData | undefined
       if (data === undefined || data.id === VROOT) return
-      if (data.id.startsWith(GROUP_PREFIX)) return
-      const id = data.id as PanelId
-      if (data.children.length === 0) {
-        onSelect(id)
-        if (data.parent !== undefined) record(data.parent as PanelId, id)
+      if (data.kind === 'entry') {
+        if (data.rawId === undefined) return
+        onSelect(data.rawId as PanelId)
+        if (data.familyId !== undefined) record(data.familyId as PanelId, data.rawId as PanelId)
         return
       }
-      onSelect(id)
+      // GROUP folder (root-group or family group) — a pure container. The
+      // native toggle runs AFTER this callback, so `isExpanded()` is still
+      // the PRE-click state: a click that COLLAPSES (already open) never
+      // navigates; a click that OPENS jumps to the group's home entry only
+      // the FIRST time this session opens it (m03069).
+      if (item.isExpanded()) return
+      const opened = openedRef.current
+      if (opened.has(data.id)) return
+      opened.add(data.id)
+      const home = groupHomeOf(data.id)
+      if (home !== undefined) onSelect(home as PanelId)
     },
   })
 
-  /** When the active panel moves to a nested OPTION, open its owning family
-      AND its group so the highlighted leaf is visible (expand-only, never
-      collapsing the user's own state). */
+  /**
+   * The headless tree caches a FLAT item list (`tree.getItems()`) and only
+   * re-derives it on expand/collapse or an explicit `rebuildTree()`. A pure
+   * data reorder (drag-and-drop of groups / families / entries) mutates
+   * `groups` → `view` but never notifies the tree, so the DOM would keep the
+   * stale order until a remount. Re-derive when the view's identity changes
+   * (groups reorder) so the rendered rows follow the new order. `tree` is a
+   * stable reference, so the effect only re-fires on a genuine shape change.
+   */
   useEffect(() => {
-    for (const group of groups) {
-      let hit = false
-      for (const row of group.rows) {
-        if (row.id === active || row.children.includes(active)) {
-          hit = true
-          // A collapsed folder's children are not instantiated yet — the
-          // `ItemInstance` typing omits the `undefined` case, so widen it.
-          const instance = tree.getItemInstance(row.id) as ItemInstance<NavNode> | undefined
-          if (instance !== undefined && instance.isFolder() && !instance.isExpanded()) instance.expand()
-        }
-      }
-      if (hit) {
-        const groupInstance = tree.getItemInstance(gid(group.key)) as ItemInstance<NavNode> | undefined
-        if (groupInstance !== undefined && groupInstance.isFolder() && !groupInstance.isExpanded()) groupInstance.expand()
-      }
+    tree.rebuildTree()
+  }, [view, tree])
+
+  /** When the active entry moves, open its root group AND family group so
+   * the highlighted leaf is visible (expand-only, never collapsing the
+   * user's own state). A forced open counts as "already opened". */
+  useEffect(() => {
+    const chain = chainOf(active)
+    for (const id of chain) {
+      // A collapsed folder's children are not instantiated yet — the
+      // `ItemInstance` typing omits the `undefined` case, so widen it.
+      const instance = tree.getItemInstance(id) as ItemInstance<NavItemData> | undefined
+      if (instance !== undefined && instance.isFolder() && !instance.isExpanded()) instance.expand()
+      openedRef.current?.add(id)
     }
+    // `chainOf` tracks `groups`, re-created per render on purpose.
   }, [active, tree, groups])
 
-  /** While searching, keep every group folder open so matching rows show. */
+  /** While searching, keep every group open so matching entries show. */
   useEffect(() => {
     if (!searchActive) return
     for (const group of groups) {
-      const instance = tree.getItemInstance(gid(group.key)) as ItemInstance<NavNode> | undefined
-      if (instance !== undefined && instance.isFolder() && !instance.isExpanded()) instance.expand()
+      const ids = [`${GROUP_PREFIX}${group.key}`, ...group.subgroups.map(sub => sub.key)]
+      for (const id of ids) {
+        const instance = tree.getItemInstance(id) as ItemInstance<NavItemData> | undefined
+        if (instance !== undefined && instance.isFolder() && !instance.isExpanded()) {
+          instance.expand()
+          openedRef.current?.add(id)
+        }
+      }
     }
   }, [searchActive, tree, groups])
 
   /**
-   * The one level-1 row a drag indicator belongs to: it rides its
-   * `before` / `after` id (the id of the row the line sits above / the last
-   * row), never its DOM position — an in-flight insert would shift that.
+   * The one row a drag indicator belongs to: it rides its `before` / `after`
+   * id (the id of the row the line sits above / the last row), never its DOM
+   * position — an in-flight insert would shift that.
    */
-  const dropBefore = dropMark?.before
-  const dropAfter = dropMark?.after
+  const dropBefore = (level: 1 | 2, rootKey: string | undefined, rowId: string | undefined): boolean =>
+    dropMark !== undefined && dropMark.level === level && dropMark.root === rootKey && dropMark.before === rowId
+  const dropAfter = (level: 1 | 2, rootKey: string | undefined, rowId: string | undefined): boolean =>
+    dropMark !== undefined && dropMark.level === level && dropMark.root === rootKey && dropMark.after === rowId
 
-  const renderItem = (item: ItemInstance<NavNode>): ReactNode => {
-    const data = item.getItemData() as NavNode | undefined
+  const renderItem = (item: ItemInstance<NavItemData>): ReactNode => {
+    const data = item.getItemData() as NavItemData | undefined
     if (data === undefined || data.id === VROOT) return null
-    const { label, icon } = data
-    /* Level 0 = group folder, 1 = row (family / declared / plain), 2 = option. */
+    /* 0 = ROOT GROUP folder, 1 = family GROUP folder, 2 = ENTRY. */
     const level = item.getItemMeta().level
-    const isGroup = level === 0
-    const isLeaf = data.children.length === 0
-    const groupKey = data.group ?? (isGroup ? data.id.slice(GROUP_PREFIX.length) : undefined)
-    /**
-     * m02714: the EXACT active row only — a selected option must NOT light
-     * up its family folder row above it (no whole-family highlight).
-     */
-    const rowActive = !isGroup && active === data.id
-    const isPinned = pinned.includes(data.id)
-    const dragging = dragId === data.id
-    /**
-     * The floating card is for OPTIONS, not folders (m02023): it rides a
-     * leaf row. The one exception is a legacy pinned FAMILY that still
-     * lingers in the pinned group's data (pre-m02023 prefs pinned
-     * top-level folders) — it keeps only the UNPIN button so the user can
-     * retire it.
-     */
-    const legacyPinnedFolder = data.group === 'pinned' && !isLeaf
-    const showCard = level >= 1 && (isLeaf || legacyPinnedFolder)
+    const isEntry = level === 2
+    /** The raw id the row represents (entries: their panel id; groups: the family id). */
+    const rawId = data.rawId ?? data.familyId
+    const rowActive = isEntry && data.rawId !== undefined && active === data.rawId
+    const isFav = data.rawId !== undefined && favorites.includes(data.rawId)
+    /** L1 = drag the family group, L2 = drag a non-home ENTRY; root groups and
+        the pinned home row don't move (home shares its panel id with the L1
+        folder, so it stays fixed first — m03069). */
+    const dragLevel: 1 | 2 | undefined = level === 1 ? 1 : level === 2 ? (data.isHome ? undefined : 2) : undefined
+    /* An entry id is mirrored under its home root group AND 收藏项 — only the
+       exact dragged ROW dims (match the root group too), not its mirror. */
+    const dragging = dragLevel !== undefined && dragId !== undefined
+      && dragId.level === dragLevel && dragId.id === rawId
+      && (dragId.root === undefined || dragId.root === data.rootKey)
+    const dropBeforeRow = dragLevel !== undefined && rawId !== undefined && dropBefore(dragLevel, data.rootKey, rawId)
+    const dropAfterRow = dragLevel !== undefined && rawId !== undefined && dropAfter(dragLevel, data.rootKey, rawId)
 
     return (
       <div
         key={data.id}
-        data-panel={data.id}
+        data-panel={rawId}
         data-aek-nav-level={level}
-        data-aek-group={groupKey}
-        draggable={level === 1}
-        onDragStart={level === 1
+        data-aek-root={data.rootKey}
+        data-aek-family={data.familyId}
+        data-aek-home={data.isHome ? 'true' : undefined}
+        draggable={dragLevel !== undefined}
+        onDragStart={dragLevel !== undefined && rawId !== undefined
           ? (event: ReactDragEvent<HTMLDivElement>) => {
             event.dataTransfer.effectAllowed = 'move'
-            event.dataTransfer.setData('text/plain', data.id)
-            onDragStart(data.id as PanelId)
+            event.dataTransfer.setData('text/plain', rawId)
+            onDragStart(rawId, dragLevel, data.rootKey)
           }
           : undefined}
-        onDragEnd={level === 1 ? onDragEnd : undefined}
+        onDragEnd={dragLevel !== undefined ? onDragEnd : undefined}
         className={cn(
           'relative',
-          level === 1 && dragging && 'opacity-45',
-          level === 1 && dropBefore === data.id && DROP_BEFORE,
-          level === 1 && dropAfter === data.id && DROP_AFTER,
+          dragging && 'opacity-45',
+          dropBeforeRow && DROP_BEFORE,
+          dropAfterRow && DROP_AFTER,
         )}
       >
         <TreeItem
           item={item}
           className="w-full"
-          title={level === 1 ? `${label} · ${t('nav.dragHint')}` : label}
+          title={level === 1 ? `${data.label} · ${t('nav.dragHint')}` : data.label}
         >
-          {/* m02714: the c-tree-3 gutter-stripe mask (`before:bg-background`)
-              is withdrawn WITH the stripe — the label keeps only the
-              active-row treatment. */}
           <TreeItemLabel
-            className={cn(rowActive && ROW_ACTIVE)}
+            /* m03069④: the library label ships a PAINTED `bg-background`
+               rounded patch behind every row — on top of the rail surface it
+               fragments into a column of tiny dots and (with the old `before:`
+               mask) smudged the row above. `bg-transparent` removes the patch
+               entirely; only the EXACT active row gets a wash (ROW_ACTIVE). */
+            className={cn('bg-transparent', rowActive && ROW_ACTIVE)}
             aria-current={rowActive ? 'page' : undefined}
           >
             <span className="flex items-center gap-2 min-w-0">
-              <Icon name={icon} size={isGroup ? 13 : 16} className={cn('shrink-0 pointer-events-none', isGroup && 'text-text-muted')} />
-              {isGroup
-                /* The group folder's caption — the small-caps drawer heading,
-                   now owned by the tree's own row (no hand-drawn heading). */
-                ? <span className={cn(GROUP_LABEL, 'flex-1 min-w-0 truncate')}>{label}</span>
+              <Icon name={data.icon} size={level === 0 ? 13 : 16} className={cn('shrink-0 pointer-events-none', level === 0 && 'text-text-muted')} />
+              {level === 0
+                /* The root-group folder's caption — the small-caps drawer
+                   heading, now owned by the tree's own row. */
+                ? <span className={cn(GROUP_LABEL, 'flex-1 min-w-0 truncate')}>{data.label}</span>
                 : (
                   /* `data-aek-label`: the host's ellipsis-measurement hook (the rail's
                       ResizeObserver re-measures every such span to know which row's
                       label is truncated, so the hover card can carry the NAME). */
-                  <span data-aek-label className="flex-1 min-w-0 truncate">{label}</span>
+                  <span data-aek-label className="flex-1 min-w-0 truncate">{data.label}</span>
                 )}
             </span>
           </TreeItemLabel>
         </TreeItem>
-        {showCard && (
+        {/* m03069: the card is for ENTRIES, not groups — refresh + favorite
+            (star). A pointer over a group shows no favorite icon. */}
+        {isEntry && data.rawId !== undefined && (
           <RowActionsFloat
             graceMs={animHoverGrace}
-            rowId={data.id}
-            name={isLeaf && labelTrunc.has(data.id) ? label : undefined}
+            rowId={data.rawId}
+            name={labelTrunc.has(data.rawId) ? data.label : undefined}
           >
-            {isLeaf && (
-              <TooltipProvider delayDuration={300}>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button
-                      type="button"
-                      className={cn(ROW_ICON_BUTTON, 'hover:rotate-90')}
-                      onClick={() => { onRefresh(data.id as PanelId) }}
-                      aria-label={t('nav.refresh')}
-                    >
-                      <Icon name="refresh" size={13} />
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent>{t('nav.refresh')}</TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
-            )}
             <TooltipProvider delayDuration={300}>
               <Tooltip>
                 <TooltipTrigger asChild>
                   <button
                     type="button"
-                    className={cn(ROW_ICON_BUTTON, isPinned && 'text-primary')}
-                    onClick={() => { togglePin(data.id as PanelId) }}
-                    aria-label={isPinned ? t('nav.unpin') : t('nav.pin')}
+                    className={cn(ROW_ICON_BUTTON, 'hover:rotate-90')}
+                    onClick={() => { onRefresh(data.rawId as PanelId) }}
+                    aria-label={t('nav.refresh')}
                   >
-                    <Icon name="pin" size={13} />
+                    <Icon name="refresh" size={13} />
                   </button>
                 </TooltipTrigger>
-                <TooltipContent>{isPinned ? t('nav.unpin') : t('nav.pin')}</TooltipContent>
+                <TooltipContent>{t('nav.refresh')}</TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+            <TooltipProvider delayDuration={300}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    className={cn(ROW_ICON_BUTTON, isFav && 'text-primary')}
+                    onClick={() => { toggleFavorite(data.rawId as PanelId) }}
+                    aria-label={isFav ? t('nav.unfavorite') : t('nav.favorite')}
+                  >
+                    <Icon name="star" size={13} />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>{isFav ? t('nav.unfavorite') : t('nav.favorite')}</TooltipContent>
               </Tooltip>
             </TooltipProvider>
           </RowActionsFloat>
@@ -397,82 +585,48 @@ export function NavTree({
   }
 
   if (compact) {
-    /* Compact column: the level-1 rows of every group, icon-only, centred.
-       The group folders and the option level are stowed — peeking expands
-       the rail back to the full tree. A family row's click re-opens the
-       console's remembered route (the console resolves family → lastSub), a
-       plain row selects itself. The card (refresh + pin) rides the plain
-       leaf rows — the options that are not visible here. */
-    const compactRows = groups.flatMap(group => group.rows)
+    /* Compact column: the family-group icons (level 1), centred — one glyph
+       per plugin. The 收藏项 root group is STOOD AWAY (its family groups are
+       mirrors of the home-root ones — their icons would duplicate); the root
+       groups and the entry level are stowed; peeking expands the rail back
+       to the full tree. A click jumps to that group's home entry. No cards
+       here: the entries are not visible. */
+    const compactRows = groups
+      .filter(group => group.key !== 'favorites')
+      .flatMap(group => group.subgroups
+        .filter(sub => sub.entries.length > 0)
+        .map(sub => ({ sub, rootKey: group.key })))
     return (
       <div className={cn(NAV_TREE_CONTAINER, 'flex flex-col items-center gap-0.5')} data-aek-block="rail">
-        {compactRows.map((row) => {
-          const rowActive = active === row.id
-          const isPinned = pinned.includes(row.id)
-          const isLeaf = row.children.length === 0
+        {compactRows.map(({ sub, rootKey }) => {
+          const home = sub.entries.find(entry => entry.isHome) ?? sub.entries[0]
+          const rowActive = sub.entries.length > 0 && active === home.id
           return (
             <div
-              key={row.id}
-              data-panel={row.id}
+              key={`${rootKey}:${sub.key}`}
+              data-panel={sub.familyId}
               data-aek-nav-level={1}
-              data-aek-group={row.group}
+              data-aek-root={rootKey}
+              data-aek-family={sub.familyId}
               draggable
               onDragStart={(event: ReactDragEvent<HTMLDivElement>) => {
                 event.dataTransfer.effectAllowed = 'move'
-                event.dataTransfer.setData('text/plain', row.id)
-                onDragStart(row.id as PanelId)
+                event.dataTransfer.setData('text/plain', sub.familyId)
+                onDragStart(sub.familyId, 1, rootKey)
               }}
               onDragEnd={onDragEnd}
-              className={cn(COMPACT_ROW, rowActive && ROW_ACTIVE, dragId === row.id && 'opacity-45')}
-              title={row.label}
+              className={cn(COMPACT_ROW, rowActive && ROW_ACTIVE, dragId !== undefined && dragId.level === 1 && dragId.id === sub.familyId && 'opacity-45')}
+              title={sub.label}
             >
               <button
                 type="button"
                 className="inline-flex items-center justify-center size-9 m-0 p-0 border-0 bg-transparent cursor-pointer rounded-sm focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
-                onClick={() => { onSelect(row.id as PanelId) }}
-                aria-label={row.label}
+                onClick={() => { if (sub.entries.length > 0) onSelect(home.id as PanelId) }}
+                aria-label={sub.label}
                 aria-current={rowActive ? 'page' : undefined}
               >
-                <Icon name={row.icon} size={18} className={cn('pointer-events-none', rowActive && 'text-accent-ink')} />
+                <Icon name={sub.icon} size={18} className={cn('pointer-events-none', rowActive && 'text-accent-ink')} />
               </button>
-              {isLeaf && (
-                <RowActionsFloat
-                  graceMs={animHoverGrace}
-                  rowId={row.id}
-                  name={labelTrunc.has(row.id) ? row.label : undefined}
-                >
-                  <TooltipProvider delayDuration={300}>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <button
-                          type="button"
-                          className={cn(ROW_ICON_BUTTON, 'hover:rotate-90')}
-                          onClick={() => { onRefresh(row.id as PanelId) }}
-                          aria-label={t('nav.refresh')}
-                        >
-                          <Icon name="refresh" size={13} />
-                        </button>
-                      </TooltipTrigger>
-                      <TooltipContent>{t('nav.refresh')}</TooltipContent>
-                    </Tooltip>
-                  </TooltipProvider>
-                  <TooltipProvider delayDuration={300}>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <button
-                          type="button"
-                          className={cn(ROW_ICON_BUTTON, isPinned && 'text-primary')}
-                          onClick={() => { togglePin(row.id as PanelId) }}
-                          aria-label={isPinned ? t('nav.unpin') : t('nav.pin')}
-                        >
-                          <Icon name="pin" size={13} />
-                        </button>
-                      </TooltipTrigger>
-                      <TooltipContent>{isPinned ? t('nav.unpin') : t('nav.pin')}</TooltipContent>
-                    </Tooltip>
-                  </TooltipProvider>
-                </RowActionsFloat>
-              )}
             </div>
           )
         })}
