@@ -11,13 +11,14 @@
  *   └─ OPTION      (level 2: the family's sub-route, e.g. its 设置/库/备份 page)
  *
  * No hand-drawn group heading and no hand-drawn row layer anywhere: the
- * chevron, the per-level gutter stripe, the indent and the expand/collapse
- * are all owned by the library `TreeItem`/`TreeItemLabel` (the c-tree-3
- * stripe lives in `index.css` on `.aek-nav-tree [data-slot="tree"]::before`).
- * This file only wires AEK's data onto the tree (groups → rows → options),
- * carries the per-row affordances (whole-family highlight, level-1 drag
- * reorder, the floating action card on OPTION rows — NOT on folders) and
- * renders the compact icon-only column.
+ * chevron, the indent and the expand/collapse are all owned by the library
+ * `TreeItem`/`TreeItemLabel`. The c-tree-3 example's per-level gutter stripe
+ * (`[data-slot="tree"]::before` + the label mask) is deliberately NOT used —
+ * between rows it fragmented into a column of tiny dots behind the option
+ * labels (m02714 ④). This file only wires AEK's data onto the tree
+ * (groups → rows → options), carries the per-row affordances (the active-row
+ * highlight, level-1 drag reorder, the floating action card on OPTION rows —
+ * NOT on folders) and renders the compact icon-only column.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { DragEvent as ReactDragEvent, ReactNode } from 'react'
@@ -213,19 +214,27 @@ export function NavTree({
     dataLoader,
     /**
      * The tree's own click semantics: a leaf fires `onPrimaryAction` ONLY, a
-     * folder fires it AND toggles expand/collapse natively. FOLDER rows
-     * (a group or a family that owns options) return early — the native
-     * toggle is the intended behavior and must not also navigate; a leaf
-     * selects its panel, and a nested option records the family's
-     * last-visited route first.
+     * folder fires it AND toggles expand/collapse natively.
+     * - GROUP folders (level 0) do nothing but the native toggle.
+     * - FAMILY folders (level 1, owning options) navigate to the family's
+     *   HOME panel — the pre-m02714 row-click semantics (the host's
+     *   `onSelect` resolves `noHome` / the remembered `lastSub`) — while the
+     *   native toggle still expands / collapses the options below. Without
+     *   this, clicking a plugin folder no longer opened its home page.
+     * - A leaf selects its panel; a nested option records the family's
+     *   last-visited route first.
      */
     onPrimaryAction: (item) => {
       const data = item.getItemData() as NavNode | undefined
       if (data === undefined || data.id === VROOT) return
-      if (data.children.length > 0) return
+      if (data.id.startsWith(GROUP_PREFIX)) return
       const id = data.id as PanelId
+      if (data.children.length === 0) {
+        onSelect(id)
+        if (data.parent !== undefined) record(data.parent as PanelId, id)
+        return
+      }
       onSelect(id)
-      if (data.parent !== undefined) record(data.parent as PanelId, id)
     },
   })
 
@@ -277,7 +286,11 @@ export function NavTree({
     const isGroup = level === 0
     const isLeaf = data.children.length === 0
     const groupKey = data.group ?? (isGroup ? data.id.slice(GROUP_PREFIX.length) : undefined)
-    const rowActive = !isGroup && (active === data.id || data.children.includes(active))
+    /**
+     * m02714: the EXACT active row only — a selected option must NOT light
+     * up its family folder row above it (no whole-family highlight).
+     */
+    const rowActive = !isGroup && active === data.id
     const isPinned = pinned.includes(data.id)
     const dragging = dragId === data.id
     /**
@@ -317,17 +330,11 @@ export function NavTree({
           className="w-full"
           title={level === 1 ? `${label} · ${t('nav.dragHint')}` : label}
         >
-          {/* The c-tree-3 label mask: the label's `::before` paints one more
-              layer of `bg-background` over the gutter-stripe in the row's own
-              band, so the 1px guide line reads as ONE continuous vertical
-              hairline in the nested content's gutter — the exact ReUI
-              c-tree-3 example treatment (the stripe itself lives in
-              index.css on `.aek-nav-tree [data-slot="tree"]::before`). */}
+          {/* m02714: the c-tree-3 gutter-stripe mask (`before:bg-background`)
+              is withdrawn WITH the stripe — the label keeps only the
+              active-row treatment. */}
           <TreeItemLabel
-            className={cn(
-              'before:bg-background relative before:absolute before:inset-x-0 before:-inset-y-0.5 before:-z-10',
-              rowActive && ROW_ACTIVE,
-            )}
+            className={cn(rowActive && ROW_ACTIVE)}
             aria-current={rowActive ? 'page' : undefined}
           >
             <span className="flex items-center gap-2 min-w-0">
@@ -400,7 +407,7 @@ export function NavTree({
     return (
       <div className={cn(NAV_TREE_CONTAINER, 'flex flex-col items-center gap-0.5')} data-aek-block="rail">
         {compactRows.map((row) => {
-          const rowActive = active === row.id || row.children.includes(active)
+          const rowActive = active === row.id
           const isPinned = pinned.includes(row.id)
           const isLeaf = row.children.length === 0
           return (

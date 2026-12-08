@@ -531,34 +531,12 @@ html.aek-in-shell {
       visibility 0s linear var(--aek-sidebar-duration);
   }
 
-  /* 2026-12-08 (M-round → c-tree-3, FULL library tree): the per-level gutter
-     guide line now runs the WHOLE tree, drawn on the library's
-     `[data-slot="tree"]` container by `NavTree`'s `.aek-nav-tree` wrapper —
-     the exact ReUI c-tree-3 example treatment (a repeating-linear-gradient of
-     transparent → border → border → transparent every `--tree-indent`, masked
-     per row by the label's `before:bg-background`). The `--tree-indent` is set
-     by the library `Tree` on `[data-slot="tree"]`. The old hand-rolled
-     `.aek-sub-tree` single-hairline block is withdrawn with the hand-written
-     `<ul>` leaf layer it served. */
-  .aek-nav-tree [data-slot="tree"] {
-    position: relative;
-  }
 
-  .aek-nav-tree [data-slot="tree"]::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    margin-inline-start: -1px;
-    pointer-events: none;
-    background: repeating-linear-gradient(
-      to right,
-      transparent 0,
-      transparent calc(var(--tree-indent, 20px) - 1px),
-      var(--aek-border-strong) calc(var(--tree-indent, 20px) - 1px),
-      var(--aek-border-strong) var(--tree-indent, 20px),
-      transparent var(--tree-indent, 20px)
-    );
-  }
+  /* 2026-12-09 (m02714): the c-tree-3 per-level gutter stripe (the
+     `[data-slot="tree"]::before` repeating-linear-gradient + the label's
+     `before:bg-background` mask) is WITHDRAWN — between rows it fragmented
+     into a column of tiny dots behind the option labels. The tree now renders
+     without the guide line. */
 
   /* Compact rail: centred 34px mark — the header padding is the rail's slack
      around the logo, so it is a calc of the compact width (not on the grid). */
@@ -567,9 +545,15 @@ html.aek-in-shell {
     padding-right: calc((var(--aek-sidebar-compact) - 34px) / 2);
   }
 
-  /* Rail content scrollbars (per-axis webkit control, hidden H by default). */
+  /* Rail content scrollbars: BOTH axes hidden by default (m02714: the
+     vertical bar was removed too — the rail stays wheel / trackpad
+     scrollable, no visible bar). The horizontal `-hscroll` twin re-arms
+     the H axis for the labels-hidden compact rail. */
+  .aek-sidebar-body {
+    scrollbar-width: none;
+  }
   .aek-sidebar-body::-webkit-scrollbar {
-    width: 6px;
+    width: 0;
     height: 0;
   }
   .aek-sidebar-body::-webkit-scrollbar-thumb {

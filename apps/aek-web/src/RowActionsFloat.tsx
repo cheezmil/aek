@@ -42,8 +42,13 @@ import { cn } from '@/lib/utils'
  * @module @cheezmil/aek-web/src/RowActionsFloat
  */
 
-/** The card's base classes (the fade itself lives in index.css under `.aek-row-actions`). */
-const ROW_ACTIONS_CARD = 'aek-row-actions fixed z-50 -translate-y-1/2 flex items-center gap-0.5 p-0.5 border border-border rounded-sm bg-card shadow-md'
+/**
+ * The card's base classes (the fade itself lives in index.css under `.aek-row-actions`).
+ * m02713 ②: NO background on the body-portaled card container — the user
+ * refused a painted patch beside the option (`body > div:nth-child(24)` bg).
+ * The container is transparent; the buttons carry their own treatment.
+ */
+const ROW_ACTIONS_CARD = 'aek-row-actions fixed z-50 -translate-y-1/2 flex items-center gap-0.5 p-0.5 border border-border rounded-sm'
 
 /** Off-screen until the row is first hovered / focused. */
 const OFF_SCREEN = { top: -9999, left: -9999 }
