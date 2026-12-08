@@ -37,7 +37,7 @@
  * @module @cheezmil/aek-web/src/Sidebar
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { CSSProperties, DragEvent as ReactDragEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
+import type { CSSProperties, DragEvent as ReactDragEvent, PointerEvent as ReactPointerEvent } from 'react'
 import { BrandMark, Icon } from './Icons.tsx'
 import type { BrandVariant } from './Icons.tsx'
 import { useI18n } from './i18n.tsx'
@@ -45,7 +45,7 @@ import type { Locale } from './i18n.tsx'
 import { NAV, NAV_TOP, subEntriesOf, useLastSubMemory } from './nav-model.ts'
 import type { NavEntry, PanelId } from './nav-model.ts'
 import { declaredPanelsOf, declaredSubEntriesOf, declaredTopPanels, panelIconOf, panelLabelOf } from './plugin-panels.ts'
-import { NavTree, type NavNode } from './NavTree.tsx'
+import { NavTree, type NavGroup, type NavNode } from './NavTree.tsx'
 import type { ConsolePanel } from './useConsoleFacts.ts'
 import { parseBoolean, PREF_KEYS, usePrefLanded, usePref, useSettings } from './preferences.tsx'
 import { ROW_ACTIONS_HIDE_GRACE_MS } from './RowActionsFloat.tsx'
@@ -57,18 +57,22 @@ import { RAIL_SEARCH_INPUT as NAV_SEARCH_INPUT, RAIL_SEARCH_ICON as NAV_SEARCH_I
 
 export type { PanelId } from './nav-model.ts'
 
-/* 2026-12-08 (M-round → c-tree-3): the hand-written ROW layer — the old
-   `RAIL_ITEM` / `SUB_ROW` / `SUB_TREE_UL` / `NAV_ROW` / `ROW_ICON_BUTTON`
-   `<li>` / `<button>` / nested-`<ul>` constants, the mixed-time-scale row
-   transitions and the `.aek-sub-tree` gutter stripe — was withdrawn IN FULL.
-   EVERY rail row, a top-level entry AND a plugin's nested sub-route, is now a
-   real `TreeItem` from the component library, driven by `NavTree`
-   (`./NavTree.tsx`) on the ReUI c-tree-3 `Tree` / `TreeItem` / `TreeItemLabel`
-   primitives. Nesting, the per-level gutter stripe, the folder chevron and
-   the leaf indent all come from the library; the hover action card, the
-   drag-reorder plumbing and the whole-family highlight live in `NavTree` too.
-   This file keeps only the rail CHROME around the trees: the header, the
-   drawer-group headings, the search box, the footer and the resize handle.
+/* 2026-12-09 (m02023 — 一级一级嵌套, no hand-rolled collections): the hand
+   written ROW layer AND the drawer-group heading chrome were withdrawn IN
+   FULL. The rail is now ONE library file tree driven by `NavTree`
+   (`./NavTree.tsx`) on the ReUI c-tree-3 `Tree` / `TreeItem` /
+   `TreeItemLabel` primitives, nested group by group:
+
+     group folder (置顶 / 官方插件 / …) → row (family / declared / plain)
+       → option (the family's sub-routes)
+
+   The chevron, the per-level gutter stripe, the indent and the
+   expand / collapse all come from the library; the group FOLDERS carry the
+   drawer captions (no hand-drawn heading), the sub-route options ride a
+   second indent level so they are never lost, and the hover action card is
+   reserved for the OPTION rows, not for folder rows. This file keeps only
+   the rail CHROME around the tree: the header, the search box, the footer
+   and the resize handle.
    STATE overrides (compact) are applied as MUTUALLY EXCLUSIVE class sets —
    never stacked, so utility-layer order can never pick a winner. */
 const LABEL_FADE = 'aek-label-fade'
@@ -79,11 +83,6 @@ const NAV_NO_MATCH = 'p-3 text-text-muted text-xs text-center transition-opacity
 const LOCALE_MENU_ITEM = 'flex items-center justify-between gap-2 w-full p-2 px-2.5 text-text-secondary bg-transparent border-0 rounded-sm text-xs-plus text-left cursor-pointer hover:text-text hover:bg-surface-hover'
 const LOCALE_MENU_ACTIVE = 'text-accent-ink bg-accent-soft font-semibold'
 const FOOTER_ICON_BUTTON = 'inline-flex items-center justify-center size-8.5 p-0 text-text-secondary bg-transparent border border-border rounded-sm cursor-pointer transition-[color,border-color,background-color] duration-150 ease-aek hover:text-primary hover:border-accent-border hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2'
-const DRAWER_GROUP = 'relative mt-3 before:content-[""] before:absolute before:top-0 before:left-1/2 before:-ml-3 before:w-6 before:h-px before:rounded-full before:bg-input before:opacity-0 before:pointer-events-none before:transition-opacity before:duration-140 before:ease-aek'
-const DRAWER_GROUP_COMPACT = 'mt-2 pt-2 aek-drawer-group-compact'
-const DRAWER_HEAD = 'flex items-center gap-1.5 w-full py-1 px-1.5 border-0 bg-transparent text-text-muted text-2xs font-bold tracking-aek-label uppercase cursor-pointer hover:text-text-secondary'
-const DRAWER_CARET = 'transition-transform duration-180 ease-aek'
-const DRAWER_LABEL = 'grow shrink text-left'
 
 /** Delay before a pointer hover starts the peek (hover intent). */
 
@@ -128,7 +127,7 @@ export const GITHUB_REPO_URL = 'https://github.com/cheezmil/aek'
 
 /** Host preference holding comma-separated pinned panel ids. */
 const PINNED_KEY = 'aek-home.pinned'
-/** Host preference holding the default drawer expanded state. */
+/** Host preference holding the default tree-folder expanded state. */
 const DRAWER_KEY = 'aek-home.drawerExpanded'
 /**
  * Host preference holding the user's manual row order (comma-separated panel
@@ -187,41 +186,6 @@ export interface SidebarProps {
 /** @param raw - untrusted pref value. @returns a valid logo variant. */
 function logoVariantOf(raw: unknown): BrandVariant {
   return raw === 'round' || raw === 'square' || raw === 'text' ? raw : 'mark'
-}
-
-/**
- * One drawer group: a collapsible heading plus an UNORDERED list of rows.
- * @param props - label, open state, toggle and rows.
- * @returns the group.
- */
-function DrawerGroup({ label, open, onToggle, compact, children }: {
-  label: string
-  open: boolean
-  onToggle: () => void
-  compact: boolean
-  children: ReactNode
-}) {
-  const { t } = useI18n()
-  return (
-    <div className={cn(DRAWER_GROUP, compact && DRAWER_GROUP_COMPACT)}>
-      {/* `.sidebarCompact .drawerHead { display: none }` — the thin centred
-          rule (aek-drawer-group-compact) replaces the caption in the rail. */}
-      <button
-        type="button"
-        className={cn(DRAWER_HEAD, compact && 'hidden')}
-        onClick={onToggle}
-        aria-expanded={open}
-        title={open ? t('nav.collapse') : t('nav.expand')}
-      >
-        <Icon name="chevronDown" size={14} className={cn(DRAWER_CARET, open && 'rotate-180')} />
-        <span className={DRAWER_LABEL}>{label}</span>
-      </button>
-      {/* 2026-12-08: the drawer body is now a `NavTree` block (the library's
-          `div`-based c-tree-3 tree), not a hand-written `<li>` list — the
-          tree carries its own nesting + per-level gutter stripe. */}
-      {open ? <div>{children}</div> : null}
-    </div>
-  )
 }
 
 /**
@@ -295,10 +259,10 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
   const [hovered, setHovered] = useState(false)
   const [suppressPeek, setSuppressPeek] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
-  const [manualOpen, setManualOpen] = useState<Record<string, boolean>>({})
-  // 2026-12-08: the hand-rolled per-folder expanded state is GONE — each
-  // drawer's library `NavTree` owns its own expand / collapse state
-  // (headless-tree), seeded open for the family that owns the active panel.
+  // 2026-12-09 (m02023): there is no per-drawer open state ANYMORE — the
+  // whole rail is one library tree whose folder (group / family) expand /
+  // collapse state is owned by `@headless-tree`, seeded open by default
+  // (`expandedByDefault` below) so the option level is never hidden.
   const [dragId, setDragId] = useState<PanelId | undefined>(undefined)
   /**
    * The dragged id ALSO lives in a ref: pointer events within one frame are
@@ -356,7 +320,8 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
     pendingFrames.current[which] = id
   }
 
-  const defaultOpen = prefs[DRAWER_KEY] !== false
+  /** Seed every tree folder open at mount (the host's drawer default). */
+  const expandedByDefault = prefs[DRAWER_KEY] !== false
   const pinned = useMemo(() => (typeof prefs[PINNED_KEY] === 'string'
     ? prefs[PINNED_KEY].split(',').filter(Boolean)
     : []), [prefs])
@@ -409,28 +374,33 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
    * comma-list prefs are gone with the secondary rail.
    */
   /**
-   * 2026-12-08 (M-round → c-tree-3 FULL library tree): the hand-written row
-   * handlers are GONE — each drawer renders ONE library `NavTree` block, and
-   * this file only builds that block's DATA. A drawer's top-level entries
-   * (static NAV families and/or plugin-declared panels) become the block's
-   * top-level rows; an entry that owns sub-routes is a FOLDER whose `children`
-   * list the nested leaf ids (leaves carry `parent` so a leaf click records
-   * the family's last-visited route). Expansion state, the folder chevron, the
-   * per-level gutter stripe and the leaf indent all come from the library
-   * `TreeItem`, never from a hand-rolled `<li>` / `<button>` / `<ul>`.
+   * 2026-12-09 (m02023 — ONE tree, nested group by group): the hand-written
+   * row handlers AND the drawer-group heading chrome are GONE — the rail
+   * renders ONE library `NavTree` tree (group folder → row → option), and
+   * this file only builds that tree's DATA. A group's top-level entries
+   * (static NAV families and/or plugin-declared panels) become the group
+   * folder's level-1 rows; an entry that owns sub-routes is a FOLDER whose
+   * `children` list the nested option ids (options carry `parent` so an
+   * option click records the family's last-visited route). Every row is
+   * tagged with its `group` key: the drag-reorder resolver scopes an
+   * insertion to the dragged row's own group folder.
    *
-   * @param entries - the drawer's static NAV top-level rows (already filtered / sorted).
-   * @returns the `NavTree` block data: `rows` (top-level `NavNode[]`) + `nodes`
-   *   (every id in the block → `NavNode`).
+   * @param entries - the group's static NAV top-level rows (already filtered / sorted).
+   * @param groupKey - the owning group folder key (row `group` tag).
+   * @returns the group's row + node data: `rows` (level-1 `NavNode[]`) +
+   *   `nodes` (every level-1/level-2 id in the group → `NavNode`).
    */
-  const navBlockOf = (entries: NavEntry[]): { rows: NavNode[]; nodes: Record<string, NavNode> } => {
+  const navBlockOf = (entries: NavEntry[], groupKey: string): { rows: NavNode[]; nodes: Record<string, NavNode> } => {
     const nodes: Record<string, NavNode> = {}
     const rows: NavNode[] = []
     for (const entry of entries) {
       const subs = subEntriesOf(entry.id)
-      nodes[entry.id] = { id: entry.id, label: t(entry.labelKey), icon: entry.icon, children: subs.map(item => item.id) }
+      nodes[entry.id] = { id: entry.id, label: t(entry.labelKey), icon: entry.icon, children: subs.map(item => item.id), group: groupKey }
       rows.push(nodes[entry.id])
-      for (const sub of subs) nodes[sub.id] = { id: sub.id, label: t(sub.labelKey), icon: sub.icon, children: [], parent: entry.id }
+      for (const sub of subs) nodes[sub.id] = {
+        id: sub.id, label: t(sub.labelKey), icon: sub.icon, children: [],
+        parent: entry.id, group: groupKey,
+      }
     }
     return { rows, nodes }
   }
@@ -438,28 +408,32 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
    * BQ20-4: the declared-panel twin of {@link navBlockOf} — same shape, every
    * value (label, icon, nesting) from the panel data, never a per-plugin
    * literal in this file.
-   * @param items - the drawer's plugin-declared top-level panels.
-   * @returns the `NavTree` block data.
+   * @param items - the group's plugin-declared top-level panels.
+   * @param groupKey - the owning group folder key (row `group` tag).
+   * @returns the group's declared row + node data.
    */
-  const declaredBlockOf = (items: ConsolePanel[]): { rows: NavNode[]; nodes: Record<string, NavNode> } => {
+  const declaredBlockOf = (items: ConsolePanel[], groupKey: string): { rows: NavNode[]; nodes: Record<string, NavNode> } => {
     const nodes: Record<string, NavNode> = {}
     const rows: NavNode[] = []
     for (const item of items) {
       const id = item.id as PanelId
       const subs = declaredSubEntriesOf(item.id, declared)
-      nodes[id] = { id, label: panelLabelOf(item, locale), icon: panelIconOf(item), children: subs.map(sub => sub.id as PanelId) }
+      nodes[id] = {
+        id, label: panelLabelOf(item, locale), icon: panelIconOf(item),
+        children: subs.map(sub => sub.id as PanelId), group: groupKey,
+      }
       rows.push(nodes[id])
       for (const sub of subs) {
         const pid = sub.id as PanelId
-        nodes[pid] = { id: pid, label: panelLabelOf(sub, locale), icon: panelIconOf(sub), children: [], parent: id }
+        nodes[pid] = { id: pid, label: panelLabelOf(sub, locale), icon: panelIconOf(sub), children: [], parent: id, group: groupKey }
       }
     }
     return { rows, nodes }
   }
   /**
    * @param a - a block. @param b - a block.
-   * @returns their merge — one drawer (官方 / 其他 / 置顶) mixes static NAV rows
-   *   and declared panels into a single `NavTree` block.
+   * @returns their merge — one group folder (官方 / 独享 / 其他 …) mixes static NAV
+   *   rows and declared panels into its level-1 rows.
    */
   const mergeBlocks = (
     a: { rows: NavNode[]; nodes: Record<string, NavNode> },
@@ -536,10 +510,12 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
     if (nav === null) return
     const measure = (): void => {
       const next = new Set<string>()
-      // 2026-12-08: rows are the library tree's `div[data-panel]` wrappers; the
-      // truncating label span carries `data-aek-label`. Only TOP-LEVEL rows
-      // (level 0) are measured — a nested leaf never carries the hover card.
-      for (const el of Array.from(nav.querySelectorAll<HTMLElement>('div[data-panel][data-aek-nav-level="0"] [data-aek-label]'))) {
+      // 2026-12-09 (m02023): rows are the library tree's `div[data-panel]`
+      // wrappers; the truncating label span carries `data-aek-label` on the
+      // ROW and OPTION levels (the group-folder rows have no such span), so
+      // every card-carrying row's label is measured — the card shows the
+      // name for whatever row's label is ellipsized.
+      for (const el of Array.from(nav.querySelectorAll<HTMLElement>('div[data-panel] [data-aek-label]'))) {
         if (el.clientWidth <= 0) continue
         if (el.scrollWidth - el.clientWidth <= 1) continue
         const row = el.closest('div[data-panel]') as HTMLElement | null
@@ -583,14 +559,6 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
     set(PINNED_KEY, next.join(','))
   }
 
-  /** @param group - drawer id. @returns whether it is expanded. */
-  const isOpen = (group: string): boolean => manualOpen[group] ?? defaultOpen
-
-  /** @param group - drawer id. */
-  const toggleGroup = (group: string): void => {
-    setManualOpen(current => ({ ...current, [group]: !isOpen(group) }))
-  }
-
   /**
    * 2026-12-08: the library `NavTree` row owns the `dataTransfer` payload (it
    * sets `effectAllowed` + `setData` before calling this), so the Sidebar only
@@ -630,17 +598,19 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
     // class that ships HASHED (e.g. `_5ZXMiG_navRow`), so the query matched
     // nothing, resolveDrop bailed, and no drop ever committed an order
     // ("按住拖动有反应，但顺序没实现").
-    // 2026-12-08: rows are the library tree's `div[data-panel]` wrappers. Only
-    // TOP-LEVEL rows (level 0) reorder — a folder's nested leaves never move,
-    // so the geometry indexes the dragged row's own `[data-aek-block]` level-0
-    // rows (the tree flattens expanded leaves into the same container, but
-    // they are filtered out here).
-    const source = [...nav.querySelectorAll<HTMLDivElement>('div[data-panel][data-aek-nav-level="0"]')]
+    // 2026-12-09 (m02023): rows are the library tree's `div[data-panel]`
+    // wrappers. Only LEVEL-1 rows (the group's own rows) reorder — a
+    // family's nested options never move, so the geometry indexes the
+    // dragged row's own GROUP folder's level-1 rows (the `data-aek-group`
+    // tag; the tree flattens expanded options into the same container, but
+    // they are filtered out here by the level attribute).
+    const source = [...nav.querySelectorAll<HTMLDivElement>('div[data-panel][data-aek-nav-level="1"]')]
       .find(item => item.dataset.panel === movingId)
     if (source === undefined) return undefined
-    const block = source.closest('[data-aek-block]')
-    if (block === null) return undefined
-    const rows = [...block.querySelectorAll<HTMLDivElement>('[data-aek-nav-level="0"]')]
+    const groupKey = source.dataset.aekGroup
+    if (groupKey === undefined) return undefined
+    const rows = [...nav.querySelectorAll<HTMLDivElement>('div[data-panel][data-aek-nav-level="1"]')]
+      .filter(row => row.dataset.aekGroup === groupKey)
     if (rows.length === 0) return undefined
     const order = rows.map(row => row.dataset.panel as PanelId)
     // Index of the row whose upper half holds the pointer; `rows.length` means
@@ -737,20 +707,43 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
   const exclusiveDeclared = inPluginAudience('exclusive')
 
   /**
-   * 2026-12-08 (FULL library tree): each drawer renders ONE `NavTree` block.
-   * Build that block's data here from the drawer's filtered row lists — the
-   * hand-written `renderRow` / `renderDeclaredRow` / `renderSubLeaf` `<li>`
-   * layer is withdrawn; nesting, the gutter stripe, the folder chevron and the
-   * leaf indent all come from the library `TreeItem` now.
+   * 2026-12-09 (m02023 FULL library tree, groups AS folders): every row list
+   * below feeds ONE `NavTree` level-1 row inside its GROUP folder; the group
+   * folders themselves are real tree folders (level 0) rendered by the
+   * library, not hand-written drawer chrome.
    */
-  const pinnedBlock = mergeBlocks(navBlockOf(pinnedRows), declaredBlockOf(pinnedDeclared))
-  const officialBlock = mergeBlocks(navBlockOf(pluginRows), declaredBlockOf(officialDeclared))
-  const communityBlock = declaredBlockOf(communityDeclared)
-  const exclusiveBlock = declaredBlockOf(exclusiveDeclared)
-  const otherBlock = mergeBlocks(navBlockOf(otherRows), declaredBlockOf(otherDeclared))
-  /** Shared props every drawer's `NavTree` block renders with. */
-  /** The per-drawer `rows` / `nodes` + `blockKey` come from the call site. */
+  const pinnedBlock = mergeBlocks(navBlockOf(pinnedRows, 'pinned'), declaredBlockOf(pinnedDeclared, 'pinned'))
+  const officialBlock = mergeBlocks(navBlockOf(pluginRows, 'official'), declaredBlockOf(officialDeclared, 'official'))
+  const communityBlock = declaredBlockOf(communityDeclared, 'community')
+  const exclusiveBlock = declaredBlockOf(exclusiveDeclared, 'exclusive')
+  const otherBlock = mergeBlocks(navBlockOf(otherRows, 'other'), declaredBlockOf(otherDeclared, 'other'))
+  /**
+   * The five GROUP folders, top-down. A folder only exists when its block has
+   * at least one level-1 row; pinned / community / exclusive are therefore
+   * conditional, official and other always render (other falls back to the
+   * static NAV rows when no declared panels are present).
+   * @returns the `NavTree` group list.
+   */
+  const groups: NavGroup[] = [
+    pinnedBlock.rows.length > 0 && { key: 'pinned', label: t('nav.group.pinned'), icon: 'pin', rows: pinnedBlock.rows },
+    officialBlock.rows.length > 0 && { key: 'official', label: t('nav.group.official'), icon: 'puzzle', rows: officialBlock.rows },
+    communityBlock.rows.length > 0 && { key: 'community', label: t('nav.group.community'), icon: 'globe', rows: communityBlock.rows },
+    exclusiveBlock.rows.length > 0 && { key: 'exclusive', label: t('nav.group.exclusive'), icon: 'lock', rows: exclusiveBlock.rows },
+    { key: 'other', label: t('nav.group.other'), icon: 'layers', rows: otherBlock.rows },
+  ].filter((item): item is NavGroup => item !== false)
+  /** Shared props the single `NavTree` renders with. */
+  const allNavNodes = {
+    ...pinnedBlock.nodes,
+    ...officialBlock.nodes,
+    ...communityBlock.nodes,
+    ...exclusiveBlock.nodes,
+    ...otherBlock.nodes,
+  }
   const navTreeProps = {
+    groups,
+    nodes: allNavNodes,
+    expandedByDefault,
+    searchActive: needle.length > 0,
     compact,
     active,
     onSelect,
@@ -886,37 +879,12 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
             see `prefLanded`. The search box and the rail's own box stay
             visible so nothing shifts. */}
         <div style={{ visibility: prefLanded ? 'visible' : 'hidden' }}>
-          {(pinnedBlock.rows.length > 0)
-            ? (
-              <DrawerGroup label={t('nav.group.pinned')} open={isOpen('pinned')} onToggle={() =>{  toggleGroup('pinned') }} compact={compact}>
-                <NavTree blockKey="pinned" rows={pinnedBlock.rows} nodes={pinnedBlock.nodes} {...navTreeProps} />
-              </DrawerGroup>
-            )
-            : null}
-
-          {/* 官方插件: the first-party NAV rows + the declared official panels,
-              merged into ONE library `NavTree` block. 2026-12-04 (m06123 三分):
-              label renamed from 插件 → 官方插件. */}
-          <DrawerGroup label={t('nav.group.official')} open={isOpen('official')} onToggle={() =>{  toggleGroup('official') }} compact={compact}>
-            <NavTree blockKey="official" rows={officialBlock.rows} nodes={officialBlock.nodes} {...navTreeProps} />
-          </DrawerGroup>
-
-          {/* 社区插件: declared third-party panels only; hidden when empty. */}
-          {communityBlock.rows.length > 0 && (
-            <DrawerGroup label={t('nav.group.community')} open={isOpen('community')} onToggle={() =>{  toggleGroup('community') }} compact={compact}>
-              <NavTree blockKey="community" rows={communityBlock.rows} nodes={communityBlock.nodes} {...navTreeProps} />
-            </DrawerGroup>
-          )}
-
-          {exclusiveBlock.rows.length > 0 && (
-            <DrawerGroup label={t('nav.group.exclusive')} open={isOpen('exclusive')} onToggle={() =>{  toggleGroup('exclusive') }} compact={compact}>
-              <NavTree blockKey="exclusive" rows={exclusiveBlock.rows} nodes={exclusiveBlock.nodes} {...navTreeProps} />
-            </DrawerGroup>
-          )}
-
-          <DrawerGroup label={t('nav.group.other')} open={isOpen('other')} onToggle={() =>{  toggleGroup('other') }} compact={compact}>
-            <NavTree blockKey="other" rows={otherBlock.rows} nodes={otherBlock.nodes} {...navTreeProps} />
-          </DrawerGroup>
+          {/* 2026-12-09 (m02023): the whole rail is ONE library tree. The group
+              folders (置顶 / 官方 / 社区 / 独享 / 其他) are level-0 tree
+              folders; their rows nest level 1; options nest level 2. Every
+              drawer's hand-written heading + collapse toggle is gone — the
+              library chevron owns the fold now. */}
+          <NavTree {...navTreeProps} />
 
           {filtered.length === 0 && filteredDeclared.length === 0
             ? <div className={cn(NAV_NO_MATCH, compact && 'basis-0 w-0 max-w-0 p-0 overflow-hidden opacity-0 pointer-events-none')}>{t('nav.noMatch')}</div>

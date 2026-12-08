@@ -1,31 +1,23 @@
 /**
- * The primary-rail tree row layer, driven ENTIRELY by the ReUI c-tree-3
- * primitives (`Tree` / `TreeItem` / `TreeItemLabel` from
- * `@/components/reui/tree`) on top of `@headless-tree/react`.
+ * The primary rail's ONE file tree (ReUI c-tree-3 `Tree`/`TreeItem` +
+ * `@headless-tree/react`).
  *
- * 2026-12-08 (M-round → c-tree-3): the hand-written nested `<ul>` leaf layer
- * was withdrawn (user: "必须完全用组件库的文件树，原来的自己写的侧边栏组件直接撤走").
- * Every row the rail shows — a top-level entry AND a plugin's nested sub-route
- * — is now a real `TreeItem`; the nesting, the per-level gutter stripe, the
- * folder expand / collapse chevron and the leaf indentation all come from the
- * component library, not from hand-rolled `<li>` / `<button>` / `<ul>`.
+ * 2026-12-09 (m02023 ruling — 一级一级嵌套, no hand-rolled collections):
+ * the rail is ONE tree, nested group by group —
  *
- * Data model: a block is ONE `useTree` instance with a virtual root. The root's
- * children are the block's TOP-LEVEL rows (in the user's manual order); each
- * row that owns sub-routes is a FOLDER whose children are its leaves.
- * `@headless-tree`'s `getItems()` returns the root's children as level-0 items
- * plus the descendants of whichever folders are EXPANDED (flattened, so a
- * single map renders the whole visible tree; `--tree-padding` carries the
- * level). The virtual root itself is never in `getItems()`.
+ *   GROUP folder   (level 0: 置顶 / 官方插件 / 社区插件 / 独享插件 / 其他)
+ *   └─ ROW         (level 1: a static NAV family, a plugin-declared panel,
+ *                    or a plain entry; a family that owns sub-routes is a FOLDER)
+ *   └─ OPTION      (level 2: the family's sub-route, e.g. its 设置/库/备份 page)
  *
- * Row semantics (preserved 1:1 from the old rail): a row that owns sub-routes
- * is a FOLDER — clicking it only toggles its expansion (headless-tree's native
- * folder click), it does NOT navigate. A row WITHOUT sub-routes is a LEAF —
- * clicking it selects the panel (top-level leaves also have no parent to
- * remember) and, when it is a nested sub-route, records it as the owning
- * family's last-visited route.
- *
- * @module @cheezmil/aek-web/src/NavTree
+ * No hand-drawn group heading and no hand-drawn row layer anywhere: the
+ * chevron, the per-level gutter stripe, the indent and the expand/collapse
+ * are all owned by the library `TreeItem`/`TreeItemLabel` (the c-tree-3
+ * stripe lives in `index.css` on `.aek-nav-tree [data-slot="tree"]::before`).
+ * This file only wires AEK's data onto the tree (groups → rows → options),
+ * carries the per-row affordances (whole-family highlight, level-1 drag
+ * reorder, the floating action card on OPTION rows — NOT on folders) and
+ * renders the compact icon-only column.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { DragEvent as ReactDragEvent, ReactNode } from 'react'
@@ -40,91 +32,83 @@ import { RowActionsFloat } from './RowActionsFloat.tsx'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 
-/** The virtual root id every NavTree block mounts its top-level rows under. */
+/** The virtual root id every rail tree mounts its group folders under. */
 const VROOT = '__aek_nav_root__'
 /** The per-level gutter width the c-tree-3 stripe + `--tree-padding` share. */
 const NAV_TREE_INDENT_PX = 20
+/** Prefix of a synthesized group-folder item id (`g:<groupKey>`). */
+const GROUP_PREFIX = 'g:'
+/** @param key - the group key. @returns its tree item id. */
+const gid = (key: string): string => `${GROUP_PREFIX}${key}`
 
-/**
- * One rail node — a top-level entry OR a nested sub-route. `children` lists
- * the ids that nest under it (empty = a plain leaf row); `parent` is set on a
- * nested leaf so its click can record the family's last-visited route.
- */
 export interface NavNode {
-  id: PanelId
+  /** The panel id — or a synthesized group id (`g:<key>`, level 0). */
+  id: string
   label: string
   icon: IconName
-  /** Nested sub-route ids (empty = plain row). */
-  children: PanelId[]
-  /** Owning top-level id, set on nested leaves only. */
-  parent?: PanelId
+  /** Nested OPTION ids under this row (empty = plain row). */
+  children: string[]
+  /** Owning family id, set on nested options only. */
+  parent?: string
+  /** Owning group key, set on level-1 rows only (drag-reorder scoping). */
+  group?: string
+}
+
+/** One drawer GROUP as a real tree folder (level 0), with its rows beneath. */
+export interface NavGroup {
+  /** Stable group key: 'pinned' | 'official' | 'community' | 'exclusive' | 'other'. */
+  key: string
+  label: string
+  icon: IconName
+  /** Level-1 rows of this group, in the user's manual order. */
+  rows: NavNode[]
 }
 
 interface NavTreeProps {
-  /** Unique block key (e.g. `"official:nav"`) — names the `data-aek-block`. */
-  blockKey: string
-  /** Top-level rows of this block, in the user's manual order. */
-  rows: NavNode[]
-  /** Every id in the block (top-level rows + their leaves), resolved. */
+  /** The VISIBLE groups, in display order (empty groups are dropped). */
+  groups: NavGroup[]
+  /** Every level-1/level-2 id (rows + their options), resolved. */
   nodes: Record<string, NavNode>
-  /** Compact (icon-only) rail mode. */
+  /**
+   * Seed every folder OPEN at mount (the host's drawer default). When false,
+   * only the active panel's chain opens — the user's own toggles still win.
+   */
+  expandedByDefault: boolean
+  /** While the rail's search box has a needle, keep every group folder open
+      so a matching level-1 row is visible. */
+  searchActive: boolean
+  /** Compact (icon-only) rail mode: level-1 rows as centred icons. */
   compact: boolean
+  /** The active panel id. */
   active: PanelId
   onSelect: (id: PanelId) => void
-  /** Record a nested leaf's visit on its owning family. */
+  /** Record a nested-option visit so the family's next click re-opens it. */
   record: (parent: PanelId, child: PanelId) => void
-  /** Refresh the panel THIS leaf opens. */
+  /** Refresh the option's panel data. */
   onRefresh: (id: PanelId) => void
   togglePin: (id: PanelId) => void
   pinned: string[]
+  /** The 动画 hover grace (0 = hide the card immediately on leave). */
   animHoverGrace: number
+  /** Row ids whose labels are ellipsized (the card then carries the name). */
   labelTrunc: Set<string>
-  /**
-   * i18n string resolver. The tree rows themselves carry their RESOLVED label
-   * in `NavNode.label`; `t` is only used for the hover-card / tooltip copy.
-   */
   t: (key: string) => string
-  /** The id currently being dragged (its row dims to the drop ghost). */
   dragId: PanelId | undefined
-  /** Pending insertion mark for the drag indicator line. */
   dropMark: { before?: PanelId | undefined; after?: PanelId | undefined } | undefined
-  /** Begin a top-level-row drag. */
   onDragStart: (id: PanelId) => void
-  /** End / cancel the drag. */
   onDragEnd: () => void
 }
 
-/** The gutter-stripe wrapper (the stripe itself lives in index.css on `.aek-nav-tree [data-slot="tree"]::before`). */
-const NAV_TREE_CONTAINER = 'aek-nav-tree relative'
 /**
- * A row that lights up for the whole family (itself OR any of its routes).
- * Applied directly off `rowActive` — we never call `item.select()`, so the
- * tree's own `data-selected` is always false and the label's default
- * `in-data-[selected=true]` classes would never fire.
- */
-const ROW_ACTIVE = 'bg-accent-soft text-accent-ink'
-
-/** Compact (icon-only) row: a single centred glyph, no nesting / no stripe. */
-const COMPACT_ROW = 'relative flex items-center justify-center w-full h-9 m-0.5 rounded-sm text-text-secondary cursor-pointer hover:text-text hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2'
-/** Top-level rows are the only ones carrying the floating refresh / pin card. */
-const ROW_ICON_BUTTON = 'inline-flex items-center justify-center size-6 p-0 border-0 rounded-xs bg-transparent text-text-muted cursor-pointer transition-[color,background-color,transform] duration-140 ease-aek hover:text-primary hover:bg-accent-soft'
-/** The pending-insertion indicator lines (drawn on the target row's wrapper). */
-const DROP_BEFORE = 'before:content-[""] before:absolute before:left-1 before:right-1 before:-top-0.75 before:h-0.5 before:rounded-3xs before:bg-primary before:shadow-aek-ring'
-const DROP_AFTER = 'after:content-[""] after:absolute after:left-1 after:right-1 after:-bottom-0.75 after:h-0.5 after:rounded-3xs after:bg-primary after:shadow-aek-ring'
-
-/**
- * The c-tree-3 gutter stripe as a CSS class (the shadcn `no-arbitrary-values`
- * lint rule forbids the repeating-linear-gradient inline, so it lives in
- * index.css under `.aek-nav-tree`). The stripe runs in the tree's gutter at
- * every `--tree-indent` level; a row's own `bg-background` label masks it.
- *
- * @param props - see {@link NavTreeProps}.
- * @returns the block's tree (or its compact icon list).
+ * One drawer GROUP as a real tree folder (level 0), with its rows beneath.
+ * @param props - groups, their nodes and the rail's selection / order state.
+ * @returns the tree block.
  */
 export function NavTree({
-  blockKey,
-  rows,
+  groups,
   nodes,
+  expandedByDefault,
+  searchActive,
   compact,
   active,
   onSelect,
@@ -139,115 +123,199 @@ export function NavTree({
   dropMark,
   onDragStart,
   onDragEnd,
-}: NavTreeProps) {
-  /** Top-level ids in display order (the virtual root's children). */
-  const topIds = useMemo(() => rows.map(row => row.id), [rows])
-  /**
-   * Stable dataLoader: headless-tree captures `getChildren` / `getItem` from the
-   * config at `createTree` time, so a changing closure would go stale. The
-   * loader reads a ref that is refreshed every render, so the tree always sees
-   * the current `nodes` / `topIds` (locale / search / pin changes included).
-   */
-  const dataRef = useRef({ nodes, topIds })
-  dataRef.current = { nodes, topIds }
-  const dataLoader = useMemo(
-    () => ({
-      getItem: (itemId: string) => (itemId === VROOT ? undefined : dataRef.current.nodes[itemId]),
-      getChildren: (itemId: string) =>
-        itemId === VROOT ? dataRef.current.topIds : (dataRef.current.nodes[itemId]?.children ?? []),
-    }),
-    [],
-  )
+}: NavTreeProps): ReactNode {
+  const NAV_TREE_CONTAINER = 'aek-nav-tree relative'
+  const ROW_ACTIVE = 'bg-accent-soft text-accent-ink'
+  /** The group folder's caption: the old drawer heading's small-caps treatment. */
+  const GROUP_LABEL = 'text-2xs font-bold uppercase tracking-aek-label'
+  /** Compact (icon-only) row: one centred glyph in a slim centred band. */
+  const COMPACT_ROW = 'relative flex items-center justify-center w-full h-9 m-0.5 rounded-sm text-text-secondary cursor-pointer hover:text-text hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2'
+  const ROW_ICON_BUTTON = [
+    'shrink-0 inline-flex items-center justify-center w-6 h-6 rounded-md text-(--aek-row-actions-fg)',
+    'bg-accent/70 hover:bg-accent border border-accent-soft cursor-pointer',
+    'transition-[background-color,color,border-color,opacity] duration-150 ease-aek-out',
+    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60',
+  ].join(' ')
+  const DROP_BEFORE = 'before:z-10 before:content-[""] before:absolute before:inset-x-2 before:-top-0.5 before:h-0.5 before:rounded-sm before:bg-primary'
+  const DROP_AFTER = 'after:z-10 after:content-[""] after:absolute after:inset-x-2 after:-bottom-0.5 after:h-0.5 after:rounded-sm after:bg-primary'
 
   /**
-   * A block's folders default-open when one of their routes is the active panel.
-   * Seeded once at mount: live expansion after that is driven by the effect
-   * below (which only ever expands), so `rows` / `active` are deliberately out
-   * of the seed — the tree instance's own state is authoritative afterwards.
+   * The per-drawer data is REF-BOUND: the headless dataLoader closure (created
+   * ONCE, see `useMemo`) must never capture a stale `groups`/`nodes`, or a
+   * re-render with new data (a plugin declaring panels, a locale switch)
+   * re-renders the SAME tree with the old rows — "declared entries not
+   * showing" is exactly that.
    */
-  const [seededExpanded] = useState<PanelId[]>(() => {
-    const ids: PanelId[] = []
-    for (const row of rows) {
-      if (row.children.length > 0 && (row.id === active || row.children.includes(active))) ids.push(row.id)
+  const groupIds = useMemo(() => groups.map(group => gid(group.key)), [groups])
+  const dataRef = useRef({ groups, nodes, groupIds })
+  dataRef.current = { groups, nodes, groupIds }
+  const dataLoader = useMemo(() => ({
+    getItem: (itemId: string) => {
+      if (itemId === VROOT) return undefined
+      if (itemId.startsWith(GROUP_PREFIX)) {
+        const group = dataRef.current.groups.find(item => gid(item.key) === itemId)
+        if (group === undefined) return undefined
+        return {
+          id: itemId,
+          label: group.label,
+          icon: group.icon,
+          children: group.rows.map(row => row.id),
+        }
+      }
+      return dataRef.current.nodes[itemId]
+    },
+    getChildren: (itemId: string) => {
+      if (itemId === VROOT) return dataRef.current.groupIds
+      if (itemId.startsWith(GROUP_PREFIX)) {
+        return dataRef.current.groups.find(group => gid(group.key) === itemId)?.rows.map(row => row.id) ?? []
+      }
+      // A virtual / unknown id has no node entry — the `Record` typing omits
+      // the `undefined` case, so widen it back for the guard.
+      return (dataRef.current.nodes[itemId] as NavNode | undefined)?.children ?? []
+    },
+  }), [])
+
+  /** Seed the expand set ONCE at mount: open every folder, or only the
+      active panel's chain (group → owning family) when the host default is
+      closed. Later toggles are the user's own (headless-tree state). */
+  const [seededExpanded] = useState<string[]>(() => {
+    const folders: string[] = []
+    for (const group of groups) {
+      if (expandedByDefault && group.rows.length > 0) folders.push(gid(group.key))
+      for (const row of group.rows) {
+        if (expandedByDefault && row.children.length > 0) folders.push(row.id)
+        if (!expandedByDefault && row.children.includes(active)) folders.push(row.id)
+      }
     }
-    return ids
+    if (!expandedByDefault) {
+      const activeGroup = groups.find(group => group.rows.some(row => row.id === active || row.children.includes(active)))
+      if (activeGroup !== undefined) folders.push(gid(activeGroup.key))
+    }
+    return folders
   })
 
   const tree = useTree<NavNode>({
     rootItemId: VROOT,
     indent: NAV_TREE_INDENT_PX,
-    getItemName: item => item.getItemData()?.label ?? '',
+    getItemName: (item) => {
+      const data = item.getItemData() as NavNode | undefined
+      if (data === undefined || data.id === VROOT) return ''
+      return data.label
+    },
     isItemFolder: (item) => {
-      const data = item.getItemData()
+      const data = item.getItemData() as NavNode | undefined
       return (data?.children.length ?? 0) > 0
     },
-    initialState: { expandedItems: seededExpanded },
+    initialState: {
+      expandedItems: seededExpanded,
+    },
     features: [syncDataLoaderFeature, hotkeysCoreFeature],
     dataLoader,
+    /**
+     * The tree's own click semantics: a leaf fires `onPrimaryAction` ONLY, a
+     * folder fires it AND toggles expand/collapse natively. FOLDER rows
+     * (a group or a family that owns options) return early — the native
+     * toggle is the intended behavior and must not also navigate; a leaf
+     * selects its panel, and a nested option records the family's
+     * last-visited route first.
+     */
     onPrimaryAction: (item) => {
-      const data = item.getItemData()
+      const data = item.getItemData() as NavNode | undefined
       if (data === undefined || data.id === VROOT) return
-      // A FOLDER row only toggles (the native click already did); it never
-      // navigates. A LEAF selects its panel and records the family route.
       if (data.children.length > 0) return
-      onSelect(data.id)
-      if (data.parent !== undefined) record(data.parent, data.id)
+      const id = data.id as PanelId
+      onSelect(id)
+      if (data.parent !== undefined) record(data.parent as PanelId, id)
     },
   })
 
-  /**
-   * When the active panel moves onto a nested sub-route, open its owning
-   * folder so the highlighted leaf is actually visible (the tree's own state
-   * is authoritative; we only ever EXPAND, never clobber a manual collapse).
-   */
+  /** When the active panel moves to a nested OPTION, open its owning family
+      AND its group so the highlighted leaf is visible (expand-only, never
+      collapsing the user's own state). */
   useEffect(() => {
-    for (const row of rows) {
-      if (row.children.length > 0 && row.children.includes(active)) {
-        const instance = tree.getItemInstance(row.id)
-        if (instance.isFolder() && !instance.isExpanded()) instance.expand()
+    for (const group of groups) {
+      let hit = false
+      for (const row of group.rows) {
+        if (row.id === active || row.children.includes(active)) {
+          hit = true
+          // A collapsed folder's children are not instantiated yet — the
+          // `ItemInstance` typing omits the `undefined` case, so widen it.
+          const instance = tree.getItemInstance(row.id) as ItemInstance<NavNode> | undefined
+          if (instance !== undefined && instance.isFolder() && !instance.isExpanded()) instance.expand()
+        }
+      }
+      if (hit) {
+        const groupInstance = tree.getItemInstance(gid(group.key)) as ItemInstance<NavNode> | undefined
+        if (groupInstance !== undefined && groupInstance.isFolder() && !groupInstance.isExpanded()) groupInstance.expand()
       }
     }
-  }, [active, tree, rows])
+  }, [active, tree, groups])
+
+  /** While searching, keep every group folder open so matching rows show. */
+  useEffect(() => {
+    if (!searchActive) return
+    for (const group of groups) {
+      const instance = tree.getItemInstance(gid(group.key)) as ItemInstance<NavNode> | undefined
+      if (instance !== undefined && instance.isFolder() && !instance.isExpanded()) instance.expand()
+    }
+  }, [searchActive, tree, groups])
 
   /**
-   * One visible tree item. `level` 0 = a draggable top-level row (carries the
-   * floating refresh / pin card); level 1 = a nested leaf (no card, no drag).
+   * The one level-1 row a drag indicator belongs to: it rides its
+   * `before` / `after` id (the id of the row the line sits above / the last
+   * row), never its DOM position — an in-flight insert would shift that.
    */
+  const dropBefore = dropMark?.before
+  const dropAfter = dropMark?.after
+
   const renderItem = (item: ItemInstance<NavNode>): ReactNode => {
-    const data = item.getItemData()
+    const data = item.getItemData() as NavNode | undefined
     if (data === undefined || data.id === VROOT) return null
-    const topLevel = data.parent === undefined
-    const rowActive = active === data.id || data.children.includes(active)
+    const { label, icon } = data
+    /* Level 0 = group folder, 1 = row (family / declared / plain), 2 = option. */
+    const level = item.getItemMeta().level
+    const isGroup = level === 0
+    const isLeaf = data.children.length === 0
+    const groupKey = data.group ?? (isGroup ? data.id.slice(GROUP_PREFIX.length) : undefined)
+    const rowActive = !isGroup && (active === data.id || data.children.includes(active))
     const isPinned = pinned.includes(data.id)
-    const dropBefore = dropMark?.before === data.id && dragId !== undefined
-    const dropAfter = dropMark?.after === data.id && dragId !== undefined
     const dragging = dragId === data.id
-    const label = data.label
-    const showName = compact || labelTrunc.has(data.id)
+    /**
+     * The floating card is for OPTIONS, not folders (m02023): it rides a
+     * leaf row. The one exception is a legacy pinned FAMILY that still
+     * lingers in the pinned group's data (pre-m02023 prefs pinned
+     * top-level folders) — it keeps only the UNPIN button so the user can
+     * retire it.
+     */
+    const legacyPinnedFolder = data.group === 'pinned' && !isLeaf
+    const showCard = level >= 1 && (isLeaf || legacyPinnedFolder)
 
     return (
       <div
         key={data.id}
         data-panel={data.id}
-        data-aek-nav-level={topLevel ? 0 : 1}
-        draggable={topLevel}
-        onDragStart={topLevel ? (event: ReactDragEvent<HTMLDivElement>) => {
-          event.dataTransfer.effectAllowed = 'move'
-          event.dataTransfer.setData('text/plain', data.id)
-          onDragStart(data.id)
-        } : undefined}
-        onDragEnd={onDragEnd}
+        data-aek-nav-level={level}
+        data-aek-group={groupKey}
+        draggable={level === 1}
+        onDragStart={level === 1
+          ? (event: ReactDragEvent<HTMLDivElement>) => {
+            event.dataTransfer.effectAllowed = 'move'
+            event.dataTransfer.setData('text/plain', data.id)
+            onDragStart(data.id as PanelId)
+          }
+          : undefined}
+        onDragEnd={level === 1 ? onDragEnd : undefined}
         className={cn(
           'relative',
-          topLevel && dragging && 'opacity-45',
-          topLevel && dropBefore && DROP_BEFORE,
-          topLevel && dropAfter && DROP_AFTER,
+          level === 1 && dragging && 'opacity-45',
+          level === 1 && dropBefore === data.id && DROP_BEFORE,
+          level === 1 && dropAfter === data.id && DROP_AFTER,
         )}
       >
         <TreeItem
           item={item}
           className="w-full"
-          title={topLevel ? `${label} · ${t('nav.dragHint')}` : label}
+          title={level === 1 ? `${label} · ${t('nav.dragHint')}` : label}
         >
           {/* The c-tree-3 label mask: the label's `::before` paints one more
               layer of `bg-background` over the gutter-stripe in the row's own
@@ -263,42 +331,50 @@ export function NavTree({
             aria-current={rowActive ? 'page' : undefined}
           >
             <span className="flex items-center gap-2 min-w-0">
-              <Icon name={data.icon} size={compact ? 18 : 16} className="shrink-0 pointer-events-none" />
-              {/* `data-aek-label`: the host's ellipsis-measurement hook (the rail's
-                  ResizeObserver re-measures every such span to know which row's
-                  label is truncated, so the hover card can carry the NAME). */}
-              <span data-aek-label className="flex-1 min-w-0 truncate">{label}</span>
+              <Icon name={icon} size={isGroup ? 13 : 16} className={cn('shrink-0 pointer-events-none', isGroup && 'text-text-muted')} />
+              {isGroup
+                /* The group folder's caption — the small-caps drawer heading,
+                   now owned by the tree's own row (no hand-drawn heading). */
+                ? <span className={cn(GROUP_LABEL, 'flex-1 min-w-0 truncate')}>{label}</span>
+                : (
+                  /* `data-aek-label`: the host's ellipsis-measurement hook (the rail's
+                      ResizeObserver re-measures every such span to know which row's
+                      label is truncated, so the hover card can carry the NAME). */
+                  <span data-aek-label className="flex-1 min-w-0 truncate">{label}</span>
+                )}
             </span>
           </TreeItemLabel>
         </TreeItem>
-        {topLevel && (
+        {showCard && (
           <RowActionsFloat
             graceMs={animHoverGrace}
             rowId={data.id}
-            name={showName ? label : undefined}
+            name={isLeaf && labelTrunc.has(data.id) ? label : undefined}
           >
-            <TooltipProvider delayDuration={300}>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    className={cn(ROW_ICON_BUTTON, 'hover:rotate-90')}
-                    onClick={() => { onRefresh(data.id) }}
-                    aria-label={t('nav.refresh')}
-                  >
-                    <Icon name="refresh" size={13} />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent>{t('nav.refresh')}</TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
+            {isLeaf && (
+              <TooltipProvider delayDuration={300}>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      className={cn(ROW_ICON_BUTTON, 'hover:rotate-90')}
+                      onClick={() => { onRefresh(data.id as PanelId) }}
+                      aria-label={t('nav.refresh')}
+                    >
+                      <Icon name="refresh" size={13} />
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent>{t('nav.refresh')}</TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+            )}
             <TooltipProvider delayDuration={300}>
               <Tooltip>
                 <TooltipTrigger asChild>
                   <button
                     type="button"
                     className={cn(ROW_ICON_BUTTON, isPinned && 'text-primary')}
-                    onClick={() => { togglePin(data.id) }}
+                    onClick={() => { togglePin(data.id as PanelId) }}
                     aria-label={isPinned ? t('nav.unpin') : t('nav.pin')}
                   >
                     <Icon name="pin" size={13} />
@@ -314,65 +390,82 @@ export function NavTree({
   }
 
   if (compact) {
-    // Compact rail: centred icon-only top-level rows, no nesting, no stripe.
-    // (The `useTree` instance above is intentionally unused in this mode.)
+    /* Compact column: the level-1 rows of every group, icon-only, centred.
+       The group folders and the option level are stowed — peeking expands
+       the rail back to the full tree. A family row's click re-opens the
+       console's remembered route (the console resolves family → lastSub), a
+       plain row selects itself. The card (refresh + pin) rides the plain
+       leaf rows — the options that are not visible here. */
+    const compactRows = groups.flatMap(group => group.rows)
     return (
-      <div className={cn(NAV_TREE_CONTAINER, 'flex flex-col items-center gap-0.5')} data-aek-block={blockKey}>
-        {rows.map((row) => {
+      <div className={cn(NAV_TREE_CONTAINER, 'flex flex-col items-center gap-0.5')} data-aek-block="rail">
+        {compactRows.map((row) => {
           const rowActive = active === row.id || row.children.includes(active)
-          const dragging = dragId === row.id
+          const isPinned = pinned.includes(row.id)
+          const isLeaf = row.children.length === 0
           return (
             <div
               key={row.id}
               data-panel={row.id}
-              data-aek-nav-level={0}
+              data-aek-nav-level={1}
+              data-aek-group={row.group}
               draggable
               onDragStart={(event: ReactDragEvent<HTMLDivElement>) => {
                 event.dataTransfer.effectAllowed = 'move'
                 event.dataTransfer.setData('text/plain', row.id)
-                onDragStart(row.id)
+                onDragStart(row.id as PanelId)
               }}
               onDragEnd={onDragEnd}
-              className={cn(COMPACT_ROW, rowActive && 'text-accent-ink bg-accent-soft', dragging && 'opacity-45')}
+              className={cn(COMPACT_ROW, rowActive && ROW_ACTIVE, dragId === row.id && 'opacity-45')}
               title={row.label}
             >
-              <Icon name={row.icon} size={18} className={cn('pointer-events-none', rowActive && 'text-accent-ink')} />
-              <RowActionsFloat
-                graceMs={animHoverGrace}
-                rowId={row.id}
-                name={labelTrunc.has(row.id) ? row.label : undefined}
+              <button
+                type="button"
+                className="inline-flex items-center justify-center size-9 m-0 p-0 border-0 bg-transparent cursor-pointer rounded-sm focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
+                onClick={() => { onSelect(row.id as PanelId) }}
+                aria-label={row.label}
+                aria-current={rowActive ? 'page' : undefined}
               >
-                <TooltipProvider delayDuration={300}>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <button
-                        type="button"
-                        className={cn(ROW_ICON_BUTTON, 'hover:rotate-90')}
-                        onClick={() => { onRefresh(row.id) }}
-                        aria-label={t('nav.refresh')}
-                      >
-                        <Icon name="refresh" size={13} />
-                      </button>
-                    </TooltipTrigger>
-                    <TooltipContent>{t('nav.refresh')}</TooltipContent>
-                  </Tooltip>
-                </TooltipProvider>
-                <TooltipProvider delayDuration={300}>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <button
-                        type="button"
-                        className={cn(ROW_ICON_BUTTON, pinned.includes(row.id) && 'text-primary')}
-                        onClick={() => { togglePin(row.id) }}
-                        aria-label={pinned.includes(row.id) ? t('nav.unpin') : t('nav.pin')}
-                      >
-                        <Icon name="pin" size={13} />
-                      </button>
-                    </TooltipTrigger>
-                    <TooltipContent>{pinned.includes(row.id) ? t('nav.unpin') : t('nav.pin')}</TooltipContent>
-                  </Tooltip>
-                </TooltipProvider>
-              </RowActionsFloat>
+                <Icon name={row.icon} size={18} className={cn('pointer-events-none', rowActive && 'text-accent-ink')} />
+              </button>
+              {isLeaf && (
+                <RowActionsFloat
+                  graceMs={animHoverGrace}
+                  rowId={row.id}
+                  name={labelTrunc.has(row.id) ? row.label : undefined}
+                >
+                  <TooltipProvider delayDuration={300}>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <button
+                          type="button"
+                          className={cn(ROW_ICON_BUTTON, 'hover:rotate-90')}
+                          onClick={() => { onRefresh(row.id as PanelId) }}
+                          aria-label={t('nav.refresh')}
+                        >
+                          <Icon name="refresh" size={13} />
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent>{t('nav.refresh')}</TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
+                  <TooltipProvider delayDuration={300}>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <button
+                          type="button"
+                          className={cn(ROW_ICON_BUTTON, isPinned && 'text-primary')}
+                          onClick={() => { togglePin(row.id as PanelId) }}
+                          aria-label={isPinned ? t('nav.unpin') : t('nav.pin')}
+                        >
+                          <Icon name="pin" size={13} />
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent>{isPinned ? t('nav.unpin') : t('nav.pin')}</TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
+                </RowActionsFloat>
+              )}
             </div>
           )
         })}
@@ -381,7 +474,7 @@ export function NavTree({
   }
 
   return (
-    <div className={cn(NAV_TREE_CONTAINER, 'flex flex-col gap-0.5')} data-aek-block={blockKey}>
+    <div className={cn(NAV_TREE_CONTAINER, 'flex flex-col gap-0.5')} data-aek-block="rail">
       <Tree tree={tree} indent={NAV_TREE_INDENT_PX}>
         {tree.getItems().map(item => renderItem(item))}
       </Tree>

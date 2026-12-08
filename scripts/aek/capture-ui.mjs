@@ -228,7 +228,12 @@ try {
   process.stdout.write(`SKIPPED  no CDP endpoint on ${String(CDP_PORT)} — only the dev shell opens it\n`)
   process.exit(0)
 }
-const page = targets.find(item => item.type === 'page' && String(item.url).includes(String(slotCfg.webPort)))
+// The dev shell can host AUX windows on the same web port (their routes live
+// under `/ui/*`, e.g. the "AEK Quick Prompt" window) — those pages have no
+// sidebar. Pick the CONSOLE page: a same-port page target whose URL is NOT an
+// aux route; fall back to the first same-port match only when no console is up.
+const samePort = targets.filter(item => item.type === 'page' && String(item.url).includes(String(slotCfg.webPort)))
+const page = samePort.find(item => !String(item.url).includes('/ui/')) ?? samePort[0]
 if (page === undefined) {
   process.stdout.write(`SKIPPED  no console page on CDP ${String(CDP_PORT)} — is the ${slotCfg.productName} dev shell running?\n`)
   process.exit(0)
