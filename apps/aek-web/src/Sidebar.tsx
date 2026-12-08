@@ -44,7 +44,8 @@
  *
  * @module @cheezmil/aek-web/src/Sidebar
  */
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Component, useEffect, useMemo, useRef, useState } from 'react'
+import type { ErrorInfo, ReactNode } from 'react'
 import type { CSSProperties, DragEvent as ReactDragEvent, PointerEvent as ReactPointerEvent } from 'react'
 import { BrandMark, Icon } from './Icons.tsx'
 import type { BrandVariant, IconName } from './Icons.tsx'
@@ -185,6 +186,43 @@ export interface SidebarProps {
 /** @param raw - untrusted pref value. @returns a valid logo variant. */
 function logoVariantOf(raw: unknown): BrandVariant {
   return raw === 'round' || raw === 'square' || raw === 'text' ? raw : 'mark'
+}
+
+/**
+ * m04546: a RAIL-local error boundary around the library tree. The favorites
+ * toggle rebuilds the whole tree (收藏项 root group mirrors favorited entries);
+ * if that render throws, this boundary contains the failure to the RAIL — the
+ * console keeps working instead of the whole app going white. (The root
+ * boundary in `main.tsx` is the last line of defence behind this one.)
+ */
+class RailTreeBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state: { failed: boolean } = { failed: false }
+
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true }
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo): void {
+    console.error('aek rail tree render crash (contained by RailTreeBoundary)', error, info.componentStack)
+  }
+
+  render(): ReactNode {
+    if (this.state.failed) {
+      return (
+        <div className='p-3 text-xs text-muted-foreground'>
+          <div className='font-bold mb-1'>The panel tree failed to render.</div>
+          <button
+            type='button'
+            className='text-primary underline cursor-pointer bg-transparent border-0 p-0'
+            onClick={() => { this.setState({ failed: false }) }}
+          >
+            Try again
+          </button>
+        </div>
+      )
+    }
+    return this.props.children
+  }
 }
 
 /**
@@ -361,7 +399,7 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
    * `nav-model`). A family-row click in THIS rail re-opens the remembered
    * route; the plugin's own side rail records visits.
    */
-  const { record } = useLastSubMemory()
+  const { lastSub, record } = useLastSubMemory()
   /**
    * H round: whether the host settings map has landed. The row order is a
    * persisted setting that arrives AFTER the first paint — until then the
@@ -761,6 +799,7 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
     compact,
     active,
     onSelect,
+    lastSub,
     record,
     onRefresh,
     toggleFavorite,
@@ -896,7 +935,9 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
               tree — 根组 (收藏项 / 官方插件 / 社区插件 / 独享插件 / 其他) at
               level 0, the family 组 at level 1, the 条目 at level 2. The
               library chevron owns every fold. */}
-          <NavTree {...navTreeProps} />
+          <RailTreeBoundary>
+            <NavTree {...navTreeProps} />
+          </RailTreeBoundary>
 
           {needle.length > 0 && visibleFamilies.length === 0
             ? <div className={cn(NAV_NO_MATCH, compact && 'basis-0 w-0 max-w-0 p-0 overflow-hidden opacity-0 pointer-events-none')}>{t('nav.noMatch')}</div>

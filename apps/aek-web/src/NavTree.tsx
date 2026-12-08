@@ -19,7 +19,8 @@
  * state:
  *   - clicking an OPEN group just collapses it (no jump to any home);
  *   - clicking a group the user has never opened in this session expands it
- *     AND selects that group's home entry;
+ *     AND selects that family's LAST-VISITED entry (m04546); a family with no
+  *     remembered route falls to the group's HOME entry;
  *   - clicking an ENTRY selects that page; a nested entry records the
  *     owning family's last-visited route first.
  *
@@ -153,6 +154,12 @@ interface NavTreeProps {
   toggleFavorite: (id: PanelId) => void
   /** The raw entry ids currently in the 收藏项 root group. */
   favorites: string[]
+  /**
+   * The per-family last-visited route (a family click re-opens it). When a
+   * group the user has already opened is re-expanded, the tree jumps to the
+   * family's remembered entry, else the group's home (m04546).
+   */
+  lastSub: ReadonlyMap<string, string>
   /** The 动画 hover grace (0 = hide the card immediately on leave). */
   animHoverGrace: number
   /** Row ids whose labels are ellipsized (the card then carries the name). */
@@ -187,6 +194,7 @@ export function NavTree({
   onRefresh,
   toggleFavorite,
   favorites,
+  lastSub,
   animHoverGrace,
   labelTrunc,
   t,
@@ -338,8 +346,6 @@ export function NavTree({
    * already opened (the seed + every forced expand + every user click that
    * opened one). Seeded once; never reset.
    */
-  const openedRef = useRef<Set<string> | null>(null)
-  if (openedRef.current === null) openedRef.current = new Set(seededExpanded)
 
   /** @param groupId - a `g:` root-group or `f:` / `fv:` family-group tree id. @returns the group's home entry raw id. */
   const groupHomeOf = (groupId: string): string | undefined => {
@@ -385,7 +391,7 @@ export function NavTree({
      * folder fires it AND toggles expand/collapse natively.
      * - GROUP folders (level 0 root groups AND level 1 family groups) are
      *   pure containers (m03069): closing never navigates; opening jumps to
-     *   the group's home entry only the FIRST time the session opens it.
+     *   the family's last-visited entry, else the group's home entry (m04546).
      * - An ENTRY leaf selects its panel; a nested entry records the owning
      *   family's last-visited route first.
      */
@@ -399,16 +405,16 @@ export function NavTree({
         return
       }
       // GROUP folder (root-group or family group) — a pure container. The
-      // native toggle runs AFTER this callback, so `isExpanded()` is still
-      // the PRE-click state: a click that COLLAPSES (already open) never
-      // navigates; a click that OPENS jumps to the group's home entry only
-      // the FIRST time this session opens it (m03069).
+      // native toggle runs AFTER this callback, so `isExpanded()` is still the
+      // PRE-click state: a click that COLLAPSES (the group is already open)
+      // never navigates (m04546: 收起组不触发任何东西). A click that EXPANDS
+      // jumps to the LAST entry the user visited in this family (m04546: 已
+      // 展开过 → 直达上次选的条目); a family with no remembered route falls to
+      // the group's home entry (m04546: 从未展开 → 首页).
       if (item.isExpanded()) return
-      const opened = openedRef.current
-      if (opened.has(data.id)) return
-      opened.add(data.id)
-      const home = groupHomeOf(data.id)
-      if (home !== undefined) onSelect(home as PanelId)
+      const last = data.familyId !== undefined ? lastSub.get(data.familyId) : undefined
+      const target = last ?? groupHomeOf(data.id)
+      if (target !== undefined) onSelect(target as PanelId)
     },
   })
 
@@ -435,7 +441,6 @@ export function NavTree({
       // `ItemInstance` typing omits the `undefined` case, so widen it.
       const instance = tree.getItemInstance(id) as ItemInstance<NavItemData> | undefined
       if (instance !== undefined && instance.isFolder() && !instance.isExpanded()) instance.expand()
-      openedRef.current?.add(id)
     }
     // `chainOf` tracks `groups`, re-created per render on purpose.
   }, [active, tree, groups])
@@ -449,7 +454,6 @@ export function NavTree({
         const instance = tree.getItemInstance(id) as ItemInstance<NavItemData> | undefined
         if (instance !== undefined && instance.isFolder() && !instance.isExpanded()) {
           instance.expand()
-          openedRef.current?.add(id)
         }
       }
     }

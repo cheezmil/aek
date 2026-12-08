@@ -44,11 +44,13 @@ import { cn } from '@/lib/utils'
 
 /**
  * The card's base classes (the fade itself lives in index.css under `.aek-row-actions`).
- * m02713 ②: NO background on the body-portaled card container — the user
- * refused a painted patch beside the option (`body > div:nth-child(24)` bg).
- * The container is transparent; the buttons carry their own treatment.
+ * m04546: the card is an OPAQUE floating surface — `bg-card` (the solid
+ * `--aek-surface`) + a soft shadow so it reads as a panel lifting off the page,
+ * NOT a transparent patch the user "sees through" (`body > div:nth-child(28)`
+ * bg 不要透明 / 不想看穿). The transparent treatment was m02713 ②'s ruling;
+ * m04546 reversed it.
  */
-const ROW_ACTIONS_CARD = 'aek-row-actions fixed z-50 -translate-y-1/2 flex items-center gap-0.5 p-0.5 border border-border rounded-sm'
+const ROW_ACTIONS_CARD = 'aek-row-actions fixed z-50 -translate-y-1/2 flex items-center gap-0.5 p-0.5 border border-border rounded-md bg-card shadow-md'
 
 /** Off-screen until the row is first hovered / focused. */
 const OFF_SCREEN = { top: -9999, left: -9999 }
