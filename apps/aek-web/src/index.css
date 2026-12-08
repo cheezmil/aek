@@ -531,37 +531,32 @@ html.aek-in-shell {
       visibility 0s linear var(--aek-sidebar-duration);
   }
 
-  /* Rail rows (the mixed time-scale transition the 260ms collapse needs). */
-  .aek-rail-item {
-    transition:
-      color 150ms var(--aek-ease),
-      background 150ms var(--aek-ease),
-      gap var(--aek-sidebar-duration) var(--aek-ease-out),
-      padding var(--aek-sidebar-duration) var(--aek-ease-out);
-  }
-
-  /* M-round → c-tree-3 tree-row layer: the nested sub-rows' ONE 1px vertical
-     guide line, drawn at the block's `--aek-tree-indent` (set per `<ul>` by
-     the host Sidebar, shared with the rows' left padding so the line runs
-     exactly at the nested content's left edge). The stripe is a ::before
-     overlay of a five-stop linear gradient — transparent, border, border,
-     transparent — so it reads as one hairline, not a repeating stripe. */
-  .aek-sub-tree {
+  /* 2026-12-08 (M-round → c-tree-3, FULL library tree): the per-level gutter
+     guide line now runs the WHOLE tree, drawn on the library's
+     `[data-slot="tree"]` container by `NavTree`'s `.aek-nav-tree` wrapper —
+     the exact ReUI c-tree-3 example treatment (a repeating-linear-gradient of
+     transparent → border → border → transparent every `--tree-indent`, masked
+     per row by the label's `before:bg-background`). The `--tree-indent` is set
+     by the library `Tree` on `[data-slot="tree"]`. The old hand-rolled
+     `.aek-sub-tree` single-hairline block is withdrawn with the hand-written
+     `<ul>` leaf layer it served. */
+  .aek-nav-tree [data-slot="tree"] {
     position: relative;
   }
 
-  .aek-sub-tree::before {
+  .aek-nav-tree [data-slot="tree"]::before {
     content: "";
     position: absolute;
     inset: 0;
+    margin-inline-start: -1px;
     pointer-events: none;
-    background: linear-gradient(
+    background: repeating-linear-gradient(
       to right,
       transparent 0,
-      transparent calc(var(--aek-tree-indent, 20px) - 1px),
-      var(--aek-border-strong) calc(var(--aek-tree-indent, 20px) - 1px),
-      var(--aek-border-strong) var(--aek-tree-indent, 20px),
-      transparent var(--aek-tree-indent, 20px)
+      transparent calc(var(--tree-indent, 20px) - 1px),
+      var(--aek-border-strong) calc(var(--tree-indent, 20px) - 1px),
+      var(--aek-border-strong) var(--tree-indent, 20px),
+      transparent var(--tree-indent, 20px)
     );
   }
 
@@ -751,7 +746,6 @@ html.aek-in-shell {
   .aek-no-motion .aek-rail-fold ul,
   .aek-no-motion .aek-rail-fold .aek-label-fade,
   .aek-no-motion .aek-rail-fold .aek-label-fade-hidden,
-  .aek-no-motion .aek-rail-fold .aek-rail-item,
   .aek-no-motion .aek-rail-fold .aek-brand-button,
   .aek-no-motion .aek-rail-fold .aek-sidebar-body,
   .aek-no-motion .aek-rail-fold .aek-sidebar-header,
