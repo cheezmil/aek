@@ -540,6 +540,31 @@ html.aek-in-shell {
       padding var(--aek-sidebar-duration) var(--aek-ease-out);
   }
 
+  /* M-round → c-tree-3 tree-row layer: the nested sub-rows' ONE 1px vertical
+     guide line, drawn at the block's `--aek-tree-indent` (set per `<ul>` by
+     the host Sidebar, shared with the rows' left padding so the line runs
+     exactly at the nested content's left edge). The stripe is a ::before
+     overlay of a five-stop linear gradient — transparent, border, border,
+     transparent — so it reads as one hairline, not a repeating stripe. */
+  .aek-sub-tree {
+    position: relative;
+  }
+
+  .aek-sub-tree::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      to right,
+      transparent 0,
+      transparent calc(var(--aek-tree-indent, 20px) - 1px),
+      var(--aek-border-strong) calc(var(--aek-tree-indent, 20px) - 1px),
+      var(--aek-border-strong) var(--aek-tree-indent, 20px),
+      transparent var(--aek-tree-indent, 20px)
+    );
+  }
+
   /* Compact rail: centred 34px mark — the header padding is the rail's slack
      around the logo, so it is a calc of the compact width (not on the grid). */
   .aek-sidebar-header-compact {

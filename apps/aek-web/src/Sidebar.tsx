@@ -39,14 +39,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, DragEvent as ReactDragEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import { BrandMark, Icon } from './Icons.tsx'
-import type { BrandVariant } from './Icons.tsx'
+import type { BrandVariant, IconName } from './Icons.tsx'
 import { useI18n } from './i18n.tsx'
 import type { Locale } from './i18n.tsx'
 import { NAV, NAV_TOP, subEntriesOf, useLastSubMemory } from './nav-model.ts'
 import type { NavEntry, PanelId } from './nav-model.ts'
 import { declaredPanelsOf, declaredSubEntriesOf, declaredTopPanels, panelIconOf, panelLabelOf } from './plugin-panels.ts'
 import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible'
-import { File as FileIcon } from 'lucide-react'
 import type { ConsolePanel } from './useConsoleFacts.ts'
 import { parseBoolean, PREF_KEYS, usePrefLanded, usePref, useSettings } from './preferences.tsx'
 import { ROW_ACTIONS_HIDE_GRACE_MS, RowActionsFloat } from './RowActionsFloat.tsx'
@@ -68,11 +67,24 @@ const RAIL_ITEM = 'aek-rail-item relative flex items-center h-10 w-full font-med
 const RAIL_ITEM_GEOM_EXPANDED = 'rounded-(--aek-sidebar-radius) pl-(--aek-sidebar-pad-x) pr-(--aek-sidebar-pad-x) gap-(--aek-sidebar-icon-gap)'
 const RAIL_ITEM_GEOM_COMPACT = 'rounded-(--aek-sidebar-radius) gap-0 p-0 justify-center'
 const RAIL_ITEM_ACTIVE = 'text-accent-ink bg-accent-soft hover:text-accent-ink hover:bg-accent-soft before:content-[""] before:absolute before:left-0 before:top-2.25 before:bottom-2.25 before:w-0.75 before:rounded-r-aek-bar before:bg-primary'
-/* M-round file-tree: the nested LEAF row under a collapsible folder — a small
-   indented, file-icon row (VS Code file-tree feel). Shallow enough to read at
-   any rail width; `SUB_ROW_ACTIVE` mirrors the folder highlight. */
-const SUB_ROW = 'relative flex items-center gap-1.5 w-full h-7 rounded-xs pl-5 pr-2 text-xs text-text-secondary cursor-pointer whitespace-nowrap hover:text-text hover:bg-surface-hover'
+/* M-round file-tree → c-tree-3 tree-row layer (ReUI reference, 2026-12-08;
+   decision: the aek-dev-notes 20261208 ReUI-tree note): the nested LEAF row
+   under a collapsible folder shows the sub-entry's OWN icon (the host `Icon`,
+   never a generic file glyph), and its block carries ONE vertical guide line
+   in the gutter (the c-tree-3 stripe technique, trimmed for our two-level
+   rail). The line + the row padding share `--aek-tree-indent`, so the guide
+   runs exactly at the nested content's left edge; `SUB_ROW_ACTIVE` mirrors
+   the folder highlight. */
+const SUB_ROW = 'relative flex items-center gap-1.5 w-full h-7 rounded-xs pl-(--aek-tree-indent) pr-2 text-xs text-text-secondary cursor-pointer whitespace-nowrap hover:text-text hover:bg-surface-hover'
 const SUB_ROW_ACTIVE = 'text-accent-ink bg-accent-soft hover:text-accent-ink hover:bg-accent-soft'
+/* The c-tree-3 guide line of one nested block: a single 1px vertical line at
+   `var(--aek-tree-indent) - 1px` — painted by the `.aek-sub-tree` class in
+   index.css (a ::before linear-gradient overlay, since the shadcn lint rule
+   forbids arbitrary inline bg values). The line + the row padding share
+   `--aek-tree-indent`, so the guide runs exactly at the nested content's
+   left edge. */
+const TREE_INDENT_PX = 20
+const SUB_TREE_UL = 'aek-sub-tree flex flex-col gap-0.5 list-none m-0 p-0 mt-0.5'
 const NAV_ROW = 'group relative flex items-center gap-0.5 cursor-grab active:cursor-grabbing'
 const NAV_ROW_DROP_BEFORE = 'before:content-[""] before:absolute before:left-1 before:right-1 before:-top-0.75 before:h-0.5 before:rounded-3xs before:bg-primary before:shadow-aek-ring'
 const NAV_ROW_DROP_AFTER = 'after:content-[""] after:absolute after:left-1 after:right-1 after:-bottom-0.75 after:h-0.5 after:rounded-3xs after:bg-primary after:shadow-aek-ring'
@@ -684,13 +696,16 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
   }
 
   /**
-   * M-round file-tree: one nested LEAF row under a folder. Clicking it selects
-   * the sub-route and records it as the folder's remembered route.
+   * M-round file-tree → c-tree-3 tree-row layer: one nested LEAF row under a
+   * folder. Clicking it selects the sub-route and records it as the folder's
+   * remembered route. The leaf shows its OWN icon (the host `Icon`, never a
+   * generic file glyph) aligned with the folder icon in its right-hand cell,
+   * indented past the c-tree-3 guide line (`pl-(--aek-tree-indent)`).
    * @param leafId - the sub-route panel id. @param leafLabel - its display label.
-   * @param parentKey - the owning folder (for the `lastSub` memory).
+   * @param leafIcon - the sub-route's own icon. @param parentKey - the owning folder.
    * @returns the leaf `<li>`.
    */
-  const renderSubLeaf = (leafId: PanelId, leafLabel: string, parentKey: PanelId): ReactNode => {
+  const renderSubLeaf = (leafId: PanelId, leafLabel: string, leafIcon: IconName, parentKey: PanelId): ReactNode => {
     const leafActive = active === leafId
     return (
       <li key={leafId} data-panel={leafId}>
@@ -700,7 +715,7 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
           aria-current={leafActive ? 'page' : undefined}
           onClick={() => { onSelect(leafId); record(parentKey, leafId) }}
         >
-          <FileIcon size={13} className="shrink-0 opacity-60" />
+          <Icon name={leafIcon} size={14} className="shrink-0 opacity-60" />
           <span className="flex-1 min-w-0 truncate">{leafLabel}</span>
         </button>
       </li>
@@ -746,22 +761,32 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
           onClick={() => { handleRowClick(entry, subIds) }}
           title={`${t(entry.labelKey)} · ${t('nav.dragHint')}`}
         >
-          <span className='inline-flex shrink-0 items-center justify-center opacity-90'>
-            {subIds.length > 0 && !compact
-              ? <Icon name="chevronRight" size={14} className={cn('transition-transform duration-150', isFolderOpen(entry.id, subIds) && 'rotate-90')} />
-              : <Icon name={entry.icon} size={18} />}
+          {/* c-tree-3 tree-row layer: the icon column now holds the folder
+              chevron AND the row icon in two aligned cells — an expanded
+              folder row shows [chevron][row icon] (the chevron rotates to
+              mirror the folder's state), a plain row keeps [blank][row icon],
+              and compact stays a single centered icon. */}
+          <span className='inline-flex shrink-0 items-center gap-0.5 opacity-90'>
+            {!compact && subIds.length > 0
+              ? <Icon name="chevronRight" size={12} className={cn('shrink-0 transition-transform duration-150', isFolderOpen(entry.id, subIds) && 'rotate-90')} />
+              : !compact && subIds.length === 0
+                ? <span className="w-3 shrink-0" />
+                : null}
+            <Icon name={entry.icon} size={compact ? 18 : 16} className="shrink-0" />
           </span>
           <span className={cn(LABEL_FADE, 'flex-1 min-w-0 max-w-50 text-ellipsis', compact && cn(LABEL_FADE_HIDDEN, 'max-w-0 p-0'))}>{t(entry.labelKey)}</span>
         </button>
-        {/* M-round file-tree: the folder's nested leaf rows — a controlled
-            radix Collapsible so the VS Code file-tree expands / collapses with
-            an animate-in / out glide; hidden entirely in compact (icon-only)
-            mode so the thin rail stays a flat icon column. */}
+        {/* M-round file-tree → c-tree-3 tree-row layer: the folder's nested
+            leaf rows — a controlled radix Collapsible so the VS Code
+            file-tree expands / collapses with an animate-in / out glide; the
+            block carries the c-tree-3 guide line (`SUB_TREE_UL`, one vertical
+            1px stripe at `--aek-tree-indent`) and the leaves show their own
+            icons; hidden entirely in compact (icon-only) mode. */}
         {subIds.length > 0 && !compact && (
           <Collapsible open={isFolderOpen(entry.id, subIds)} onOpenChange={() => undefined}>
             <CollapsibleContent>
-              <ul className="flex flex-col gap-0.5 list-none m-0 p-0 mt-0.5">
-                {subEntriesOf(entry.id).map(leaf => renderSubLeaf(leaf.id, t(leaf.labelKey), entry.id))}
+              <ul className={SUB_TREE_UL} style={{ '--aek-tree-indent': `${TREE_INDENT_PX}px` } as CSSProperties}>
+                {subEntriesOf(entry.id).map(leaf => renderSubLeaf(leaf.id, t(leaf.labelKey), leaf.icon, entry.id))}
               </ul>
             </CollapsibleContent>
           </Collapsible>
@@ -861,19 +886,27 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
           onClick={() => { handleDeclaredRowClick(id, subIds) }}
           title={`${label} · ${t('nav.dragHint')}`}
         >
-          <span className='inline-flex shrink-0 items-center justify-center opacity-90'>
-            {subIds.length > 0 && !compact
-              ? <Icon name="chevronRight" size={14} className={cn('transition-transform duration-150', isFolderOpen(panel.id, subIds) && 'rotate-90')} />
-              : <Icon name={panelIconOf(panel)} size={18} />}
+          {/* c-tree-3 tree-row layer: same [chevron][row icon] cell alignment
+              as {@link renderRow}, with the icon from the panel declaration. */}
+          <span className='inline-flex shrink-0 items-center gap-0.5 opacity-90'>
+            {!compact && subIds.length > 0
+              ? <Icon name="chevronRight" size={12} className={cn('shrink-0 transition-transform duration-150', isFolderOpen(panel.id, subIds) && 'rotate-90')} />
+              : !compact && subIds.length === 0
+                ? <span className="w-3 shrink-0" />
+                : null}
+            <Icon name={panelIconOf(panel)} size={compact ? 18 : 16} className="shrink-0" />
           </span>
           <span className={cn(LABEL_FADE, 'flex-1 min-w-0 max-w-50 text-ellipsis', compact && cn(LABEL_FADE_HIDDEN, 'max-w-0 p-0'))}>{label}</span>
         </button>
+        {/* M-round file-tree → c-tree-3 tree-row layer: the declared folder's
+            nested leaf rows, same guide-line + own-icon treatment as
+            {@link renderRow}. */}
         {subIds.length > 0 && !compact && (
           <Collapsible open={isFolderOpen(panel.id, subIds)} onOpenChange={() => undefined}>
             <CollapsibleContent>
-              <ul className="flex flex-col gap-0.5 list-none m-0 p-0 mt-0.5">
+              <ul className={SUB_TREE_UL} style={{ '--aek-tree-indent': `${TREE_INDENT_PX}px` } as CSSProperties}>
                 {declaredSubEntriesOf(panel.id, declared).map(leaf => (
-                  renderSubLeaf(leaf.id as PanelId, panelLabelOf(leaf, locale), panel.id as PanelId)
+                  renderSubLeaf(leaf.id as PanelId, panelLabelOf(leaf, locale), panelIconOf(leaf), panel.id as PanelId)
                 ))}
               </ul>
             </CollapsibleContent>
