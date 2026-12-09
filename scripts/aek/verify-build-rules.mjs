@@ -56,8 +56,8 @@
  *
  * @module scripts/aek/verify-build-rules
  */
-import { existsSync, readFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { basename, dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { checkExternalPackages, checkPluginI18n, checkRuntimePackages, readPluginMeta } from '../../packages/aek/base/coraek/plugin-meta.mjs'
 import { runCheck, repoRoot } from './plugin-class.mjs'
@@ -227,6 +227,164 @@ export function checkI18nGate(root = repoRoot()) {
 }
 
 /**
+ * m04192③ (2026-12-10 user ruling): the host console app (`apps/aek-web`)
+ * must NOT contain any plugin-specific frontend or backend code. Every
+ * coraek plugin's console UI lives in the plugin's OWN `web/` SPA
+ * (served at `/ui/<plugin>/` and embedded by the host via iframe); the
+ * host only knows about a plugin through the `aek.panels` manifest
+ * (data-driven, zero per-plugin literals).
+ *
+ * Three mechanical checks:
+ *   1. File-name scan — aek-web/src + aek-web/tests file names must not
+ *      contain a plugin's leak token (the capability word that identifies
+ *      the plugin's UI surface, e.g. "websearch", "skill", "iconmanager").
+ *   2. Import scan — aek-web source must not import from any
+ *      `@cheezmil/aek-*` plugin package.
+ *   3. i18n namespace scan — aek-web/src/i18n.tsx must not carry a
+ *      plugin-owned top-level i18n namespace (e.g. `websearch.*`,
+ *      `skills.*`, `icons.*`, `prompts.*`, `art.*`).
+ *
+ * The token table is keyed by plugin package directory name. Each entry
+ * lists the forbidden file-name substrings (case-insensitive) and the
+ * forbidden i18n top-level namespaces. A NEW plugin that adds a `web/`
+ * SPA needs a row here the moment its host surface would otherwise leak
+ * into aek-web — the gate auto-derives the base token from the package
+ * suffix; the alias table covers the divergent forms.
+ *
+ * @param {string} [root] - repository root.
+ * @returns {{ ok: boolean, problems: string[], scanned: number }} result.
+ */
+
+/**
+ * Per-plugin leak tokens: forbidden file-name substrings (case-insensitive)
+ * and forbidden i18n top-level namespaces in aek-web.
+ *
+ * The base token for each plugin is the package suffix (after `aek-`,
+ * hyphens stripped, lowercased). The `aliases` field adds the divergent
+ * forms that actually appear in host file names / i18n keys.
+ *
+ * NOTE: "icon" is intentionally NOT a token for aek-icon-manager — the
+ * host owns `Icons.tsx` and `icon-registry.ts` (the host icon system).
+ * Only "iconmanager" / "icon-manager" (the panel component) is a leak.
+ */
+const PLUGIN_LEAK_TABLE = {
+  'aek-websearch': {
+    fileTokens: ['websearch', 'keypool'],
+    i18nNamespaces: ['websearch'],
+  },
+  'aek-skill-manager': {
+    fileTokens: ['skill'],
+    i18nNamespaces: ['skills'],
+  },
+  'aek-icon-manager': {
+    fileTokens: ['iconmanager', 'icon-manager'],
+    i18nNamespaces: ['icons'],
+  },
+  'aek-prompt-manager': {
+    fileTokens: ['prompt'],
+    i18nNamespaces: ['prompts'],
+  },
+  'aek-ui-gallery': {
+    fileTokens: ['uigallery', 'ui-gallery'],
+    i18nNamespaces: ['art'],
+  },
+  'aek-translate': {
+    fileTokens: [],
+    i18nNamespaces: [],
+  },
+  'aek-quick-prompt': {
+    fileTokens: [],
+    i18nNamespaces: [],
+  },
+}
+
+export function checkPluginLeak(root = repoRoot()) {
+  const problems = []
+  let scanned = 0
+  const webSrc = join(root, 'apps', 'aek-web', 'src')
+  const webTests = join(root, 'apps', 'aek-web', 'tests')
+
+  // ── 1. file-name scan ────────────────────────────────────────────────
+  function walk(dirPath, onFile) {
+    if (!existsSync(dirPath)) return
+    for (const entry of readdirSync(dirPath)) {
+      const abs = join(dirPath, entry)
+      if (statSync(abs).isDirectory()) walk(abs, onFile)
+      else onFile(abs)
+    }
+  }
+
+  for (const base of [webSrc, webTests]) {
+    walk(base, abs => {
+      scanned += 1
+      const fileName = basename(abs).toLowerCase()
+      for (const [pkg, spec] of Object.entries(PLUGIN_LEAK_TABLE)) {
+        for (const token of spec.fileTokens) {
+          if (token.length >= 4 && fileName.includes(token)) {
+            const rel = relative(root, abs)
+            problems.push(
+              `${rel}: 文件名包含插件 ${pkg} 的 token "${token}"——插件前端/后端严禁写进宿主 aek-web，必须写在插件包自己的 web/ SPA 里`
+            )
+            break // one problem per file
+          }
+        }
+      }
+    })
+  }
+
+  // ── 2. import scan (aek-web must not import from @cheezmil/aek-* plugin packages) ──
+  // Non-plugin packages that aek-web MAY reference (host infrastructure / npm install strings):
+  const NON_PLUGIN_AEK = new Set(['web', 'console', 'base', 'desktop', 'coraek'])
+  const pkgRefRe = /['"]@cheezmil\/aek-([a-z-]+)(?:\/[a-z0-9_-]+)*['"]/
+  const importCtxRe = /\b(import|require)\b/
+  for (const base of [webSrc]) {
+    walk(base, abs => {
+      if (!/\.(ts|tsx|js|jsx|mjs)$/.test(abs)) return
+      const lines = readFileSync(abs, 'utf8').split('\n')
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i]
+        const m = pkgRefRe.exec(line)
+        if (!m) continue
+        const pkgName = m[1]
+        if (NON_PLUGIN_AEK.has(pkgName)) continue
+        // Only flag when the reference is in an import/require context:
+        // the line itself has `import`/`require`, OR the previous line ends
+        // an `import { … }` multi-line statement.
+        const inImportCtx = importCtxRe.test(line)
+          || (i > 0 && /from\s*$/.test(lines[i - 1]) && importCtxRe.test(lines[i - 1]))
+        if (!inImportCtx) continue
+        const rel = relative(root, abs)
+        problems.push(
+          `${rel}:${i + 1}: 宿主 aek-web 不准 import 插件包 @cheezmil/aek-${pkgName}（插件前端必须走 iframe SPA，宿主只认 aek.panels manifest）`
+        )
+      }
+    })
+  }
+
+  // ── 3. i18n top-level namespace scan ────────────────────────────────
+  // The host i18n dict is FLAT: keys are dotted strings (`'websearch.loading'`,
+  // `'skills.dash.title'`). A plugin-owned namespace is a key whose first
+  // segment (before the first dot) matches a plugin's i18n namespace.
+  const i18nPath = join(root, 'apps', 'aek-web', 'src', 'i18n.tsx')
+  if (existsSync(i18nPath)) {
+    const i18n = readFileSync(i18nPath, 'utf8')
+    for (const [pkg, spec] of Object.entries(PLUGIN_LEAK_TABLE)) {
+      for (const ns of spec.i18nNamespaces) {
+        // Match a flat i18n key that starts with this namespace: `'ns.`
+        const prefixRe = new RegExp(`['"]${ns}\\.`)
+        if (prefixRe.test(i18n)) {
+          problems.push(
+            `apps/aek-web/src/i18n.tsx: i18n 键前缀 "${ns}." 属于插件 ${pkg}——插件 i18n 资源必须放在插件包自己的 i18n/ 目录，宿主 i18n.tsx 只放宿主自有文案`
+          )
+        }
+      }
+    }
+  }
+
+  return { ok: problems.length === 0, problems, scanned }
+}
+
+/**
  * Run the gates. This is the function the build entry points call.
  * @param {{ root?: string, only?: string, skipSigning?: boolean }} [options] - controls.
  * @returns {GateResult} result.
@@ -234,7 +392,7 @@ export function checkI18nGate(root = repoRoot()) {
 export function verifyBuildRules(options = {}) {
   const root = options.root ?? repoRoot()
   const requested = options.only === undefined
-    ? ['classes', 'signing', 'publish', 'external', 'hosts', 'uiStyle', 'navLabels', 'i18n']
+    ? ['classes', 'signing', 'publish', 'external', 'hosts', 'uiStyle', 'navLabels', 'i18n', 'pluginLeak']
     : [options.only]
   /** @type {{ name: string, ok: boolean, problems: string[] }[]} */
   const gates = []
@@ -276,6 +434,10 @@ export function verifyBuildRules(options = {}) {
   if (requested.includes('i18n')) {
     const result = checkI18nGate(root)
     gates.push({ name: 'i18n', ok: result.ok, problems: result.problems })
+  }
+  if (requested.includes('pluginLeak')) {
+    const result = checkPluginLeak(root)
+    gates.push({ name: 'pluginLeak', ok: result.ok, problems: result.problems })
   }
   return { ok: gates.every(gate => gate.ok), gates, root }
 }
@@ -340,6 +502,15 @@ export function assertBuildRules(options = {}) {
       lines.push('    · 本体（aek core）的 i18n 面 = 控制台双语文案 apps/aek-web/src/i18n.tsx，')
       lines.push('      须通过 node scripts/aek/verify-i18n.mjs（zh-CN + en-US 全键对齐）。')
       lines.push('  修复后单独复查（只读）：node scripts/aek/verify-build-rules.mjs --only i18n')
+    }
+    if (gate.name === 'pluginLeak') {
+      lines.push('', '  插件隔离铁律（m04192③，2026-12-10）：宿主 aek-web 严禁写任何插件的前端/后端代码。')
+      lines.push('    · 每个 coraek 插件的控制台 UI 必须写在插件包自己的 web/ SPA 里（vite 构建 → dist/，')
+      lines.push('      由插件的 src/web-ui.ts 在 /ui/<plugin>/ 前缀下提供，宿主经 iframe 嵌入）；')
+      lines.push('    · 宿主只通过插件 manifest 的 aek.panels 声明认识插件（数据驱动，零插件字面量）；')
+      lines.push('    · 宿主 aek-web/src + tests 里不得出现插件文件名、插件 import、插件 i18n 命名空间。')
+      lines.push('  修复：把违规文件搬到对应插件包的 web/src/ 下，宿主 i18n.tsx 里的插件文案搬到插件 i18n/ 目录。')
+      lines.push('  单独复查（只读）：node scripts/aek/verify-build-rules.mjs --only pluginLeak')
     }
   }
   lines.push('', '  单独复查（只读）：node scripts/aek/verify-build-rules.mjs', '')

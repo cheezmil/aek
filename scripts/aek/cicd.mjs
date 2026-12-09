@@ -56,6 +56,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync }
 import { dirname, join, relative, resolve } from 'node:path'
 import process from 'node:process'
 import { checkPluginI18n, publishablePlugins, readPluginMeta } from '../../packages/aek/base/coraek/plugin-meta.mjs'
+import { checkPluginLeak } from './verify-build-rules.mjs'
 
 // ── repo discovery (no hardcoded layout) ─────────────────────────────────
 function findRepoRoot(start) {
@@ -271,6 +272,21 @@ const stages = {
     console.log(`  i18n OK — ${result.checked} checked, ${result.exempt.length} exclusive (A2) exempt${result.exempt.length ? `: ${result.exempt.join(', ')}` : ''}${result.problems.length > inScope.length ? `, ${result.problems.length - inScope.length} out-of-scope problem(s) reported` : ''}`)
   },
 
+  // Whole-tree host check (not plugin-scoped): apps/aek-web must NOT contain
+  // any plugin-specific frontend/backend code — plugin UIs live in the plugin
+  // package's own web/ SPA, reached through the aek.panels manifest (iframe),
+  // never inlined into the host app. Runs before build so a leak fails fast.
+  pluginLeak() {
+    const label = SCOPE.scoped ? `pluginLeak (host aek-web source scan; whole-tree check, reported even in scoped run)` : 'pluginLeak (host aek-web source scan: no plugin frontend/backend in the host app)'
+    console.log(`\n── stage: ${label} ──`)
+    const result = checkPluginLeak(REPO_ROOT)
+    for (const problem of result.problems) console.log(`  ✗ ${problem}`)
+    if (!result.ok) {
+      throw new Error(`pluginLeak gate failed: ${result.problems.length} problem(s) — 插件前端/后端严禁写进宿主 aek-web，必须写在插件包自己的 web/ SPA 里`)
+    }
+    console.log(`  pluginLeak OK — ${result.scanned} host files scanned, 0 plugin leaks`)
+  },
+
   build() {
     console.log(`\n── stage: build (${SCOPE.scoped ? 'closure' : 'all'} in topological order) ──`)
     const targets = SCOPE.order.filter((npm) => {
@@ -431,7 +447,7 @@ SCOPE = { closure, scoped: tops.length > 0, tops, order: topoOrder(closure) }
 
 const requested = stageTokens.length > 0
   ? stageTokens
-  : (tops.length > 0 ? ['i18n', 'build', 'test', 'test-dev'] : ['install', 'i18n', 'build', 'test-dev', 'test-npm'])
+  : (tops.length > 0 ? ['i18n', 'build', 'test', 'test-dev'] : ['install', 'i18n', 'pluginLeak', 'build', 'test-dev', 'test-npm'])
 
 console.log(`cicd (local, no git) — root: ${REPO_ROOT}`)
 console.log(`  scope: ${tops.length > 0 ? tops.join(', ') + '  (' + [...closure].length + ' packages in closure)' : 'all plugins'}`)

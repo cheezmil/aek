@@ -363,6 +363,60 @@ function run() {
       record('A2 without i18n is exempt', result.ok, result.gates[0]?.problems.join(' ') ?? '')
     } finally { rmSync(root, { recursive: true, force: true }) }
   }
+
+  // ── pluginLeak gate (m04192③, 2026-12-10): the host console app must NOT
+  //    contain any plugin-specific frontend/backend code. ───────────────
+  // 23. A clean aek-web (no plugin files) passes.
+  {
+    const root = fakeRepo({ distribution: 'A1' })
+    try {
+      const srcDir = join(root, 'apps', 'aek-web', 'src')
+      mkdirSync(srcDir, { recursive: true })
+      writeFileSync(join(srcDir, 'Home.tsx'), 'export function Home() { return null }\n')
+      writeFileSync(join(srcDir, 'i18n.tsx'), 'const ZH = { "nav.home": "首页" }\nexport default ZH\n')
+      const result = verifyBuildRules({ root, only: 'pluginLeak' })
+      record('clean aek-web passes pluginLeak', result.ok, result.gates[0]?.problems.join(' ') ?? '')
+    } finally { rmSync(root, { recursive: true, force: true }) }
+  }
+
+  // 24. A aek-web with a plugin-named file (WebSearchPanel.tsx) fails.
+  {
+    const root = fakeRepo({ distribution: 'A1' })
+    try {
+      const srcDir = join(root, 'apps', 'aek-web', 'src')
+      mkdirSync(srcDir, { recursive: true })
+      writeFileSync(join(srcDir, 'WebSearchPanel.tsx'), 'export function WebSearchPanel() { return null }\n')
+      const result = verifyBuildRules({ root, only: 'pluginLeak' })
+      const problem = result.gates[0]?.problems.join(' ') ?? ''
+      record('plugin file in aek-web fails', !result.ok && problem.includes('aek-websearch'), problem.slice(0, 120))
+    } finally { rmSync(root, { recursive: true, force: true }) }
+  }
+
+  // 25. A aek-web with a plugin i18n namespace (websearch.*) fails.
+  {
+    const root = fakeRepo({ distribution: 'A1' })
+    try {
+      const srcDir = join(root, 'apps', 'aek-web', 'src')
+      mkdirSync(srcDir, { recursive: true })
+      writeFileSync(join(srcDir, 'i18n.tsx'), "const ZH = { 'websearch.loading': 'loading' }\nexport default ZH\n")
+      const result = verifyBuildRules({ root, only: 'pluginLeak' })
+      const problem = result.gates[0]?.problems.join(' ') ?? ''
+      record('plugin i18n ns in aek-web fails', !result.ok && problem.includes('websearch'), problem.slice(0, 120))
+    } finally { rmSync(root, { recursive: true, force: true }) }
+  }
+
+  // 26. A aek-web that imports a plugin package fails.
+  {
+    const root = fakeRepo({ distribution: 'A1' })
+    try {
+      const srcDir = join(root, 'apps', 'aek-web', 'src')
+      mkdirSync(srcDir, { recursive: true })
+      writeFileSync(join(srcDir, 'Home.tsx'), "import { admin } from '@cheezmil/aek-websearch/admin'\nexport function Home() { return null }\n")
+      const result = verifyBuildRules({ root, only: 'pluginLeak' })
+      const problem = result.gates[0]?.problems.join(' ') ?? ''
+      record('plugin import in aek-web fails', !result.ok && problem.includes('@cheezmil/aek-websearch'), problem.slice(0, 120))
+    } finally { rmSync(root, { recursive: true, force: true }) }
+  }
 }
 
 run()
