@@ -37,7 +37,7 @@
 # node_modules for no benefit.
 - id: hmr
   config:
-    root: !!js "process.env.AEK_MODE === 'dev' ? ['node_modules/@cheezmil/coraek/lib', 'node_modules/@cheezmil/aek-web/dist', 'node_modules/@cheezmil/aek-websearch/lib', 'node_modules/@cheezmil/aek-skill-manager/lib', 'node_modules/@cheezmil/aek-ui-gallery/dist', 'node_modules/@cheezmil/aek-quick-prompt/lib', 'node_modules/@cheezmil/aek-translate/lib'] : []"
+    root: !!js "process.env.AEK_MODE === 'dev' ? ['node_modules/@cheezmil/coraek/lib', 'node_modules/@cheezmil/aek-web/dist', 'node_modules/@cheezmil/aek-websearch/lib', 'node_modules/@cheezmil/aek-skill-manager/lib', 'node_modules/@cheezmil/aek-ui-gallery/dist', 'node_modules/@cheezmil/aek-icon-manager/lib', 'node_modules/@cheezmil/aek-quick-prompt/lib', 'node_modules/@cheezmil/aek-translate/lib'] : []"
     debounce: 100
     ignored: ['**/*.map']
 
@@ -97,6 +97,17 @@
     # server exists and is a no-op in headless compositions.
     - id: aek-ui-gallery
       name: '@cheezmil/aek-ui-gallery'
+
+    # aek-icon-manager (m04192③): the icon manager's web face — a host-side
+    # PREFIX route on the `webServer` seam that serves the package-local built
+    # SPA (`/ui/icons/`); the console embeds it through a declared `aek.panels`
+    # row (the compendium family root, the five curated-set sub-routes and the
+    # settings row all come from the manifest). The panel code lives in this
+    # package's `web/` tree — the host carries zero icon-manager source. It
+    # injects only `webServer`, so it mounts wherever a web server exists and
+    # is a no-op in headless compositions. The `aekim` CLI face is unchanged.
+    - id: aek-icon-manager
+      name: '@cheezmil/aek-icon-manager'
 
     # aek-quick-prompt (BQ19): the host face of the aekqp quick-prompt
     # pages — `ctx.quickPrompt` service, the `/api/aek/quick-prompt` REST

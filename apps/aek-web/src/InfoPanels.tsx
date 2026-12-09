@@ -44,13 +44,11 @@ import type { PrefValue } from './preferences.tsx'
 import {
   allSettingFields,
   coerce,
-  ICONS_SETTINGS_SCHEMA,
   ART_SETTINGS_SCHEMA,
   PROMPTS_SETTINGS_SCHEMA,
   SETTINGS_SCHEMA,
 } from './settings-schema.ts'
 import type { SettingField } from './settings-schema.ts'
-import { SkillsSettingsView } from './skill-manager/views/SkillsSettingsView.tsx'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -206,7 +204,7 @@ import { RuntimesBlock, fmtBytes } from './RuntimesPanel.tsx'
 
 /** Panels handled here. */
 export type InfoPanelId = 'plugins' | 'settings' | 'about'
-  | 'skillsSettings' | 'promptsSettings' | 'iconsSettings' | 'artSettings'
+  | 'promptsSettings' | 'artSettings'
   | 'settingsSidebarFirst' | 'settingsNavigation'
   | 'settingsGeneral' | 'settingsMotion' | 'settingsAccess'
   | 'settingsPermissions' | 'settingsDefaults'
@@ -1080,20 +1078,9 @@ function PluginSchemaSettingsPanel({ schema, titleKey, refreshSignal }: {
   )
 }
 
-/** R2 round: the Skill Manager settings page (the BM-round house-style
- *  rewrite now lives in the skill-manager tier, P16). */
-function SkillsSettingsPanel({ refreshSignal }: { refreshSignal: number }) {
-  return <SkillsSettingsView refreshSignal={refreshSignal} />
-}
-
 /** R2 round: the Prompt Manager settings page (EMPTY schema = empty state). */
 function PromptsSettingsPanel({ refreshSignal }: { refreshSignal: number }) {
   return <PluginSchemaSettingsPanel schema={PROMPTS_SETTINGS_SCHEMA} titleKey="panel.promptsSettings" refreshSignal={refreshSignal} />
-}
-
-/** R2 round: the Icon Manager settings page (CLI-only plugin = empty state). */
-function IconsSettingsPanel({ refreshSignal }: { refreshSignal: number }) {
-  return <PluginSchemaSettingsPanel schema={ICONS_SETTINGS_SCHEMA} titleKey="panel.iconsSettings" refreshSignal={refreshSignal} />
 }
 
 /** BO round (m07690 item 7): the style gallery settings page (nothing to configure yet). */
@@ -2144,11 +2131,12 @@ export function InfoPanels({ panel, refreshSignal }: InfoPanelsProps) {
   if (settingsGroups !== undefined) {
     return <SettingsShell groups={settingsGroups} refreshSignal={refreshSignal} />
   }
-  // R2 round: the rail contract — the other three webui plugins own their
-  // settings pages here too (empty schemas render the honest empty state).
-  if (panel === 'skillsSettings') return <SkillsSettingsPanel refreshSignal={refreshSignal} />
+  // R2 round: the rail contract — the remaining host-side webui plugin
+  // settings pages (empty schemas render the honest empty state).
+  // m04192③: skillsSettings / iconsSettings moved out with their panels
+  // into the package SPAs (manifest-declared, host-aggregated) — they no
+  // longer dispatch here.
   if (panel === 'promptsSettings') return <PromptsSettingsPanel refreshSignal={refreshSignal} />
-  if (panel === 'iconsSettings') return <IconsSettingsPanel refreshSignal={refreshSignal} />
   if (panel === 'artSettings') return <ArtSettingsPanel refreshSignal={refreshSignal} />
   // BQ13 round: the 社区插件管理 dispatch was deleted with its page — the
   // community bucket now renders inside the 插件与程序 roster (PluginsPanel).

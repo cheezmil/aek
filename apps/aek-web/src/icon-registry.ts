@@ -31,35 +31,20 @@ import type { PluginBucket } from './useConsoleFacts.ts'
 export const NAV_ICONS: Record<PanelId, IconName> = {
   /** 插件与程序管理: a live heartbeat = running instances / liveness. */
   runtime: 'activity',
-  /** Skill Manager: an open book of text lines = "skill document". Icon
-      history (both earlier picks user-vetoed, 2026-11-17): the BB-round
-      mortarboard read as "academic"; the GG-round jigsaw was vetoed the
-      same day. `book-open-text` says "readable capability document" and
-      matches the aeksm hub (install / import / distribute skill docs). */
-  skills: 'bookOpenText',
   /** Prompt Manager: a plain text block (the Q-round ruling stands). */
   prompts: 'type',
-  /** IV round: icon manager — the layout grid says "a wall of glyphs"; it is
-      the one icon whose meaning is literally "the icon catalog". */
-  icons: 'layout',
-  // V6.7: icon-set sub-routes reuse the same "catalog" glyph — the rail labels
-  // carry the library name so a unique mark would be redundant.
-  iconsLucide: 'layout',
-  iconsTabler: 'layout',
-  iconsPhosphor: 'layout',
-  iconsHeroicons: 'layout',
-  iconsBootstrap: 'layout',
   /** 基础设置: the same sliders glyph — one house style for "settings". */
   settings: 'settings',
   /** 关于 / 系统信息: the "i" in a circle says "info about this". */
   about: 'about',
   /**
-   * R2 round: the settings pages of the three remaining webui plugins — the
+   * R2 round: the settings pages of the remaining webui plugins — the
    * sliders glyph, the house style for "settings" (one glyph, one meaning).
+   * m04192③: the skills / icons settings glyphs live in each plugin's
+   * `aek.panels` declaration (manifest `icon` field, `panelIconOf` resolves
+   * them against this IconName set).
    */
-  skillsSettings: 'settings',
   promptsSettings: 'settings',
-  iconsSettings: 'settings',
   art: 'sparkles',
   artSettings: 'settings',
   /**

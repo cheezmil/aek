@@ -35,8 +35,10 @@ export interface SettingField {
   /** Which control to render. */
   kind: SettingKind
   /** Group id, used only for headings + in-page search. */
-  group: 'sidebar' | 'navigation' | 'general' | 'motion' | 'test'
-    | 'skills' | 'prompts' | 'icons'
+  // m04192③: the plugin settings groups (skills / icons) moved out with
+  // their panels into the owning package SPAs (manifest-declared `aek.panels`)
+  // — no host-side setting field may carry a plugin group id any more.
+  group: 'sidebar' | 'navigation' | 'general' | 'motion' | 'test' | 'prompts'
   /** i18n key of the visible label. */
   labelKey: string
   /** i18n key of the hint under the control. */
@@ -294,35 +296,15 @@ export const SETTINGS_SCHEMA: readonly SettingField[] = [
  * schema is EMPTY still renders (its honest empty state), the rail contract
  * never drops a page.
  *
- * Skill Manager: the one field its plugin `Config` declares — the hub root
- * override (the host-service face is deferred; the value persists on the
- * host and the CLI env / default rules stay in force).
+ * m04192③: the Skill Manager and Icon Manager settings faces moved OUT of
+ * the host into their package SPAs (the `aek.panels` declarations carry
+ * the `*Settings` sub-rows); their fields now live in the package, and the
+ * host only keeps the schemas of the pages that still render here.
  * Prompt Manager: the plugin's `Config` schema is EMPTY (v1 fixed-root
  * engine) → the page is its empty state, exactly what "no user-adjustable
  * fields yet" means.
- * Icon Manager: a CLI-only capability (A2) → no webui settings surface.
  */
-export const SKILLS_SETTINGS_SCHEMA: readonly SettingField[] = [
-  {
-    key: 'aek-home.aeksm.home', kind: 'text', group: 'skills',
-    labelKey: 'settings.skillHubHome', hintKey: 'settings.skillHubHomeHint',
-    default: '',
-  },
-  {
-    key: 'aek-home.aeksm.distributeMode', kind: 'select', group: 'skills',
-    labelKey: 'settings.skillsDistributeMode', hintKey: 'settings.skillsDistributeModeHint',
-    default: 'auto',
-    options: [
-      { value: 'auto', labelKey: 'settings.skillsDistributeMode.auto' },
-      { value: 'symlink', labelKey: 'settings.skillsDistributeMode.symlink' },
-      { value: 'copy', labelKey: 'settings.skillsDistributeMode.copy' },
-    ],
-  },
-]
-
 export const PROMPTS_SETTINGS_SCHEMA: readonly SettingField[] = []
-
-export const ICONS_SETTINGS_SCHEMA: readonly SettingField[] = []
 
 /** BO round (m07690 item 7): the style gallery — nothing to configure yet. */
 export const ART_SETTINGS_SCHEMA: readonly SettingField[] = []
@@ -334,7 +316,7 @@ export const ART_SETTINGS_SCHEMA: readonly SettingField[] = []
  * @returns the combined base + plugin rows.
  */
 export function allSettingFields(): readonly SettingField[] {
-  return [...SETTINGS_SCHEMA, ...SKILLS_SETTINGS_SCHEMA]
+  return [...SETTINGS_SCHEMA, ...PROMPTS_SETTINGS_SCHEMA, ...ART_SETTINGS_SCHEMA]
 }
 
 /**

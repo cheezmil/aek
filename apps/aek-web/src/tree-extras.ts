@@ -25,6 +25,13 @@ export type TreeExtrasRow = {
   iconNode?: ReactNode
   /** Fallback icon when `iconNode` is absent. */
   icon?: IconName
+  /**
+   * A same-origin icon URL (the cross-iframe extras bridge, m04192③): a
+   * panel SPA publishes row icons it serves itself (its own assets under
+   * its `/ui/…` prefix); the host renders the `<img>` in place of the bare
+   * glyph. `iconNode` wins over `iconUrl`, which wins over `icon`.
+   */
+  iconUrl?: string
   /** Optional count badge (0/undefined renders nothing). */
   badge?: number | null
   /** The row's own active state (the panel computes it from its drill nav). */

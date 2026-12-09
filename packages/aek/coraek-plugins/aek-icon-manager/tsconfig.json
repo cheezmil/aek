@@ -1,0 +1,23 @@
+{
+  // Standalone NodeNext config — intentionally NOT extending the repo
+  // tsconfig.base.json: this package's host face is a thin `web-ui` server
+  // seam + the Cordis plugin entry, both plain Node ESM compiled with
+  // `tsc -p tsconfig.json` (the same build shape as aek-skill-manager).
+  "compilerOptions": {
+    "target": "es2022",
+    "lib": ["es2022"],
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "strict": true,
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true,
+    "declaration": true,
+    "sourceMap": false,
+    "outDir": "lib",
+    "rootDir": "src",
+    "types": ["node"]
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": ["node_modules", "lib", "dist", "web"]
+}

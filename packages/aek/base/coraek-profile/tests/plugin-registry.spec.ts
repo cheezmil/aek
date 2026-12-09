@@ -44,14 +44,17 @@ function splitRowName(rowName: string): { pkg: string; subpath: string } {
 }
 
 describe('coraek-profile plugin registry (cordis.patch.yml)', () => {
-  it('parses as exactly two top-level entries: hmr + insert', () => {
-    expect(entries).toHaveLength(2)
+  it('parses as exactly three top-level entries: hmr + modules + insert', () => {
+    expect(entries).toHaveLength(3)
     expect(entries[0]!.id).toBe('hmr')
-    expect(entries[1]!.insert).toBeDefined()
+    // m04192③-era fix: the `modules` row (indexInjections: false, added with
+    // the dsh-shell retirement) is the middle entry; `insert` is third.
+    expect(entries[1]!.id).toBe('modules')
+    expect(entries[2]!.insert).toBeDefined()
   })
 
   it('mounts exactly the expected AEK plugin rows, in a stable order', () => {
-    const rows = entries[1]!.insert!
+    const rows = entries[2]!.insert!
     const ids = rows.map(row => row.id)
     expect(ids).toEqual([
       'aek-base',
@@ -59,13 +62,14 @@ describe('coraek-profile plugin registry (cordis.patch.yml)', () => {
       'aek-skill-manager',
       'aek-skill-manager-admin',
       'aek-ui-gallery',
+      'aek-icon-manager',
       'aek-quick-prompt',
       'aek-translate',
     ])
   })
 
   it('resolves every row name to a workspace package that exists here', () => {
-    for (const row of entries[1]!.insert!) {
+    for (const row of entries[2]!.insert!) {
       const { pkg: pkgName, subpath } = splitRowName(row.name!)
       expect(pkgName, `${row.id} names ${row.name}`).toBeDefined()
       const dir = packageDirOf(pkgName)
@@ -78,7 +82,7 @@ describe('coraek-profile plugin registry (cordis.patch.yml)', () => {
   })
 
   it('declares aek.hosts on every mounted coraek-plugin package', () => {
-    for (const row of entries[1]!.insert!) {
+    for (const row of entries[2]!.insert!) {
       const { pkg: pkgName } = splitRowName(row.name!)
       if (pkgName === '@cheezmil/coraek') continue // base layer, not a coraek-plugin
       const dir = packageDirOf(pkgName)
@@ -101,6 +105,7 @@ describe('coraek-profile plugin registry (cordis.patch.yml)', () => {
       'node_modules/@cheezmil/aek-websearch/lib',
       'node_modules/@cheezmil/aek-skill-manager/lib',
       'node_modules/@cheezmil/aek-ui-gallery/dist',
+      'node_modules/@cheezmil/aek-icon-manager/lib',
       'node_modules/@cheezmil/aek-quick-prompt/lib',
       'node_modules/@cheezmil/aek-translate/lib',
     ]) {

@@ -25,7 +25,6 @@ import { I18nProvider, useI18n } from './i18n.tsx'
 import { useBaseTheme } from './base-theme.ts'
 import { InfoPanels } from './InfoPanels.tsx'
 import { PromptsPanel } from './ConsolePanels.tsx'
-import { SkillsManagerPanel } from './SkillsManagerPanel.tsx'
 import { oneOf, PREF_KEYS, PrefProvider, useDraftSettings, usePref, usePrefLanded, useSettings } from './preferences.tsx'
 import { startAnimVarsSync } from './anim-vars.ts'
 import { Sidebar } from './Sidebar.tsx'
@@ -50,7 +49,7 @@ import {
   panelLabelOf,
 } from './plugin-panels.ts'
 import { registerThemeIframe, unregisterThemeIframe } from './art-global-theme.ts'
-import { IconManagerPanel } from './IconManagerPanel.tsx'
+import { notifyExtrasRailNav, registerExtrasIframe, unregisterExtrasIframe } from './extras-bridge.ts'
 
 /**
  * All valid panel ids, used to validate a persisted value.
@@ -107,11 +106,13 @@ function FollowStyleIframe({
   src,
   title,
   follow,
+  panelId,
 }: {
   className?: string
   src: string
   title: string
   follow: boolean
+  panelId?: string
 }) {
   const ref = useRef<HTMLIFrameElement>(null)
   useEffect(() => {
@@ -123,6 +124,19 @@ function FollowStyleIframe({
       unregisterThemeIframe(iframe)
     }
   }, [follow])
+  // m04192③: the extras-bridge (./extras-bridge.ts) works for EVERY
+  // declared SPA panel regardless of theme style — the SPA publishes tree
+  // extras (the 各个 agent group) over postMessage and the host NavTree
+  // renders them under its own family folder.
+  useEffect(() => {
+    if (panelId === undefined) return
+    const iframe = ref.current
+    if (iframe === null) return
+    registerExtrasIframe(iframe, panelId)
+    return () => {
+      unregisterExtrasIframe(iframe)
+    }
+  }, [panelId])
   return <iframe ref={ref} className={className} src={src} title={title} />
 }
 
@@ -166,13 +180,12 @@ function Console() {
   const currentSlot = useCurrentSlot()
 
   // BL-13 round (m06737): a host rail row click that lands on the ACTIVE
-  // panel is a same-value no-op for the pref above — the skills panel's
-  // [panel] effect never fires, and its panel-local agent/project drill
-  // survives, so the 首页 row looks dead while a drill is up. Bump this
-  // counter on every first/second-rail row click; the skills panel clears
-  // its drill on any bump. Extras-row drill clicks go through the panel's
-  // own goNav and never bump this signal, so the BL-12 keep semantics hold.
-  const [railNavSignal, setRailNavSignal] = useState(0)
+  // panel is a same-value no-op for the pref above. SPA-hosted panels
+  // (the skills manager, m04192③) keep their panel-local drill inside the
+  // iframe, so the rail notifies them over the extras-bridge postMessage
+  // channel (`nav-clear`, ./extras-bridge.ts) instead of a host-side
+  // counter; extras-row drill clicks go through the SPA's own goNav and
+  // never clear, so the BL-12 keep semantics hold.
 
   // B round: URL routing — the active panel mirrors into the address bar as
   // `/<panelId>` (clean path routing, no `#`) so the console behaves like a
@@ -308,12 +321,12 @@ function Console() {
     setRefreshTicks(previous => ({ ...previous, [id]: (previous[id] ?? 0) + 1 }))
   }, [])
 
-  // BL-13 round: every rail row click also bumps the rail nav signal, so a
-  // click that lands on the already-active panel (a same-value no-op for the
-  // pref) still reaches the skills panel and clears its panel-local drill.
+  // BL-13 round: every rail row click also notifies the SPA-hosted panels
+  // over the extras-bridge so a click that lands on the already-active
+  // panel still clears their panel-local drill.
   const handleRailSelect = useCallback((id: PanelId): void => {
     setPanel(id)
-    setRailNavSignal(previous => previous + 1)
+    notifyExtrasRailNav()
   }, [setPanel])
 
   // Schema-driven CSS: every numeric sidebar setting lands here. The cast is
@@ -398,23 +411,10 @@ function Console() {
         </section>
       )
     }
-    // IV / V6.7 round: the icon manager. When id matches one of the set
-    // sub-routes we hand it an `activeSet` prefix so it renders just that
-    // library on its own page; the family root (`icons`) shows the full
-    // compendium (same as before). No separate component is needed — the
-    // same panel handles both views.
-    // R2 round: EXACT ids only — the new `iconsSettings` page starts with
-    // "icons" but is the plugin's SETTINGS page (InfoPanels), never a
-    // library view.
-    if (renderId === 'icons'
-      || renderId === 'iconsLucide'
-      || renderId === 'iconsTabler'
-      || renderId === 'iconsPhosphor'
-      || renderId === 'iconsHeroicons'
-      || renderId === 'iconsBootstrap') {
-      const activeSet = renderId === 'icons' ? undefined : renderId.slice('icons'.length) || undefined
-      return <IconManagerPanel activeSet={activeSet} />
-    }
+    // m04192③: the icon manager is a manifest-declared plugin panel — its
+    // rail rows come from the aek-icon-manager `aek.panels` declaration and
+    // the branch below embeds its SPA (the old in-host `IconManagerPanel`
+    // moved into the package).
     // BO round (m07690 item 7): the style gallery — its settings sub-route
     // (`artSettings`) stays in the InfoPanels chain below.
     // BQ10 (m04367): the gallery UI itself moved out of aek-web into the
@@ -450,16 +450,19 @@ function Console() {
           src={declaredPanel.url}
           title={panelLabelOf(declaredPanel, locale)}
           follow={panelFollowsHostStyle(declaredPanel)}
+          panelId={declaredPanel.id}
         />
       )
     }
-    // R2 round: the three plugin SETTINGS pages (skills / prompts / icons)
-    // and 基础设置 / 关于 all live in InfoPanels.
+    // R2 round: the plugin SETTINGS pages that stay host-side (prompts /
+    // art) and 基础设置 / 关于 live in InfoPanels.
     // (The BQ11 社区插件管理 page was deleted in BQ13: its roster now
     // renders inside the 插件与程序 page's community bucket instead.)
     // (Web Search 设置 moved with the panel itself into the aek-websearch
     // SPA — its `websearchSettings` row is now a declared panel in the
     // plugin manifest, so it flows through the branch above, not here.)
+    // m04192③: skillsSettings / iconsSettings followed the panels into
+    // their package SPAs — manifest-declared, same branch above.
     if (renderId === 'plugins'
       || renderId === 'settings'
       || renderId === 'settingsSidebarFirst'
@@ -469,17 +472,12 @@ function Console() {
       || renderId === 'settingsAccess'
       || renderId === 'settingsPermissions'
       || renderId === 'settingsDefaults'
-      || renderId === 'skillsSettings'
       || renderId === 'promptsSettings'
-      || renderId === 'iconsSettings'
       || renderId === 'artSettings'
       || renderId === 'about') {
       // R2: `renderId` is narrowed to the InfoPanelId union by the if-chain,
       // so no cast is needed (and an unnecessary one is a lint error).
       return <InfoPanels panel={renderId} refreshSignal={signalFor(renderId)} />
-    }
-    if (renderId === 'skills') {
-      return <SkillsManagerPanel refreshSignal={signalFor('skills')} railNavSignal={railNavSignal} />
     }
     return <PromptsPanel refreshSignal={signalFor('prompts')} />
   }
@@ -530,13 +528,14 @@ function Console() {
             // the content no longer receives `active` — only the display
             // gate uses it.
             const active = renderId === panelRenderIdOf(panel)
-            // BQ20-4: a plugin-declared panel is full-bleed like art/skills.
-            const fullBleed = renderId === 'art' || renderId === 'skills' || declaredIds.includes(renderId)
+            // BQ20-4: a plugin-declared panel is full-bleed like art.
+            const fullBleed = renderId === 'art' || declaredIds.includes(renderId)
             return (
-            /* The art gallery AND the skills faces pin to the full content
-                 height: their virtual list / grid stretches to the window
-                 bottom instead of a fixed 420px, so main's bottom padding is
-                 the only space left below the content (no dead band). */
+            /* The art gallery AND the declared SPA faces pin to the full
+                 content height: their virtual list / grid stretches to the
+                 window bottom instead of a fixed 420px, so main's bottom
+                 padding is the only space left below the content (no dead
+                 band). */
               <div key={renderId} className={fullBleed ? 'h-full' : undefined} style={{ display: active ? 'block' : 'none' }}>
                 {renderPanelContent(renderId as PanelId)}
               </div>

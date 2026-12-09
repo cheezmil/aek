@@ -19,7 +19,9 @@
  *    packages (host-supplied facts such as `noteKey: 'permissions.note.mac'`
  *    in aek-websearch) must resolve in both dictionaries. Plain `t()` calls
  *    outside the console are OUT of scope: the plugin card layer owns its
- *    own host-supplied translation namespace.
+ *    own host-supplied translation namespace. Standalone plugin SPAs
+ *    (`packages/aek/<topdir>/<pkg>/web/`) are OUT of scope too: they own
+ *    their dictionaries and hash routes; the host gate never sees them.
  *
  * Dynamic templates (`t(\`ns.prefix.${var}\`)`) resolve their candidate
  * values from the array literal assigned to `var` (or `var` + "s") in the
@@ -125,14 +127,23 @@ function dictKeys(source, name) {
   return [...block.matchAll(/^\s*'([A-Za-z0-9_.]+)'\s*:/gim)].map(match => match[1])
 }
 
-/** Recursively list the host-side AEK source files (client included). */
+/**
+ * Recursively list the host-side AEK source files (client included).
+ *
+ * SPA source trees are excluded: a coraek plugin that ships a standalone SPA
+ * (`packages/aek/<topdir>/<pkg>/web/`, built by that package's own vite and
+ * served host-side under a `/ui/<panel>` prefix) owns its i18n dictionaries
+ * and renders into its own hash-routed app — its key-bearing fields resolve
+ * in the SPA dictionary, not in the host console's, so the host gate never
+ * sees them.
+ */
 function hostFiles() {
   const files = []
   for (const dir of readdirSync(AEK_SRC)) {
     const full = join(AEK_SRC, dir)
     if (statSync(full).isDirectory()) files.push(...walkTs(full))
   }
-  return files
+  return files.filter(file => !/packages\/aek\/[^/]+\/[^/]+\/web\//.test(relative(ROOT, file)))
 }
 
 const quiet = process.argv.includes('--quiet')

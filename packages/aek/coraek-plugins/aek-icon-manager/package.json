@@ -1,40 +1,183 @@
 {
   "name": "@cheezmil/aek-icon-manager",
-  "description": "aekim — list / inspect / copy the AEK frontend icon registry for agent handoff.",
+  "description": "aekim — list / inspect / copy the AEK frontend icon registry for agent handoff (CLI) + Cordis plugin serving the icon-manager SPA (`/ui/icons`).",
   "version": "0.1.0",
   "type": "module",
   "private": true,
+  "main": "lib/index.js",
+  "types": "lib/index.d.ts",
   "bin": {
     "aekim": "bin/aekim.mjs",
     "aek-icon-manager": "bin/aekim.mjs"
   },
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./package.json": "./package.json"
+  },
   "files": [
     "bin/",
     "data/",
+    "lib/",
+    "dist/",
     "README.md",
     "i18n/"
   ],
   "license": "UNLICENSED",
   "aek": {
-    "type": "cli",
-    "uiStyle": "custom",
+    "type": "dual",
+    "uiStyle": "follow",
     "cli": {
       "name": "aekim",
       "bin": "bin/aekim.mjs"
     },
     "distribution": "A1",
-    "cordis": false,
+    "bucket": "plugins",
+    "cordis": true,
     "dsh": false,
-    "description": "aekim — the icon manager: list / inspect / bulk-copy the AEK frontend icon registry (data/icons.json, generated from apps/aek-web/src/Icons.tsx) so a user can point the exact icons at an agent. (aekim CLI only; hosts: none — no webui/electron surface)",
+    "description": "aekim — the icon manager: list / inspect / bulk-copy the AEK frontend icon registry (data/icons.json, generated from apps/aek-web/src/Icons.tsx) so a user can point the exact icons at an agent. The Cordis face mounts the built SPA (dist/) on the host webserver at /ui/icons (m04192③ — the panel code lives in this package's web/ tree, never in the host). Hosts: webui + electron.",
     "hosts": {
-      "webui": false,
-      "electron": false
+      "webui": true,
+      "electron": true
     },
     "i18n": {
       "locales": [
         "zh-CN",
         "en-US"
       ]
-    }
+    },
+    "panels": [
+      {
+        "id": "icons",
+        "titleZh": "图标管理",
+        "titleEn": "Icon Manager",
+        "icon": "layout",
+        "url": "/ui/icons/",
+        "group": "plugins",
+        "keywords": [
+          "图标",
+          "图标管理",
+          "图标集",
+          "icon",
+          "icons",
+          "lucide"
+        ]
+      },
+      {
+        "id": "iconsLucide",
+        "titleZh": "Lucide",
+        "titleEn": "Lucide",
+        "icon": "layout",
+        "url": "/ui/icons/#/lucide",
+        "group": "plugins",
+        "subOf": "icons",
+        "keywords": [
+          "lucide",
+          "图标集"
+        ]
+      },
+      {
+        "id": "iconsTabler",
+        "titleZh": "Tabler",
+        "titleEn": "Tabler",
+        "icon": "layout",
+        "url": "/ui/icons/#/tabler",
+        "group": "plugins",
+        "subOf": "icons",
+        "keywords": [
+          "tabler",
+          "图标集"
+        ]
+      },
+      {
+        "id": "iconsPhosphor",
+        "titleZh": "Phosphor",
+        "titleEn": "Phosphor",
+        "icon": "layout",
+        "url": "/ui/icons/#/phosphor",
+        "group": "plugins",
+        "subOf": "icons",
+        "keywords": [
+          "phosphor",
+          "图标集"
+        ]
+      },
+      {
+        "id": "iconsHeroicons",
+        "titleZh": "Heroicons",
+        "titleEn": "Heroicons",
+        "icon": "layout",
+        "url": "/ui/icons/#/heroicons",
+        "group": "plugins",
+        "subOf": "icons",
+        "keywords": [
+          "heroicons",
+          "图标集"
+        ]
+      },
+      {
+        "id": "iconsBootstrap",
+        "titleZh": "Bootstrap",
+        "titleEn": "Bootstrap",
+        "icon": "layout",
+        "url": "/ui/icons/#/bootstrap",
+        "group": "plugins",
+        "subOf": "icons",
+        "keywords": [
+          "bootstrap",
+          "图标集"
+        ]
+      },
+      {
+        "id": "iconsSettings",
+        "titleZh": "图标管理设置",
+        "titleEn": "Icon Manager Settings",
+        "icon": "settings",
+        "url": "/ui/icons/#/settings",
+        "group": "plugins",
+        "subOf": "icons",
+        "keywords": [
+          "设置",
+          "settings",
+          "icons"
+        ]
+      }
+    ]
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": ">=4.0.0"
+  },
+  "dependencies": {
+    "@cheezmil/coraek": "workspace:*"
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "^4.0.5",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^24.0.0",
+    "@types/react": "19.2.2",
+    "@types/react-dom": "19.2.2",
+    "@vitejs/plugin-react": "^4.7.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "cn": "^0.5.2",
+    "radix-ui": "^1.8.1",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "shadcn": "^3.6.3",
+    "tailwind-merge": "^3.6.0",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.23",
+    "tw-animate-css": "^1.3.7",
+    "vite": "^6.4.3"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && vite build",
+    "build:web": "vite build",
+    "clean": "rm -rf lib dist",
+    "prepack": "tsc -p tsconfig.json && vite build",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck:web": "tsc -p web/tsconfig.json --noEmit"
   }
 }

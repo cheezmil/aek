@@ -153,6 +153,12 @@ interface NavItemData {
   isHome?: boolean
   /** Extras rows: a live icon node (e.g. the panel's AgentIcon) that wins over `icon`. */
   iconNode?: ReactNode
+  /**
+   * Extras rows: a same-origin icon URL the publishing panel SPA serves
+   * itself (cross-iframe extras bridge) — renders as a 13px `<img>`;
+   * `iconNode` wins, then `iconUrl`, then the bare `icon` glyph.
+   */
+  iconUrl?: string
   /** Extras rows: an optional count badge (0/undefined renders nothing). */
   badge?: number | null
   /** Extras rows: the row's own active wash (panel-computed). */
@@ -324,14 +330,20 @@ export function NavTree({
   viewRef.current = view
 
   const dataLoader = useMemo(() => ({
-    /** Unknown ids (VROOT, stale rows) resolve to `undefined` — the loader
-     *  generic is `NavItemData | undefined` so the tree tolerates them. */
+    /** The virtual root resolves to `undefined` (the tree special-cases
+     *  `rootItemId`); every OTHER id synthesizes a minimal item — the
+     *  headless SYNC dataLoader throws on an undefined that is not the
+     *  virtual root, so stale ids must never reach it bare. */
     getItem: (itemId: string): NavItemData | undefined => {
       if (itemId === VROOT) return undefined
       const current = viewRef.current
       if (itemId.startsWith(GROUP_PREFIX)) {
         const group = current.groups.find(item => `${GROUP_PREFIX}${item.key}` === itemId)
-        if (group === undefined) return undefined
+        if (group === undefined) {
+          /* Stale root-group id — synthesize an empty folder (the sync
+             dataLoader throws on undefined). */
+          return { id: itemId, kind: 'root-group', label: '', icon: 'layers', children: [] }
+        }
         return {
           id: itemId,
           kind: 'root-group',
@@ -360,35 +372,60 @@ export function NavTree({
       }
       if (itemId.startsWith(EX_GROUP_PREFIX)) {
         const exGroup = current.exGroupByTreeId.get(itemId)
-        if (exGroup === undefined) return undefined
-        const { group, subgroup } = exGroup
+        if (exGroup !== undefined) {
+          const { group, subgroup } = exGroup
+          return {
+            id: itemId,
+            kind: 'extras-group',
+            label: group.title,
+            icon: group.icon,
+            children: group.rows.map(row => exRowId(subgroup.key, group.key, row.id)),
+            familyId: subgroup.familyId,
+            rootKey: subgroup.rootKey,
+          }
+        }
+        /* Stale ex id: the tree's own state still references a folder the
+           publisher already cleared (an async postMessage clear lands in a
+           frame the tree has not re-synced). The headless SYNC dataLoader
+           throws on `undefined` (the whole panel tree → "Try again"), so a
+           stale id synthesizes a minimal empty folder instead; the next
+           republish (or the child re-sync) replaces it with live data. */
         return {
           id: itemId,
           kind: 'extras-group',
-          label: group.title,
-          icon: group.icon,
-          children: group.rows.map(row => exRowId(subgroup.key, group.key, row.id)),
-          familyId: subgroup.familyId,
-          rootKey: subgroup.rootKey,
+          label: '',
+          icon: 'globe',
+          children: [],
         }
       }
       if (itemId.startsWith(EX_ROW_PREFIX)) {
         const exRow = current.exRowByTreeId.get(itemId)
-        if (exRow === undefined) return undefined
-        const { row, group, subgroup } = exRow
+        if (exRow !== undefined) {
+          const { row, group, subgroup } = exRow
+          return {
+            id: itemId,
+            kind: 'extras-row',
+            label: row.label,
+            icon: row.icon ?? group.icon,
+            children: [],
+            familyId: subgroup.familyId,
+            rootKey: subgroup.rootKey,
+            iconNode: row.iconNode,
+            iconUrl: row.iconUrl,
+            badge: row.badge,
+            rowActive: row.active,
+            rowClass: row.className,
+            onExtrasClick: row.onClick,
+          }
+        }
+        /* Stale row: a minimal inert leaf (no click target — the publisher
+           is gone or mid-republish). */
         return {
           id: itemId,
           kind: 'extras-row',
-          label: row.label,
-          icon: row.icon ?? group.icon,
+          label: '',
+          icon: 'puzzle',
           children: [],
-          familyId: subgroup.familyId,
-          rootKey: subgroup.rootKey,
-          iconNode: row.iconNode,
-          badge: row.badge,
-          rowActive: row.active,
-          rowClass: row.className,
-          onExtrasClick: row.onClick,
         }
       }
       const leaf = current.entryByTreeId.get(itemId)
@@ -405,7 +442,18 @@ export function NavTree({
           isHome: leaf.entry.isHome,
         }
       }
-      return undefined
+      /* Last-resort total: a stale id the tree's own state still chases
+         (a family subgroup the live view no longer carries). The headless
+         SYNC dataLoader throws on `undefined` (crashing the whole panel
+         tree), so an unknown id synthesizes an inert leaf — no rawId, so
+         `onPrimaryAction` never navigates from it. */
+      return {
+        id: itemId,
+        kind: 'entry',
+        label: '',
+        icon: 'puzzle',
+        children: [],
+      }
     },
     getChildren: (itemId: string) => {
       if (itemId === VROOT) return viewRef.current.groupIds
@@ -697,10 +745,16 @@ export function NavTree({
                   treatment (text-2xs font-bold tracking — NO all-caps since
                   m05992) so no level looks bigger or smaller than another.
                   M round: an extras row may ship a live icon NODE (the panel's
-                  AgentIcon) that renders instead of the bare 13px glyph. */}
+                  AgentIcon) that renders instead of the bare 13px glyph.
+                  Cross-iframe extras (m04192③): a panel SPA may instead ship
+                  a same-origin icon URL (its own brand assets under its
+                  `/ui/…` prefix) — rendered as a 13px <img> in place of
+                  the bare glyph. Precedence: iconNode > iconUrl > icon. */}
               {data.iconNode
                 ? <span className="shrink-0 pointer-events-none">{data.iconNode}</span>
-                : <Icon name={data.icon} size={13} className={cn('shrink-0 pointer-events-none', level === 0 && 'text-text-muted')} />}
+                : data.iconUrl
+                  ? <img src={data.iconUrl} alt="" width={13} height={13} className={cn('shrink-0 pointer-events-none', level === 0 && 'text-text-muted')} />
+                  : <Icon name={data.icon} size={13} className={cn('shrink-0 pointer-events-none', level === 0 && 'text-text-muted')} />}
               {level === 0
                 /* The root-group folder's caption — the unified L0 heading
                    treatment, now owned by the tree's own row. */

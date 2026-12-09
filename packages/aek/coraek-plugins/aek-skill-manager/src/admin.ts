@@ -18,6 +18,7 @@
 
 import type { Context } from '@cheezmil/coraek/types'
 import { registerSkillsManagerApi } from './plugin/skills-admin-api.js'
+import { registerSkillsWebUi } from './web-ui.js'
 import type { SkillsManagerService } from './plugin/skills-manager-service.js'
 
 /** Stable Coraek plugin name of this face. */
@@ -36,4 +37,5 @@ export const inject = ['webServer', 'skillsManager'] as const
 export function apply(ctx: Context): void {
   const svc = (ctx as unknown as { skillsManager: SkillsManagerService }).skillsManager
   registerSkillsManagerApi(ctx, svc)
+  registerSkillsWebUi(ctx)
 }

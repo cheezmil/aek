@@ -44,30 +44,34 @@ describe('nav-model: two-level rail contract', () => {
 
 describe('nav-model: subEntriesOf', () => {
   it('answers the routes of a family root', () => {
-    const skills = subEntriesOf('skills')
-    expect(skills.map(entry => entry.id)).toEqual(['skillsSettings'])
+    // m04192③: the skills/icons families left the STATIC model (manifest-
+    // declared SPA panels, host-aggregated via plugin-panels.ts); prompts is
+    // the static family root that still owns a settings-page route.
+    const prompts = subEntriesOf('prompts')
+    expect(prompts.map(entry => entry.id)).toEqual(['promptsSettings'])
   })
 
   it('answers nothing for plain panels and for routes', () => {
     expect(subEntriesOf('plugins')).toEqual([])
-    expect(subEntriesOf('skillsSettings')).toEqual([])
+    expect(subEntriesOf('promptsSettings')).toEqual([])
   })
 })
 
 describe('nav-model: panelFamilyOf', () => {
   it('a family root with routes answers itself', () => {
-    expect(panelFamilyOf('skills')).toBe('skills')
+    expect(panelFamilyOf('prompts')).toBe('prompts')
   })
 
   it('a family ROUTE answers its parent (the 2026-11-14 direction bug)', () => {
-    expect(panelFamilyOf('skillsSettings')).toBe('skills')
+    expect(panelFamilyOf('promptsSettings')).toBe('prompts')
   })
 
   it('plain panels have no family (R2: only the retired bucket id stays plain)', () => {
-    // skills / prompts / icons gained settings-page routes (R2),
-    // and runtime / settings / about gained section-tab routes (R2) — they
-    // are all family roots now. The retired `plugins` bucket id owns no
-    // routes, so it is the only panel that answers "no family".
+    // m04192③: skills / icons were manifest-declared (their families moved
+    // to the plugin packages); prompts is the static root now, and
+    // runtime / settings / about own section-tab routes (R2). The retired
+    // `plugins` bucket id owns no routes, so it is the only panel that
+    // answers "no family".
     expect(panelFamilyOf('plugins')).toBeUndefined()
   })
 })
@@ -118,7 +122,8 @@ describe('nav-model R2 round: the second-level rail contract', () => {
     // joined it (their anchor tabs were promoted to different pages).
     // BQ33-FIX round: 'settings' left this list too — its root now carries
     // the 'top' positioning anchor (see the BQ33-FIX test above).
-    for (const id of ['about', 'skillsSettings', 'runtimeRuntimes', 'runtimePlugins'] as const) {
+    // m04192③: 'skillsSettings' → 'promptsSettings' (the static route).
+    for (const id of ['about', 'promptsSettings', 'runtimeRuntimes', 'runtimePlugins'] as const) {
       expect(panelRenderIdOf(id)).toBe(id)
       expect(panelAnchorOf(id)).toBeUndefined()
     }

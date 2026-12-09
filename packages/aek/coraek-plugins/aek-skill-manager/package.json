@@ -33,7 +33,8 @@
     "scripts/install-guard.mjs",
     "NOTICE",
     "licenses/",
-    "i18n/"
+    "i18n/",
+    "dist/"
   ],
   "license": "Apache-2.0",
   "repository": {
@@ -42,7 +43,7 @@
   },
   "aek": {
     "type": "dual",
-    "uiStyle": "custom",
+    "uiStyle": "follow",
     "cli": {
       "name": "aeksm",
       "bin": "bin/aeksm.mjs"
@@ -61,7 +62,39 @@
         "zh-CN",
         "en-US"
       ]
-    }
+    },
+    "panels": [
+      {
+        "id": "skills",
+        "titleZh": "Skill Manager",
+        "titleEn": "Skill Manager",
+        "icon": "book",
+        "url": "/ui/skills/",
+        "group": "plugins",
+        "keywords": [
+          "技能",
+          "skill",
+          "skill manager",
+          "本地技能中心",
+          "技能库"
+        ]
+      },
+      {
+        "id": "skillsSettings",
+        "titleZh": "Skill Manager 设置",
+        "titleEn": "Skill Manager Settings",
+        "icon": "settings",
+        "url": "/ui/skills/#/settings",
+        "group": "plugins",
+        "subOf": "skills",
+        "keywords": [
+          "设置",
+          "settings",
+          "skill",
+          "distribution"
+        ]
+      }
+    ]
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": ">=4.0.0"
@@ -74,14 +107,32 @@
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "^4.0.5",
+    "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^24.0.0",
-    "tsx": "^4.23"
+    "@types/react": "19.2.2",
+    "@types/react-dom": "19.2.2",
+    "@vitejs/plugin-react": "^4.7.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "cn": "^0.5.2",
+    "motion": "^15.0.1",
+    "radix-ui": "^1.8.1",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "shadcn": "^3.6.3",
+    "tailwind-merge": "^3.6.0",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.23",
+    "tw-animate-css": "^1.3.7",
+    "vite": "^6.4.3"
   },
   "scripts": {
     "preinstall": "node scripts/install-guard.mjs",
-    "build": "tsc -p tsconfig.json && node scripts/copy-assets.mjs",
-    "clean": "rm -rf lib",
-    "prepack": "tsc -p tsconfig.json && node scripts/copy-assets.mjs",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "build": "tsc -p tsconfig.json && node scripts/copy-assets.mjs && vite build",
+    "clean": "rm -rf lib dist",
+    "build:web": "vite build",
+    "prepack": "tsc -p tsconfig.json && node scripts/copy-assets.mjs && vite build",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck:web": "tsc -p web/tsconfig.json --noEmit"
   }
 }

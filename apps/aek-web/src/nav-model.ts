@@ -32,14 +32,16 @@ import type { IconName } from './Icons.tsx'
 import { NAV_ICONS } from './icon-registry.ts'
 
 /** Every surface the console can show. */
-export type PanelId = 'runtime' | 'plugins' | 'skills' | 'prompts' | 'icons'
-  | 'iconsLucide' | 'iconsTabler' | 'iconsPhosphor' | 'iconsHeroicons' | 'iconsBootstrap'
-  | 'iconsSettings'
-  | 'skillsSettings' | 'promptsSettings'
+export type PanelId = 'runtime' | 'plugins' | 'prompts'
+  | 'promptsSettings'
   // BO round (m07690 item 7): the style gallery — one screen comparing
   // every frontend skill's visual style + live re-skin of the console's
   // own components.
   | 'art' | 'artSettings'
+  // m04192③: the Skill Manager + Icon Manager rows are manifest-declared
+  // (their `aek.panels` blocks, host-aggregated) — the family + home +
+  // settings rows now come from the plugin packages, never from this
+  // static model.
   // m03804: the 本地技能中心 + 备份 flat rail rows were deleted; the local
   // skill library now renders on the family home face, only the 全局工作区
   // rail extras stay panel-side.
@@ -125,37 +127,25 @@ export const NAV: readonly NavEntry[] = [
   // /ui/websearch) — the 首页 + 设置 rows now come from the plugin's
   // `aek.panels` declaration (host-aggregated, data-driven), never from this
   // static model.
-  // Icon semantics live in `icon-registry.ts` (BB round): skills → the
-  // mortarboard (capability block), prompts → the plain text block.
-  { id: 'skills', labelKey: 'panel.skills', icon: NAV_ICONS.skills, group: 'plugins', keywords: ['skill', 'manager', '技能'] },
+  // m04192③: the Skill Manager followed the same path — its family root
+  // (the local skill library home face), its `skillsSettings` row and the
+  // rail extras (the 各个 agent group) are all manifest-declared now; the
+  // extras publish over the extras-bridge postMessage channel
+  // (./extras-bridge.ts) from inside the SPA.
+  // Icon semantics live in `icon-registry.ts` (BB round): prompts → the
+  // plain text block.
   { id: 'prompts', labelKey: 'panel.prompts', icon: NAV_ICONS.prompts, group: 'plugins', keywords: ['prompt', 'manager', '提示词'] },
   // Q round: every plugin with user-facing settings gets its own settings
   // page instead of one giant Settings page. The base "Settings" page was
   // renamed 基础设置. (Web Search's settings row is manifest-declared, see
   // above — it no longer lives in this static model.)
-  // IV round: the icon manager — every frontend icon with click-to-copy usage
-  // and multi-select bulk copy, so the user can point the icons at an agent.
-  // BQ11 round: the icon manager is a plain CLI package (not a coraek
-  // dsh-plugin), so the R2 "every webui plugin owns a 首页 row" contract
-  // does not apply — its settings route is the effective home of the rail.
-  { id: 'icons', labelKey: 'panel.icons', icon: NAV_ICONS.icons, group: 'plugins', noHome: true, keywords: ['icon', 'glyph', '复制', '图标', 'agent', 'lucide'] },
-  // V6.7: icon-set sub-routes — clicking a row in the rail shows just one
-  // curated library on its own page; the family root (`icons`) stays the
-  // "all" view, so no separate "all" sub-route is needed.
-  { id: 'iconsLucide', labelKey: 'panel.iconsLucide', icon: NAV_ICONS.icons, group: 'plugins', subOf: 'icons', keywords: ['icon', 'lucide'] },
-  { id: 'iconsTabler', labelKey: 'panel.iconsTabler', icon: NAV_ICONS.icons, group: 'plugins', subOf: 'icons', keywords: ['icon', 'tabler'] },
-  { id: 'iconsPhosphor', labelKey: 'panel.iconsPhosphor', icon: NAV_ICONS.icons, group: 'plugins', subOf: 'icons', keywords: ['icon', 'phosphor'] },
-  { id: 'iconsHeroicons', labelKey: 'panel.iconsHeroicons', icon: NAV_ICONS.icons, group: 'plugins', subOf: 'icons', keywords: ['icon', 'heroicons'] },
-  { id: 'iconsBootstrap', labelKey: 'panel.iconsBootstrap', icon: NAV_ICONS.icons, group: 'plugins', subOf: 'icons', keywords: ['icon', 'bootstrap'] },
+  // m04192③: the icon manager followed the same path — its family root
+  // (the full compendium), the five icon-set sub-routes and its
+  // `iconsSettings` row are manifest-declared in aek-icon-manager.
   // R2 round: the webui plugin rail contract — EVERY AEK plugin that has a
   // webui face owns a settings page on its family rail (the rail's synthetic
   // "{name}首页" row is the home page; this row is the settings page).
-  { id: 'skillsSettings', labelKey: 'panel.skillsSettings', icon: NAV_ICONS.skillsSettings, group: 'plugins', subOf: 'skills', keywords: ['skill', 'settings', '设置'] },
-  // m03804: the 本地技能中心 + 备份 flat rail rows were deleted — the local
-  // skill library now renders on the family home face; only the 全局工作区
-  // rail extras stay panel-side.
   { id: 'promptsSettings', labelKey: 'panel.promptsSettings', icon: NAV_ICONS.promptsSettings, group: 'plugins', subOf: 'prompts', keywords: ['prompt', 'settings', '设置'] },
-  { id: 'iconsSettings', labelKey: 'panel.iconsSettings', icon: NAV_ICONS.iconsSettings, group: 'plugins', subOf: 'icons', keywords: ['icon', 'settings', '设置'] },
   // BQ5 round: the style gallery now SHOWS the full shadcn/ui component set
   // served by the @cheezmil/aek-ui-gallery coraek plugin (the shadcn tab), so
   // the user ruled it belongs in the 插件 drawer, not 其他. It owns an

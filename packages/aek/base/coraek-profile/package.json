@@ -27,6 +27,7 @@
     "bucket": "base"
   },
   "dependencies": {
+    "@cheezmil/aek-icon-manager": "workspace:*",
     "@cheezmil/aek-quick-prompt": "workspace:*",
     "@cheezmil/aek-skill-manager": "workspace:*",
     "@cheezmil/aek-translate": "workspace:*",
