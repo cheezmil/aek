@@ -423,7 +423,9 @@ describe('declareQuickPromptAuxWindow', () => {
         hotkey: 'Alt+Shift+G',
         url: '/ui/quick-prompt/',
         alwaysOnTop: true,
-        width: 500,
+        // BQ29 export-defaults: the published default window width is 393
+        // (quickResizePreset stays 500), not the legacy aekqp 500.
+        width: 393,
         height: 800,
         plugin: 'aek-quick-prompt',
       })
@@ -444,7 +446,9 @@ describe('declareQuickPromptAuxWindow', () => {
       svc.ensureSeeded()
       svc.setConfig({ shortcut: 'Cmd+Option+P', window: { width: 640, height: 480 }, isAlwaysOnTop: false })
       declareQuickPromptAuxWindow(ctx, svc)
-      expect(declared.at(-1)).toMatchObject({ hotkey: 'Cmd+Option+P', width: 640, height: 480, alwaysOnTop: false })
+      // BQ31: declareQuickPromptAuxWindow normalizes the stored shortcut into
+      // an Electron accelerator — 'Cmd+Option+P' → 'CMD+Alt+P'.
+      expect(declared.at(-1)).toMatchObject({ hotkey: 'CMD+Alt+P', width: 640, height: 480, alwaysOnTop: false })
     } finally {
       rmSync(root, { recursive: true, force: true })
     }

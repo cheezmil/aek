@@ -61,8 +61,13 @@ describe('whole-tree gate', () => {
   })
 
   it('never offers an A2 package to a publish path', () => {
+    // Class-driven, not name-driven: aek-quick-prompt was flipped A2 → A1
+    // (3f847b9a, user 2026-12-03), so the assertion is over whatever the
+    // tree declares A2 — today zero packages — plus the invariant itself.
+    const all = readPluginMeta(REPO_ROOT, { languages: false })
     const publishable = publishablePlugins(REPO_ROOT)
-    expect(publishable.some(pkg => pkg.packageName === '@cheezmil/aek-quick-prompt')).toBe(false)
+    const a2Names = new Set(all.filter(pkg => pkg.distribution.value === 'A2').map(pkg => pkg.packageName))
+    expect([...a2Names].every(name => publishable.every(pkg => pkg.packageName !== name))).toBe(true)
     expect(publishable.every(pkg => pkg.distribution.value === 'A1')).toBe(true)
   })
 
@@ -126,8 +131,9 @@ describe('cheap language scan', () => {
   it('exposes classification and languages together', () => {
     const plugins = readPluginMeta(REPO_ROOT)
     const quick = plugins.find(pkg => pkg.packageName === '@cheezmil/aek-quick-prompt')
-    expect(quick?.distribution.value).toBe('A2')
-    expect(quick?.private).toBe(true)
+    // Flipped A2 → A1 (3f847b9a, user 2026-12-03): public with i18n, not private.
+    expect(quick?.distribution.value).toBe('A1')
+    expect(quick?.private).not.toBe(true)
     expect(quick?.languages.primary).toBe('TypeScript')
   })
 })

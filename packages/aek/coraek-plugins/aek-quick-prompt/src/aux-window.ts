@@ -8,11 +8,11 @@
  * This module declares the quick-prompt window ("aekqg"): the user's
  * original aekqp hotkey window. The hotkey and window options are read from
  * the live `config.yaml` so the settings page's changes apply on the next
- * shell refresh; the defaults match aekqp (`Alt+Shift+G`, 500x800,
- * floating always-on-top).
+ * shell refresh; the defaults match aekqp (`Alt+Shift+G`, 393x800 since
+ * BQ29 export-defaults, floating always-on-top).
  *
  * 声明桌面 aux-window：热键 / 窗口尺寸取自 config.yaml（设置页可改，
- * 下次壳刷新时生效），默认值与 aekqp 一致（Alt+Shift+G，500x800，置顶浮动）。
+ * 下次壳刷新时生效），默认值与 aekqp 一致（Alt+Shift+G，BQ29 起 393x800，置顶浮动）。
  *
  * @module @cheezmil/aek-quick-prompt/aux-window
  */

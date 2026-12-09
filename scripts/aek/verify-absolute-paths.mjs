@@ -164,7 +164,7 @@ function selftest() {
     const hits = checkSource('selftest/fixture.mjs', line)
     if (hits.length > 0) failures.push(`false positive: ${line}`)
   }
-  if (checkSource('scripts/aek/verify-user-paths.mjs', "const wsl = '/mnt/c/Users/wangwu/x'").length > 0) {
+  if (checkSource('scripts/aek/verify-user-paths.mjs', "const wsl = '/mnt/c/Users/fixture/x'").length > 0) {
     failures.push('allowlist did not protect the fixture gate')
   }
   if (failures.length > 0) {

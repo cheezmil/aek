@@ -60,3 +60,6 @@ native/system/test/bin/
 
 # round-scan 产物（m00489 轮起，不入库）
 /out/
+
+# cicd.mjs 的每次运行期可弃物（dev-bin 符号链接等，rm -rf 安全；机器相关，绝不入库）
+.ci/

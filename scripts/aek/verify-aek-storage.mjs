@@ -25,14 +25,18 @@
  * exercise the inherited DSH web app, not AEK settings — out of scope on
  * purpose.
  *
- * C11+ exemption (BI round): `apps/aek-web`'s `host-storage.ts` replaces
+ * C11+ exemption (BI round): the host console (`apps/aek-web/src/host-storage.ts`)
+ * and each plugin SPA that installs its own copy of the proxy (ui-gallery and
+ * quick-prompt, see their `web/src|src/web` `host-storage.ts`) replace
  * `window.localStorage` with a proxy that persists to the host data root
  * (`<AEK_HOME>/preferences/web-storage.yml` via `@cheezmil/coraek/web-storage`
- * and the `/api/aek/web-storage` routes), so the remaining code-position
- * calls in the two art-gallery modules are transparently redirected and no
- * value ever lives in a browser profile. Those three files are exempt below
- * with their reason; every OTHER file — including new plugin code — stays
- * under the red line and must not call the Web Storage APIs.
+ * and the `/api/aek/web-storage` routes), so the code-position calls in the
+ * proxy-backed files below are transparently redirected and no value ever
+ * lives in a browser profile. The exemptions are per-file, listed below with
+ * their reason; every OTHER file — including new plugin code — stays under
+ * the red line and must not call the Web Storage APIs. A new SPA that wants
+ * storage adds the proxy module as its first import and lists the
+ * proxy-backed files here.
  *
  * Read-only. Usage:
  *   node scripts/aek/verify-aek-storage.mjs          # run the gate
@@ -65,19 +69,31 @@ const EXT = new Set(['.ts', '.tsx', '.js', '.mjs'])
 
 /**
  * C11+ exemption (BI round): files whose `localStorage` calls are transparently
- * redirected to the host data root by the `host-storage.ts` proxy — the values
- * land in `<AEK_HOME>/preferences/web-storage.yml`, never in a browser profile.
+ * redirected to the host data root by the `host-storage.ts` proxy installed in
+ * the same bundle (host console or a plugin SPA) — the values land in
+ * `<AEK_HOME>/preferences/web-storage.yml`, never in a browser profile.
  * The exemptions are per-file and listed here on purpose: anything else that
  * calls the Web Storage APIs is a red-line violation.
  * @type {Record<string, string>}
  */
 const EXEMPT_FILES = {
+  // --- host console (apps/aek-web) ---
   [join('apps', 'aek-web', 'src', 'host-storage.ts')]:
     'the redirect proxy itself — its one native read is the legacy seed',
-  [join('apps', 'aek-web', 'src', 'webui-art-gallery', 'spec.ts')]:
-    'favorites key goes through the host-storage proxy (C11+)',
-  [join('apps', 'aek-web', 'src', 'webui-art-gallery', 'artGlobalTheme.ts')]:
-    'skin key goes through the host-storage proxy (C11+)',
+  [join('apps', 'aek-web', 'src', 'art-global-theme.ts')]:
+    'skin key goes through the host-storage proxy (C11+; the old webui-art-gallery module was moved to the src root)',
+  // --- ui-gallery SPA (its own proxy copy, main.tsx first import) ---
+  [join('packages', 'aek', 'coraek-plugins', 'aek-ui-gallery', 'src', 'web', 'host-storage.ts')]:
+    'the ui-gallery SPA redirect proxy itself — its one native read is the legacy seed',
+  [join('packages', 'aek', 'coraek-plugins', 'aek-ui-gallery', 'src', 'web', 'gallery', 'global-client.ts')]:
+    'calls go through the ui-gallery SPA host-storage proxy (C11+)',
+  [join('packages', 'aek', 'coraek-plugins', 'aek-ui-gallery', 'src', 'web', 'gallery', 'spec.ts')]:
+    'calls go through the ui-gallery SPA host-storage proxy (C11+)',
+  // --- quick-prompt SPA (its own proxy copy, main.tsx first import) ---
+  [join('packages', 'aek', 'coraek-plugins', 'aek-quick-prompt', 'web', 'src', 'host-storage.ts')]:
+    'the quick-prompt SPA redirect proxy itself — its one native read is the legacy seed',
+  [join('packages', 'aek', 'coraek-plugins', 'aek-quick-prompt', 'web', 'src', 'router.ts')]:
+    'last-visited-page key goes through the quick-prompt SPA host-storage proxy (C11+)',
 }
 const EXEMPT = new Set(Object.keys(EXEMPT_FILES).map((p) => resolve(ROOT, p)))
 
