@@ -749,9 +749,13 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
     const removedBefore = order.indexOf(moving.id) < index ? 1 : 0
     const next = order.filter(id => id !== moving.id)
     const at = Math.max(0, Math.min(next.length, index - removedBefore))
-    next.splice(at, 0, moving.id)
+    /* The marker rides the row the line sits above / below — read from the
+       PRE-SPICE array: post-splice `next[at]` and `next[next.length - 1]` are
+       both the dragged row's own id, which pins the line to the dragged row
+       and kills the pointer tracking (m05763). */
     const before = at < next.length ? next[at] : undefined
     const after = at >= next.length ? next[next.length - 1] : undefined
+    next.splice(at, 0, moving.id)
     return { ids: next, before, after, root: rootKey, level: moving.level }
   }
 
