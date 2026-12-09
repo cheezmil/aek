@@ -52,7 +52,7 @@ describe('nav-labels: the m05137 iron rule', () => {
     }
     // the 基础设置 SECTION routes deliberately do NOT end in `Settings`, so they
     // keep their own distinct labels and stay unaffected.
-    for (const id of ['settingsGeneral', 'settingsAccess', 'settingsPermissions', 'skillsLibrary', 'skillsBackup', 'websearch']) {
+    for (const id of ['settingsGeneral', 'settingsAccess', 'settingsPermissions', 'websearch']) {
       expect(isSettingsEntry(id), `${id} must NOT be a settings entry`).toBe(false)
     }
   })
@@ -60,14 +60,14 @@ describe('nav-labels: the m05137 iron rule', () => {
   it('entryLabelKey: home → nav.home, settings → nav.settings, else its own labelKey', () => {
     expect(entryLabelKey('websearch', true, 'panel.websearch')).toBe(NAV_HOME_KEY)
     expect(entryLabelKey('websearchSettings', false, 'panel.websearchSettings')).toBe(NAV_SETTINGS_KEY)
-    expect(entryLabelKey('skillsLibrary', false, 'panel.skillsLibrary')).toBe('panel.skillsLibrary')
+    expect(entryLabelKey('art', false, 'panel.art')).toBe('panel.art')
     // a home flag wins over the settings suffix (a home row is never a settings page).
     expect(entryLabelKey('websearchSettings', true, 'panel.websearchSettings')).toBe(NAV_HOME_KEY)
   })
 
   it('no family name collides with a fixed entry label (no entry repeats its group)', () => {
     for (const family of NAV_TOP) {
-      for (const locale of [ZH, EN]) {
+      for (const locale of [ZH, EN] as const) {
         const group = i18nText(family.labelKey, locale)
         for (const fixed of IRON_RULE_LABELS) {
           expect(group, `family "${family.id}" (${locale}) = "${group}" must not equal the fixed "${fixed}"`).not.toBe(fixed)
@@ -91,7 +91,7 @@ describe('nav-labels: the m05137 iron rule', () => {
     // cannot collide by construction; this pins the remaining rows' own
     // labels against their family title, in BOTH locales.
     for (const family of NAV_TOP) {
-      for (const locale of [ZH, EN]) {
+      for (const locale of [ZH, EN] as const) {
         const group = i18nText(family.labelKey, locale)
         for (const sub of subEntriesOf(family.id)) {
           const row = entryLabelKey(sub.id, false, sub.labelKey)

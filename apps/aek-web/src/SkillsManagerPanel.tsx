@@ -46,7 +46,6 @@ import {
 import { LibraryView } from './skill-manager/views/LibraryView.tsx'
 import { AddView } from './skill-manager/views/AddView.tsx'
 import { EmptyStateView } from './skill-manager/views/EmptyStateView.tsx'
-import { DashboardView } from './skill-manager/views/DashboardView.tsx'
 import { AgentWorkspaceView } from './skill-manager/views/AgentWorkspaceView.tsx'
 import { AgentIcon } from './skill-manager/views/AgentIcon.tsx'
 import { agentSkillCounts } from './skill-manager/domain/workspace.ts'
@@ -247,16 +246,12 @@ function SkillsPanelBody({ skills, railNavSignal }: { skills: ReturnType<typeof 
         {/* The ANCHOR sites: the host's anchor-scroll effect (and the
             verify-plugin-rails gate) greps these STATIC containers. */}
         {nav.view === 'dashboard'
-          ? <DashboardView />
-          : nav.view === 'library'
-            ? <div data-nav-anchor="library" className="flex min-h-0 flex-1 flex-col"><LibraryView /></div>
-            : nav.view === 'add'
-              ? <AddView />
-              : nav.view === 'backup'
-                ? <div data-nav-anchor="backup"><EmptyStateView view="backup" /></div>
-                : nav.view === 'workspace'
-                  ? <AgentWorkspaceView />
-                  : <EmptyStateView view={nav.view} projectRoot={nav.projectRoot} />}
+          ? <div className="flex min-h-0 flex-1 flex-col"><LibraryView /></div>
+          : nav.view === 'add'
+            ? <AddView />
+            : nav.view === 'workspace'
+              ? <AgentWorkspaceView />
+              : <EmptyStateView view={nav.view} projectRoot={nav.projectRoot} />}
       </div>
     </SkillViewProvider>
   )

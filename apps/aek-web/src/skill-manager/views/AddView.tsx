@@ -75,7 +75,7 @@ export function AddView() {
       const ok = onlyMode && onlyNames.length > 0
         ? await skills.add(trimmed, { skills: onlyNames, overwrite, allowInsecureHttp: insecure })
         : await skills.add(trimmed, { overwrite, allowInsecureHttp: insecure })
-      if (ok) goNav({ view: 'library' })
+      if (ok) goNav({ view: 'dashboard' })
       return ok
     })
   }

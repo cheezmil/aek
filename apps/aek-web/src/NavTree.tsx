@@ -324,7 +324,9 @@ export function NavTree({
   viewRef.current = view
 
   const dataLoader = useMemo(() => ({
-    getItem: (itemId: string) => {
+    /** Unknown ids (VROOT, stale rows) resolve to `undefined` — the loader
+     *  generic is `NavItemData | undefined` so the tree tolerates them. */
+    getItem: (itemId: string): NavItemData | undefined => {
       if (itemId === VROOT) return undefined
       const current = viewRef.current
       if (itemId.startsWith(GROUP_PREFIX)) {
@@ -492,11 +494,11 @@ export function NavTree({
     return subgroup?.entries.find(entry => entry.isHome)?.id ?? subgroup?.entries[0]?.id
   }
 
-  const tree = useTree<NavItemData>({
+  const tree = useTree<NavItemData | undefined>({
     rootItemId: VROOT,
     indent: NAV_TREE_INDENT_PX,
     getItemName: (item) => {
-      const data = item.getItemData() as NavItemData | undefined
+      const data = item.getItemData()
       if (data === undefined || data.id === VROOT) return ''
       return data.label
     },
@@ -508,7 +510,7 @@ export function NavTree({
      * leaves.
      */
     isItemFolder: (item) => {
-      const data = item.getItemData() as NavItemData | undefined
+      const data = item.getItemData()
       return data !== undefined && data.kind !== 'entry' && data.kind !== 'extras-row'
     },
     initialState: {
@@ -526,7 +528,7 @@ export function NavTree({
      *   family's last-visited route first.
      */
     onPrimaryAction: (item) => {
-      const data = item.getItemData() as NavItemData | undefined
+      const data = item.getItemData()
       if (data === undefined || data.id === VROOT) return
       if (data.kind === 'entry') {
         if (data.rawId === undefined) return
@@ -614,8 +616,8 @@ export function NavTree({
   const dropAfter = (level: 1 | 2, rootKey: string | undefined, rowId: string | undefined): boolean =>
     dropMark !== undefined && dropMark.level === level && dropMark.root === rootKey && dropMark.after === rowId
 
-  const renderItem = (item: ItemInstance<NavItemData>): ReactNode => {
-    const data = item.getItemData() as NavItemData | undefined
+  const renderItem = (item: ItemInstance<NavItemData | undefined>): ReactNode => {
+    const data = item.getItemData()
     if (data === undefined || data.id === VROOT) return null
     /* 0 = ROOT GROUP folder, 1 = family GROUP folder, 2 = ENTRY or an
        extras-group folder (M round), 3 = an extras row (M round). */

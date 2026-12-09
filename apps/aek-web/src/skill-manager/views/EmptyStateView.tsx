@@ -1,27 +1,29 @@
 /**
- * The two "not enabled yet" faces (project workspaces / git backup). The
- * engine already ships them — project workspaces, ADR-0020 git-based
- * multi-machine sync — but the panel face lands in a later round, so the
- * view shows an honest empty state: what exists, what is pending, and
- * where the operator can go today (the CLI).
+ * The "not enabled yet" face (project workspaces). The engine already ships
+ * it — ADR-0020's project workspaces — but the panel face lands in a later
+ * round, so the view shows an honest empty state: what exists, what is
+ * pending, and where the operator can go today (the CLI).
  *
  * BN round: re-voiced as a proper page — the shared ViewHeader plus one
  * left-aligned feature card (icon tile + status + the pending face's story),
  * no centered floating glyph.
+ *
+ * m03804: the git-backup face was dropped together with the 备份 rail row —
+ * the empty state is project-only.
  */
 import { useI18n } from '../../i18n.tsx'
 import { Icon } from '../../Icons.tsx'
 import { PanelCard } from '../../ui-kit.tsx'
 import { SKILL_VIEW_ICONS, ViewHeader } from './shared.tsx'
 
-/** The two deferred views (everything except the live faces). */
-export type EmptyViewId = 'project' | 'backup'
+/** The one deferred view (everything except the live faces). */
+export type EmptyViewId = 'project'
 
 export function EmptyStateView({ view, projectRoot }: { view: EmptyViewId; projectRoot?: string | null }) {
   const { t } = useI18n()
   const icon = SKILL_VIEW_ICONS[view]
-  const titleKey = view === 'project' ? 'skills.project.title' : 'skills.backup.title'
-  const hintKey = view === 'project' ? 'skills.project.hint' : 'skills.backup.hint'
+  const titleKey = 'skills.project.title'
+  const hintKey = 'skills.project.hint'
   return (
     <div className="flex flex-col gap-4">
       <ViewHeader icon={icon} title={t(titleKey)} subtitle={t('skills.empty.tag')} />
@@ -33,7 +35,7 @@ export function EmptyStateView({ view, projectRoot }: { view: EmptyViewId; proje
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-bold text-text">{t('skills.empty.tag')}</span>
-              {view === 'project' && projectRoot !== null && projectRoot !== undefined && (
+              {projectRoot !== null && projectRoot !== undefined && (
                 <code className="max-w-full truncate rounded bg-secondary px-2 py-0.5 text-2xxs text-muted-foreground">{projectRoot}</code>
               )}
             </div>

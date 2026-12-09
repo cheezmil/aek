@@ -602,13 +602,7 @@ export function LibraryView() {
           scope="user"
           knownProjects={overview.projects}
           busy={skills.busy}
-          groups={{
-            state: agentGroups.state,
-            add: agentGroups.add,
-            rename: agentGroups.rename,
-            remove: agentGroups.remove,
-            toggleAgent: agentGroups.toggleAgent,
-          }}
+          groups={agentGroups}
           onConfirm={(agentsSel, projectRoot, scope) => {
             runSelectionWrite(tf('skills.distributeDone', { n: picker.skills.length }), async () => {
               const ok = await skills.distribute({ to: scope, skills: picker.skills, agents: agentsSel, projectRoot })

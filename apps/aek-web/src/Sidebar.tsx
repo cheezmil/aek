@@ -429,7 +429,10 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
    */
   /** A rail family (one L1 GROUP folder) + its navigable L2 ENTRIES. */
   interface RailFamily {
-    id: PanelId
+    /** Static families carry a `PanelId`; declared plugin families carry a
+     *  string panel id (declared ids are not in the static union), so the
+     *  common type is `string`. */
+    id: string
     label: string
     icon: IconName
     /** The root group the family's HOME copy lives under. */
@@ -809,7 +812,9 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
     for (const [offset, slot] of slots.entries()) {
       // `slots` is a subset of the order ids in scope, so its length never
       // exceeds `resolved.ids.length` — every offset is a valid index.
-      next[slot] = resolved.ids[offset]
+      // DOM-derived `string` ids are rail ids (the static `PanelId`s plus the
+      // declared plugin ids), hence the cast — same as the `orderIds` build.
+      next[slot] = resolved.ids[offset] as PanelId
     }
     if (next.join(',') === orderIds.join(',')) return
     set(ORDER_KEY, next.join(','))

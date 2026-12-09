@@ -18,43 +18,41 @@ import type { DistributionTarget } from '../domain/distribution.ts'
 import type { RowStatus } from '../domain/rowStatus.ts'
 import type { PickerAgent } from '../domain/picker.ts'
 
-/** The panel's six views (the reference's IA, 0-conclusion + m01832
- *  sidebar ruling): dashboard / library / add are live faces; project /
- *  backup are the engine-supported empty states; workspace is the 各个
- *  agent (per-agent skill set). BI round: the reference's Preset face is
+/** The panel's view set. m03804: the family home face (dashboard) now
+ *  renders the local skill library directly — the 本地技能中心 entry was
+ *  folded into the home row and the 备份 face dropped. add is a panel-local
+ *  drill; workspace is the 各个agent per-agent skill set; project is the
+ *  engine-supported empty state. BI round: the reference's Preset face is
  *  dropped (the engine keeps it CLI-side, ADR-0019). */
-export type SkillViewId = 'dashboard' | 'library' | 'add' | 'project' | 'backup' | 'workspace'
+export type SkillViewId = 'dashboard' | 'add' | 'project' | 'workspace'
 
 /** The view ids in the reference's sidebar order. */
-export const SKILL_VIEW_IDS: readonly SkillViewId[] = ['dashboard', 'library', 'add', 'backup', 'project', 'workspace']
+export const SKILL_VIEW_IDS: readonly SkillViewId[] = ['dashboard', 'add', 'project', 'workspace']
 
 /** The sidebar glyph per view (the app's own icon set, P16). */
 export const SKILL_VIEW_ICONS: Record<SkillViewId, IconName> = {
   dashboard: 'layout',
-  library: 'layers',
   add: 'save',
   project: 'puzzle',
-  backup: 'restore',
   workspace: 'globe',
 }
 
-/** The three TOP-LEVEL views the console rail's flat skills-family routes
- *  own (Plan C: the rail row's panel id drives the panel's base view).
- *  BJ round: the add face lost its rail row — it is a panel-local drill the
- *  views' own buttons open (the reference's standalone "install" page is gone). */
-export type TopLevelSkillView = 'dashboard' | 'library' | 'backup'
+/** The single TOP-LEVEL view the console rail's skills-family home row owns
+ *  (Plan C: the rail row's panel id drives the panel's base view). m03804:
+ *  the 本地技能中心 and 备份 entries were deleted, so the home row renders the
+ *  library face directly — the add face and the per-agent drill-throughs stay
+ *  panel-local. */
+export type TopLevelSkillView = 'dashboard'
 
-/** The host panel id that renders each top-level skill view. */
+/** The host panel id that renders the top-level skill view. */
 export const SKILL_VIEW_PANELS: Record<TopLevelSkillView, PanelId> = {
   dashboard: 'skills',
-  library: 'skillsLibrary',
-  backup: 'skillsBackup',
 }
 
 /**
- * The top-level view a host panel renders (the rail owns these four; every
- * other panel id — the family's settings page, a deep link, ... — falls back
- * to the family home so the keep-alive tree never shows a dead view).
+ * The top-level view a host panel renders (the rail owns it; every other
+ * panel id — the family's settings page, a deep link, ... — falls back to
+ * the family home so the keep-alive tree never shows a dead view).
  */
 export function skillViewOfPanel(panel: PanelId): SkillViewId {
   const match = (Object.keys(SKILL_VIEW_PANELS) as TopLevelSkillView[])

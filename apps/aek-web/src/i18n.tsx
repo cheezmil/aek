@@ -117,11 +117,9 @@ const ZH: Record<string, string | undefined> = {
   // round: coraek plugins only, a `noHome` family such as the icon
   // manager (a plain CLI package) skips the synthetic 首页 row).
   'panel.skillsSettings': 'Skill Manager 设置',
-  /* BH round Plan C: the Skill Manager's flat rail rows (the reference's
-     sidebar nav: 技能库 / 安装 Skills / 备份; the dashboard is the family
-     home row, the preset + 全局工作区 sections are rail extras). */
+  /* m03804: the 本地技能中心 + 备份 flat rail rows were deleted; the local
+     skill library now renders on the Skill Manager family home face. */
   'panel.skillsLibrary': '本地技能中心',
-  'panel.skillsBackup': '备份',
   'panel.promptsSettings': 'Prompt 设置',
   'panel.iconsSettings': '图标设置',
   // BO round (m07690 item 7): the style gallery family.
@@ -326,26 +324,10 @@ const ZH: Record<string, string | undefined> = {
   'skills.addSourceHint': '支持 git 仓库、本地目录或可下载的压缩包链接。',
   'skills.addOverwrite': '覆盖已存在的同名技能',
   'skills.addInstall': '安装',
-  'skills.nav.dashboard': 'Dashboard',
-  'skills.nav.library': '技能库',
-  'skills.nav.install': '安装 Skills',
-  'skills.nav.backup': '备份',
-  'skills.nav.projects': '项目工作区',
-  'skills.nav.addProject': '关联项目',
   'skills.nav.globalWorkspace': '各个agent',
   'skills.nav.allAgents': '支持的Agent概览',
   'skills.nav.noAgents': '未安装任何 Agent',
   'skills.nav.agentUnknown': '未检测到',
-  'skills.nav.settings': '设置',
-  'skills.dash.summary': '共 {skills} 项技能 · 已接入 {agents} 个 Agent · {projects} 个项目',
-  'skills.dash.card.library': '库内技能',
-  'skills.dash.card.coverage': '同步覆盖',
-  'skills.dash.card.agents': '已接入 Agent',
-  'skills.dash.setup.cta': '去管理',
-  'skills.dash.btn.scan': '扫描本地 Skills 导入',
-  'skills.dash.btn.install': '安装新 Skills',
-  'skills.dash.installNote': '从 Git 仓库或归档来源安装',
-  'skills.dash.scanNote': '本地扫描导入面尚未启用（引擎面将在后续轮次落地），先用「安装新 Skills」从来源安装。',
   'skills.ws.addSkills': '添加 Skills',
   'skills.ws.addTitle': '为 {agent} 添加 Skills',
   'skills.ws.remove': '移除',
@@ -397,8 +379,6 @@ const ZH: Record<string, string | undefined> = {
   'skills.empty.tag': '未启用',
   'skills.project.title': '项目工作区',
   'skills.project.hint': '引擎已支持把技能分发进项目工作区（aeksm distribute --to project --project <根目录>）。面板操作面将在后续轮次落地。',
-  'skills.backup.title': 'Git 备份',
-  'skills.backup.hint': '引擎已有 git 多机同步管道（ADR-0020）与初始化备份（aeksm backup）。面板操作面将在后续轮次落地。',
   'skills.detail.updateNow': '立即更新',
   'skills.detail.preview': '说明文档',
   'skills.detail.sourceMeta': '来源',
@@ -794,11 +774,9 @@ const EN: Record<string, string> = {
   // round: coraek plugins only, a `noHome` family such as the icon
   // manager (a plain CLI package) skips the synthetic 首页 row).
   'panel.skillsSettings': 'Skill Manager Settings',
-  /* BH round Plan C: the Skill Manager's flat rail rows (the reference's
-     sidebar nav: Library / Install Skills / Backup; the dashboard is the
-     family home row, the preset + global-workspace sections are rail extras). */
+  /* m03804: the 本地技能中心 + 备份 flat rail rows were deleted; the local
+     skill library now renders on the family home face. */
   'panel.skillsLibrary': 'Local Skill Center',
-  'panel.skillsBackup': 'Backup',
   'panel.promptsSettings': 'Prompt Settings',
   'panel.iconsSettings': 'Icon Settings',
   // BO round (m07690 item 7): the style gallery family.
@@ -999,26 +977,10 @@ const EN: Record<string, string> = {
   'skills.addSourceHint': 'Supports a git repo, a local directory, or a downloadable archive link.',
   'skills.addOverwrite': 'Overwrite an existing skill of the same name',
   'skills.addInstall': 'Install',
-  'skills.nav.dashboard': 'Dashboard',
-  'skills.nav.library': 'Library',
-  'skills.nav.install': 'Install Skills',
-  'skills.nav.backup': 'Backup',
-  'skills.nav.projects': 'Projects',
-  'skills.nav.addProject': 'Link a project',
   'skills.nav.globalWorkspace': 'Per Agent',
   'skills.nav.allAgents': 'Supported Agents Overview',
   'skills.nav.noAgents': 'No agents detected',
   'skills.nav.agentUnknown': 'Not detected',
-  'skills.nav.settings': 'Settings',
-  'skills.dash.summary': '{skills} skill(s) in the library · {agents} agent(s) connected · {projects} project(s)',
-  'skills.dash.card.library': 'Library skill(s)',
-  'skills.dash.card.coverage': 'Sync coverage',
-  'skills.dash.card.agents': 'Connected agents',
-  'skills.dash.setup.cta': 'Manage',
-  'skills.dash.btn.scan': 'Import local Skills',
-  'skills.dash.btn.install': 'Install new Skills',
-  'skills.dash.installNote': 'Install from a git repo or archive source',
-  'skills.dash.scanNote': 'The local-scan import face is not enabled yet; use Install new Skills from a source for now.',
   'skills.ws.addSkills': 'Add Skills',
   'skills.ws.addTitle': 'Add Skills to {agent}',
   'skills.ws.remove': 'Remove',
@@ -1072,8 +1034,6 @@ const EN: Record<string, string> = {
   'skills.empty.tag': 'Not enabled yet',
   'skills.project.title': 'Project workspaces',
   'skills.project.hint': 'The engine already distributes skills into project workspaces (`aeksm distribute --to project --project <root>`). The panel face lands in a later round.',
-  'skills.backup.title': 'Git backup',
-  'skills.backup.hint': 'The engine already ships git multi-machine sync plumbing (ADR-0020) and init backups (`aeksm backup`). The panel face lands in a later round.',
   'skills.detail.updateNow': 'Update now',
   'skills.detail.preview': 'Documentation',
   'skills.detail.sourceMeta': 'Source',

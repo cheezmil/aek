@@ -40,11 +40,9 @@ export type PanelId = 'runtime' | 'websearch' | 'plugins' | 'skills' | 'prompts'
   // every frontend skill's visual style + live re-skin of the console's
   // own components.
   | 'art' | 'artSettings'
-  // BH round Plan C: the Skill Manager family's flat rail rows — the
-  // reference's sidebar nav (library / install / backup); the dashboard is
-  // the family home row. The preset + 全局工作区 sections are rail extras
-  // filled by the panel (rail-extras.ts), not flat rows.
-  | 'skillsLibrary' | 'skillsBackup'
+  // m03804: the 本地技能中心 + 备份 flat rail rows were deleted; the local
+  // skill library now renders on the family home face, only the 全局工作区
+  // rail extras stay panel-side.
   // BQ13 round (2026-11-24): the 插件与程序管理 family's second-level rows
   // are now one page each (the former composed page was split) — '运行实例'
   // and '插件与程序' are DIFFERENT-PAGE routes (no in-page position).
@@ -150,12 +148,9 @@ export const NAV: readonly NavEntry[] = [
   // webui face owns a settings page on its family rail (the rail's synthetic
   // "{name}首页" row is the home page; this row is the settings page).
   { id: 'skillsSettings', labelKey: 'panel.skillsSettings', icon: NAV_ICONS.skillsSettings, group: 'plugins', subOf: 'skills', keywords: ['skill', 'settings', '设置'] },
-  // BH round Plan C: the Skill Manager's flat rail rows — the reference's
-  // sidebar nav (技能库 / 安装 Skills / 备份). The dashboard is the family
-  // home row; the Preset + 全局工作区 sections are rail extras (the panel
-  // fills rail-extras.ts; the preset/workspace views have no flat row).
-  { id: 'skillsLibrary', labelKey: 'panel.skillsLibrary', icon: NAV_ICONS.skillsLibrary, group: 'plugins', subOf: 'skills', anchor: 'library', keywords: ['skill', 'library', '技能库'] },
-  { id: 'skillsBackup', labelKey: 'panel.skillsBackup', icon: NAV_ICONS.skillsBackup, group: 'plugins', subOf: 'skills', anchor: 'backup', keywords: ['skill', 'backup', '备份', 'git'] },
+  // m03804: the 本地技能中心 + 备份 flat rail rows were deleted — the local
+  // skill library now renders on the family home face; only the 全局工作区
+  // rail extras stay panel-side.
   { id: 'promptsSettings', labelKey: 'panel.promptsSettings', icon: NAV_ICONS.promptsSettings, group: 'plugins', subOf: 'prompts', keywords: ['prompt', 'settings', '设置'] },
   { id: 'iconsSettings', labelKey: 'panel.iconsSettings', icon: NAV_ICONS.iconsSettings, group: 'plugins', subOf: 'icons', keywords: ['icon', 'settings', '设置'] },
   // BQ5 round: the style gallery now SHOWS the full shadcn/ui component set
