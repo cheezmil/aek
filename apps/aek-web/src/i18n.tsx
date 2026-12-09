@@ -398,8 +398,15 @@ const ZH: Record<string, string | undefined> = {
   'nav.favorite': '收藏此条目',
   'nav.unfavorite': '取消收藏',
   'nav.refresh': '刷新该页面',
-  /* Y round: 每个插件的默认三级板块「XXX首页」。 */
-  'nav.home': '{name}首页',
+  /*
+   * 铁律 (2026-12-09 m05137): a family group's HOME entry is ALWAYS labelled
+   * exactly 「首页」(2 chars) — never the family's own name, so an entry never
+   * repeats its group's label. Likewise a family's SETTINGS entry is ALWAYS
+   * 「设置」(2 chars). Enforced by the `navLabels` build gate (scripts/aek/
+   * verify-build-rules.mjs) + apps/aek-web/src/nav-labels.spec.ts.
+   */
+  'nav.home': '首页',
+  'nav.settings': '设置',
   'nav.resizeHint': '拖动调整侧栏宽度，双击恢复默认',
   'nav.dragHint': '按住拖动可调整组内顺序（自动保存）',
   'nav.expand': '展开分组',
@@ -1039,8 +1046,14 @@ const EN: Record<string, string> = {
   'nav.favorite': 'Favorite this entry',
   'nav.unfavorite': 'Remove favorite',
   'nav.refresh': 'Refresh this page',
-  /* Y round: the default third-level board of every plugin, "{name} Home". */
-  'nav.home': '{name} Home',
+  /*
+   * IRON RULE (2026-12-09 m05137): a family group's HOME entry is ALWAYS
+   * labelled exactly "Home" (never the family's own name, so an entry never
+   * repeats its group's label); a family's SETTINGS entry is ALWAYS "Settings".
+   * Enforced by the `navLabels` build gate + nav-labels.spec.ts.
+   */
+  'nav.home': 'Home',
+  'nav.settings': 'Settings',
   'nav.resizeHint': 'Drag to resize the sidebar; double-click to reset',
   'nav.dragHint': 'drag to reorder inside the group (saved automatically)',
   'nav.expand': 'Expand group',
@@ -1328,6 +1341,19 @@ export function spaceMixed(text: string): string {
   return text
     .replace(new RegExp(`([${CJK}])([A-Za-z0-9])`, 'g'), '$1 $2')
     .replace(new RegExp(`([A-Za-z0-9])([${CJK}])`, 'g'), '$1 $2')
+}
+
+/**
+ * Pure resolver for one i18n key at a given locale — the same lookup `t` uses
+ * inside the provider, exposed WITHOUT booting a React provider so tests and
+ * the `navLabels` build gate can assert the iron-rule nav labels. Falls back
+ * ZH, then the key itself, then spaces CJK↔Latin boundaries.
+ * @param key - the i18n key.
+ * @param locale - target locale.
+ * @returns the resolved text.
+ */
+export function i18nText(key: string, locale: Locale): string {
+  return spaceMixed(DICTS[locale][key] ?? ZH[key] ?? key)
 }
 
 /** Values available through {@link useI18n}. */

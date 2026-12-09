@@ -100,6 +100,15 @@ AEK 致敬 `deepseek-harness`（简称 dsh）：主要采用了 dsh 优秀的 co
 - **禁止任何 Electron 原生对话框（2026-11-15 用户立规，X2 轮）**：不允许用 Electron 调出任何系统原生 `dialog`（confirm / messageBox / 提示 / 询问）——我们是以 webui 为主的桌面壳，不是所有用户都有桌面环境；确认、提示、进度一律走**控制台内的悬浮组件**（行内确认条、notice 行、操作进度管道 `useOps` / `OpsPipeline` / in-flight 管道）。Electron main 进程 `import` 面禁止引入 `electron` 的 `dialog` 模块（`registerApplicationMenu` 等其余 menu API 不受限）；`window.confirm` / `alert` 在 web 代码里同样禁用。
 - 启动、重启、验证优先写 **`.mjs` 脚本**，不要每次手敲长命令。
 
+### 一级侧边栏条目标签铁律（2026-12-09 m05137 用户立规）
+
+- **组与条目是两层不同概念**：L0 叫**根组**（收藏项 / 官方插件 / 社区插件 / 独享插件 / 其他，五恒显，空组也保留）；L1 = 族文件夹（纯折叠收纳）；条目挂在 L1 下。**任何组 / 条目的显示名不得与其所属组同名**（如「Web Search」组下不再出现第二个「Web Search」条目）。
+- **条目标签只写两个字的固定词**：每个家族的 **home 条目**只显示「首页」（zh）/ "Home"（en），**设置条目**（任意 `*Settings` 面板）只显示「设置」/ "Settings"——绝不用家族名。由纯模块 `apps/aek-web/src/nav-labels.ts`（`NAV_HOME` / `NAV_SETTINGS` / `isSettingsEntry` / `entryLabelKey`）单一真源。
+- **双强制（违规即 CI test 失败 + 编译不通过）**：
+  - 预编译文本门 `node scripts/aek/verify-build-rules.mjs --only navLabels`（`navLabels` face：断言 i18n.tsx 里 `nav.home` / `nav.settings` 固定字面量 + nav-labels.ts 契约 + Sidebar 接入 + NavTree 无级别差异字号）；
+  - 行为 spec `apps/aek-web/tests/nav-labels.spec.ts`（无家族名与固定词碰撞、每个 plugins 家族必有 `*Settings` 路由、home/settings 标签解析契约）。
+- **树各级图标 / 文字统一大小**（13px icon + `text-2xs` 标签），不准一大一小。
+
 ## 6. 工程流程
 
 - 所有命令**先 cd 到仓库根**再执行。

@@ -96,7 +96,7 @@
         "id": "translate",
         "titleZh": "翻译",
         "titleEn": "Translate",
-        "icon": "language",
+        "icon": "shuffle",
         "url": "/ui/quick-prompt/#/llm-translate",
         "group": "plugins",
         "keywords": [

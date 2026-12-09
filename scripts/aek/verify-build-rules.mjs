@@ -29,6 +29,13 @@
  *               into its iframes); custom = the plugin owns its look.
  *               Undeclared / illegal = build failure (no fallback, no
  *               default — same posture as the classes gate).
+ *   - navLabels (m05137) the primary-rail ENTRY-label iron rule is intact:
+ *               home entries show exactly 首页 / Home, settings entries exactly
+ *               设置 / Settings (never a family-name duplicate), and every tree
+ *               level shares one icon size (no big/small mix). A pre-compile
+ *               textual check on i18n.tsx + nav-labels.ts + Sidebar.tsx +
+ *               NavTree.tsx — a drift blocks the build (pair with the
+ *               nav-labels.spec.ts CI test for the behavioural half).
  *
  * SAFETY: no arguments = read-only check. `--json` for CI. `--only <gate>`
  * narrows the run. `--skip-signing` is ONLY for pure source compiles that
@@ -129,6 +136,75 @@ export function checkUiStyle(root = repoRoot()) {
 }
 
 /**
+ * m05137 iron rule, pre-compile half: the primary-rail ENTRY labels are pinned
+ * to the exact two-character / two-word literals (home → 首页 / Home,
+ * settings → 设置 / Settings, never a family-name duplicate) and every tree
+ * level shares one icon size. This gate asserts those source-of-truth literals
+ * are still intact, so a regression blocks the build. The behavioural half
+ * (no entry actually repeats a group name, over the live families) lives in
+ * apps/aek-web/tests/nav-labels.spec.ts.
+ * @param {string} [root] - repository root.
+ * @returns {{ ok: boolean, problems: string[] }} result.
+ */
+export function checkNavLabels(root = repoRoot()) {
+  const problems = []
+  const read = rel => {
+    const p = join(root, rel)
+    return existsSync(p) ? readFileSync(p, 'utf8') : null
+  }
+
+  const i18n = read('apps/aek-web/src/i18n.tsx')
+  if (i18n === null) {
+    problems.push('apps/aek-web/src/i18n.tsx 不存在（铁律文案源）')
+  } else {
+    for (const line of [
+      "'nav.home': '首页'",
+      "'nav.settings': '设置'",
+      "'nav.home': 'Home'",
+      "'nav.settings': 'Settings'",
+    ]) {
+      if (!i18n.includes(line)) problems.push(`i18n.tsx 缺失铁律文案 ${line}（首页/设置 不可改）`)
+    }
+  }
+
+  const navLabels = read('apps/aek-web/src/nav-labels.ts')
+  if (navLabels === null) {
+    problems.push('apps/aek-web/src/nav-labels.ts 不存在（铁律标签契约模块）')
+  } else {
+    for (const marker of [
+      "NAV_HOME_KEY = 'nav.home'",
+      "NAV_SETTINGS_KEY = 'nav.settings'",
+      "zh-CN': '首页'",
+      "en-US': 'Home'",
+      "zh-CN': '设置'",
+      "en-US': 'Settings'",
+      'export function isSettingsEntry',
+      'export function entryLabelKey',
+    ]) {
+      if (!navLabels.includes(marker)) problems.push(`nav-labels.ts 缺失契约 ${marker}`)
+    }
+  }
+
+  const sidebar = read('apps/aek-web/src/Sidebar.tsx')
+  if (sidebar !== null) {
+    for (const marker of ['entryLabelKey(', 'NAV_HOME_KEY', 'NAV_SETTINGS_KEY']) {
+      if (!sidebar.includes(marker)) problems.push(`Sidebar.tsx 未接入铁律标签（缺 ${marker}）`)
+    }
+  }
+
+  const navTree = read('apps/aek-web/src/NavTree.tsx')
+  if (navTree !== null) {
+    // m05137: every expanded-row level shares one icon size — a reintroduced
+    // level-differential size (一大一小) blocks the build.
+    if (navTree.includes('level === 0 ? 13 : 16') || navTree.includes('level===0?13:16')) {
+      problems.push('NavTree.tsx 出现级别差异字号（一大一小）——各级图标/文字须统一 13px')
+    }
+  }
+
+  return { ok: problems.length === 0, problems }
+}
+
+/**
  * Run the gates. This is the function the build entry points call.
  * @param {{ root?: string, only?: string, skipSigning?: boolean }} [options] - controls.
  * @returns {GateResult} result.
@@ -136,7 +212,7 @@ export function checkUiStyle(root = repoRoot()) {
 export function verifyBuildRules(options = {}) {
   const root = options.root ?? repoRoot()
   const requested = options.only === undefined
-    ? ['classes', 'signing', 'publish', 'external', 'hosts', 'uiStyle']
+    ? ['classes', 'signing', 'publish', 'external', 'hosts', 'uiStyle', 'navLabels']
     : [options.only]
   /** @type {{ name: string, ok: boolean, problems: string[] }[]} */
   const gates = []
@@ -170,6 +246,10 @@ export function verifyBuildRules(options = {}) {
   if (requested.includes('uiStyle')) {
     const result = checkUiStyle(root)
     gates.push({ name: 'uiStyle', ok: result.ok, problems: result.problems })
+  }
+  if (requested.includes('navLabels')) {
+    const result = checkNavLabels(root)
+    gates.push({ name: 'navLabels', ok: result.ok, problems: result.problems })
   }
   return { ok: gates.every(gate => gate.ok), gates, root }
 }
@@ -217,6 +297,13 @@ export function assertBuildRules(options = {}) {
       lines.push('    · "follow" = 插件 console SPA 跟随 webui 宿主样式（宿主把 live 主题广播进其 iframe）；')
       lines.push('    · "custom" = 插件自定义样式（宿主不向其 iframe 广播主题）。')
       lines.push('  没有第三类，也没有默认值。宿主据此决定是否向该插件的 iframe 注入主题变量。')
+    }
+    if (gate.name === 'navLabels') {
+      lines.push('', '  一级侧边栏条目标签铁律（m05137）：')
+      lines.push('    · 每个家族的「首页」条目只写「首页」（zh）/ "Home"（en）——绝不复用家族名；')
+      lines.push('    · 每个家族的「设置」条目（任意 *Settings 面板）只写「设置」/ "Settings"；')
+      lines.push('    · 树各级图标/文字统一大小，不准一大一小。')
+      lines.push('  改回违规字面量或删掉 nav-labels.ts 契约都会让编译失败。')
     }
   }
   lines.push('', '  单独复查（只读）：node scripts/aek/verify-build-rules.mjs', '')

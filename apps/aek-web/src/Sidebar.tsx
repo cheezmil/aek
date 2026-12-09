@@ -55,6 +55,7 @@ import { NAV, NAV_TOP, subEntriesOf, useLastSubMemory } from './nav-model.ts'
 import type { NavEntry, PanelId } from './nav-model.ts'
 import { declaredPanelsOf, declaredSubEntriesOf, declaredTopPanels, panelIconOf, panelLabelOf } from './plugin-panels.ts'
 import { NavTree, type NavGroup, type NavSubgroup, type NavEntryLeaf, type DropMark } from './NavTree.tsx'
+import { NAV_HOME_KEY, NAV_SETTINGS_KEY, isSettingsEntry, entryLabelKey } from './nav-labels.ts'
 import type { ConsolePanel } from './useConsoleFacts.ts'
 import { parseBoolean, PREF_KEYS, usePrefLanded, usePref, useSettings } from './preferences.tsx'
 import { ROW_ACTIONS_HIDE_GRACE_MS } from './RowActionsFloat.tsx'
@@ -437,28 +438,41 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
     /** Search aliases. */
     keywords: string[]
   }
-  /** @param entry - a static NAV family. @returns its L2 entries, home first. */
+  /**
+   * @param entry - a static NAV family. @returns its L2 entries, home first.
+   * IRON RULE (m05137, nav-labels.ts): the HOME row is always 「首页」, a
+   * settings row (`*Settings`) always 「设置」, every other row keeps its own
+   * name — so an entry never repeats its group's label.
+   */
   const familyEntriesOf = (entry: NavEntry): NavEntryLeaf[] => {
     const subs = subEntriesOf(entry.id)
     if (entry.rendersAs !== undefined) {
       // The root owns no page of its own: its HOME row is the `rendersAs`
       // target (one of the sub routes, e.g. 插件与程序 for 插件与程序管理).
-      return subs.map(sub => ({ id: sub.id, label: t(sub.labelKey), icon: sub.icon, isHome: sub.id === entry.rendersAs }))
+      return subs.map((sub) => {
+        const isHome = sub.id === entry.rendersAs
+        return { id: sub.id, label: t(entryLabelKey(sub.id, isHome, sub.labelKey)), icon: sub.icon, isHome }
+      })
     }
     // The root DOES render its own page (the family's 首页 — the full icon
     // compendium, the full settings page, …): the home row is the family
     // root itself, home first (m03069: 每个组都必须有一个首页).
     return [
-      { id: entry.id, label: t(entry.labelKey), icon: entry.icon, isHome: true },
-      ...subs.map(sub => ({ id: sub.id, label: t(sub.labelKey), icon: sub.icon, isHome: false })),
+      { id: entry.id, label: t(NAV_HOME_KEY), icon: entry.icon, isHome: true },
+      ...subs.map(sub => ({ id: sub.id, label: t(entryLabelKey(sub.id, false, sub.labelKey)), icon: sub.icon, isHome: false })),
     ]
   }
   /** @param item - a declared family. @returns its L2 entries, home first. */
   const declaredEntriesOf = (item: ConsolePanel): NavEntryLeaf[] => {
     const subs = declaredSubEntriesOf(item.id, declared)
     return [
-      { id: item.id, label: panelLabelOf(item, locale), icon: panelIconOf(item), isHome: true },
-      ...subs.map(sub => ({ id: sub.id, label: panelLabelOf(sub, locale), icon: panelIconOf(sub), isHome: false })),
+      { id: item.id, label: t(NAV_HOME_KEY), icon: panelIconOf(item), isHome: true },
+      ...subs.map(sub => ({
+        id: sub.id,
+        label: isSettingsEntry(sub.id) ? t(NAV_SETTINGS_KEY) : panelLabelOf(sub, locale),
+        icon: panelIconOf(sub),
+        isHome: false,
+      })),
     ]
   }
   /** @param item - a declared top panel. @returns its audience root group. */

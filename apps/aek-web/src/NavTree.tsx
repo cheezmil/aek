@@ -530,16 +530,24 @@ export function NavTree({
             aria-current={rowActive ? 'page' : undefined}
           >
             <span className="flex items-center gap-2 min-w-0">
-              <Icon name={data.icon} size={level === 0 ? 13 : 16} className={cn('shrink-0 pointer-events-none', level === 0 && 'text-text-muted')} />
+              {/* m05137: icon + text are now UNIFORM at every level — the
+                  root-group L0 size is the reference the user kept. One 13px
+                  glyph, and every caption shares the L0 `GROUP_LABEL`
+                  treatment (text-2xs font-bold uppercase tracking) so no
+                  level looks bigger or smaller than another. */}
+              <Icon name={data.icon} size={13} className={cn('shrink-0 pointer-events-none', level === 0 && 'text-text-muted')} />
               {level === 0
                 /* The root-group folder's caption — the small-caps drawer
                    heading, now owned by the tree's own row. */
                 ? <span className={cn(GROUP_LABEL, 'flex-1 min-w-0 truncate')}>{data.label}</span>
                 : (
-                  /* `data-aek-label`: the host's ellipsis-measurement hook (the rail's
-                      ResizeObserver re-measures every such span to know which row's
-                      label is truncated, so the hover card can carry the NAME). */
-                  <span data-aek-label className="flex-1 min-w-0 truncate">{data.label}</span>
+                  /* m05137: an entry / family-group caption uses the SAME L0
+                     treatment as the root groups above — no big/small mix.
+                     `data-aek-label`: the host's ellipsis-measurement hook (the
+                     rail's ResizeObserver re-measures every such span to know
+                     which row's label is truncated, so the hover card can carry
+                     the NAME). */
+                  <span data-aek-label className={cn(GROUP_LABEL, 'flex-1 min-w-0 truncate')}>{data.label}</span>
                 )}
             </span>
           </TreeItemLabel>
