@@ -18,7 +18,8 @@
     "dist",
     "NOTICE",
     "licenses/",
-    "skills/aek-ui-gallery/"
+    "skills/aek-ui-gallery/",
+    "i18n/"
   ],
   "license": "Apache-2.0",
   "scripts": {
@@ -37,6 +38,12 @@
     "hosts": {
       "webui": true,
       "electron": true
+    },
+    "i18n": {
+      "locales": [
+        "zh-CN",
+        "en-US"
+      ]
     }
   },
   "peerDependencies": {

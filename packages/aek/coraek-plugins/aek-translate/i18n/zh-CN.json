@@ -1,0 +1,8 @@
+{
+  "cli.description": "aek-translate：LLM 翻译页面的宿主面——OpenAI 兼容的翻译在宿主侧运行（用户的 API 密钥永远不进浏览器），经 REST (/api/aek/translate) 服务，aekt CLI 亦走此通道。",
+  "command.aekt.models": "aekt models——列出可解析的模型（不打印密钥）",
+  "command.aekt.translate": "aekt translate <文本>——通过宿主侧 LLM 后端翻译（文本可省略改读 stdin；支持 --model / --from / --to / --max-tokens / --temperature / --limit / --json）",
+  "command.aekt.config": "aekt config——查看数据存放位置（不打印密钥）",
+  "message.noBackend": "未配置 LLM 翻译后端——请先在快捷提示词的翻译页配置。",
+  "message.translated": "翻译完成（宿主侧运行，密钥未离开本进程）。"
+}

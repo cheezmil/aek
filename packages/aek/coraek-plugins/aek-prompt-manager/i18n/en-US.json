@@ -1,0 +1,10 @@
+{
+  "cli.name": "aekpm — AEK prompt manager CLI",
+  "cli.description": "Inject global prompts or generate project-local rules for AI coding tools via aekpm",
+  "command.patch": "Inject / modify global prompts or project-local rules",
+  "command.map": "Show the current prompt map",
+  "command.remove": "Remove an injected prompt",
+  "command.status": "Show injection status",
+  "command.pr.init": "Initialize a prompt-rules project (pr init)",
+  "command.pr.gen": "Generate prompt rules (pr gen)"
+}

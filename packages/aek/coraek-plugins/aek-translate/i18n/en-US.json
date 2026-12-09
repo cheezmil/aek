@@ -1,0 +1,8 @@
+{
+  "cli.description": "aek-translate: host face of the LLM translate page — OpenAI-compatible translation runs HOST-SIDE (the user's API keys never reach a browser), served over REST (/api/aek/translate); the aekt CLI shares this channel.",
+  "command.aekt.models": "aekt models — list resolvable models (keys are never printed)",
+  "command.aekt.translate": "aekt translate <text> — translate via the host-side LLM backend (omit the text to read stdin; supports --model / --from / --to / --max-tokens / --temperature / --limit / --json)",
+  "command.aekt.config": "aekt config — where the data lives (keys are never printed)",
+  "message.noBackend": "No LLM translate backend configured — set one up on the Quick Prompt translate page first.",
+  "message.translated": "Translation complete (ran host-side; keys never left this process)."
+}

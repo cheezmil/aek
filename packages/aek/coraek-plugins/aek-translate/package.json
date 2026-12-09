@@ -49,14 +49,21 @@
       "electron": true
     },
     "description": "Serves the LLM-translate REST API (/api/aek/translate) consumed by the /ui/quick-prompt SPA and the aekt CLI; the translation runs host-side so API keys stay out of the browser. Hosts: webui (REST + SPA) and electron (aux-window).",
-    "bucket": "plugins"
+    "bucket": "plugins",
+    "i18n": {
+      "locales": [
+        "zh-CN",
+        "en-US"
+      ]
+    }
   },
   "files": [
     "lib/",
     "bin/",
     "src/",
     "NOTICE",
-    "package.json"
+    "package.json",
+    "i18n/"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",

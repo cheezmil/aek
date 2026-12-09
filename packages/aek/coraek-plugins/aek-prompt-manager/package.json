@@ -66,6 +66,12 @@
     "hosts": {
       "webui": true,
       "electron": true
+    },
+    "i18n": {
+      "locales": [
+        "zh-CN",
+        "en-US"
+      ]
     }
   },
   "files": [
@@ -75,7 +81,8 @@
     "templates/",
     "skills/",
     "scripts/install-guard.mjs",
-    "package.json"
+    "package.json",
+    "i18n/"
   ],
   "scripts": {
     "preinstall": "node scripts/install-guard.mjs",

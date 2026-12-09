@@ -1,7 +1,7 @@
 /**
  * AEK plugin metadata — ONE reader for classification and language detection.
  *
- * Two hard rules live here (and nowhere else):
+ * Three hard rules live here (and nowhere else):
  *
  *   1. Every AEK package MUST declare `aek.distribution` as exactly `A1`
  *      (published to the internet for global use) or `A2` (个人独享的插件，
@@ -12,6 +12,14 @@
  *   2. The class may only be changed by an explicit, confirmed user action.
  *      This module is READ-ONLY; `scripts/aek/plugin-class.mjs` owns writes
  *      and its audit log.
+ *   3. i18n (2026-12-09 user ruling): the AEK core, every official plugin and
+ *      every community plugin must support i18n in AT LEAST `zh-CN` (Simplified
+ *      Chinese) and `en-US` (English) — missing either language is a CI
+ *      failure. Exclusive (A2) packages are EXEMPT. Machine face: an A1
+ *      plugin package declares `aek.i18n.locales` (both required; no default)
+ *      and ships one non-empty `i18n/<locale>` resource file per locale it
+ *      declares ("declare → ship"); the core's i18n face is the console's
+ *      two-language dictionaries (checked via scripts/aek/verify-i18n.mjs).
  *
  * Language detection is deliberately cheap: it reads directory entries and
  * file EXTENSIONS only. It never opens a source file, never parses a manifest
@@ -23,7 +31,8 @@
  *
  * @module @cheezmil/coraek/plugin-meta
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
 import { basename, join, relative, sep } from 'node:path'
 import { ATTACH_KINDS, isSafeArgvToken, isSafeCommand, isSpdxExpression } from './external.mjs'
 
@@ -38,6 +47,15 @@ export const CLASS_LABELS = /** @type {const} */ ({
   A1: 'public — may be published to npm / release',
   A2: 'exclusive — 个人独享的插件，不对外公开 (MUST be excluded from every publish)',
 })
+
+/**
+ * The two locale tags every PUBLIC (A1) AEK package must support.
+ * Missing either one is a CI failure (2026-12-09 user ruling).
+ */
+export const REQUIRED_I18N_LOCALES = Object.freeze(['zh-CN', 'en-US'])
+
+/** Resource file extensions accepted for an `i18n/<locale>` resource. */
+export const I18N_RESOURCE_EXTS = Object.freeze(['json', 'yaml', 'yml', 'ts', 'tsx', 'js', 'mjs'])
 
 /** Directories that never hold hand-written source. */
 const SKIP_DIRS = new Set([
@@ -351,6 +369,170 @@ export function checkExternalPackages(repoRoot) {
     .filter(pkg => pkg.external !== undefined && !pkg.external.ok)
     .flatMap(pkg => externalViolationMessages(pkg.external, pkg.packageName))
   return { ok: violations.length === 0, violations, packages }
+}
+
+/**
+ * @typedef {object} I18nMeta
+ * @property {boolean} ok - the block is absent-with-explanation or fully legal.
+ * @property {Record<string, unknown> | null} value - the block, null when absent.
+ * @property {string[]} locales - the declared locale tags (valid entries, in order).
+ * @property {string[]} problems - deterministic, human-readable.
+ */
+
+/** Loose locale-tag shape: BCP-47-ish language + optional subtags. */
+const I18N_TAG_RE = /^[a-z]{2,8}(-[a-z0-9]{1,8})*$/i
+
+/**
+ * Read and validate the `aek.i18n` block — the marker that a PUBLIC package
+ * supports i18n, and for which locales.
+ *
+ * Rule (2026-12-09 user ruling): the AEK core, every official plugin and
+ * every community plugin must support i18n in at least `zh-CN` and `en-US`;
+ * missing either language fails the build/CI. Exclusive (A2) packages are
+ * exempt — callers skip them BEFORE consulting this function, so a missing
+ * block is only a problem on packages that are actually checked.
+ *
+ *   - `aek.i18n.locales` is a non-empty array of locale tags;
+ *   - the caller MUST assert the required pair with `i18nLocalesOf` /
+ *     `REQUIRED_I18N_LOCALES` (this function validates shape only — the
+ *     "which locales are obligatory" rule belongs to the gate);
+ *   - every declared locale must be paired with a resource file — enforced
+ *     by `checkPluginI18n`, not here.
+ * @param {Record<string, unknown>} manifest - parsed package.json.
+ * @returns {I18nMeta}
+ */
+export function i18nMetaOf(manifest) {
+  const aek = manifest.aek
+  const block = aek !== null && typeof aek === 'object' && !Array.isArray(aek)
+    ? /** @type {Record<string, unknown>} */ (aek).i18n
+    : undefined
+  /** @type {I18nMeta} */
+  const result = { ok: true, value: null, locales: [], problems: [] }
+  if (block === undefined || block === null) {
+    result.problems.push(
+      'aek.i18n is missing — public (A1) packages must declare the locales they support i18n for ' +
+      `(at least "${REQUIRED_I18N_LOCALES.join('" and "')}", both required); exclusive (A2) packages are exempt`
+    )
+    return result
+  }
+  result.value = block
+  if (typeof block !== 'object' || Array.isArray(block)) {
+    result.problems.push('aek.i18n must be an object')
+    result.ok = false
+    return result
+  }
+  const locales = block.locales
+  if (!Array.isArray(locales) || locales.length === 0) {
+    result.problems.push('aek.i18n.locales is required (a non-empty array of locale tags, e.g. ["zh-CN", "en-US"])')
+    result.ok = false
+    return result
+  }
+  /** @type {Set<string>} */
+  const seen = new Set()
+  for (const tag of locales) {
+    if (typeof tag !== 'string' || !I18N_TAG_RE.test(tag)) {
+      result.problems.push(`aek.i18n.locales entry ${JSON.stringify(tag)} is not a valid locale tag (BCP-47 style, e.g. "zh-CN")`)
+      continue
+    }
+    const key = tag.toLowerCase()
+    if (seen.has(key)) {
+      result.problems.push(`aek.i18n.locales lists "${tag}" more than once`)
+    }
+    seen.add(key)
+    result.locales.push(tag)
+  }
+  result.ok = result.problems.length === 0
+  return result
+}
+
+/**
+ * Assert the i18n rule for the whole tree — the machine face of "the AEK core,
+ * official plugins and community plugins must support i18n in at least
+ * zh-CN + en-US; exclusive (A2) is exempt":
+ *
+ *   - every PUBLIC plugin package (a package.json under
+ *     `packages/aek/coraek-plugins/` or `packages/aek/community-coraek-plugins/`
+ *     with `aek.distribution === "A1"`) must declare `aek.i18n.locales`
+ *     containing BOTH `zh-CN` and `en-US` and must ship a non-empty
+ *     `i18n/<locale>` resource file for EVERY locale it declares
+ *     (the required pair plus any extras — "declare → ship");
+ *   - the AEK core (the main body / 本体) must keep its i18n face alive: the
+ *     console's two-language dictionaries `apps/aek-web/src/i18n.tsx` must
+ *     pass `scripts/aek/verify-i18n.mjs` (zh-CN + en-US key parity, every key
+ *     resolving in both). When the console source is absent (e.g. a
+ *     throwaway fixture tree) this half is skipped, not failed.
+ *
+ * @param {string} repoRoot - absolute repository root.
+ * @returns {{ ok: boolean, problems: string[], checked: number, exempt: string[] }} result.
+ */
+export function checkPluginI18n(repoRoot) {
+  /** @type {string[]} */
+  const problems = []
+  /** Package names skipped because they are exclusive (A2). */
+  const exempt = []
+  let checked = 0
+  const pluginDirs = findAekPackageDirs(repoRoot).filter(dir =>
+    dir.startsWith('packages/aek/coraek-plugins/') || dir.startsWith('packages/aek/community-coraek-plugins/'))
+  for (const dir of pluginDirs) {
+    const abs = join(repoRoot, ...dir.split('/'))
+    /** @type {Record<string, unknown>} */
+    let manifest = {}
+    try { manifest = JSON.parse(readFileSync(join(abs, 'package.json'), 'utf8')) }
+    catch { problems.push(`${dir}: package.json is missing or unparseable`); continue }
+    const name = typeof manifest.name === 'string' ? manifest.name : dir
+    const dist = pluginClassOf(manifest)
+    if (!dist.ok) continue // the classes gate owns this package; don't double-report
+    if (dist.value === 'A2') { exempt.push(name); continue } // exclusive: no i18n requirement
+    checked += 1
+    const meta = i18nMetaOf(manifest)
+    for (const problem of meta.problems) problems.push(`${name}: ${problem}`)
+    const missingRequired = REQUIRED_I18N_LOCALES.filter(locale => !meta.locales.includes(locale))
+    for (const locale of missingRequired) {
+      problems.push(`${name}: aek.i18n.locales must contain "${locale}" — public packages support i18n in at least ${REQUIRED_I18N_LOCALES.join(' + ')} (exclusive A2 is the only exemption)`)
+    }
+    for (const locale of [...new Set([...REQUIRED_I18N_LOCALES, ...meta.locales])]) {
+      const resource = I18N_RESOURCE_EXTS
+        .map(ext => join(abs, 'i18n', `${locale}.${ext}`))
+        .find(path => {
+          try { return readFileSync(path, 'utf8').trim().length > 0 } catch { return false }
+        })
+      if (resource === undefined) {
+        problems.push(`${name}: no i18n resource for ${locale} — ship a non-empty i18n/${locale}.{${I18N_RESOURCE_EXTS.join('|')}} file`)
+        continue
+      }
+      if (resource.endsWith('.json')) {
+        let data
+        try {
+          data = JSON.parse(readFileSync(resource, 'utf8'))
+        } catch (error) {
+          problems.push(`${name}: ${relative(repoRoot, resource)} is not valid JSON (${error.message})`)
+          continue
+        }
+        if (data === null || typeof data !== 'object' || Array.isArray(data) || Object.keys(data).length === 0) {
+          problems.push(`${name}: ${relative(repoRoot, resource)} must be a non-empty JSON object (locale key → translated string)`)
+        }
+      }
+    }
+  }
+  // The main body (aek 本体): the console dictionaries are its i18n face.
+  const consoleI18n = join(repoRoot, 'apps', 'aek-web', 'src', 'i18n.tsx')
+  if (existsSync(consoleI18n)) {
+    checked += 1
+    const verifyScript = join(repoRoot, 'scripts', 'aek', 'verify-i18n.mjs')
+    if (!existsSync(verifyScript)) {
+      problems.push('AEK core i18n gate missing: scripts/aek/verify-i18n.mjs not found')
+    } else {
+      const result = spawnSync(process.execPath, [verifyScript, '--quiet'], { encoding: 'utf8' })
+      if (result.status !== 0) {
+        const output = `${result.stdout ?? ''}${result.stderr ?? ''}`.trim()
+        problems.push(
+          'AEK core (apps/aek-web/src/i18n.tsx) failed verify-i18n — both zh-CN and en-US must cover every key:\n'
+          + output.split('\n').map(line => `  ${line}`).join('\n')
+        )
+      }
+    }
+  }
+  return { ok: problems.length === 0, problems, checked, exempt }
 }
 
 /**

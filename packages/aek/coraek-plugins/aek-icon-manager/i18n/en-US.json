@@ -1,0 +1,8 @@
+{
+  "cli.name": "aekim — AEK icon manager CLI",
+  "cli.description": "List / inspect / copy the AEK frontend icon registry + open-source sets, so you can point exact icons at an agent",
+  "command.list": "Every icon name, one per line (--json = the full manifest; --set <prefix> lists one open-source set)",
+  "command.show": "Usage facts for icons (framework icons; or <set>:<name> open-source set icons, e.g. lucide:search)",
+  "command.copy": "The agent-handoff code block (framework + set icons mixable; --all = every framework icon)",
+  "command.sets": "The open-source set catalog (counts, licenses, npm packages)"
+}

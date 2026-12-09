@@ -1,0 +1,8 @@
+{
+  "cli.name": "aekim — AEK 图标管理 CLI",
+  "cli.description": "列出 / 查看 / 复制 AEK 前端图标注册表与开源图标集，方便把精确图标交给 agent",
+  "command.list": "列出全部图标名（--json 输出完整 manifest；--set <prefix> 列出一个开源集的图标）",
+  "command.show": "查看图标的用法事实（框架图标；或 <set>:<name> 开源集图标，如 lucide:search）",
+  "command.copy": "输出 agent 交接代码块（可混用框架图标与开源集图标；--all = 全部框架图标）",
+  "command.sets": "查看开源图标集目录（数量、许可证、npm 包）"
+}

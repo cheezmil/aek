@@ -9,6 +9,12 @@
  *
  * Stages:
  *   install   pnpm install at the repo root (workspace deps for dev mode)
+ *   i18n      the i18n hard rule (2026-12-09): the AEK core and every PUBLIC
+ *             plugin (official + community) must support i18n in at least
+ *             zh-CN AND en-US (each A1 plugin declares aek.i18n.locales +
+ *             ships a non-empty i18n/<locale> resource; the core's console
+ *             dictionaries pass verify-i18n.mjs). Exclusive (A2) exempt.
+ *             Missing either language = CI failure.
  *   build     build the aek packages that ship compiled output
  *   test-dev  BARE-COMMAND smoke of the repo checkout:
  *             symlinks aekws/aekpm into .ci/dev-bin (on PATH) and runs them
@@ -26,7 +32,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdirSync, rmSync, symlinkSync, existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import process from 'node:process'
-import { readPluginMeta } from '../../packages/aek/base/coraek/plugin-meta.mjs'
+import { checkPluginI18n, readPluginMeta } from '../../packages/aek/base/coraek/plugin-meta.mjs'
 
 // ── repo discovery (no hardcoded layout) ─────────────────────────────────
 function findRepoRoot(start) {
@@ -112,6 +118,19 @@ const stages = {
       throw new Error(`pnpm install failed: ${realError.trim()}`)
     }
     console.log('  pnpm install OK (note: pre-existing ignored dep build scripts — see allowBuilds in pnpm-workspace.yaml)')
+  },
+
+  // Fast fail: the i18n gate is a pure source check (no install needed), so
+  // run it BEFORE the heavier build stage — a missing language stops the
+  // pipeline early instead of after every package build.
+  i18n() {
+    console.log('\n── stage: i18n (aek core + public plugins: zh-CN + en-US mandatory; exclusive A2 exempt) ──')
+    const result = checkPluginI18n(REPO_ROOT)
+    for (const problem of result.problems) console.log(`  ✗ ${problem}`)
+    if (!result.ok) {
+      throw new Error(`i18n gate failed: ${result.problems.length} problem(s) — aek 本体、官方插件、社区插件必须支持 i18n（至少简体中文 + 英文）`)
+    }
+    console.log(`  i18n OK — ${result.checked} checked, ${result.exempt.length} exclusive (A2) exempt${result.exempt.length ? `: ${result.exempt.join(', ')}` : ''}`)
   },
 
   build() {
@@ -203,7 +222,7 @@ const stages = {
 }
 
 // ── run ────────────────────────────────────────────────────────────────────
-const requested = (process.argv.slice(2).length ? process.argv.slice(2) : ['install', 'build', 'test-dev', 'test-npm'])
+const requested = (process.argv.slice(2).length ? process.argv.slice(2) : ['install', 'i18n', 'build', 'test-dev', 'test-npm'])
 const unknown = requested.filter((s) => !stages[s])
 if (unknown.length) {
   console.error(`unknown stage(s): ${unknown.join(', ')} — available: ${Object.keys(stages).join(', ')}`)

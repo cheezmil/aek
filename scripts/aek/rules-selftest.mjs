@@ -18,6 +18,9 @@
  *   - `aek.runtime` block: legal share+isolate passes; missing isolate.bin /
  *     absolute-or-shell bin / combined with aek.external / share without an
  *     in-process entry → external gate (runtime face) fails
+ *   - i18n (2026-12-09): A1 without `aek.i18n` / missing a required locale /
+ *     empty resource → i18n gate fails; A1 with zh-CN + en-US declared and
+ *     shipped passes; A2 (exclusive) without i18n is exempt
  *
  * Usage: node scripts/aek/rules-selftest.mjs [--json]
  *
@@ -37,7 +40,7 @@ const NODE = process.execPath
 
 /**
  * Build a fake repository with one plugin and (optionally) a publish roster.
- * @param {{ distribution?: string | null, roster?: boolean, external?: Record<string, unknown>, main?: string, exports?: Record<string, unknown>, runtime?: Record<string, unknown> }} options - shape.
+ * @param {{ distribution?: string | null, roster?: boolean, external?: Record<string, unknown>, main?: string, exports?: Record<string, unknown>, runtime?: Record<string, unknown>, i18n?: { locales?: string[], ship?: Record<string, string> } }} options - shape.
  * @returns {string} the throwaway root.
  */
 function fakeRepo(options) {
@@ -49,10 +52,18 @@ function fakeRepo(options) {
     : { distribution: options.distribution }
   if (options.external !== undefined) aek.external = options.external
   if (options.runtime !== undefined) aek.runtime = options.runtime
+  if (options.i18n !== undefined) aek.i18n = { locales: options.i18n.locales ?? [] }
   const manifest = { name: '@cheezmil/fake', version: '0.0.1', aek }
   if (options.main !== undefined) manifest.main = options.main
   if (options.exports !== undefined) manifest.exports = options.exports
   writeFileSync(join(dir, 'package.json'), JSON.stringify(manifest, null, 2))
+  // Ship i18n resource files (locale → content) the way a real plugin would.
+  if (options.i18n?.ship !== undefined) {
+    for (const [locale, content] of Object.entries(options.i18n.ship)) {
+      mkdirSync(join(dir, 'i18n'), { recursive: true })
+      writeFileSync(join(dir, 'i18n', `${locale}.json`), content)
+    }
+  }
   if (options.roster === true) {
     mkdirSync(join(root, 'scripts', 'aek'), { recursive: true })
     writeFileSync(join(root, 'scripts', 'aek', 'cicd.mjs'),
@@ -60,6 +71,11 @@ function fakeRepo(options) {
   }
   return root
 }
+
+/** A valid, non-empty i18n resource body (JSON object of locale → string). */
+const I18N_RESOURCE = (locale) => JSON.stringify({
+  'cli.name': locale === 'zh-CN' ? 'fake — AEK 测试插件' : 'fake — AEK test plugin',
+})
 
 /** @type {{ name: string, ok: boolean, detail: string }[]} */
 const checks = []
@@ -286,6 +302,65 @@ function run() {
       const result = verifyBuildRules({ root, only: 'external' })
       const problem = result.gates[0]?.problems.join(' ') ?? ''
       record('absolute runtime bin fails', !result.ok && problem.includes('relative'), problem.slice(0, 120))
+    } finally { rmSync(root, { recursive: true, force: true }) }
+  }
+
+  // ── i18n gate (2026-12-09): aek 本体、官方插件、社区插件必须支持 i18n，
+  //    至少简体中文 (zh-CN) + 英文 (en-US)；独享 (A2) 不做要求。 ───────────
+  // 18. An A1 public package with no aek.i18n block at all fails.
+  {
+    const root = fakeRepo({ distribution: 'A1' })
+    try {
+      const result = verifyBuildRules({ root, only: 'i18n' })
+      const problem = result.gates[0]?.problems.join(' ') ?? ''
+      record('A1 without aek.i18n fails', !result.ok && problem.includes('aek.i18n'), problem.slice(0, 120))
+    } finally { rmSync(root, { recursive: true, force: true }) }
+  }
+
+  // 19. A1 that declares BOTH locales and ships both resources passes.
+  {
+    const root = fakeRepo({
+      distribution: 'A1',
+      i18n: { locales: ['zh-CN', 'en-US'], ship: { 'zh-CN': I18N_RESOURCE('zh-CN'), 'en-US': I18N_RESOURCE('en-US') } },
+    })
+    try {
+      const result = verifyBuildRules({ root, only: 'i18n' })
+      record('A1 with zh-CN + en-US passes', result.ok, result.gates[0]?.problems.join(' ') ?? '')
+    } finally { rmSync(root, { recursive: true, force: true }) }
+  }
+
+  // 20. A1 that declares only zh-CN (missing en-US) fails.
+  {
+    const root = fakeRepo({
+      distribution: 'A1',
+      i18n: { locales: ['zh-CN'], ship: { 'zh-CN': I18N_RESOURCE('zh-CN') } },
+    })
+    try {
+      const result = verifyBuildRules({ root, only: 'i18n' })
+      const problem = result.gates[0]?.problems.join(' ') ?? ''
+      record('A1 missing en-US fails', !result.ok && problem.includes('en-US'), problem.slice(0, 120))
+    } finally { rmSync(root, { recursive: true, force: true }) }
+  }
+
+  // 21. A1 that declares both locales but ships an EMPTY resource fails.
+  {
+    const root = fakeRepo({
+      distribution: 'A1',
+      i18n: { locales: ['zh-CN', 'en-US'], ship: { 'zh-CN': I18N_RESOURCE('zh-CN'), 'en-US': '{}' } },
+    })
+    try {
+      const result = verifyBuildRules({ root, only: 'i18n' })
+      const problem = result.gates[0]?.problems.join(' ') ?? ''
+      record('empty i18n resource fails', !result.ok && (problem.includes('empty') || problem.includes('non-empty') || problem.includes('en-US')), problem.slice(0, 140))
+    } finally { rmSync(root, { recursive: true, force: true }) }
+  }
+
+  // 22. A2 (exclusive) without any aek.i18n is EXEMPT and passes.
+  {
+    const root = fakeRepo({ distribution: 'A2' })
+    try {
+      const result = verifyBuildRules({ root, only: 'i18n' })
+      record('A2 without i18n is exempt', result.ok, result.gates[0]?.problems.join(' ') ?? '')
     } finally { rmSync(root, { recursive: true, force: true }) }
   }
 }

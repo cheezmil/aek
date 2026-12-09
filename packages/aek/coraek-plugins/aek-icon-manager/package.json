@@ -11,7 +11,8 @@
   "files": [
     "bin/",
     "data/",
-    "README.md"
+    "README.md",
+    "i18n/"
   ],
   "license": "UNLICENSED",
   "aek": {
@@ -28,6 +29,12 @@
     "hosts": {
       "webui": false,
       "electron": false
+    },
+    "i18n": {
+      "locales": [
+        "zh-CN",
+        "en-US"
+      ]
     }
   }
 }

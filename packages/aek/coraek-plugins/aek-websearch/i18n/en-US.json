@@ -1,0 +1,10 @@
+{
+  "cli.name": "aekws — AEK web search CLI",
+  "cli.description": "AEK web search CLI — search the web and extract page content through the search-engine key pool",
+  "command.search": "Search the web (bare query without a subcommand routes here; default engine tavily)",
+  "command.extract": "Extract the main content of a URL",
+  "command.pool": "Inspect / manage the search-engine key pool",
+  "command.status": "Show the current search engine and run mode",
+  "command.doctor": "Diagnose key-pool and network problems",
+  "command.use": "Switch run mode (local / npm)"
+}

@@ -18,7 +18,8 @@
     "dist/",
     "src/",
     "NOTICE",
-    "package.json"
+    "package.json",
+    "i18n/"
   ],
   "dependencies": {
     "@cheezmil/coraek": "workspace:*",
@@ -109,7 +110,13 @@
       }
     ],
     "description": "Serves the quick-prompt config/prompt-file/LLM-backend REST API consumed by the /ui/quick-prompt SPA and the desktop aux-window. Hosts: webui (REST + SPA) and electron (aux-window + trigger-click paste engine).",
-    "bucket": "plugins"
+    "bucket": "plugins",
+    "i18n": {
+      "locales": [
+        "zh-CN",
+        "en-US"
+      ]
+    }
   },
   "scripts": {
     "build": "tsc -p tsconfig.json && vite build",

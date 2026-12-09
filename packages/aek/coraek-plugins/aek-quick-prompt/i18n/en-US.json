@@ -1,0 +1,8 @@
+{
+  "cli.description": "aek-quick-prompt: host face of the quick-prompt / translate / settings pages — slot-scoped config + prompt files + LLM backend config served over REST (/api/aek/quick-prompt); the windowed workflow is hosted by the aek-desktop aux-window.",
+  "panel.quickPrompt": "Quick Prompt",
+  "panel.quickPromptSettings": "Quick Prompt Settings",
+  "panel.translate": "Translate",
+  "message.noConfig": "Not configured yet — save the slot-scoped config in Quick Prompt Settings first.",
+  "message.saved": "Config saved to the current slot."
+}

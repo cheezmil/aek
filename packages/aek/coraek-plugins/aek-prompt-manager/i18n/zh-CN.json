@@ -1,0 +1,10 @@
+{
+  "cli.name": "aekpm — AEK 提示词管理 CLI",
+  "cli.description": "通过 aekpm 为 AI 编码工具注入全局提示词，或生成项目本地规则",
+  "command.patch": "注入 / 修改全局提示词或项目本地规则",
+  "command.map": "查看当前提示词映射",
+  "command.remove": "移除已注入的提示词",
+  "command.status": "查看注入状态",
+  "command.pr.init": "初始化提示词规则工程（pr init）",
+  "command.pr.gen": "生成提示词规则（pr gen）"
+}

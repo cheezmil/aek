@@ -32,7 +32,8 @@
     "docs/CLI.zh-CN.md",
     "scripts/install-guard.mjs",
     "NOTICE",
-    "licenses/"
+    "licenses/",
+    "i18n/"
   ],
   "license": "Apache-2.0",
   "repository": {
@@ -54,6 +55,12 @@
     "hosts": {
       "webui": true,
       "electron": true
+    },
+    "i18n": {
+      "locales": [
+        "zh-CN",
+        "en-US"
+      ]
     }
   },
   "peerDependencies": {

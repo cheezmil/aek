@@ -1,0 +1,10 @@
+{
+  "cli.name": "aekws — AEK 网页搜索 CLI",
+  "cli.description": "AEK 网页搜索 CLI——用搜索引擎密钥池搜索网页并提取正文",
+  "command.search": "搜索网页（裸查询：不带子命令即路由到 search；默认引擎 tavily）",
+  "command.extract": "提取指定 URL 的正文内容",
+  "command.pool": "查看 / 管理搜索引擎密钥池",
+  "command.status": "查看当前搜索引擎与运行模式",
+  "command.doctor": "诊断密钥池与网络问题",
+  "command.use": "切换运行模式（local / npm）"
+}

@@ -1,0 +1,8 @@
+{
+  "cli.description": "aek-quick-prompt：快捷提示词 / 翻译 / 设置页面的宿主面——槽内配置 + 提示词文件 + LLM 后端配置，经 REST (/api/aek/quick-prompt) 服务，窗口化工作流由 aek-desktop aux-window 承载。",
+  "panel.quickPrompt": "快捷提示词",
+  "panel.quickPromptSettings": "快捷提示词设置",
+  "panel.translate": "翻译",
+  "message.noConfig": "尚未配置——请先在快捷提示词设置中保存槽内配置。",
+  "message.saved": "配置已保存到当前槽。"
+}

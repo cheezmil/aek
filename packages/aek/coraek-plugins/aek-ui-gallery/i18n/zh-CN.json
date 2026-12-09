@@ -1,0 +1,16 @@
+{
+  "panel.title": "组件风格画廊",
+  "panel.description": "在线预览整套组件与整站 UI 主题风格，挑选一套并套用到控制台界面",
+  "art.search": "搜索风格、质感或 Skill…",
+  "art.fav": "收藏",
+  "art.favHint": "还没有收藏，点卡片星标或按 f 收藏",
+  "art.empty": "没有匹配项",
+  "art.chipLight": "浅色",
+  "art.chipDark": "深色",
+  "art.railViews": "筛选",
+  "art.railList": "风格目录",
+  "art.start": "开始",
+  "art.stop": "停止",
+  "art.copied": "已复制",
+  "note": "本包完整 UI 文案源在 src/web/art-i18n.ts（BQ10 生成文件，zh-CN/en-US 各 281 键）；此 i18n/ 资源是包级 i18n 面，供 CI 校验与消费方读取。"
+}

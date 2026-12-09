@@ -36,6 +36,14 @@
  *               textual check on i18n.tsx + nav-labels.ts + Sidebar.tsx +
  *               NavTree.tsx — a drift blocks the build (pair with the
  *               nav-labels.spec.ts CI test for the behavioural half).
+ *   - i18n    (2026-12-09) the AEK core and every PUBLIC plugin (official +
+ *               community) must support i18n in at least `zh-CN` and `en-US`:
+ *               each A1 plugin package declares `aek.i18n.locales` (both
+ *               required, no default) and ships one non-empty `i18n/<locale>`
+ *               resource per declared locale; the core's i18n face — the
+ *               console's two-language dictionaries — must pass
+ *               scripts/aek/verify-i18n.mjs. Exclusive (A2) packages are
+ *               exempt. Missing either language = build/CI failure.
  *
  * SAFETY: no arguments = read-only check. `--json` for CI. `--only <gate>`
  * narrows the run. `--skip-signing` is ONLY for pure source compiles that
@@ -51,7 +59,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { checkExternalPackages, checkRuntimePackages, readPluginMeta } from '../../packages/aek/base/coraek/plugin-meta.mjs'
+import { checkExternalPackages, checkPluginI18n, checkRuntimePackages, readPluginMeta } from '../../packages/aek/base/coraek/plugin-meta.mjs'
 import { runCheck, repoRoot } from './plugin-class.mjs'
 import { resolveSigningIdentity, setupGuide } from './signing-identity.mjs'
 import { checkPluginHosts, pluginDirs, readManifest } from './verify-plugin-hosts.mjs'
@@ -205,6 +213,20 @@ export function checkNavLabels(root = repoRoot()) {
 }
 
 /**
+ * i18n hard rule (2026-12-09 user ruling): the AEK core, official plugins and
+ * community plugins must support i18n in at least `zh-CN` and `en-US` —
+ * missing either language fails the build/CI. Exclusive (A2) packages are
+ * exempt. Delegates to the shared `checkPluginI18n` reader in coraek so the
+ * rule has one source of truth.
+ * @param {string} [root] - repository root.
+ * @returns {{ ok: boolean, problems: string[] }} result.
+ */
+export function checkI18nGate(root = repoRoot()) {
+  const result = checkPluginI18n(root)
+  return { ok: result.ok, problems: result.problems }
+}
+
+/**
  * Run the gates. This is the function the build entry points call.
  * @param {{ root?: string, only?: string, skipSigning?: boolean }} [options] - controls.
  * @returns {GateResult} result.
@@ -212,7 +234,7 @@ export function checkNavLabels(root = repoRoot()) {
 export function verifyBuildRules(options = {}) {
   const root = options.root ?? repoRoot()
   const requested = options.only === undefined
-    ? ['classes', 'signing', 'publish', 'external', 'hosts', 'uiStyle', 'navLabels']
+    ? ['classes', 'signing', 'publish', 'external', 'hosts', 'uiStyle', 'navLabels', 'i18n']
     : [options.only]
   /** @type {{ name: string, ok: boolean, problems: string[] }[]} */
   const gates = []
@@ -250,6 +272,10 @@ export function verifyBuildRules(options = {}) {
   if (requested.includes('navLabels')) {
     const result = checkNavLabels(root)
     gates.push({ name: 'navLabels', ok: result.ok, problems: result.problems })
+  }
+  if (requested.includes('i18n')) {
+    const result = checkI18nGate(root)
+    gates.push({ name: 'i18n', ok: result.ok, problems: result.problems })
   }
   return { ok: gates.every(gate => gate.ok), gates, root }
 }
@@ -304,6 +330,16 @@ export function assertBuildRules(options = {}) {
       lines.push('    · 每个家族的「设置」条目（任意 *Settings 面板）只写「设置」/ "Settings"；')
       lines.push('    · 树各级图标/文字统一大小，不准一大一小。')
       lines.push('  改回违规字面量或删掉 nav-labels.ts 契约都会让编译失败。')
+    }
+    if (gate.name === 'i18n') {
+      lines.push('', '  i18n 硬规则（2026-12-09）：aek 本体、官方插件、社区插件必须支持 i18n，')
+      lines.push('  至少「简体中文（zh-CN）+ 英文（en-US）」——缺任一门即 CI 不通过；独享（A2）插件不做要求。')
+      lines.push('    · 每个公开（A1）插件包在 package.json 声明 aek.i18n.locales（两个都必须有，没有默认值）；')
+      lines.push('    · 每声明一个 locale 就要配一个非空的 i18n/<locale>.{json|yaml|yml|ts|tsx|js|mjs} 资源文件')
+      lines.push('      （声明 → 发货；JSON 资源必须解析为非空对象）；')
+      lines.push('    · 本体（aek core）的 i18n 面 = 控制台双语文案 apps/aek-web/src/i18n.tsx，')
+      lines.push('      须通过 node scripts/aek/verify-i18n.mjs（zh-CN + en-US 全键对齐）。')
+      lines.push('  修复后单独复查（只读）：node scripts/aek/verify-build-rules.mjs --only i18n')
     }
   }
   lines.push('', '  单独复查（只读）：node scripts/aek/verify-build-rules.mjs', '')
