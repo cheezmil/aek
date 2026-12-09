@@ -417,6 +417,34 @@ function run() {
       record('plugin import in aek-web fails', !result.ok && problem.includes('@cheezmil/aek-websearch'), problem.slice(0, 120))
     } finally { rmSync(root, { recursive: true, force: true }) }
   }
+
+  // 27. A non-code data asset (agent brand logo .svg) does NOT fail:
+  //    the file-name token scan covers code files only (m04192③ fix —
+  //    `promptscript.svg` in assets/ is a legitimate host asset, not a leak).
+  {
+    const root = fakeRepo({ distribution: 'A1' })
+    try {
+      const assetsDir = join(root, 'apps', 'aek-web', 'src', 'assets', 'agent-icons')
+      mkdirSync(assetsDir, { recursive: true })
+      writeFileSync(join(assetsDir, 'promptscript.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>\n')
+      const result = verifyBuildRules({ root, only: 'pluginLeak' })
+      record('data asset named after a plugin token passes', result.ok, result.gates[0]?.problems.join(' ') ?? '')
+    } finally { rmSync(root, { recursive: true, force: true }) }
+  }
+
+  // 28. A CODE file carrying the same token still fails (the exclusion is
+  //    extension-scoped, not a blanket waiver).
+  {
+    const root = fakeRepo({ distribution: 'A1' })
+    try {
+      const srcDir = join(root, 'apps', 'aek-web', 'src')
+      mkdirSync(srcDir, { recursive: true })
+      writeFileSync(join(srcDir, 'prompt-utils.ts'), 'export const prompt = ""\n')
+      const result = verifyBuildRules({ root, only: 'pluginLeak' })
+      const problem = result.gates[0]?.problems.join(' ') ?? ''
+      record('code file with plugin token fails', !result.ok && problem.includes('aek-prompt-manager'), problem.slice(0, 120))
+    } finally { rmSync(root, { recursive: true, force: true }) }
+  }
 }
 
 run()

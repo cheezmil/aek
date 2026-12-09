@@ -314,8 +314,16 @@ export function checkPluginLeak(root = repoRoot()) {
     }
   }
 
+  // Only CODE files leak plugin front/back-ends: source (ts/tsx/js/jsx/mjs/
+  // cjs/mts) under src/ or tests/. Data assets (agent brand-logo .svg, .json,
+  // .css, …) are NOT plugin code — an agent named "PromptScript" shipping its
+  // own logo at `assets/agent-icons/promptscript.svg` is a legitimate host
+  // asset, not a leak. (Token "prompt" would otherwise false-positive on it.)
+  const CODE_EXT = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.mts'])
   for (const base of [webSrc, webTests]) {
     walk(base, abs => {
+      const ext = abs.slice(abs.lastIndexOf('.')).toLowerCase()
+      if (!CODE_EXT.has(ext)) return
       scanned += 1
       const fileName = basename(abs).toLowerCase()
       for (const [pkg, spec] of Object.entries(PLUGIN_LEAK_TABLE)) {
