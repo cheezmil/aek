@@ -53,6 +53,7 @@ import { Icon } from './Icons.tsx'
 import type { IconName } from './Icons.tsx'
 import type { PanelId } from './nav-model.ts'
 import type { TreeExtrasGroup } from './tree-extras.ts'
+import { familiesWithActiveExtras } from './nav-active.ts'
 import { RowActionsFloat } from './RowActionsFloat.tsx'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
@@ -303,6 +304,11 @@ export function NavTree({
         }
       }
     }
+    /* A family whose published extras rows carry an ACTIVE row (the panel's
+       local drill landed on one of them) — its HOME entry must dim, so the
+       tree shows a single lit row, never home + extras together (m03352).
+       Pure + spec'd in tests/nav-active.spec.ts. */
+    const activeExtraFamilies = familiesWithActiveExtras(groups)
     return {
       groups,
       subById,
@@ -310,6 +316,7 @@ export function NavTree({
       exGroupByTreeId,
       exRowByTreeId,
       exGroupIdsBySubgroup,
+      activeExtraFamilies,
       groupIds: groups.map(group => `${GROUP_PREFIX}${group.key}`),
     }
   }, [groups])
@@ -616,7 +623,11 @@ export function NavTree({
     const isEntry = data.kind === 'entry'
     /** The raw id the row represents (entries: their panel id; groups: the family id). */
     const rawId = data.rawId ?? data.familyId
-    const rowActive = (isEntry && data.rawId !== undefined && active === data.rawId)
+    /* A HOME entry whose family has an ACTIVE extras row dims — the extras row
+       (the panel's local drill) owns the single lit position; never two rows. */
+    const homeSuppressed = data.kind === 'entry' && data.isHome === true
+      && data.familyId !== undefined && view.activeExtraFamilies.has(data.familyId)
+    const rowActive = (isEntry && data.rawId !== undefined && active === data.rawId && !homeSuppressed)
       || (data.kind === 'extras-row' && data.rowActive === true)
     const isFav = data.rawId !== undefined && favorites.includes(data.rawId)
     /** L1 = drag the family group, L2 = drag a non-home ENTRY; root groups,
