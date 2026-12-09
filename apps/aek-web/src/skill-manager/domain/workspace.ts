@@ -20,6 +20,23 @@ export function skillsNotForAgent(skills: readonly SkillRow[], bySkill: Distribu
   return skills.filter(skill => !bySkill[skill.name]?.agents?.includes(agentId))
 }
 
+/**
+ * m01268 ⑥: a skill is "enabled in the local skill center" exactly when its
+ *  wiring links it to at least one agent or physical target — the library's
+ *  已启用/未启用 link-state (domain/categoryPills's rowLinked). A skill that
+ *  is disabled in the center may NOT be re-operated from any agent
+ *  workspace: the switch-back and the add-from-library row are both blocked
+ *  until the skill is enabled in the center first.
+ */
+export function skillCenterEnabled(bySkill: DistributionBySkill, name: string): boolean {
+  // The record is built dynamically, so a missing key means "unlinked" even
+  // though the static type says every key is present (no
+  // noUncheckedIndexedAccess); guard with a property-presence check.
+  if (!Object.hasOwn(bySkill, name)) return false
+  const wiring = bySkill[name]
+  return wiring.agents.length > 0 || wiring.targets.length > 0
+}
+
 /** The per-agent installed-skill counts (the sidebar agent rows' badges). */
 export function agentSkillCounts(
   agents: readonly AgentInfo[],

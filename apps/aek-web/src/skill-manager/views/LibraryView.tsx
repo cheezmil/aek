@@ -16,7 +16,6 @@ import { formatDisplayPath, parsePathStyle } from '../../paths.ts'
 import { PREF_KEYS, usePref } from '../../preferences.tsx'
 import { useConsoleFacts } from '../../useConsoleFacts.ts'
 import { VirtualList } from '../../VirtualList.tsx'
-import { VirtualGrid } from '../../VirtualGrid.tsx'
 import { type SkillsOverview } from '../../useSkills.ts'
 import { filterSkills } from '../domain/filterSkills.ts'
 import { buildCategoryPills, filterByLink, filterByPills, linkCounts, rowLinked, type LinkFilterKey } from '../domain/categoryPills.ts'
@@ -42,6 +41,7 @@ import {
   wiringOf,
 } from './shared.tsx'
 import { AgentPickerSheet, CategorizeSheet, DetailSheet, UndistributeSheet } from './sheets.tsx'
+import { useAgentGroups } from './useAgentGroups.ts'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -92,9 +92,14 @@ function RowBadges({ row, status }: { row: RowState; status: RowStatus }) {
     <>
       {row.hasUpdate && <Badge variant="secondary" className="shrink-0 text-2xxs">{t('skills.status.updatable')}</Badge>}
       {status.kind === 'distributed' && (
-        <Badge variant="outline" className="shrink-0 text-2xxs">
-          {distCountsText((key, n) => tf(key, { n }), status.agentCount, status.projectCount)}
-        </Badge>
+        <Tooltip delayDuration={300}>
+          <TooltipTrigger asChild>
+            <Badge variant="outline" className="shrink-0 text-2xxs">
+              {distCountsText((key, n) => tf(key, { n }), status.agentCount, status.projectCount)}
+            </Badge>
+          </TooltipTrigger>
+          <TooltipContent>{t('skills.tooltip.distBadge')}</TooltipContent>
+        </Tooltip>
       )}
       {row.archived && <Badge variant="ghost" className="shrink-0 text-2xxs">{t('skills.archived')}</Badge>}
     </>
@@ -191,7 +196,6 @@ export function LibraryView() {
   const [activeCats, setActiveCats] = useState<ReadonlySet<string>>(new Set())
   /** m05302 ①: the link-state pseudo-category (未启用/已启用) — one of two, exclusive. */
   const [linkFilter, setLinkFilter] = useState<LinkFilterKey>('all')
-  const [view, setView] = useState<'list' | 'grid'>('list')
   const [selection, setSelection] = useState<SelectionState>(idleSelection)
   // Overlays: at most one open; each keeps its session payload separately.
   const [detailSkill, setDetailSkill] = useState<string | null>(null)
@@ -201,6 +205,10 @@ export function LibraryView() {
 
   const rows = useMemo(() => buildRows(overview, skills.updatePlan), [overview, skills.updatePlan])
   const agents = useMemo(() => toPickerAgents(overview.agents), [overview.agents])
+  /** The persisted agent grouping (m01268): the 默认分组 + the named groups.
+   *  Host-persisted, pruned against the live agent catalog. */
+  const agentGroups = useAgentGroups(overview.agents.map(agent => agent.id))
+  const defaultAgentIds = agentGroups.state.defaultAgents
   const catPills = useMemo(() => buildCategoryPills(skills.categories), [skills.categories])
   const linkTally = useMemo(() => linkCounts(rows), [rows])
 
@@ -239,6 +247,34 @@ export function LibraryView() {
     })
   }
 
+  /**
+   * The 分发 action's routing (m01268 ruling): when the 默认分组 is non-empty
+   * the write goes STRAIGHT to the default group (no picker); only when it
+   * is empty does the picker open, where the group can also be managed.
+   * Archived rows are excluded — the host route accepts live hub skills only.
+   */
+  const distributeNames = (names: string[]): void => {
+    const live = names.filter(name => !rows.some(row => row.name === name && row.archived))
+    if (live.length === 0) return
+    if (defaultAgentIds.length > 0) {
+      runSelectionWrite(tf('skills.distributeDone', { n: live.length }), async () => {
+        const ok = await skills.distribute({ to: 'user', skills: live, agents: defaultAgentIds })
+        return ok
+      })
+      return
+    }
+    setPicker({ skills: live })
+  }
+
+  /** The one-click 分发给所有 Agent (every LIVE library skill → every catalog agent). */
+  const distributeToAllAgents = (): void => {
+    const live = rows.filter(row => !row.archived).map(row => row.name)
+    if (live.length === 0 || overview.agents.length === 0) return
+    void runWrite(tf('skills.distributeDone', { n: live.length }), () =>
+      skills.distribute({ to: 'user', skills: live, agents: overview.agents.map(agent => agent.id) }),
+    )
+  }
+
   const togglePill = (set: ReadonlySet<string>, key: string, apply: (next: ReadonlySet<string>) => void): void => {
     const next = new Set(set)
     if (next.has(key)) next.delete(key)
@@ -252,7 +288,7 @@ export function LibraryView() {
       case 'update':
         runSelectionWrite(t('skills.menu.update'), () => skills.update({ skills: names }))
         return
-      case 'distribute': setPicker({ skills: names }); return
+      case 'distribute': distributeNames(names); return
       case 'undistribute': setUndistribute({ skills: names }); return
       case 'toggle': {
         // m05302 ②: the row switch is instant — no confirmation sheet. ON
@@ -304,18 +340,6 @@ export function LibraryView() {
     })
   }
 
-  const viewToggle = (mode: 'list' | 'grid'): React.JSX.Element => (
-    <Button
-      size="icon-sm"
-      variant={view === mode ? 'secondary' : 'ghost'}
-      aria-label={mode === 'list' ? t('skills.view.list') : t('skills.view.grid')}
-      aria-pressed={view === mode}
-      onClick={() => { setView(mode) }}
-    >
-      <Icon name={mode === 'list' ? 'list' : 'grid'} size={14} />
-    </Button>
-  )
-
   const rowProps = (row: RowState, status: RowStatus) => ({
     row,
     status,
@@ -356,10 +380,6 @@ export function LibraryView() {
           <Icon name="plus" size={14} />
           {t('skills.add')}
         </Button>
-        <div className="flex items-center gap-0.5 rounded-lg border border-border bg-secondary/40 p-0.5">
-          {viewToggle('list')}
-          {viewToggle('grid')}
-        </div>
       </ViewHeader>
 
       {/* Hub state: counts + the update strip + the resident cost, one card. */}
@@ -370,9 +390,24 @@ export function LibraryView() {
             {tf('status.agents', { n: overview.agents.length })} · {tf('skills.stat.updatable', { n: updatableCount })}
           </CardDescription>
           <CardAction>
-            {doctor.warnings.length === 0
-              ? <Badge variant="secondary" className="text-2xxs">{t('skills.stat.healthy')}</Badge>
-              : <Badge variant="destructive" className="text-2xxs">{tf('skills.stat.degraded', { n: doctor.warnings.length })}</Badge>}
+            <div className="flex items-center gap-2">
+              {doctor.warnings.length === 0
+                ? <Badge variant="secondary" className="text-2xxs">{t('skills.stat.healthy')}</Badge>
+                : <Badge variant="destructive" className="text-2xxs">{tf('skills.stat.degraded', { n: doctor.warnings.length })}</Badge>}
+              <Tooltip delayDuration={300}>
+                <TooltipTrigger asChild>
+                  <Button
+                    size="sm"
+                    disabled={skills.busy || rows.length === 0 || overview.agents.length === 0}
+                    onClick={distributeToAllAgents}
+                  >
+                    <Icon name="tags" size={14} />
+                    {t('skills.distributeAll')}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{t('skills.tooltip.distributeAll')}</TooltipContent>
+              </Tooltip>
+            </div>
           </CardAction>
         </CardHeader>
         {showUpdateStrip(updatableCount) && (
@@ -477,11 +512,28 @@ export function LibraryView() {
               active={linkFilter === 'enabled'}
               onToggle={() => { setLinkFilter(linkFilter === 'enabled' ? 'all' : 'enabled') }}
             />
-            {filtersActive && (
-              <Button size="xs" variant="ghost" className="ml-auto" onClick={() => { setActiveCats(new Set()); setLinkFilter('all') }}>
-                {t('skills.filter.clear')}
-              </Button>
-            )}
+            <div className="ml-auto flex items-center gap-1.5">
+              {filtersActive && (
+                <Button size="xs" variant="ghost" onClick={() => { setActiveCats(new Set()); setLinkFilter('all') }}>
+                  {t('skills.filter.clear')}
+                </Button>
+              )}
+              <Tooltip delayDuration={300}>
+                <TooltipTrigger asChild>
+                  <Button
+                    size="xs"
+                    variant={selection.active ? 'secondary' : 'ghost'}
+                    disabled={filtered.length === 0}
+                    onClick={() => {
+                      setSelection(selection.active ? idleSelection : { active: true, names: filtered.map(row => row.name) })
+                    }}
+                  >
+                    {selection.active ? t('skills.clearSelection') : t('skills.selectAll')}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{t('skills.tooltip.selectall')}</TooltipContent>
+              </Tooltip>
+            </div>
           </div>
         </CardContent>
       </Card>
@@ -491,6 +543,7 @@ export function LibraryView() {
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-primary/40 bg-secondary/40 px-3.5 py-2.5">
           <Badge variant="secondary" className="tabular-nums text-2xxs">{selectionCount(selection)} {t('skills.selected')}</Badge>
           <Button size="sm" variant="secondary" onClick={() => { openAction('distribute', [...selection.names]) }}><Icon name="link2" size={14} />{t('skills.distribute')}</Button>
+          <Button size="sm" variant="ghost" onClick={() => { setPicker({ skills: [...selection.names] }) }}>{t('skills.picker.agentSelection')}</Button>
           <Button size="sm" variant="secondary" onClick={() => { openAction('undistribute', [...selection.names]) }}>{t('skills.undistribute')}</Button>
           <Button size="sm" variant="secondary" onClick={() => { runSelectionWrite(t('skills.updateSelected'), () => skills.update({ skills: updatableNames(selectedRows) })) }}><Icon name="refresh" size={14} />{t('skills.updateSelected')}</Button>
           <Button size="sm" variant="secondary" onClick={() => { openAction('categorize', [...selection.names]) }}>{t('skills.batch.categorize')}</Button>
@@ -498,42 +551,25 @@ export function LibraryView() {
         </div>
       )}
 
-      {/* The library body: virtual card rows (list) or virtual tiles */}
+      {/* The library body: virtual card rows */}
       {filtered.length === 0
         ? <div className="flex flex-1 flex-col items-center justify-center gap-2 py-10 text-center text-sm text-muted-foreground">{t('skills.empty')}</div>
-        : view === 'list'
-          ? (
-            <VirtualList
-              items={filtered}
-              rowHeight={ROW_PITCH}
-              height="document"
-              renderRow={(index) => {
-                const row = filtered[index]
-                return (
-                  <SkillRowView
-                    key={row.name}
-                    {...rowProps(row, statusOf(row))}
-                  />
-                )
-              }}
-            />
-          )
-          : (
-            <VirtualGrid
-              cols={3}
-              items={filtered.map(row => row.name)}
-              height="document"
-              renderTile={(index) => {
-                const row = filtered[index]
-                return (
-                  <SkillTileView
-                    key={row.name}
-                    {...rowProps(row, statusOf(row))}
-                  />
-                )
-              }}
-            />
-          )}
+        : (
+          <VirtualList
+            items={filtered}
+            rowHeight={ROW_PITCH}
+            height="document"
+            renderRow={(index) => {
+              const row = filtered[index]
+              return (
+                <SkillRowView
+                  key={row.name}
+                  {...rowProps(row, statusOf(row))}
+                />
+              )
+            }}
+          />
+        )}
 
       {/* Overlays */}
       {detailSkill !== null && (
@@ -552,6 +588,13 @@ export function LibraryView() {
           scope="user"
           knownProjects={overview.projects}
           busy={skills.busy}
+          groups={{
+            state: agentGroups.state,
+            add: agentGroups.add,
+            rename: agentGroups.rename,
+            remove: agentGroups.remove,
+            toggleAgent: agentGroups.toggleAgent,
+          }}
           onConfirm={(agentsSel, projectRoot, scope) => {
             runSelectionWrite(tf('skills.distributeDone', { n: picker.skills.length }), async () => {
               const ok = await skills.distribute({ to: scope, skills: picker.skills, agents: agentsSel, projectRoot })
@@ -624,20 +667,37 @@ function SkillCostBadge({ tokens }: { tokens: number }) {
 /** One virtual slot's 80px card row. BQ18: the card fills the TOP of its
  *  88px slot (VirtualList wraps every row in a fixed-pitch slot); the slot's
  *  trailing 8px headroom is the inter-row gap — the card stays top-aligned so
- *  the row pitch is exact and the band never drifts off its virtual slots. */
+ *  the row pitch is exact and the band never drifts off its virtual slots.
+ *  Every row control carries its own hover tooltip (m01268: 条目必须有悬浮框). */
 function SkillRowView({ row, status, checked, tokens, onAction, onSelectToggle, onOpen }: RowSlotProps) {
+  const { t, tf } = useI18n()
+  const statusTooltip = status.kind === 'distributed'
+    ? tf('skills.status.tooltip.distributed', { a: status.agentCount, p: status.projectCount })
+    : t(`skills.status.tooltip.${status.kind}`)
   return (
     <div className={cn(
       'relative flex h-20 flex-col justify-center gap-1.5 rounded-lg border border-border bg-card px-3 transition-colors hover:border-accent/40',
       checked && 'border-primary/50 bg-secondary/30',
     )}>
       <div className="flex items-center gap-2.5">
-        <Checkbox
-          checked={checked}
-          onCheckedChange={onSelectToggle}
-          aria-label={row.name}
-        />
-        <span className={cn('h-2 w-2 shrink-0 rounded-full', statusDotClass(status))} />
+        <Tooltip delayDuration={300}>
+          <TooltipTrigger asChild>
+            <span className="inline-flex">
+              <Checkbox
+                checked={checked}
+                onCheckedChange={onSelectToggle}
+                aria-label={row.name}
+              />
+            </span>
+          </TooltipTrigger>
+          <TooltipContent>{t('skills.tooltip.checkbox')}</TooltipContent>
+        </Tooltip>
+        <Tooltip delayDuration={300}>
+          <TooltipTrigger asChild>
+            <span className={cn('inline-block h-2 w-2 shrink-0 rounded-full', statusDotClass(status))} />
+          </TooltipTrigger>
+          <TooltipContent>{statusTooltip}</TooltipContent>
+        </Tooltip>
         <button type="button" onClick={onOpen} className="min-w-0 flex-1 truncate text-left text-sm font-semibold text-text hover:underline">
           {row.title || row.name}
         </button>
@@ -648,36 +708,6 @@ function SkillRowView({ row, status, checked, tokens, onAction, onSelectToggle, 
         <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
           {row.description !== '' ? row.description : row.name}
         </span>
-        {tokens !== null && <SkillCostBadge tokens={tokens} />}
-      </div>
-    </div>
-  )
-}
-
-/** One virtual grid tile (VirtualGrid's fixed h-24 contract). */
-function SkillTileView({ row, status, checked, tokens, onAction, onSelectToggle, onOpen }: RowSlotProps) {
-  return (
-    <div className={cn(
-      'relative flex h-24 flex-col gap-1 rounded-lg border border-border bg-card p-2.5 transition-colors hover:border-accent/40',
-      checked && 'border-primary/50 bg-secondary/30',
-    )}>
-      <div className="flex items-center gap-2">
-        <Checkbox
-          checked={checked}
-          onCheckedChange={onSelectToggle}
-          aria-label={row.name}
-        />
-        <span className={cn('h-2 w-2 shrink-0 rounded-full', statusDotClass(status))} />
-        <button type="button" onClick={onOpen} className="min-w-0 flex-1 truncate text-left text-xs font-bold text-text hover:underline">
-          {row.title || row.name}
-        </button>
-        <RowActions row={row} onAction={onAction} />
-      </div>
-      <div className="line-clamp-2 text-xs text-muted-foreground">
-        {row.description !== '' ? row.description : row.name}
-      </div>
-      <div className="mt-auto flex items-center gap-2">
-        <RowBadges row={row} status={status} />
         {tokens !== null && <SkillCostBadge tokens={tokens} />}
       </div>
     </div>

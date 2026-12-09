@@ -8,14 +8,16 @@
  * 428 confirm-required rule is satisfied by `useSkills` sending
  * `confirm: true`; the sheet's own button is the human confirmation.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useI18n } from '../../i18n.tsx'
+import { Icon } from '../../Icons.tsx'
 import { PanelSearch, Spinner } from '../../ui-kit.tsx'
 import {
   type SkillsOverview,
 } from '../../useSkills.ts'
 import { sourceLink } from '../domain/sourceLink.ts'
 import { distCountsText } from '../domain/distribution.ts'
+import { DEFAULT_GROUP_ID } from '../domain/agentGroups.ts'
 import { removeConsequence } from '../domain/remove.ts'
 import { togglePreviewView, type PreviewView } from '../domain/previewView.ts'
 import {
@@ -35,21 +37,30 @@ import {
 } from '../domain/picker.ts'
 import { SheetFrame, useRunWrite, useSkillView, wiringOf } from './shared.tsx'
 import { renderMarkdownLite } from './markdown.ts'
+import { type AgentGroupsController } from './useAgentGroups.ts'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Separator } from '@/components/ui/separator'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
-/** The agent picker sheet (user/project scope, per-scope memory). */
-export function AgentPickerSheet({ agents, scope, knownProjects, busy, onConfirm, onClose }: {
+/** The agent picker sheet (user/project scope, per-scope memory).
+ *  m01268 rewrite: the 选择agent分组面 — the persisted 默认分组 (the quick-pick
+ *  target of 分发) + the named groups (rename / remove / member toggle, all
+ *  host-persisted via useAgentGroups), a 选择此组 quick-pick per group, and
+ *  the family headers with the shadcn checkbox + a hover tooltip. */
+export function AgentPickerSheet({ agents, scope, knownProjects, busy, onConfirm, onClose, groups }: {
   agents: PickerAgent[]
   scope: Scope
   knownProjects: string[]
   busy: boolean
   onConfirm: (agents: string[], projectRoot: string | undefined, scope: Scope) => string[]
   onClose: () => void
+  groups: AgentGroupsController
 }) {
   const { t } = useI18n()
   const [pickerScope, setPickerScope] = useState<Scope>(scope)
@@ -57,8 +68,14 @@ export function AgentPickerSheet({ agents, scope, knownProjects, busy, onConfirm
   const [projectRoot, setProjectRoot] = useState(() => defaultProjectRoot(knownProjects))
   const [memory, setMemory] = useState<PickerMemory>({})
   const [selected, setSelected] = useState<string[]>(() => initialSelection(agents, memory[scope] ?? null))
+  const [newGroupName, setNewGroupName] = useState('')
+  const [nameDrafts, setNameDrafts] = useState<Record<string, string>>({})
+  const [groupsOpen, setGroupsOpen] = useState(true)
   const visible = searchAgents(agents, query)
   const { families, singletons } = groupFamilies(visible)
+  const agentById = useMemo(() => new Map(agents.map(agent => [agent.id, agent])), [agents])
+  const defaultIds = groups.state.defaultAgents
+  const selectableAgents = useMemo(() => agents.filter(agent => agent.invalidReason === null), [agents])
 
   const switchScope = (next: Scope): void => {
     setPickerScope(next)
@@ -69,6 +86,28 @@ export function AgentPickerSheet({ agents, scope, knownProjects, busy, onConfirm
   const confirm = (): void => {
     setMemory(prev => rememberApply(prev, pickerScope, selected))
     onConfirm(selected, pickerScope === 'project' ? projectRoot : undefined, pickerScope)
+  }
+
+  /** 选择此组: the group's members (still in the catalog, still selectable)
+   *  replace the hand-picked selection. */
+  const applyGroup = (ids: readonly string[]): void => {
+    const valid = new Set(selectableAgents.map(agent => agent.id))
+    setSelected([...new Set(ids.filter(id => valid.has(id)))].sort())
+  }
+
+  const commitRename = (groupId: string, groupName: string): void => {
+    // The drafts record is `Record<string, string>` without
+    // noUncheckedIndexedAccess, so an absent draft is a runtime gap — guard
+    // with a property-presence check instead of an undefined test.
+    if (Object.hasOwn(nameDrafts, groupId)) {
+      const draft = nameDrafts[groupId]
+      if (draft.trim() !== '' && draft.trim() !== groupName) {
+        groups.rename(groupId, draft.trim())
+      }
+    }
+    setNameDrafts((prev) => {
+      return Object.fromEntries(Object.entries(prev).filter(([key]) => key !== groupId))
+    })
   }
 
   return (
@@ -84,6 +123,141 @@ export function AgentPickerSheet({ agents, scope, knownProjects, busy, onConfirm
             <Input value={projectRoot} onChange={(e) => { setProjectRoot(e.target.value) }} className="mt-1 text-xs" />
           </div>
         )}
+
+        {/* The 选择agent分组面 (user scope): the 默认分组 is the 分发 quick-pick
+            target — its members are what a 分发 click sends straight to. */}
+        {pickerScope === 'user' && (
+          <Collapsible open={groupsOpen} onOpenChange={setGroupsOpen}>
+            <CollapsibleTrigger className="flex w-full items-center gap-1.5">
+              <Icon name="tags" size={14} className="text-muted-foreground" />
+              <span className="text-xs font-bold text-muted-foreground">{t('skills.group.title')}</span>
+              <Icon
+                name="chevronDown"
+                size={14}
+                className={cn('ml-auto transition-transform', groupsOpen ? 'rotate-180' : '')}
+              />
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <div className="flex flex-col gap-2.5 pt-1">
+                {/* The 默认分组: free member choice, the 分发 quick-pick target. */}
+                <div className="rounded-lg border border-primary/30 bg-secondary/30 p-3">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Icon name="star" size={14} className="text-accent-ink" />
+                    <span className="text-sm font-bold text-text">{t('skills.group.default')}</span>
+                    <span className="text-2xxs text-muted-foreground">{t('skills.group.defaultHint')}</span>
+                    <Button
+                      size="xs"
+                      variant="secondary"
+                      className="ml-auto"
+                      disabled={defaultIds.length === 0}
+                      onClick={() => { applyGroup(defaultIds) }}
+                    >
+                      {t('skills.picker.applyGroup')}
+                    </Button>
+                  </div>
+                  {selectableAgents.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {selectableAgents.map(agent => (
+                        <GroupChip
+                          key={agent.id}
+                          agent={agent}
+                          active={defaultIds.includes(agent.id)}
+                          hint={t('skills.group.toggleHint')}
+                          onToggle={() => { groups.toggleAgent(DEFAULT_GROUP_ID, agent.id) }}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* The named groups: CRUD + member toggle, host-persisted. */}
+                {groups.state.groups.length === 0 && (
+                  <div className="text-2xxs text-muted-foreground">{t('skills.group.empty')}</div>
+                )}
+                {groups.state.groups.map(group => (
+                  <div key={group.id} className="rounded-lg border border-border bg-card p-3">
+                    <div className="flex items-center gap-2">
+                      <Tooltip delayDuration={300}>
+                        <TooltipTrigger asChild>
+                          <span className="inline-flex">
+                            <Input
+                              value={nameDrafts[group.id] ?? group.name}
+                              onChange={(e) => { setNameDrafts(prev => ({ ...prev, [group.id]: e.target.value })) }}
+                              onBlur={() => { commitRename(group.id, group.name) }}
+                              onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
+                              className="h-7 w-32 text-xs"
+                            />
+                          </span>
+                        </TooltipTrigger>
+                        <TooltipContent>{t('skills.group.rename')}</TooltipContent>
+                      </Tooltip>
+                      <Tooltip delayDuration={300}>
+                        <TooltipTrigger asChild>
+                          <Button
+                            size="xs"
+                            variant="ghost"
+                            aria-label={t('skills.group.remove')}
+                            onClick={() => { groups.remove(group.id) }}
+                          >
+                            <Icon name="trash" size={13} />
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>{t('skills.group.remove')}</TooltipContent>
+                      </Tooltip>
+                      <Button
+                        size="xs"
+                        variant="secondary"
+                        className="ml-auto"
+                        disabled={group.agents.length === 0}
+                        onClick={() => { applyGroup(group.agents) }}
+                      >
+                        {t('skills.picker.applyGroup')}
+                      </Button>
+                    </div>
+                    {group.agents.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {group.agents.map((id) => {
+                          const agent = agentById.get(id)
+                          if (agent === undefined) return null
+                          return (
+                            <GroupChip
+                              key={id}
+                              agent={agent}
+                              active
+                              hint={t('skills.group.toggleHint')}
+                              onToggle={() => { groups.toggleAgent(group.id, id) }}
+                            />
+                          )
+                        })}
+                      </div>
+                    )}
+                  </div>
+                ))}
+
+                <form
+                  className="flex gap-2"
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    groups.add(newGroupName.trim())
+                    setNewGroupName('')
+                  }}
+                >
+                  <Input
+                    value={newGroupName}
+                    onChange={(e) => { setNewGroupName(e.target.value) }}
+                    placeholder={t('skills.group.namePlaceholder')}
+                    className="h-8 text-xs"
+                  />
+                  <Button size="sm" type="submit" variant="secondary" disabled={newGroupName.trim() === ''}>
+                    <Icon name="plus" size={14} />
+                    {t('skills.group.add')}
+                  </Button>
+                </form>
+              </div>
+            </CollapsibleContent>
+          </Collapsible>
+        )}
+
         <div className="flex items-center gap-2">
           <div className="flex-1"><PanelSearch value={query} onChange={setQuery} placeholder={t('skills.picker.search')} /></div>
           <Button size="sm" variant="ghost" onClick={() => { setSelected(prev => selectDetectedVisible(visible, query, prev)) }}>{t('skills.picker.selectDetected')}</Button>
@@ -94,13 +268,17 @@ export function AgentPickerSheet({ agents, scope, knownProjects, busy, onConfirm
           {families.map(family => (
             <li key={family.familyKey}>
               <div className="flex items-center gap-2 px-1 py-1 text-xs font-bold text-muted-foreground">
-                <input
-                  type="checkbox"
-                  className="h-3.5 w-3.5"
+                <Checkbox
                   checked={family.members.every(member => selected.includes(member.id))}
-                  onChange={() => { setSelected(prev => toggleFamily(visible, prev, family.familyKey)) }}
+                  onCheckedChange={() => { setSelected(prev => toggleFamily(visible, prev, family.familyKey)) }}
+                  aria-label={family.familyKey}
                 />
-                {family.familyKey}
+                <Tooltip delayDuration={300}>
+                  <TooltipTrigger asChild>
+                    <span className="cursor-help">{family.familyKey}</span>
+                  </TooltipTrigger>
+                  <TooltipContent>{t('skills.tooltip.family')}</TooltipContent>
+                </Tooltip>
               </div>
               {family.members.map(member => (
                 <PickerRow
@@ -135,6 +313,7 @@ export function AgentPickerSheet({ agents, scope, knownProjects, busy, onConfirm
   )
 }
 
+/** One picker list row: shadcn checkbox + the agent label + the detected badge. */
 function PickerRow({ agent, checked, onToggle, bare }: {
   agent: PickerAgent
   checked: boolean
@@ -145,11 +324,41 @@ function PickerRow({ agent, checked, onToggle, bare }: {
   return (
     <li>
       <label className={cn('flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-secondary', bare ? '' : 'ml-3')}>
-        <input type="checkbox" className="h-4 w-4" checked={checked} onChange={onToggle} />
+        <Checkbox checked={checked} onCheckedChange={onToggle} aria-label={agent.label} />
         <span className="flex-1 text-text">{agent.label}</span>
         {agent.detected && <Badge variant="secondary" className="text-2xxs">{t('skills.picker.detected')}</Badge>}
       </label>
     </li>
+  )
+}
+
+/** One group member: a pressable chip, active while the agent sits in the group. */
+function GroupChip({ agent, active, hint, onToggle }: {
+  agent: PickerAgent
+  active: boolean
+  hint: string
+  onToggle: () => void
+}) {
+  return (
+    <Tooltip delayDuration={300}>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-pressed={active}
+          className={cn(
+            'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-2xs transition-colors',
+            active
+              ? 'border-primary/50 bg-primary/10 font-bold text-primary-foreground'
+              : 'border-border bg-card text-muted-foreground hover:border-accent/40',
+          )}
+        >
+          {active && <Icon name="check" size={11} />}
+          {agent.label}
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>{hint}</TooltipContent>
+    </Tooltip>
   )
 }
 

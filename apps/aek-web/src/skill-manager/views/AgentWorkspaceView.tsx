@@ -12,8 +12,9 @@ import { Icon, type IconName } from '../../Icons.tsx'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
-import { agentSkillCounts, skillsForAgent, skillsNotForAgent } from '../domain/workspace.ts'
+import { agentSkillCounts, skillCenterEnabled, skillsForAgent, skillsNotForAgent } from '../domain/workspace.ts'
 import { AgentIcon } from './AgentIcon.tsx'
 import { useRunWrite, useSkillView, ViewHeader } from './shared.tsx'
 
@@ -59,19 +60,26 @@ function AgentCards() {
  * (recoverable, the archive keeps the skill), on = (re)distribute, so
  * enabling and restoring both run from the same control.
  */
-function WorkspaceSkillRow({ skillName, agentId, agentLabel, installed, onToggle }: {
+function WorkspaceSkillRow({ skillName, agentId, agentLabel, installed, centerEnabled, onToggle }: {
   skillName: string
   agentId: string
   agentLabel: string
   installed: boolean
+  centerEnabled: boolean
   onToggle: (name: string, checked: boolean) => void
 }) {
   const { t, tf } = useI18n()
-  const { skills } = useSkillView()
+  const { skills, notify } = useSkillView()
   const runWrite = useRunWrite()
 
   const row = skills.overview?.skills.find(item => item.name === skillName)
   const apply = (checked: boolean) => {
+    // ⑥ guard: a skill not enabled in the local Skill Center (linked nowhere)
+    //  may not be re-operated from an agent — turn it on in the center first.
+    if (checked && !centerEnabled) {
+      notify('error', t('skills.ws.disabled'))
+      return
+    }
     onToggle(skillName, checked)
     if (checked) {
       void runWrite(
@@ -92,7 +100,20 @@ function WorkspaceSkillRow({ skillName, agentId, agentLabel, installed, onToggle
         <div className="truncate text-sm font-medium text-text">{skillName}</div>
         {row?.description ? <div className="truncate text-xs text-text-muted">{row.description}</div> : null}
       </div>
-      <Switch size="sm" checked={installed} onCheckedChange={apply} aria-label={t('skills.ws.remove')} />
+      <Tooltip delayDuration={300}>
+        <TooltipTrigger asChild>
+          <span className="inline-flex">
+            <Switch
+              size="sm"
+              checked={installed}
+              disabled={!installed && !centerEnabled}
+              onCheckedChange={apply}
+              aria-label={t('skills.ws.remove')}
+            />
+          </span>
+        </TooltipTrigger>
+        <TooltipContent>{!installed && !centerEnabled ? t('skills.ws.disabled') : t('skills.ws.remove')}</TooltipContent>
+      </Tooltip>
     </div>
   )
 }
@@ -134,7 +155,12 @@ export function AgentWorkspaceView() {
 
   const agent = overview.agents.find(item => item.id === agentId)
   const installed = skillsForAgent(overview.skills, overview.distributionBySkill, agentId)
-  const available = skillsNotForAgent(overview.skills, overview.distributionBySkill, agentId)
+  /** ⑥ guard: the add-from-library sheet offers only skills the local Skill
+   *  Center has enabled (linked ≥1 agent/target); a center-disabled skill
+   *  cannot be re-operated from an agent. */
+  const notForAgent = skillsNotForAgent(overview.skills, overview.distributionBySkill, agentId)
+  const available = notForAgent.filter(item => skillCenterEnabled(overview.distributionBySkill, item.name))
+  const centerDisabledHidden = notForAgent.length - available.length
   const installedNames = new Set(installed.map(item => item.name))
   const rows = [
     ...installed,
@@ -196,6 +222,7 @@ export function AgentWorkspaceView() {
               agentId={agentId}
               agentLabel={agent?.label ?? agentId}
               installed={installedNames.has(row.name)}
+              centerEnabled={skillCenterEnabled(overview.distributionBySkill, row.name)}
               onToggle={onToggle}
             />
           ))}
@@ -212,6 +239,12 @@ export function AgentWorkspaceView() {
                 <Icon name="close" size={14} />
               </Button>
             </div>
+            {centerDisabledHidden > 0 && (
+              <div className="mb-2 flex items-start gap-2 rounded-md border border-danger/30 bg-danger-soft p-2.5 text-xs text-danger">
+                <Icon name="shield" size={14} className="mt-0.5 flex-none" />
+                <p>{tf('skills.ws.centerDisabledNotice', { n: centerDisabledHidden })}</p>
+              </div>
+            )}
             {available.length === 0 ? (
               <div className="p-3 text-sm text-text-muted">{t('skills.empty')}</div>
             ) : (
