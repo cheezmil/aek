@@ -55,6 +55,7 @@ import { NAV, NAV_TOP, subEntriesOf, useLastSubMemory } from './nav-model.ts'
 import type { NavEntry, PanelId } from './nav-model.ts'
 import { declaredPanelsOf, declaredSubEntriesOf, declaredTopPanels, panelIconOf, panelLabelOf } from './plugin-panels.ts'
 import { NavTree, type NavGroup, type NavSubgroup, type NavEntryLeaf, type DropMark } from './NavTree.tsx'
+import { useAllTreeExtras } from './tree-extras.ts'
 import { NAV_HOME_KEY, NAV_SETTINGS_KEY, isSettingsEntry, entryLabelKey } from './nav-labels.ts'
 import type { ConsolePanel } from './useConsoleFacts.ts'
 import { parseBoolean, PREF_KEYS, usePrefLanded, usePref, useSettings } from './preferences.tsx'
@@ -528,6 +529,10 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
     const rest = list.filter(entry => !entry.isHome).sort(byEntryOrder)
     return home !== undefined ? [home, ...rest] : rest
   }
+  /** M round: the active panel's nested tree-extras groups (agent lists, ...) —
+   *  attached to each family's subgroups so NavTree renders them as L2 folders
+   *  with reactive rows underneath. */
+  const treeExtras = useAllTreeExtras()
   /**
    * @param root - a home root group. @returns its level-1 family folders, each
    * holding its L2 entries — families AND entries both sorted by the global
@@ -543,6 +548,7 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
         label: family.label,
         icon: family.icon,
         entries: entriesHomeFirst(family.entries),
+        extras: treeExtras.get(family.id),
       }))
   /**
    * The 收藏项 root group: the favorited ENTRIES mirrored under their owning

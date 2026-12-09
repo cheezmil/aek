@@ -10,6 +10,10 @@
  * sub-list, each agent row with its brand icon, the optional Projects
  * group), published through the `rail-extras` store. BI round: the
  * reference's Preset face is dropped (ADR-0019 stays engine-side only).
+ * M round: the secondary rail (PluginSubNav + rail-extras) was deleted and
+ * collapsed into the single console tree — this panel now re-published the
+ * agent list as a NESTED tree-extras group under its own family folder
+ * (the `setTreeExtras('skills', …)` effect in `SkillsPanelBody`).
  * The panel renders the single view column: the base view is derived from
  * the host's active panel (`skillViewOfPanel`); the workspace / project
  * drill-throughs are panel-local state the extras rows drive.
@@ -44,6 +48,9 @@ import { AddView } from './skill-manager/views/AddView.tsx'
 import { EmptyStateView } from './skill-manager/views/EmptyStateView.tsx'
 import { DashboardView } from './skill-manager/views/DashboardView.tsx'
 import { AgentWorkspaceView } from './skill-manager/views/AgentWorkspaceView.tsx'
+import { AgentIcon } from './skill-manager/views/AgentIcon.tsx'
+import { agentSkillCounts } from './skill-manager/domain/workspace.ts'
+import { setTreeExtras, type TreeExtrasGroup } from './tree-extras.ts'
 
 import { SkillsPanel } from './ConsolePanels.tsx'
 import { NAV_IDS, type PanelId } from './nav-model.ts'
@@ -99,6 +106,7 @@ export function SkillsManagerPanel({ refreshSignal, railNavSignal }: { refreshSi
  * views' own buttons) drive.
  */
 function SkillsPanelBody({ skills, railNavSignal }: { skills: ReturnType<typeof useSkills>; railNavSignal: number }) {
+  const { t } = useI18n()
   const [panel, setPanel] = usePref<PanelId>(PREF_KEYS.panel, 'runtime', oneOf([...NAV_IDS, 'plugins'] as readonly PanelId[]))
   const [drill, setDrill] = useState<SkillNav | null>(null)
   // BL-12 round: a drill click that brings the DASHBOARD face forward (the
@@ -170,9 +178,48 @@ function SkillsPanelBody({ skills, railNavSignal }: { skills: ReturnType<typeof 
 
   const nav: SkillNav = drill !== null ? drill : { view: skillViewOfPanel(panel) }
 
-  // M-round: the secondary rail (PluginSubNav + rail-extras) was deleted —
-  // the skills agent / project rows now live as NESTED leaf rows inside the
-  // primary rail's collapsible folder, not in a separate column.
+  // M round (successor of the BH Plan C rail-extras publish): the 各个agent
+  // list re-nests as a tree-extras GROUP inside the single console tree,
+  // under this panel's own family folder. Rows: the 「支持的Agent概览」
+  // all-agents row (back to the card grid) + one brand-icon row per agent
+  // (its installed-skill count as a badge, undetected ones dimmed). The
+  // publish is shape-deduped by the tree-extras store; `goNavRef` keeps the
+  // row closures stable (the store strips onClick, so no stale capture).
+  const goNavRef = useRef(goNav)
+  goNavRef.current = goNav
+  useEffect(() => {
+    const overview = skills.overview
+    if (overview === undefined || overview.agents.length === 0) {
+      setTreeExtras('skills', [])
+      return
+    }
+    const counts = agentSkillCounts(overview.agents, overview.skills, overview.distributionBySkill)
+    const groups: TreeExtrasGroup[] = [{
+      key: 'agents',
+      title: t('skills.nav.globalWorkspace'),
+      icon: 'globe',
+      rows: [
+        {
+          id: 'all',
+          label: t('skills.nav.allAgents'),
+          active: nav.view === 'workspace' && (nav.agentId === undefined || nav.agentId === null),
+          onClick: () => { goNavRef.current({ view: 'workspace', agentId: null }) },
+        },
+        ...overview.agents.map(agent => ({
+          id: agent.id,
+          label: agent.label,
+          iconNode: <AgentIcon agentId={agent.id} label={agent.label} size={13} plain />,
+          badge: counts.get(agent.id) ?? null,
+          active: nav.view === 'workspace' && nav.agentId === agent.id,
+          className: agent.detected ? undefined : 'opacity-60',
+          onClick: () => { goNavRef.current({ view: 'workspace', agentId: agent.id }) },
+        })),
+      ],
+    }]
+    setTreeExtras('skills', groups)
+    return () => { setTreeExtras('skills', []) }
+  }, [nav, skills.overview, t])
+
   return (
     <SkillViewProvider env={{ skills, nav, goNav, notify }}>
       {/* BO round (m07690 item 5): the old outer frame card

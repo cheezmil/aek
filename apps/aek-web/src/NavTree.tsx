@@ -13,6 +13,13 @@
  *               a HOME entry — the first entry, or the family's `rendersAs`
  *               target — that a never-opened group click jumps to)
  *
+ * Since the M round the tree also hosts EXTRAS groups: host-published nested
+ * groups under a family (the `tree-extras` channel — the skill manager panel
+ * publishes its 各个agent list, which used to ride the deleted secondary
+ * rail). An extras group is a level-2 folder; its rows are level-3 leaves.
+ * Extras rows never navigate the host panels themselves (the owning panel's
+ * drill handles the click) and are invisible to drag scopes.
+ *
  * GROUPS (level 0 AND level 1) are pure containers: they are NEVER
  * selected and never navigate by themselves. The tree toggles a folder
  * natively AFTER this callback, so `isExpanded()` is still the pre-click
@@ -45,6 +52,7 @@ import { useTree } from '@headless-tree/react'
 import { Icon } from './Icons.tsx'
 import type { IconName } from './Icons.tsx'
 import type { PanelId } from './nav-model.ts'
+import type { TreeExtrasGroup } from './tree-extras.ts'
 import { RowActionsFloat } from './RowActionsFloat.tsx'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
@@ -57,6 +65,14 @@ const NAV_TREE_INDENT_PX = 20
 const GROUP_PREFIX = 'g:'
 /** Tree-id prefix of an entry row living under the 收藏项 root group. */
 const FAV_ENTRY_PREFIX = 'fav:'
+/** Tree-id prefix of a host-published EXTRAS group folder (M round). */
+const EX_GROUP_PREFIX = 'exg:'
+/** Tree-id prefix of an extras group's row (M round). */
+const EX_ROW_PREFIX = 'exr:'
+/** Build an extras-group folder tree id under a family subgroup. */
+const exGroupId = (subgroupKey: string, groupKey: string): string => `${EX_GROUP_PREFIX}${subgroupKey}:${groupKey}`
+/** Build an extras row tree id under a family subgroup's extras group. */
+const exRowId = (subgroupKey: string, groupKey: string, rowId: string): string => `${EX_ROW_PREFIX}${subgroupKey}:${groupKey}:${rowId}`
 
 /** A navigable 条目 (level 2) inside one family group. */
 export interface NavEntryLeaf {
@@ -78,6 +94,11 @@ export interface NavSubgroup {
   icon: IconName
   /** The group's entries, in display order. */
   entries: NavEntryLeaf[]
+  /**
+   * Host-published nested extras groups (the M-round tree-extras channel —
+   * e.g. the skill manager's 各个agent group). Absent for the 收藏项 mirror.
+   */
+  extras?: TreeExtrasGroup[]
 }
 
 /** The five level-0 ROOT GROUP folders, top-down. */
@@ -113,8 +134,10 @@ interface NavItemData {
   /** The tree item id (prefixed for folders + favorites entries). */
   id: string
   /** The row's role — GROUPS (`root-group` / `group`) never navigate; only
-   * `entry` rows select a panel. */
-  kind: 'root-group' | 'group' | 'entry'
+   * `entry` rows select a panel. Extras (M round): `extras-group` is a pure
+   * container folder; `extras-row` delegates its click to the publishing
+   * panel's drill (its `onExtrasClick`), never the host panels. */
+  kind: 'root-group' | 'group' | 'entry' | 'extras-group' | 'extras-row'
   label: string
   icon: IconName
   /** Child tree ids (empty = a plain entry row). */
@@ -127,6 +150,16 @@ interface NavItemData {
   rootKey?: string
   /** The home-entry flag, entry rows only. */
   isHome?: boolean
+  /** Extras rows: a live icon node (e.g. the panel's AgentIcon) that wins over `icon`. */
+  iconNode?: ReactNode
+  /** Extras rows: an optional count badge (0/undefined renders nothing). */
+  badge?: number | null
+  /** Extras rows: the row's own active wash (panel-computed). */
+  rowActive?: boolean
+  /** Extras rows: optional degraded-row class (e.g. 'opacity-60'). */
+  rowClass?: string
+  /** Extras rows: the publishing panel's drill-navigation click. */
+  onExtrasClick?: () => void
 }
 
 interface NavTreeProps {
@@ -241,6 +274,10 @@ export function NavTree({
   const view = useMemo(() => {
     const subById = new Map<string, NavSubgroup & { rootKey: NavGroup['key'] }>()
     const entryByTreeId = new Map<string, { entry: NavEntryLeaf; subgroup: NavSubgroup; rootKey: NavGroup['key'] }>()
+    /** M-round extras: the per-family nested groups, flattened into tree ids. */
+    const exGroupByTreeId = new Map<string, { group: TreeExtrasGroup; subgroup: NavSubgroup & { rootKey: NavGroup['key'] } }>()
+    const exRowByTreeId = new Map<string, { row: TreeExtrasGroup['rows'][number]; group: TreeExtrasGroup; subgroup: NavSubgroup & { rootKey: NavGroup['key'] } }>()
+    const exGroupIdsBySubgroup = new Map<string, string[]>()
     for (const group of groups) {
       const prefixed = group.key === 'favorites'
       for (const subgroup of group.subgroups) {
@@ -248,12 +285,31 @@ export function NavTree({
         for (const entry of subgroup.entries) {
           entryByTreeId.set(prefixed ? `${FAV_ENTRY_PREFIX}${entry.id}` : entry.id, { entry, subgroup, rootKey: group.key })
         }
+        /* The 收藏项 mirror deliberately has no extras (its rows are the
+           same panel's — the agent list belongs to the family's own node). */
+        const extras = prefixed ? undefined : subgroup.extras
+        if (extras !== undefined && extras.length > 0) {
+          const withRoot: NavSubgroup & { rootKey: NavGroup['key'] } = { ...subgroup, rootKey: group.key }
+          const ids: string[] = []
+          for (const extra of extras) {
+            const gid = exGroupId(subgroup.key, extra.key)
+            ids.push(gid)
+            exGroupByTreeId.set(gid, { group: extra, subgroup: withRoot })
+            for (const row of extra.rows) {
+              exRowByTreeId.set(exRowId(subgroup.key, extra.key, row.id), { row, group: extra, subgroup: withRoot })
+            }
+          }
+          exGroupIdsBySubgroup.set(subgroup.key, ids)
+        }
       }
     }
     return {
       groups,
       subById,
       entryByTreeId,
+      exGroupByTreeId,
+      exRowByTreeId,
+      exGroupIdsBySubgroup,
       groupIds: groups.map(group => `${GROUP_PREFIX}${group.key}`),
     }
   }, [groups])
@@ -279,14 +335,51 @@ export function NavTree({
       const subgroup = current.subById.get(itemId)
       if (subgroup !== undefined) {
         const prefixed = subgroup.rootKey === 'favorites'
+        const entryIds = subgroup.entries.map(entry => (prefixed ? `${FAV_ENTRY_PREFIX}${entry.id}` : entry.id))
+        /* M round: after the entries, the family's published extras groups
+           (收藏项 has none — the view skips them). */
+        const exIds = prefixed ? [] : (current.exGroupIdsBySubgroup.get(subgroup.key) ?? [])
         return {
           id: itemId,
           kind: 'group',
           label: subgroup.label,
           icon: subgroup.icon,
-          children: subgroup.entries.map(entry => (prefixed ? `${FAV_ENTRY_PREFIX}${entry.id}` : entry.id)),
+          children: [...entryIds, ...exIds],
           familyId: subgroup.familyId,
           rootKey: subgroup.rootKey,
+        }
+      }
+      if (itemId.startsWith(EX_GROUP_PREFIX)) {
+        const exGroup = current.exGroupByTreeId.get(itemId)
+        if (exGroup === undefined) return undefined
+        const { group, subgroup } = exGroup
+        return {
+          id: itemId,
+          kind: 'extras-group',
+          label: group.title,
+          icon: group.icon,
+          children: group.rows.map(row => exRowId(subgroup.key, group.key, row.id)),
+          familyId: subgroup.familyId,
+          rootKey: subgroup.rootKey,
+        }
+      }
+      if (itemId.startsWith(EX_ROW_PREFIX)) {
+        const exRow = current.exRowByTreeId.get(itemId)
+        if (exRow === undefined) return undefined
+        const { row, group, subgroup } = exRow
+        return {
+          id: itemId,
+          kind: 'extras-row',
+          label: row.label,
+          icon: row.icon ?? group.icon,
+          children: [],
+          familyId: subgroup.familyId,
+          rootKey: subgroup.rootKey,
+          iconNode: row.iconNode,
+          badge: row.badge,
+          rowActive: row.active,
+          rowClass: row.className,
+          onExtrasClick: row.onClick,
         }
       }
       const leaf = current.entryByTreeId.get(itemId)
@@ -313,7 +406,16 @@ export function NavTree({
       const subgroup = viewRef.current.subById.get(itemId)
       if (subgroup !== undefined) {
         const prefixed = subgroup.rootKey === 'favorites'
-        return subgroup.entries.map(entry => (prefixed ? `${FAV_ENTRY_PREFIX}${entry.id}` : entry.id))
+        const entryIds = subgroup.entries.map(entry => (prefixed ? `${FAV_ENTRY_PREFIX}${entry.id}` : entry.id))
+        const exIds = prefixed ? [] : (viewRef.current.exGroupIdsBySubgroup.get(subgroup.key) ?? [])
+        return [...entryIds, ...exIds]
+      }
+      if (itemId.startsWith(EX_GROUP_PREFIX)) {
+        const exGroup = viewRef.current.exGroupByTreeId.get(itemId)
+        if (exGroup !== undefined) {
+          const { group, subgroup } = exGroup
+          return group.rows.map(row => exRowId(subgroup.key, group.key, row.id))
+        }
       }
       return []
     },
@@ -339,11 +441,26 @@ export function NavTree({
     if (expandedByDefault) {
       for (const group of groups) {
         if (group.subgroups.length > 0) folders.push(`${GROUP_PREFIX}${group.key}`)
-        for (const subgroup of group.subgroups) if (subgroup.entries.length > 0) folders.push(subgroup.key)
+        for (const subgroup of group.subgroups) {
+          if (subgroup.entries.length > 0) folders.push(subgroup.key)
+          /* M round: the family's published extras groups open too. */
+          if (group.key !== 'favorites') for (const extra of subgroup.extras ?? []) folders.push(exGroupId(subgroup.key, extra.key))
+        }
       }
       return folders
     }
     folders.push(...chainOf(active))
+    /* M round: in the closed-default seed, still open the ACTIVE family's
+       published extras groups — the nested agent list should show without a
+       second click when the user is on that family. */
+    for (const group of groups) {
+      if (group.key === 'favorites') continue
+      const owning = group.subgroups.find(sub => sub.entries.some(entry => entry.id === active))
+      if (owning !== undefined) {
+        for (const extra of owning.extras ?? []) folders.push(exGroupId(owning.key, extra.key))
+        break
+      }
+    }
     return folders
   })
   /**
@@ -379,12 +496,13 @@ export function NavTree({
     /**
      * m03069: a GROUP row (root group OR family group) is a folder EVEN WHEN
      * empty — the five root groups all render, chevron included, so an empty
-     * 社区插件 can still be opened (and later populated). Only entry rows are
+     * 社区插件 can still be opened (and later populated). M round: an
+     * extras-group folder is a folder too; only entry + extras-row rows are
      * leaves.
      */
     isItemFolder: (item) => {
       const data = item.getItemData() as NavItemData | undefined
-      return data !== undefined && data.kind !== 'entry'
+      return data !== undefined && data.kind !== 'entry' && data.kind !== 'extras-row'
     },
     initialState: {
       expandedItems: seededExpanded,
@@ -409,6 +527,15 @@ export function NavTree({
         if (data.familyId !== undefined) record(data.familyId as PanelId, data.rawId as PanelId)
         return
       }
+      /* M round extras: a row delegates its click to the publishing panel's
+         drill navigation (host panels are not touched, so the last-visit
+         memory is not recorded); a group folder is a PURE container — its
+         native toggle runs after this callback and nothing else. */
+      if (data.kind === 'extras-row') {
+        data.onExtrasClick?.()
+        return
+      }
+      if (data.kind === 'extras-group') return
       // GROUP folder (root-group or family group) — a pure container. The
       // native toggle runs AFTER this callback, so `isExpanded()` is still the
       // PRE-click state: a click that COLLAPSES (the group is already open)
@@ -454,7 +581,13 @@ export function NavTree({
   useEffect(() => {
     if (!searchActive) return
     for (const group of groups) {
-      const ids = [`${GROUP_PREFIX}${group.key}`, ...group.subgroups.map(sub => sub.key)]
+      const ids = [
+        `${GROUP_PREFIX}${group.key}`,
+        ...group.subgroups.flatMap(sub => [
+          sub.key,
+          ...(group.key === 'favorites' ? [] : (sub.extras ?? []).map(extra => exGroupId(sub.key, extra.key))),
+        ]),
+      ]
       for (const id of ids) {
         const instance = tree.getItemInstance(id) as ItemInstance<NavItemData> | undefined
         if (instance !== undefined && instance.isFolder() && !instance.isExpanded()) {
@@ -477,17 +610,20 @@ export function NavTree({
   const renderItem = (item: ItemInstance<NavItemData>): ReactNode => {
     const data = item.getItemData() as NavItemData | undefined
     if (data === undefined || data.id === VROOT) return null
-    /* 0 = ROOT GROUP folder, 1 = family GROUP folder, 2 = ENTRY. */
+    /* 0 = ROOT GROUP folder, 1 = family GROUP folder, 2 = ENTRY or an
+       extras-group folder (M round), 3 = an extras row (M round). */
     const level = item.getItemMeta().level
-    const isEntry = level === 2
+    const isEntry = data.kind === 'entry'
     /** The raw id the row represents (entries: their panel id; groups: the family id). */
     const rawId = data.rawId ?? data.familyId
-    const rowActive = isEntry && data.rawId !== undefined && active === data.rawId
+    const rowActive = (isEntry && data.rawId !== undefined && active === data.rawId)
+      || (data.kind === 'extras-row' && data.rowActive === true)
     const isFav = data.rawId !== undefined && favorites.includes(data.rawId)
-    /** L1 = drag the family group, L2 = drag a non-home ENTRY; root groups and
-        the pinned home row don't move (home shares its panel id with the L1
-        folder, so it stays fixed first — m03069). */
-    const dragLevel: 1 | 2 | undefined = level === 1 ? 1 : level === 2 ? (data.isHome ? undefined : 2) : undefined
+    /** L1 = drag the family group, L2 = drag a non-home ENTRY; root groups,
+        extras rows/folders and the pinned home row don't move (home shares its
+        panel id with the L1 folder, so it stays fixed first — m03069). */
+    const dragLevel: 1 | 2 | undefined = level === 1 ? 1 : level === 2 && isEntry ? (data.isHome ? undefined : 2) : undefined
+    const isExtras = data.kind === 'extras-group' || data.kind === 'extras-row'
     /* An entry id is mirrored under its home root group AND 收藏项 — only the
        exact dragged ROW dims (match the root group too), not its mirror. */
     const dragging = dragLevel !== undefined && dragId !== undefined
@@ -495,15 +631,17 @@ export function NavTree({
       && (dragId.root === undefined || dragId.root === data.rootKey)
     const dropBeforeRow = dragLevel !== undefined && rawId !== undefined && dropBefore(dragLevel, data.rootKey, rawId)
     const dropAfterRow = dragLevel !== undefined && rawId !== undefined && dropAfter(dragLevel, data.rootKey, rawId)
+    const badge = data.badge ?? 0
 
     return (
       <div
         key={data.id}
-        data-panel={rawId}
+        data-panel={isExtras ? undefined : rawId}
         data-aek-nav-level={level}
         data-aek-root={data.rootKey}
         data-aek-family={data.familyId}
         data-aek-home={data.isHome ? 'true' : undefined}
+        data-aek-extras={isExtras ? 'true' : undefined}
         draggable={dragLevel !== undefined}
         onDragStart={dragLevel !== undefined && rawId !== undefined
           ? (event: ReactDragEvent<HTMLDivElement>) => {
@@ -530,8 +668,13 @@ export function NavTree({
                rounded patch behind every row — on top of the rail surface it
                fragments into a column of tiny dots and (with the old `before:`
                mask) smudged the row above. `bg-transparent` removes the patch
-               entirely; only the EXACT active row gets a wash (ROW_ACTIVE). */
-            className={cn('bg-transparent', rowActive && ROW_ACTIVE)}
+               entirely; only the EXACT active row gets a wash (ROW_ACTIVE).
+               M round: ONLY an extras row whose panel-computed state is
+               active joins that wash (the `rowActive` above already folds in
+               `data.rowActive`) — inactive extras rows render plain like
+               every entry; `rowClass` still carries degraded-row classes
+               like 'opacity-60'. */
+            className={cn('bg-transparent', rowActive && ROW_ACTIVE, data.rowClass)}
             aria-current={rowActive ? 'page' : undefined}
           >
             <span className="flex items-center gap-2 min-w-0">
@@ -539,8 +682,12 @@ export function NavTree({
                   root-group L0 size is the reference the user kept. One 13px
                   glyph, and every caption shares the L0 `GROUP_LABEL`
                   treatment (text-2xs font-bold tracking — NO all-caps since
-                  m05992) so no level looks bigger or smaller than another. */}
-              <Icon name={data.icon} size={13} className={cn('shrink-0 pointer-events-none', level === 0 && 'text-text-muted')} />
+                  m05992) so no level looks bigger or smaller than another.
+                  M round: an extras row may ship a live icon NODE (the panel's
+                  AgentIcon) that renders instead of the bare 13px glyph. */}
+              {data.iconNode
+                ? <span className="shrink-0 pointer-events-none">{data.iconNode}</span>
+                : <Icon name={data.icon} size={13} className={cn('shrink-0 pointer-events-none', level === 0 && 'text-text-muted')} />}
               {level === 0
                 /* The root-group folder's caption — the unified L0 heading
                    treatment, now owned by the tree's own row. */
@@ -551,8 +698,13 @@ export function NavTree({
                      `data-aek-label`: the host's ellipsis-measurement hook (the
                      rail's ResizeObserver re-measures every such span to know
                      which row's label is truncated, so the hover card can carry
-                     the NAME). */
-                  <span data-aek-label className={cn(GROUP_LABEL, 'flex-1 min-w-0 truncate')}>{data.label}</span>
+                     the NAME). M round: an extras row's count badge (agent
+                     skill count) rides the label row, right of the name. */
+                  <span className="flex-1 min-w-0 flex items-center gap-1">
+                    <span data-aek-label className={cn(GROUP_LABEL, 'min-w-0 truncate')}>{data.label}</span>
+                    {badge > 0 && data.kind === 'extras-row'
+                      && <span className="shrink-0 text-2xs font-medium tabular-nums text-text-muted">{badge}</span>}
+                  </span>
                 )}
             </span>
           </TreeItemLabel>

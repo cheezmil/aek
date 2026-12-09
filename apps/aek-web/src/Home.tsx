@@ -381,7 +381,9 @@ function Console() {
   // was DELETED on user demand — every family now collapses / expands
   // INSIDE the single primary Sidebar as a VS Code file tree. The per-family
   // tuck-away prefs (`aek-home.pluginRailHidden` / `…pluginRailLabelsHidden`)
-  // and the flex-row column switch are gone with it.
+  // and the flex-row column switch are gone with it. Panel-published nested
+  // groups (e.g. the skill manager's 各个agent list) nest inside that same
+  // tree via the `tree-extras` channel (setTreeExtras → NavSubgroup.extras).
 
   /**
    * B round: the panel → content mapping lives in ONE function so the

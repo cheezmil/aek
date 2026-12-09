@@ -21,10 +21,17 @@ interface AgentIconProps {
   label?: string
   /** Box size in px; defaults to the reference's 20px row glyph. */
   size?: number
+  /**
+   * The tree's uniform 13px glyph treatment (m01025): the brand glyph sits
+   * bare (no bordered tile) so an extras row's icon matches the tree's other
+   * 13px `Icon` rows instead of reading as a painted card. The panel keeps
+   * the boxed 20px reference rendering.
+   */
+  plain?: boolean
   className?: string
 }
 
-export function AgentIcon({ agentId, label, size = 20, className }: AgentIconProps) {
+export function AgentIcon({ agentId, label, size = 20, plain = false, className }: AgentIconProps) {
   const [broken, setBroken] = useState(false)
   const url = agentIconUrl(agentId)
   const showImage = url !== null && !broken
@@ -35,7 +42,9 @@ export function AgentIcon({ agentId, label, size = 20, className }: AgentIconPro
       role={label !== undefined ? 'img' : undefined}
       aria-label={label}
       className={cn(
-        'inline-flex shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-secondary/60',
+        plain
+          ? 'inline-flex shrink-0 items-center justify-center overflow-hidden'
+          : 'inline-flex shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-secondary/60',
         className,
       )}
       style={{ height: size, width: size }}
@@ -48,7 +57,7 @@ export function AgentIcon({ agentId, label, size = 20, className }: AgentIconPro
           className="h-full w-full object-contain"
         />
       ) : (
-        <Icon name="globe" size={Math.round(size * 0.5)} className="text-muted-foreground" />
+        <Icon name="globe" size={plain ? size : Math.round(size * 0.5)} className="text-muted-foreground" />
       )}
     </span>
   )
