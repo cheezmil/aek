@@ -1,7 +1,7 @@
 /**
  * The skill row's on/off switcher (beUI starc007 "motion" switch, ported).
  *
- * Source: /Users/xdx/MyDurio/starc007-ui-components/components/motion/switch.tsx
+ * Source: ~/MyDurio/starc007-ui-components/components/motion/switch.tsx
  * (MIT, 2026-12-08 user ruling: use a ready-made switcher from the local UI
  * libraries, not a hand-rolled one). Port notes: the app-specific sound
  * hooks (`useSound` / `toggleOn/OffSound` and their audio engine) were

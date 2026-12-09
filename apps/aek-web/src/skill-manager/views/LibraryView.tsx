@@ -90,7 +90,14 @@ function RowBadges({ row, status }: { row: RowState; status: RowStatus }) {
   const { t, tf } = useI18n()
   return (
     <>
-      {row.hasUpdate && <Badge variant="secondary" className="shrink-0 text-2xxs">{t('skills.status.updatable')}</Badge>}
+      {row.hasUpdate && (
+        <Tooltip delayDuration={300}>
+          <TooltipTrigger asChild>
+            <Badge variant="secondary" className="shrink-0 text-2xxs">{t('skills.status.updatable')}</Badge>
+          </TooltipTrigger>
+          <TooltipContent>{t('skills.tooltip.updatableBadge')}</TooltipContent>
+        </Tooltip>
+      )}
       {status.kind === 'distributed' && (
         <Tooltip delayDuration={300}>
           <TooltipTrigger asChild>
@@ -101,7 +108,14 @@ function RowBadges({ row, status }: { row: RowState; status: RowStatus }) {
           <TooltipContent>{t('skills.tooltip.distBadge')}</TooltipContent>
         </Tooltip>
       )}
-      {row.archived && <Badge variant="ghost" className="shrink-0 text-2xxs">{t('skills.archived')}</Badge>}
+      {row.archived && (
+        <Tooltip delayDuration={300}>
+          <TooltipTrigger asChild>
+            <Badge variant="ghost" className="shrink-0 text-2xxs">{t('skills.archived')}</Badge>
+          </TooltipTrigger>
+          <TooltipContent>{t('skills.tooltip.archivedBadge')}</TooltipContent>
+        </Tooltip>
+      )}
     </>
   )
 }
