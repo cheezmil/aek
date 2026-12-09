@@ -210,8 +210,13 @@ export function NavTree({
    * family highlight). Group rows never take the active treatment.
    */
   const ROW_ACTIVE = 'bg-accent-soft text-accent-ink'
-  /** The root-group folder's caption: the small-caps drawer heading treatment. */
-  const GROUP_LABEL = 'text-2xs font-bold uppercase tracking-aek-label'
+  /**
+   * The unified caption treatment at every tree level (L0 root-group folder +
+   * L1 family + L2 entry) — the small size the user kept from the root-group
+   * reference. m05992: NO all-caps. The old `uppercase` transform was dropped
+   * because it made en-US labels render as "WEB SEARCH" / "HOME" / "SETTINGS".
+   */
+  const GROUP_LABEL = 'text-2xs font-bold tracking-aek-label'
   /** Compact (icon-only) row: one centred glyph in a slim centred band. */
   const COMPACT_ROW = 'relative flex items-center justify-center w-full h-9 m-0.5 rounded-sm text-text-secondary cursor-pointer hover:text-text hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2'
   /**
@@ -533,12 +538,12 @@ export function NavTree({
               {/* m05137: icon + text are now UNIFORM at every level — the
                   root-group L0 size is the reference the user kept. One 13px
                   glyph, and every caption shares the L0 `GROUP_LABEL`
-                  treatment (text-2xs font-bold uppercase tracking) so no
-                  level looks bigger or smaller than another. */}
+                  treatment (text-2xs font-bold tracking — NO all-caps since
+                  m05992) so no level looks bigger or smaller than another. */}
               <Icon name={data.icon} size={13} className={cn('shrink-0 pointer-events-none', level === 0 && 'text-text-muted')} />
               {level === 0
-                /* The root-group folder's caption — the small-caps drawer
-                   heading, now owned by the tree's own row. */
+                /* The root-group folder's caption — the unified L0 heading
+                   treatment, now owned by the tree's own row. */
                 ? <span className={cn(GROUP_LABEL, 'flex-1 min-w-0 truncate')}>{data.label}</span>
                 : (
                   /* m05137: an entry / family-group caption uses the SAME L0
