@@ -101,9 +101,7 @@ const ZH: Record<string, string | undefined> = {
   'plugins.ops.restarted': '已请求重启后端（{title} 将在重启后完成）',
   'plugins.ops.remove': '剔除',
   'plugins.ops.clearAll': '清空',
-  'panel.websearch': 'Web Search',
   'panel.settings': '基础设置',
-  'panel.websearchSettings': 'Web Search 设置',
   'panel.icons': '图标管理',
   // V6.7: icon-set sub-routes (rail rows). The manifest-supplied `meta.name`
   // is rendered in the page header; these keys only label the rail row itself.
@@ -143,15 +141,6 @@ const ZH: Record<string, string | undefined> = {
   'common.loading': '读取中…',
   'common.enabled': '已启用',
   'common.disabled': '已停用',
-  'websearch.loading': '正在读取宿主配置…',
-  'websearch.empty': '宿主没有报告任何提供商',
-  'websearch.error': '操作失败：{message}',
-  'websearch.disabled': '这一页由 aek-websearch 插件提供，插件已在「插件管理」里停用。重新打开插件即可继续管理提供商与密钥',
-  'websearch.col.enabled': '启用',
-  'websearch.pool': '已配置密钥池',
-  'websearch.noPool': '无密钥池文件',
-  'websearch.config': '配置文件',
-  'websearch.manageKeys': '管理密钥',
   'keys.title': '密钥管理',
   'keys.subtitle': '批量导入、显示 / 复制、停用原因、回收站；列表默认打码，明文只在用户主动点击时取回。',
   'keys.add': '添加',
@@ -456,7 +445,6 @@ const ZH: Record<string, string | undefined> = {
   'settings.dirty.saveAll': '保存全部设置',
   'settings.dirty.dot': '有未保存的改动',
   'settings.dirty.locate': '定位到该项',
-  'settings.group.websearch': 'Web Search',
   // R2 round: the honest empty state of a plugin settings page whose schema
   // declares no user-adjustable fields yet (the page EXISTS — the rail
   // contract — but has no rows to tune).
@@ -516,20 +504,12 @@ const ZH: Record<string, string | undefined> = {
   'settings.group.testHint': '本组选项只用于测试设置系统本身（暂存 / 改动数 / 保存 / 撤销），不产生任何实际功能',
   'settings.testOption': '测试选项',
   'settings.testOptionHint': '随便填什么都行，只用来测试设置系统，不影响 app 任何行为',
-  'settings.keyRetentionDays': '密钥回收站保留天数',
-  'settings.keyRetentionDaysHint': '超过天数后自动永久删除',
   /* Q round: 路径显示风格。默认简写：macOS/Linux 显示 ~/…，Windows 显示 %USERPROFILE%\…（反斜杠）；
      复制按钮永远复制完整绝对路径，显示风格只是渲染。 */
   'settings.pathStyle': '路径显示方式',
   'settings.pathStyleHint': '简写把 home 前缀显示为 ~/（macOS / Linux）或 %USERPROFILE%\\（Windows，反斜杠）；完整路径则显示原始绝对路径。复制永远复制完整路径。',
   'settings.pathStyle.abbreviated': '简写（~/ 或 %USERPROFILE%\\）',
   'settings.pathStyle.full': '完整绝对路径',
-  /* Y round: Web Search 插件的「不进行任何排行分类」总开关。 */
-  'settings.websearchNoRanking': '不进行任何排行分类',
-  'settings.websearchNoRankingHint': '开启后 Web Search 页只显示扁平的提供商列表：不拉取、不显示、也不后台更新榜单（没有档位分组、没有名次编号、没有「后台更新中」提示）。随时可以关掉恢复。',
-  /* Q round: 排行榜刷新间隔（Web Search 插件自有设置项，默认 24h）。 */
-  'settings.websearchRankingTtl': '排行榜刷新间隔',
-  'settings.websearchRankingTtlHint': '距上次成功拉取超过该间隔才会重新请求榜单；点侧边栏的刷新图标可立即强制刷新。',
   'plugins.cap.backend': '后端进程',
   'plugins.cap.cli': 'CLI',
   'plugins.cap.mcp': 'MCP',
@@ -622,7 +602,6 @@ const ZH: Record<string, string | undefined> = {
   'about.entry.memCheck.save': '保存',
   'about.entry.memCheck.saveFailed': '保存失败：宿主未响应，请重试',
   'about.entry.memCheck.hint': '到点自动重测（宿主非阻塞）；点按钮立即测',
-  'websearch.search': '搜索提供商与密钥…',
   'keys.batchPlaceholder': '每行一个 API key，粘贴多行即可批量导入',
   'keys.showAll': '显示全部密钥',
   'keys.hideAll': '隐藏全部密钥',
@@ -650,36 +629,9 @@ const ZH: Record<string, string | undefined> = {
   'keys.deletedAt': '删除于 {date}',
   'keys.purgeConfirm': '确认永久删除这条密钥？此操作不可恢复。',
   'keys.noMatch': '没有匹配的密钥',
-  'websearch.noMatch': '没有匹配的提供商',
-  'websearch.filter.title': '显示分类',
-  'websearch.filter.show': '显示筛选',
-  'websearch.filter.hide': '隐藏筛选',
-  'websearch.filter.primary': '一级（必选，互斥）',
-  'websearch.filter.secondary': '二级（可多选）',
-  'websearch.filter.freeYes': '有免费额度',
-  'websearch.filter.freeNo': '无免费额度',
-  'websearch.filter.phone': '绑手机号',
-  'websearch.filter.card': '绑信用卡',
-  'websearch.filter.reset': '清除二级',
-  'websearch.filter.requiresHint': '二级可多选，符合任一条件即显示；注册要求未核实的提供商不会命中二级筛选。',
-  'websearch.filter.freeNoHint': '「无免费额度」也包含尚未核实免费额度的提供商。',
-  'websearch.filter.unknown': '未标注',
-  'websearch.filter.unknownNote': '注册要求未核实',
-  'websearch.ranking.failed': '排名数据拉取失败，暂不显示榜单：{reason}',
-  'websearch.ranking.stale': '排名数据暂不可用（{reason}），显示的是缓存榜单（更新于 {date}）；网络恢复后点侧边栏刷新。',
-  'websearch.ranking.updating': '后台更新中，当前显示缓存榜单（更新于 {date}）',
   /* Y round: 后台刷新「失败」的诚实提示（区别于「进行中」）。 */
-  'websearch.ranking.refreshFailed': '后台更新失败（{reason}），当前显示缓存榜单（更新于 {date}）；稍后自动重试，点侧边栏刷新图标可立即强制刷新。',
   /* Y round: 失败原因 token → 人类可读文案。 */
-  'websearch.ranking.reason.timeout': '请求超时',
-  'websearch.ranking.reason.http-error': '服务端返回错误',
-  'websearch.ranking.reason.invalid-json': '响应不是合法 JSON',
-  'websearch.ranking.reason.invalid-schema': '数据格式不符',
-  'websearch.ranking.reason.network-error': '网络不可达',
   /* Q round: 排名只用裸编号（1、2、3），不做醒目徽章。 */
-  'websearch.ranking.rank': '{n}',
-  'websearch.ranking.groupCount': '{n} 家',
-  'websearch.ranking.empty': '没有符合筛选条件的提供商',
 }
 
 /** English copy. */
@@ -758,9 +710,7 @@ const EN: Record<string, string> = {
   'plugins.ops.restarted': 'Backend restart requested ({title} completes after it)',
   'plugins.ops.remove': 'Dismiss',
   'plugins.ops.clearAll': 'Clear all',
-  'panel.websearch': 'Web Search',
   'panel.settings': 'Basic Settings',
-  'panel.websearchSettings': 'Web Search Settings',
   'panel.icons': 'Icon Manager',
   // V6.7: icon-set sub-routes (rail rows). The manifest-supplied `meta.name`
   // is rendered in the page header; these keys only label the rail row itself.
@@ -797,15 +747,6 @@ const EN: Record<string, string> = {
   'common.loading': 'Loading…',
   'common.enabled': 'Enabled',
   'common.disabled': 'Disabled',
-  'websearch.loading': 'Reading host configuration…',
-  'websearch.empty': 'The host reported no providers',
-  'websearch.error': 'Operation failed: {message}',
-  'websearch.disabled': 'This page is served by the aek-websearch plugin, which is switched off in Plugin manager. Turn the plugin back on to manage providers and keys',
-  'websearch.col.enabled': 'On',
-  'websearch.pool': 'Key pool configured',
-  'websearch.noPool': 'No key pool file',
-  'websearch.config': 'Config file',
-  'websearch.manageKeys': 'Manage keys',
   'keys.title': 'API keys',
   'keys.subtitle': 'Bulk import, reveal / copy, disable reasons and the recycle bin. Rows stay masked; literals are fetched only on an explicit click.',
   'keys.add': 'Add',
@@ -1109,7 +1050,6 @@ const EN: Record<string, string> = {
   'settings.dirty.saveAll': 'Save all settings',
   'settings.dirty.dot': 'Unsaved changes',
   'settings.dirty.locate': 'Jump to this setting',
-  'settings.group.websearch': 'Web Search',
   // R2 round: the honest empty state of a plugin settings page whose schema
   // declares no user-adjustable fields yet (the page EXISTS — the rail
   // contract — but has no rows to tune).
@@ -1169,8 +1109,6 @@ const EN: Record<string, string> = {
   'settings.group.testHint': 'This group exists to exercise the settings system itself (staging / dirty count / save / undo) — it has no real function',
   'settings.testOption': 'Test option',
   'settings.testOptionHint': 'Type anything; it only tests the settings system and changes no app behaviour',
-  'settings.keyRetentionDays': 'Key recycle bin retention (days)',
-  'settings.keyRetentionDaysHint': 'Keys are permanently deleted after this many days',
   /* Q round: path display style. Default "abbreviated" shows ~/… (posix) or
      %USERPROFILE%\… (Windows, backslashes). Copy buttons ALWAYS copy the
      raw absolute path — the style is display-only. */
@@ -1178,12 +1116,6 @@ const EN: Record<string, string> = {
   'settings.pathStyleHint': 'Abbreviated shows the home prefix as ~/ (macOS / Linux) or %USERPROFILE%\\ (Windows, backslashes). Full shows the raw absolute path. Copying always copies the full path.',
   'settings.pathStyle.abbreviated': 'Abbreviated (~/ or %USERPROFILE%\\)',
   'settings.pathStyle.full': 'Full absolute path',
-  /* Y round: the Web Search plugin's "disable all ranking classification" switch. */
-  'settings.websearchNoRanking': 'Disable all ranking classification',
-  'settings.websearchNoRankingHint': 'When on, the Web Search page shows a flat provider list: the ranking is never fetched, displayed, or updated in the background (no tier groups, no rank numbers, no "updating in the background" notice). Turn it off any time to restore the board.',
-  /* Q round: ranking refresh interval (Web Search plugin's own setting, default 24h). */
-  'settings.websearchRankingTtl': 'Ranking refresh interval',
-  'settings.websearchRankingTtlHint': 'The board is only re-fetched once this many hours have passed since the last successful fetch. The sidebar refresh button forces one immediately.',
   'plugins.cap.backend': 'Backend',
   'plugins.cap.cli': 'CLI',
   'plugins.cap.mcp': 'MCP',
@@ -1275,7 +1207,6 @@ const EN: Record<string, string> = {
   'about.entry.memCheck.save': 'Save',
   'about.entry.memCheck.saveFailed': 'Save failed: host not answering, retry',
   'about.entry.memCheck.hint': 'Re-measures automatically after each interval (host, non-blocking); the button measures immediately',
-  'websearch.search': 'Search providers and keys…',
   'keys.batchPlaceholder': 'One API key per line — paste several lines to import in bulk',
   'keys.showAll': 'Reveal all keys',
   'keys.hideAll': 'Hide all keys',
@@ -1303,36 +1234,9 @@ const EN: Record<string, string> = {
   'keys.deletedAt': 'Deleted {date}',
   'keys.purgeConfirm': 'Permanently delete this key? This cannot be undone.',
   'keys.noMatch': 'No matching keys',
-  'websearch.noMatch': 'No matching providers',
-  'websearch.filter.title': 'Display filters',
-  'websearch.filter.show': 'Show filters',
-  'websearch.filter.hide': 'Hide filters',
-  'websearch.filter.primary': 'Level 1 (required, exclusive)',
-  'websearch.filter.secondary': 'Level 2 (multi-select)',
-  'websearch.filter.freeYes': 'Has free tier',
-  'websearch.filter.freeNo': 'No free tier',
-  'websearch.filter.phone': 'Phone required',
-  'websearch.filter.card': 'Card required',
-  'websearch.filter.reset': 'Clear level 2',
-  'websearch.filter.requiresHint': 'Level 2 is a multi-select: any matched requirement is enough. Providers with unverified signup requirements never match a level-2 filter.',
-  'websearch.filter.freeNoHint': '"No free tier" also includes providers whose free tier has not been verified.',
-  'websearch.filter.unknown': 'Unverified',
-  'websearch.filter.unknownNote': 'Signup requirements not verified',
-  'websearch.ranking.failed': 'Ranking data unavailable — the grouped board is not shown: {reason}',
-  'websearch.ranking.stale': 'Ranking data is currently unavailable ({reason}); showing the cached board (updated {date}). Refresh from the sidebar once the network recovers.',
-  'websearch.ranking.updating': 'Updating in the background — showing the cached board (updated {date})',
   /* Y round: honest "the refresh FAILED" notice (distinct from in-progress). */
-  'websearch.ranking.refreshFailed': 'Background refresh failed ({reason}); showing the cached board (updated {date}). It retries automatically later, or force it from the sidebar refresh icon.',
   /* Y round: failure-reason tokens → human-readable text. */
-  'websearch.ranking.reason.timeout': 'the request timed out',
-  'websearch.ranking.reason.http-error': 'the server returned an error',
-  'websearch.ranking.reason.invalid-json': 'the response is not valid JSON',
-  'websearch.ranking.reason.invalid-schema': 'the data schema is invalid',
-  'websearch.ranking.reason.network-error': 'the network was unreachable',
   /* Q round: ranks show as plain numbers, no badge / "rank #". */
-  'websearch.ranking.rank': '{n}',
-  'websearch.ranking.groupCount': '{n} providers',
-  'websearch.ranking.empty': 'No providers match these filters',
 }
 
 /** Dictionaries keyed by locale. */

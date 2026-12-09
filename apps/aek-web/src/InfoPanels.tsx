@@ -48,7 +48,6 @@ import {
   ART_SETTINGS_SCHEMA,
   PROMPTS_SETTINGS_SCHEMA,
   SETTINGS_SCHEMA,
-  WEBSEARCH_SETTINGS_SCHEMA,
 } from './settings-schema.ts'
 import type { SettingField } from './settings-schema.ts'
 import { SkillsSettingsView } from './skill-manager/views/SkillsSettingsView.tsx'
@@ -206,7 +205,7 @@ import { postInstance } from './useInstances.ts'
 import { RuntimesBlock, fmtBytes } from './RuntimesPanel.tsx'
 
 /** Panels handled here. */
-export type InfoPanelId = 'plugins' | 'settings' | 'websearchSettings' | 'about'
+export type InfoPanelId = 'plugins' | 'settings' | 'about'
   | 'skillsSettings' | 'promptsSettings' | 'iconsSettings' | 'artSettings'
   | 'settingsSidebarFirst' | 'settingsNavigation'
   | 'settingsGeneral' | 'settingsMotion' | 'settingsAccess'
@@ -1079,11 +1078,6 @@ function PluginSchemaSettingsPanel({ schema, titleKey, refreshSignal }: {
       </div>
     </PanelCard>
   )
-}
-
-/** The Web Search plugin's settings page (the ranking refresh interval + friends). */
-function WebSearchSettingsPanel({ refreshSignal }: { refreshSignal: number }) {
-  return <PluginSchemaSettingsPanel schema={WEBSEARCH_SETTINGS_SCHEMA} titleKey="settings.group.websearch" refreshSignal={refreshSignal} />
 }
 
 /** R2 round: the Skill Manager settings page (the BM-round house-style
@@ -2150,7 +2144,6 @@ export function InfoPanels({ panel, refreshSignal }: InfoPanelsProps) {
   if (settingsGroups !== undefined) {
     return <SettingsShell groups={settingsGroups} refreshSignal={refreshSignal} />
   }
-  if (panel === 'websearchSettings') return <WebSearchSettingsPanel refreshSignal={refreshSignal} />
   // R2 round: the rail contract — the other three webui plugins own their
   // settings pages here too (empty schemas render the honest empty state).
   if (panel === 'skillsSettings') return <SkillsSettingsPanel refreshSignal={refreshSignal} />

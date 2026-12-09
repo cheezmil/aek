@@ -73,6 +73,7 @@ import { readPrefs, registerPreferences } from './preferences.ts'
 import { registerWebStorage } from './web-storage.ts'
 import { registerReleaseState } from './release-state.ts'
 import { registerConsole } from './console.ts'
+import { registerWebsearchWebUi } from './web-ui.ts'
 
 /** Cordis plugin name used by loader diagnostics. */
 export const name = 'aek-websearch-admin'
@@ -758,6 +759,10 @@ export function apply(ctx: Context): void {
   registerWebStorage(ctx)
   registerReleaseState(ctx)
   registerConsole(ctx)
+  // m04192: the web-search SPA (this package's `dist/`, built by `build:web`)
+  // is served under `/ui/websearch` — the plugin's OWN web face, so the host
+  // console embeds it as a declared `aek.panels` iframe, never in-process.
+  registerWebsearchWebUi(ctx)
   // Prompt Manager / Skill Manager are not mounted in the web profile, so
   // their CLI capabilities are exposed through a whitelisted host bridge.
   registerPluginConsole(ctx)

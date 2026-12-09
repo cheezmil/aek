@@ -32,23 +32,6 @@ export const PREF_KEYS = {
   /** Clicking the top logo collapses/expands the sidebar (on by default, C10). */
   logoToggle: 'aek-home.logoToggle',
   locale: 'aek-home.locale',
-  /** Web Search: mandatory exclusive first-level display filter (default "yes"). */
-  websearchFreeTier: 'aek-home.websearch.freeTier',
-  /** Web Search: second-level "requires a phone number" (multi-select). */
-  websearchPhone: 'aek-home.websearch.reqPhone',
-  /** Web Search: second-level "requires a credit card" (multi-select). */
-  websearchCard: 'aek-home.websearch.reqCard',
-  /**
-   * Web Search plugin setting (Q round): how often the remote ranking board is
-   * re-fetched, in hours (default 24). Manual refresh always bypasses it.
-   */
-  websearchRankingTtlHours: 'aek-home.websearch.rankingTtlHours',
-  /**
-   * Y round: the Web Search plugin's "不进行任何排行分类" switch — when
-   * `true` the panel never fetches, displays or updates the ranking and
-   * shows a flat provider list instead.
-   */
-  websearchNoRanking: 'aek-home.websearch.noRanking',
   /**
    * Y round: per-plugin memory of the last visited third-level board.
    * Stored as `parent:child,parent:child` panel ids; clicking a

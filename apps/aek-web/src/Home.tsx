@@ -26,7 +26,7 @@ import { useBaseTheme } from './base-theme.ts'
 import { InfoPanels } from './InfoPanels.tsx'
 import { PromptsPanel } from './ConsolePanels.tsx'
 import { SkillsManagerPanel } from './SkillsManagerPanel.tsx'
-import { oneOf, PREF_KEYS, PrefProvider, useDraftSettings, usePref, usePrefLanded, useSettings, parseBoolean } from './preferences.tsx'
+import { oneOf, PREF_KEYS, PrefProvider, useDraftSettings, usePref, usePrefLanded, useSettings } from './preferences.tsx'
 import { startAnimVarsSync } from './anim-vars.ts'
 import { Sidebar } from './Sidebar.tsx'
 import type { PanelId } from './nav-model.ts'
@@ -50,11 +50,7 @@ import {
   panelLabelOf,
 } from './plugin-panels.ts'
 import { registerThemeIframe, unregisterThemeIframe } from './art-global-theme.ts'
-import { WebSearchPanel } from './WebSearchPanel.tsx'
 import { IconManagerPanel } from './IconManagerPanel.tsx'
-import { useWebsearchStatus } from './useWebsearchStatus.ts'
-import { prefetchRanking } from './useWebsearchRanking.ts'
-import type { FreeFilter } from './useWebsearchRanking.ts'
 
 /**
  * All valid panel ids, used to validate a persisted value.
@@ -77,32 +73,21 @@ const PANEL_IDS: readonly PanelId[] = [...NAV_IDS, 'plugins'] as PanelId[]
 const PANEL_PAD_OVERRIDES: Partial<Record<PanelId, 'none'>> = { art: 'none' }
 
 /**
- * B round: parse the pre-warmed Web Search settings at the console root
- * (the panel's own parsers are module-local; these mirror them).
- * @param raw - the raw host value. @returns a valid free-tier literal or undefined.
- */
-function parseFreeTierHome(raw: unknown): FreeFilter | undefined {
-  return raw === 'yes' || raw === 'no' ? raw : undefined
-}
-
-/** @param raw - the raw host value. @returns a positive TTL in hours, or undefined. */
-function parseTtlHoursHome(raw: unknown): number | undefined {
-  const value = Number(raw)
-  return Number.isFinite(value) && value > 0 ? value : undefined
-}
-
-/**
  * B round: parse the panel out of the URL PATHNAME (`/websearch` — clean
  * path routing, no `#`). The host web server answers every unknown clean
  * path with the app document (frontend-static SPA fallback), so a pasted
  * or typed URL deep-links straight to the panel.
  * @param pathname - `window.location.pathname`.
+ * @param extraIds - plugin-declared panel ids (from the host facts) that
+ *   route like static ones; passed live because facts land after boot.
  * @returns the panel id when the path names one, else `undefined`
  * (`'/'` = no panel named; the persisted pref decides).
  */
-function panelFromPath(pathname: string): PanelId | undefined {
+function panelFromPath(pathname: string, extraIds?: readonly string[]): PanelId | undefined {
   const id = pathname.replace(/^\/+/, '').replace(/\/+$/, '')
-  return (PANEL_IDS as readonly string[]).includes(id) ? (id as PanelId) : undefined
+  if ((PANEL_IDS as readonly string[]).includes(id)) return id as PanelId
+  if (extraIds !== undefined && extraIds.includes(id)) return id as PanelId
+  return undefined
 }
 
 /** Props kept for API compatibility with earlier aek-home releases. */
@@ -160,6 +145,11 @@ function Console() {
     () => declaredPanels.map(item => item.id),
     [declaredPanels],
   )
+  // Live ref for the URL-router effects below: facts (and thus the
+  // declared ids) land AFTER boot, and the effects' dependency lists must
+  // stay tight (only re-run on the landed transition / popstate wiring).
+  const declaredIdsRef = useRef(declaredIds)
+  declaredIdsRef.current = declaredIds
   // Full-bleed pad: static overrides + every declared panel owns its layout
   // (the plugin SPA scrolls on its own, like the style gallery).
   const padOverrides = useMemo<Partial<Record<PanelId, 'none'>>>(() => {
@@ -173,7 +163,6 @@ function Console() {
     oneOf([...PANEL_IDS, ...declaredIds] as PanelId[]),
   )
   const { prefs } = useSettings()
-  const state = useWebsearchStatus()
   const currentSlot = useCurrentSlot()
 
   // BL-13 round (m06737): a host rail row click that lands on the ACTIVE
@@ -200,19 +189,20 @@ function Console() {
   panelRef.current = panel
   const urlDrivenRef = useRef(false)
   const landed = usePrefLanded()
-  // Runs ONLY on the landed transition — never again. Re-running on
-  // `setPanel` identity (which changes with the panel value) is what made
-  // the claim fight every in-app switch: each click would be re-asserted
-  // back to the URL's panel (the "twitching" the user saw).
-  // `landed` alone is the trigger; `setPanel` is a stable-enough closure.
+  // Runs on the landed transition — and re-runs when the host facts land
+  // (declaredIds goes [] → the declared ids) so a pasted/typed deep link to
+  // a plugin-declared panel is claimed after the facts are available.
+  // Re-running on `setPanel` identity (which changes with the panel value)
+  // is what made the claim fight every in-app switch: each click would be
+  // re-asserted back to the URL's panel (the "twitching" the user saw).
   useEffect(() => {
     if (!landed) return
-    const parsed = panelFromPath(window.location.pathname)
+    const parsed = panelFromPath(window.location.pathname, declaredIdsRef.current)
     if (parsed !== undefined && parsed !== panelRef.current) {
       urlDrivenRef.current = true
       setPanel(parsed)
     }
-  }, [landed])
+  }, [landed, declaredIds])
   // Mirror panel → URL only for IN-APP changes (push one entry; never echo
   // a URL-driven panel back into the history stack).
   useEffect(() => {
@@ -229,7 +219,7 @@ function Console() {
   // URL → panel (browser back/forward / a typed or pasted path).
   useEffect(() => {
     const onPopState = (): void => {
-      const parsed = panelFromPath(window.location.pathname)
+      const parsed = panelFromPath(window.location.pathname, declaredIdsRef.current)
       if (parsed !== undefined && parsed !== panelRef.current) {
         urlDrivenRef.current = true
         setPanel(parsed)
@@ -238,19 +228,6 @@ function Console() {
     window.addEventListener('popstate', onPopState)
     return () =>{  window.removeEventListener('popstate', onPopState) }
   }, [setPanel])
-
-  // B round: pre-warm the Web Search ranking board (its module cache) so the
-  // panel's FIRST visit renders the grouped board in ONE frame — no
-  // skeleton → board two-stage pop. Same host-persisted settings the panel
-  // itself reads; the "不进行任何排行分类" switch disables every read.
-  const [prefFreeTier] = usePref<FreeFilter>(PREF_KEYS.websearchFreeTier, 'yes', parseFreeTierHome)
-  const [prefPhone] = usePref(PREF_KEYS.websearchPhone, false, parseBoolean)
-  const [prefCard] = usePref(PREF_KEYS.websearchCard, false, parseBoolean)
-  const [prefTtlHours] = usePref(PREF_KEYS.websearchRankingTtlHours, 24, parseTtlHoursHome)
-  const [prefNoRanking] = usePref(PREF_KEYS.websearchNoRanking, false, parseBoolean)
-  useEffect(() => {
-    prefetchRanking({ free: prefFreeTier, phone: prefPhone, card: prefCard }, { ttlHours: prefTtlHours, enabled: !prefNoRanking })
-  }, [prefFreeTier, prefPhone, prefCard, prefTtlHours, prefNoRanking])
 
   // EE round: keep-alive panel switching — every panel the user has VISITED
   // stays mounted (hidden) instead of B round's 18-frame hold, which
@@ -321,14 +298,6 @@ function Console() {
     })
     return () => { cancelled = true; cancelAnimationFrame(request) }
   }, [panel])
-  // The status hook lives at the app root, so it does not remount when the user
-  // leaves and re-enters the panel. Reading it again on entry is what makes a
-  // plugin switched off *from the plugin page* show up here as a banner instead
-  // of a stale provider list.
-  const { refresh: refreshWebsearch } = state
-  useEffect(() => {
-    if (panel === 'websearch') refreshWebsearch()
-  }, [panel, refreshWebsearch])
 
   // Q round: the sidebar row's refresh icon records ONE pending refresh for
   // the clicked page. If that page is open it fires immediately (each panel
@@ -429,7 +398,6 @@ function Console() {
         </section>
       )
     }
-    if (renderId === 'websearch') return <WebSearchPanel state={state} refreshSignal={signalFor('websearch')} facts={facts} />
     // IV / V6.7 round: the icon manager. When id matches one of the set
     // sub-routes we hand it an `activeSet` prefix so it renders just that
     // library on its own page; the family root (`icons`) shows the full
@@ -486,9 +454,12 @@ function Console() {
       )
     }
     // R2 round: the three plugin SETTINGS pages (skills / prompts / icons)
-    // and 基础设置 / Web Search 设置 / 关于 all live in InfoPanels.
+    // and 基础设置 / 关于 all live in InfoPanels.
     // (The BQ11 社区插件管理 page was deleted in BQ13: its roster now
     // renders inside the 插件与程序 page's community bucket instead.)
+    // (Web Search 设置 moved with the panel itself into the aek-websearch
+    // SPA — its `websearchSettings` row is now a declared panel in the
+    // plugin manifest, so it flows through the branch above, not here.)
     if (renderId === 'plugins'
       || renderId === 'settings'
       || renderId === 'settingsSidebarFirst'
@@ -498,7 +469,6 @@ function Console() {
       || renderId === 'settingsAccess'
       || renderId === 'settingsPermissions'
       || renderId === 'settingsDefaults'
-      || renderId === 'websearchSettings'
       || renderId === 'skillsSettings'
       || renderId === 'promptsSettings'
       || renderId === 'iconsSettings'

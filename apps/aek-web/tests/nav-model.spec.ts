@@ -44,27 +44,27 @@ describe('nav-model: two-level rail contract', () => {
 
 describe('nav-model: subEntriesOf', () => {
   it('answers the routes of a family root', () => {
-    const websearch = subEntriesOf('websearch')
-    expect(websearch.map(entry => entry.id)).toEqual(['websearchSettings'])
+    const skills = subEntriesOf('skills')
+    expect(skills.map(entry => entry.id)).toEqual(['skillsSettings'])
   })
 
   it('answers nothing for plain panels and for routes', () => {
     expect(subEntriesOf('plugins')).toEqual([])
-    expect(subEntriesOf('websearchSettings')).toEqual([])
+    expect(subEntriesOf('skillsSettings')).toEqual([])
   })
 })
 
 describe('nav-model: panelFamilyOf', () => {
   it('a family root with routes answers itself', () => {
-    expect(panelFamilyOf('websearch')).toBe('websearch')
+    expect(panelFamilyOf('skills')).toBe('skills')
   })
 
   it('a family ROUTE answers its parent (the 2026-11-14 direction bug)', () => {
-    expect(panelFamilyOf('websearchSettings')).toBe('websearch')
+    expect(panelFamilyOf('skillsSettings')).toBe('skills')
   })
 
   it('plain panels have no family (R2: only the retired bucket id stays plain)', () => {
-    // skills / prompts / websearch / icons gained settings-page routes (R2),
+    // skills / prompts / icons gained settings-page routes (R2),
     // and runtime / settings / about gained section-tab routes (R2) — they
     // are all family roots now. The retired `plugins` bucket id owns no
     // routes, so it is the only panel that answers "no family".
@@ -118,7 +118,7 @@ describe('nav-model R2 round: the second-level rail contract', () => {
     // joined it (their anchor tabs were promoted to different pages).
     // BQ33-FIX round: 'settings' left this list too — its root now carries
     // the 'top' positioning anchor (see the BQ33-FIX test above).
-    for (const id of ['websearch', 'about', 'skillsSettings', 'runtimeRuntimes', 'runtimePlugins'] as const) {
+    for (const id of ['about', 'skillsSettings', 'runtimeRuntimes', 'runtimePlugins'] as const) {
       expect(panelRenderIdOf(id)).toBe(id)
       expect(panelAnchorOf(id)).toBeUndefined()
     }

@@ -35,7 +35,7 @@ export interface SettingField {
   /** Which control to render. */
   kind: SettingKind
   /** Group id, used only for headings + in-page search. */
-  group: 'sidebar' | 'navigation' | 'general' | 'motion' | 'websearch' | 'test'
+  group: 'sidebar' | 'navigation' | 'general' | 'motion' | 'test'
     | 'skills' | 'prompts' | 'icons'
   /** i18n key of the visible label. */
   labelKey: string
@@ -288,37 +288,6 @@ export const SETTINGS_SCHEMA: readonly SettingField[] = [
 ]
 
 /**
- * Plugin-owned setting rows (Q round: "each plugin gets its own settings
- * page, not one giant Settings page"). A page appears only when a plugin
- * actually has user-facing settings — no empty shells. The Web Search plugin
- * owns the ranking refresh interval; its display filters stay on the search
- * page itself.
- */
-export const WEBSEARCH_SETTINGS_SCHEMA: readonly SettingField[] = [
-  {
-    // Y round: the "不进行任何排行分类" switch — when on, the Web Search page
-    // shows a flat provider list: no tier groups, no ranks, no filters and
-    // no ranking traffic at all (the refresh interval below is moot).
-    key: 'aek-home.websearch.noRanking', kind: 'toggle', group: 'websearch',
-    labelKey: 'settings.websearchNoRanking', hintKey: 'settings.websearchNoRankingHint', default: false,
-  },
-  {
-    key: 'aek-home.websearch.rankingTtlHours', kind: 'range', group: 'websearch',
-    labelKey: 'settings.websearchRankingTtl', hintKey: 'settings.websearchRankingTtlHint',
-    default: 24, min: 1, max: 168, step: 1, unit: 'h',
-  },
-  {
-    // E round: moved out of the host's basic settings ("基础设置不能包含插件
-    // 自身的设置") — the key-pool retention is a Web Search plugin setting
-    // (aek-websearch `key-pool.ts` reads it). The KEY is unchanged, so stored
-    // values survive the move.
-    key: 'aek-home.keyRetentionDays', kind: 'range', group: 'websearch',
-    labelKey: 'settings.keyRetentionDays', hintKey: 'settings.keyRetentionDaysHint',
-    default: 7, min: 1, max: 90, step: 1, unit: 'd',
-  },
-]
-
-/**
  * R2 round: the webui plugin-rail CONTRACT — every AEK plugin that has a
  * webui face owns a settings page on its family rail (the rail's synthetic
  * "{name}首页" row is the home page). One schema per plugin; a page whose
@@ -365,7 +334,7 @@ export const ART_SETTINGS_SCHEMA: readonly SettingField[] = []
  * @returns the combined base + plugin rows.
  */
 export function allSettingFields(): readonly SettingField[] {
-  return [...SETTINGS_SCHEMA, ...WEBSEARCH_SETTINGS_SCHEMA, ...SKILLS_SETTINGS_SCHEMA]
+  return [...SETTINGS_SCHEMA, ...SKILLS_SETTINGS_SCHEMA]
 }
 
 /**

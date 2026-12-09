@@ -31,8 +31,6 @@ import type { PluginBucket } from './useConsoleFacts.ts'
 export const NAV_ICONS: Record<PanelId, IconName> = {
   /** 插件与程序管理: a live heartbeat = running instances / liveness. */
   runtime: 'activity',
-  /** Web Search: the magnifier says "look things up" and nothing else. */
-  websearch: 'search',
   /** Skill Manager: an open book of text lines = "skill document". Icon
       history (both earlier picks user-vetoed, 2026-11-17): the BB-round
       mortarboard read as "academic"; the GG-round jigsaw was vetoed the
@@ -41,8 +39,6 @@ export const NAV_ICONS: Record<PanelId, IconName> = {
   skills: 'bookOpenText',
   /** Prompt Manager: a plain text block (the Q-round ruling stands). */
   prompts: 'type',
-  /** Web Search settings: the sliders glyph is the house style for "tune". */
-  websearchSettings: 'settings',
   /** IV round: icon manager — the layout grid says "a wall of glyphs"; it is
       the one icon whose meaning is literally "the icon catalog". */
   icons: 'layout',

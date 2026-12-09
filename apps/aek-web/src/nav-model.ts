@@ -32,7 +32,7 @@ import type { IconName } from './Icons.tsx'
 import { NAV_ICONS } from './icon-registry.ts'
 
 /** Every surface the console can show. */
-export type PanelId = 'runtime' | 'websearch' | 'plugins' | 'skills' | 'prompts' | 'websearchSettings' | 'icons'
+export type PanelId = 'runtime' | 'plugins' | 'skills' | 'prompts' | 'icons'
   | 'iconsLucide' | 'iconsTabler' | 'iconsPhosphor' | 'iconsHeroicons' | 'iconsBootstrap'
   | 'iconsSettings'
   | 'skillsSettings' | 'promptsSettings'
@@ -120,16 +120,19 @@ export const NAV: readonly NavEntry[] = [
   // (`noHome`) and landing on the root shows the 插件与程序 page instead
   // (`rendersAs`, the main roster + the community bucket live there).
   { id: 'runtime', labelKey: 'panel.runtime', icon: NAV_ICONS.runtime, group: 'other', noHome: true, rendersAs: 'runtimePlugins', keywords: ['plugin', 'program', 'runtime', 'instance', 'slot', 'port', '运行实例', '实例', '插件与程序', '程序', '社区', '社区插件', '第三方'] },
-  // Web Search is a real AEK plugin, so it belongs in the 插件 drawer, not 其他.
-  { id: 'websearch', labelKey: 'panel.websearch', icon: NAV_ICONS.websearch, group: 'plugins', keywords: ['search', 'keys', 'api key', 'provider', '密钥'] },
+  // Web Search is a manifest-declared plugin panel (m04192: its web face
+  // moved out of aek-web into the aek-websearch package SPA, served at
+  // /ui/websearch) — the 首页 + 设置 rows now come from the plugin's
+  // `aek.panels` declaration (host-aggregated, data-driven), never from this
+  // static model.
   // Icon semantics live in `icon-registry.ts` (BB round): skills → the
   // mortarboard (capability block), prompts → the plain text block.
   { id: 'skills', labelKey: 'panel.skills', icon: NAV_ICONS.skills, group: 'plugins', keywords: ['skill', 'manager', '技能'] },
   { id: 'prompts', labelKey: 'panel.prompts', icon: NAV_ICONS.prompts, group: 'plugins', keywords: ['prompt', 'manager', '提示词'] },
   // Q round: every plugin with user-facing settings gets its own settings
-  // page instead of one giant Settings page. Web Search owns the ranking
-  // refresh interval; the base "Settings" page was renamed 基础设置.
-  { id: 'websearchSettings', labelKey: 'panel.websearchSettings', icon: NAV_ICONS.websearchSettings, group: 'plugins', subOf: 'websearch', keywords: ['websearch', 'search', 'ranking', '排行', '设置'] },
+  // page instead of one giant Settings page. The base "Settings" page was
+  // renamed 基础设置. (Web Search's settings row is manifest-declared, see
+  // above — it no longer lives in this static model.)
   // IV round: the icon manager — every frontend icon with click-to-copy usage
   // and multi-select bulk copy, so the user can point the icons at an agent.
   // BQ11 round: the icon manager is a plain CLI package (not a coraek
@@ -297,7 +300,9 @@ export function useLastSubMemory(): {
 /**
  * A round: host preferences of the per-plugin route rail interactions. The
  * list-valued keys hold comma-separated FAMILY ids (the row owning plugin
- * routes — today only `websearch`).
+ * routes — the static families: `skills` / `prompts` / `icons`; the
+ * manifest-declared plugin families (websearch, quick-prompt, …) carry
+ * their routes in their own SPA).
  */
 
 /** @param raw - the raw pref value. @returns the stored comma list ("" when unset). */
