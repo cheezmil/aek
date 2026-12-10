@@ -38,7 +38,12 @@ if (!expr) {
 
 const res = await fetch(`http://127.0.0.1:${port}/json`)
 const targets = await res.json()
-const page = targets.find(t => t.type === 'page')
+// Prefer the MAIN window document (the host console) over aux-window pages
+// (e.g. the quick-prompt floating layer) that share the dev shell's CDP
+// endpoint; fall back to the first page target when no main document exists.
+const mainUrl = `http://${host}:1687/`
+const pages = targets.filter(t => t.type === 'page')
+const page = pages.find(t => t.url === mainUrl) ?? pages.find(t => t.url.startsWith(mainUrl)) ?? pages[0]
 if (!page) {
   console.error(`cdp-eval: no page target on ${host}:${port} (is the dev shell running?)`)
   process.exit(1)

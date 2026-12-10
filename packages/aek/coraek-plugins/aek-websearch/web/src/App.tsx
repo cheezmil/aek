@@ -53,5 +53,9 @@ function Pages(): ReactNode {
 }
 
 export default function App(): ReactNode {
-  return <Pages />
+  return (
+    <div className="h-full overflow-y-auto p-6">
+      <Pages />
+    </div>
+  )
 }

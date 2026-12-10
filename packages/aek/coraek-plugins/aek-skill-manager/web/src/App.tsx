@@ -14,6 +14,13 @@
  * (the panel owns its `useSkills`; the settings face owns its
  * `useDraftSettings`), so the router simply swaps the rendered face.
  *
+ * The SPA shell owns the page gutter: the host renders the iframe full-bleed
+ * (a declared panel is `data-pad='none'`), so every face sits inside this
+ * padded, self-scrolling shell — the same 24px convention the quick-prompt
+ * and web-search settings faces use. The panel face's `h-full` resolves
+ * against the shell's content box, so the library's virtual list pins 24px
+ * above the window bottom instead of touching the edge.
+ *
  * @module @cheezmil/aek-skill-manager/web/src/App
  */
 import { useEffect, useState, type ReactNode } from 'react'
@@ -46,5 +53,9 @@ function Pages(): ReactNode {
 }
 
 export default function App(): ReactNode {
-  return <Pages />
+  return (
+    <div className="h-full overflow-y-auto p-6">
+      <Pages />
+    </div>
+  )
 }

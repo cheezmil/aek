@@ -13,6 +13,11 @@
  * route; no per-route host wiring is needed. An unknown set falls back to
  * the full compendium inside the panel.
  *
+ * The SPA shell owns the page gutter: the host renders the iframe
+ * full-bleed (a declared panel is `data-pad='none'`), so every face sits
+ * inside this padded, self-scrolling shell — the same 24px convention the
+ * quick-prompt and web-search faces use.
+ *
  * @module @cheezmil/aek-icon-manager/web/src/App
  */
 import { useEffect, useState, type ReactNode } from 'react'
@@ -48,5 +53,9 @@ function Pages(): ReactNode {
 }
 
 export default function App(): ReactNode {
-  return <Pages />
+  return (
+    <div className="h-full overflow-y-auto p-6">
+      <Pages />
+    </div>
+  )
 }

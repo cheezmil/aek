@@ -51,7 +51,7 @@ export function WebSearchSettingsPage(): ReactNode {
   const [retentionDays, setRetentionDays] = usePref(PREF_KEYS.keyRetentionDays, 7, parseRetentionDays)
 
   return (
-    <div className="flex flex-col items-center p-6 min-h-full">
+    <div className="flex flex-col items-center min-h-full">
       <div className={cn(CARD, 'w-full max-w-100')}>
         <div className={CARD_BODY}>
           <div className="flex items-center justify-between gap-3 mb-4">

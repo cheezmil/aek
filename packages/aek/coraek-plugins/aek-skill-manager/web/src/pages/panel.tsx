@@ -218,8 +218,10 @@ function SkillsPanelBody({ skills }: { skills: ReturnType<typeof useSkills> }) {
           background: one page, one ground; a PanelCard inside a face
           is the only card. */}
       {/* h-full flex column: the skill faces (esp. the library's virtual
-          list) pin to the window bottom — main's bottom padding is the only
-          space left below the content. Content-sized views simply don't
+          list) pin to the shell bottom. The SPA shell (App.tsx) owns the
+          page gutter (h-full p-6 self-scrolling container), so this face's
+          h-full resolves against the shell's content box — the list stops
+          24px short of the window edge. Content-sized views simply don't
           stretch. */}
       <div className="flex h-full min-h-0 flex-col">
         {/* The shared notice line (every write's result, single slot, 4s TTL) */}
