@@ -45,7 +45,7 @@ import { useAgentGroups } from './useAgentGroups.ts'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
@@ -398,13 +398,22 @@ export function LibraryView() {
 
       {/* Hub state: counts + the update strip + the resident cost, one card. */}
       <Card size="sm">
+        {/* 2026-12-10 (m10034 ①): the hub header is a FLEX row, not the shadcn
+            CardAction grid — `has-data-[slot=card-action]:grid-cols-[1fr_auto]`
+            squeezed the 1fr title column to a one-character-per-line wrap
+            ("30 项技/能") and clipped the wide auto action button (card's
+            overflow-hidden). The badge + button now sit in a wrapping flex
+            row: on narrow faces they drop BELOW the title block instead of
+            crushing it. */}
         <CardHeader>
-          <CardTitle className="font-bold tabular-nums text-text">{tf('skills.stat.skills', { n: rows.length })}</CardTitle>
-          <CardDescription className="text-xs">
-            {tf('status.agents', { n: overview.agents.length })} · {tf('skills.stat.updatable', { n: updatableCount })}
-          </CardDescription>
-          <CardAction>
-            <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <div className="min-w-0">
+              <CardTitle className="font-bold tabular-nums text-text">{tf('skills.stat.skills', { n: rows.length })}</CardTitle>
+              <CardDescription className="text-xs">
+                {tf('status.agents', { n: overview.agents.length })} · {tf('skills.stat.updatable', { n: updatableCount })}
+              </CardDescription>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
               {doctor.warnings.length === 0
                 ? <Badge variant="secondary" className="text-2xxs">{t('skills.stat.healthy')}</Badge>
                 : <Badge variant="destructive" className="text-2xxs">{tf('skills.stat.degraded', { n: doctor.warnings.length })}</Badge>}
@@ -412,6 +421,7 @@ export function LibraryView() {
                 <TooltipTrigger asChild>
                   <Button
                     size="sm"
+                    className="whitespace-nowrap"
                     disabled={skills.busy || rows.length === 0 || overview.agents.length === 0}
                     onClick={distributeToAllAgents}
                   >
@@ -422,7 +432,7 @@ export function LibraryView() {
                 <TooltipContent>{t('skills.tooltip.distributeAll')}</TooltipContent>
               </Tooltip>
             </div>
-          </CardAction>
+          </div>
         </CardHeader>
         {showUpdateStrip(updatableCount) && (
           <>

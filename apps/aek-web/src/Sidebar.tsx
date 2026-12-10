@@ -295,6 +295,14 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
     if (finalWidth !== undefined) setSidebarWidth(finalWidth)
   }
   const [query, setQuery] = useState('')
+  // 2026-12-10 (m10034 ②): the rail search box is UNREACHABLE while the rail is
+  // compact — the input is `w-0 opacity-0 pointer-events-none`, so a mouse user
+  // could never focus it ("完全失效"). Clicking the always-visible search icon
+  // focuses the input; while the input has focus (or a live query) the rail is
+  // forced wide so the field + the filtered tree are actually usable. It closes
+  // again on blur / Esc / Enter with an empty query.
+  const [searchOpen, setSearchOpen] = useState(false)
+  const searchInputRef = useRef<HTMLInputElement>(null)
   const [hovered, setHovered] = useState(false)
   const [suppressPeek, setSuppressPeek] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -633,7 +641,7 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
   }
 
   const peek = hoverExpand && hovered && !suppressPeek
-  const compact = collapsed && !peek
+  const compact = collapsed && !peek && !searchOpen
   const brandLabel = !logoToggle ? brandText : (compact ? t('brand.expand') : (collapsed ? t('brand.pinOpen') : t('brand.collapse')))
 
   /**
@@ -864,7 +872,14 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
         resized !== undefined && 'aek-no-transition',
         !navActionsFade && 'aek-nav-no-fade',
       )}
-      style={compact ? undefined : ({ '--aek-sidebar-width': `${String(railWidth)}px` } as CSSProperties)}
+      style={compact
+        ? undefined
+        : ({
+          '--aek-sidebar-width': `${String(railWidth)}px`,
+          // While searching, the inline width beats the `max-[640px]:` media
+          // variant, so the rail grows even in a narrow (non-collapsed) window.
+          ...(searchOpen ? { width: `${String(railWidth)}px`, flexBasis: `${String(railWidth)}px` } : {}),
+        } as CSSProperties)}
       onMouseEnter={handlePointerEnter}
       onMouseLeave={handlePointerLeave}
     >
@@ -928,8 +943,23 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
           compact && 'justify-center gap-0 p-0',
           compact && 'focus-within:justify-start focus-within:px-2',
         )}>
-          <span className={NAV_SEARCH_ICON}><Icon name="search" size={16} /></span>
+          <span
+            className={cn(NAV_SEARCH_ICON, 'cursor-pointer select-none')}
+            role="button"
+            tabIndex={0}
+            aria-label={t('nav.searchAria')}
+            onClick={() => { searchInputRef.current?.focus() }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault()
+                searchInputRef.current?.focus()
+              }
+            }}
+          >
+            <Icon name="search" size={16} />
+          </span>
           <input
+            ref={searchInputRef}
             className={cn(
               NAV_SEARCH_INPUT,
               'flex-1 max-w-50',
@@ -941,9 +971,11 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
             type="text"
             value={query}
             aria-label={t('nav.searchAria')}
+            onFocus={() => { setSearchOpen(true) }}
+            onBlur={() => { if (query.trim() === '') setSearchOpen(false) }}
             onChange={(event) =>{  setQuery(event.target.value) }}
             onKeyDown={(event) => {
-              if (event.key === 'Escape') setQuery('')
+              if (event.key === 'Escape') { setQuery(''); setSearchOpen(false) }
               if (event.key === 'Enter' && visibleFamilies.length > 0) {
                 // Search never lands on a group (a group is a container) —
                 // Enter opens the first visible family's HOME entry.
@@ -951,6 +983,7 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
                 // Enter lands on the family's HOME entry (never on a group).
                 if (family.entries.length > 0) onSelect((family.entries.find(item => item.isHome) ?? family.entries[0]).id as PanelId)
                 setQuery('')
+                setSearchOpen(false)
               }
             }}
           />
