@@ -11,13 +11,17 @@
  * CONVENTION (this repo's zero-arg-dry-run rule): a missing expression is
  * a safe no-op that prints usage — the script never navigates, writes, or
  * restarts anything by itself. Callers may navigate with the optional
- * `route` argument (a dev-shell document, `aek-next.localhost:1687<route>`),
+ * `route` argument (a shell document, e.g. `aek-next.localhost:1687<route>`),
  * but every expression must stay READ-ONLY (DOM queries, computed styles,
- * `localStorage`-free state reads); UI mutation belongs to cua-driver.
+ * `localStorage`-free state reads); UI mutation belongs to cua-driver. Works
+ * on either slot shell: pass the slot's CDP port (1688 next / 1686 current,
+ * `AEK_CDP_PORT` overrides) and set `AEK_CDP_HOST` to the slot's web host
+ * (`aek-next.localhost` / `aek.localhost`); the web document port is
+ * derived as CDP − 1.
  *
  * Usage:
  *   node scripts/aek/cdp-eval.mjs [port] [route] <expression>
- *   port    dev shell CDP port (default 1688; `AEK_CDP_PORT` overrides)
+ *   port    shell CDP port (default 1688; `AEK_CDP_PORT` overrides)
  *   route   optional document route to load first (e.g. `/` or none)
  *   expression  JS evaluated in the page, awaited if it is a promise
  *
@@ -39,9 +43,11 @@ if (!expr) {
 const res = await fetch(`http://127.0.0.1:${port}/json`)
 const targets = await res.json()
 // Prefer the MAIN window document (the host console) over aux-window pages
-// (e.g. the quick-prompt floating layer) that share the dev shell's CDP
+// (e.g. the quick-prompt floating layer) that share the shell's CDP
 // endpoint; fall back to the first page target when no main document exists.
-const mainUrl = `http://${host}:1687/`
+// Slot port convention (cpuh): web = CDP − 1 (aek 1685/1686, next 1687/1688).
+const webPort = Number(port) - 1
+const mainUrl = `http://${host}:${webPort}/`
 const pages = targets.filter(t => t.type === 'page')
 const page = pages.find(t => t.url === mainUrl) ?? pages.find(t => t.url.startsWith(mainUrl)) ?? pages[0]
 if (!page) {
@@ -58,7 +64,7 @@ const send = (method, params) => {
 let evalId = 0
 ws.onopen = async () => {
   if (route) {
-    const url = /^https?:\/\//.test(route) ? route : `http://${host}:1687${route}`
+    const url = /^https?:\/\//.test(route) ? route : `http://${host}:${webPort}${route}`
     send('Page.navigate', { url })
     await new Promise(resolve => setTimeout(resolve, 4000))
   }
