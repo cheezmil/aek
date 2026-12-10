@@ -57,6 +57,8 @@ export type IconName =
   | 'link2Off'
   | 'power'
   | 'archive'
+  | 'folderTree'
+  | 'download'
 
 /** Stroke-mode SVG fragments, drawn on a 24×24 viewBox. */
 export const ICONS: Record<IconName, ReactNode> = {
@@ -520,6 +522,27 @@ export const ICONS: Record<IconName, ReactNode> = {
       <path d="M10 12h4" />
     </>
   ),
+  /** ⑤ (m00001): `folder-tree` (lucide shape) — the group management affordance:
+    *  a folder holding a hierarchy tree, i.e. named agent groups. */
+  folderTree: (
+    <>
+      <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
+      <rect x="10" y="9.5" width="4" height="3" rx="0.5" />
+      <path d="M12 12.5v1.5" />
+      <path d="M8.5 14h7" />
+      <rect x="6.75" y="14" width="3.5" height="2.75" rx="0.5" />
+      <rect x="13.75" y="14" width="3.5" height="2.75" rx="0.5" />
+    </>
+  ),
+  /** ③ (m00001): `download` — the "update skill" row action: fetching the new
+   *  version down from the source. */
+  download: (
+    <>
+      <path d="M12 3v12" />
+      <polyline points="7 10 12 15 17 10" />
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+    </>
+  ),
 }
 
 /** Props for {@link Icon}. */
@@ -562,6 +585,8 @@ export const ICON_NAMES: readonly IconName[] = [
   'ellipsis', 'grid', 'tags',
   'link2', 'link2Off', 'power',
   'archive',
+  'folderTree',
+  'download',
 ]
 
 export interface IconProps {

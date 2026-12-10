@@ -222,6 +222,33 @@ export class SkillsManagerService extends Service {
     return s.registry.setCategories(skill, values)
   }
 
+  /**
+   * `aeksm categories rename <from> <to>` — bulk rename of a domain category
+   * across the whole hub (ADR-0015). Returns the number of skills rewritten.
+   * A no-op (0) is a valid answer when no skill carries `from`.
+   */
+  renameCategory(from: string, to: string) {
+    const trimmedFrom = from.trim()
+    const trimmedTo = to.trim()
+    if (trimmedFrom === '' || trimmedTo === '') {
+      throw new SkillsManagerError('bad_request', 'rename requires a non-empty from and to')
+    }
+    return this.services().registry.renameCategory(trimmedFrom, trimmedTo)
+  }
+
+  /**
+   * `aeksm categories delete <category>` — remove one domain category from
+   * every skill (ADR-0015). Returns the number of skills rewritten; 0 is a
+   * valid no-op when no skill carries the category.
+   */
+  deleteCategory(name: string) {
+    const trimmed = name.trim()
+    if (trimmed === '') {
+      throw new SkillsManagerError('bad_request', 'delete requires a non-empty category')
+    }
+    return this.services().registry.deleteCategory(trimmed)
+  }
+
   /** `aeksm archive` — non-destructive removal (the `aeksm adopt` face restores; no permanent delete exists). */
   archiveSkills(skills: readonly string[]) {
     return this.services().archive.archiveSkills(skills)

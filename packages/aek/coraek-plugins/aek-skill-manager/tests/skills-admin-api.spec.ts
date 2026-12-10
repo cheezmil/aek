@@ -111,6 +111,8 @@ function stubService(overrides: Partial<Record<string, unknown>> = {}) {
       skill,
       categories: action === 'set' ? [...values] : values,
     }),
+    renameCategory: (from: string, to: string) => (from === 'web' ? 2 : 0),
+    deleteCategory: (category: string) => (category === 'ops' ? 1 : 0),
     archiveSkills: (skills: readonly string[]) => ({ archived: [...skills], archiveRoot: '/tmp/hub/.skills/archive/t' }),
     ...overrides,
   }
@@ -171,6 +173,37 @@ describe('POST /api/aek/skills/categories', () => {
     await handlerOf(routeFor('categories'))(fakeReq('POST', JSON.stringify({ action: 'set', skill: 'alpha', values: ['web', 'ops'], confirm: true })), asRes(res))
     expect(res.statusCode).toBe(200)
     expect(JSON.parse(res.payload ?? '')).toEqual({ ok: true, data: { skill: 'alpha', categories: ['web', 'ops'] } })
+  })
+
+  it('answers 200 for a bulk rename and returns { ok, data: { from, to, affected } }', async () => {
+    const res = fakeRes()
+    await handlerOf(routeFor('categories'))(fakeReq('POST', JSON.stringify({ action: 'rename', from: 'web', to: 'frontend', confirm: true })), asRes(res))
+    expect(res.statusCode).toBe(200)
+    expect(JSON.parse(res.payload ?? '')).toEqual({ ok: true, data: { from: 'web', to: 'frontend', affected: 2 } })
+  })
+
+  it('answers 400 for a bulk rename missing from or to', async () => {
+    for (const body of [
+      JSON.stringify({ action: 'rename', to: 'frontend', confirm: true }),
+      JSON.stringify({ action: 'rename', from: 'web', confirm: true }),
+    ]) {
+      const res = fakeRes()
+      await handlerOf(routeFor('categories'))(fakeReq('POST', body), asRes(res))
+      expect(res.statusCode, body).toBe(400)
+    }
+  })
+
+  it('answers 200 for a bulk delete and returns { ok, data: { category, affected } }', async () => {
+    const res = fakeRes()
+    await handlerOf(routeFor('categories'))(fakeReq('POST', JSON.stringify({ action: 'delete', category: 'ops', confirm: true })), asRes(res))
+    expect(res.statusCode).toBe(200)
+    expect(JSON.parse(res.payload ?? '')).toEqual({ ok: true, data: { category: 'ops', affected: 1 } })
+  })
+
+  it('answers 400 for a bulk delete with an empty category', async () => {
+    const res = fakeRes()
+    await handlerOf(routeFor('categories'))(fakeReq('POST', JSON.stringify({ action: 'delete', category: '  ', confirm: true })), asRes(res))
+    expect(res.statusCode).toBe(400)
   })
 
   it('surfaces a machine-coded engine failure as 502 { ok: false, code, message }', async () => {

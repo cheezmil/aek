@@ -221,6 +221,50 @@ export class RegistryService {
       .sort((a, b) => (a.category < b.category ? -1 : a.category > b.category ? 1 : 0))
   }
 
+  /**
+   * Bulk rewrite of the domain category axis (ADR-0015): replace `from` with
+   * `to` in EVERY registry entry's `categories` list (deduping when an entry
+   * already carries `to`). One load + one save keeps the rewrite atomic; the
+   * snapshot safety net in {@link save} still applies. Returns the number of
+   * entries actually changed (0 = the category was absent / no-op).
+   */
+  renameCategory(from: string, to: string): number {
+    if (from === to) return 0
+    const registry = this.load()
+    const skills = { ...(registry.skills || {}) }
+    let changed = 0
+    for (const [name, entry] of Object.entries(skills)) {
+      if (!entry) continue
+      const current = entry.categories ?? []
+      if (!current.includes(from)) continue
+      const replaced = [...new Set(current.map(value => value === from ? to : value))]
+      skills[name] = { ...entry, categories: replaced }
+      changed += 1
+    }
+    if (changed > 0) this.save({ ...registry, skills })
+    return changed
+  }
+
+  /**
+   * Bulk removal of one domain category from every registry entry (ADR-0015):
+   * the category leaves the hub vocabulary once no skill carries it. One load +
+   * one save; returns the number of entries actually changed (0 = absent).
+   */
+  deleteCategory(name: string): number {
+    const registry = this.load()
+    const skills = { ...(registry.skills || {}) }
+    let changed = 0
+    for (const [skill, entry] of Object.entries(skills)) {
+      if (!entry) continue
+      const current = entry.categories ?? []
+      if (!current.includes(name)) continue
+      skills[skill] = { ...entry, categories: current.filter(value => value !== name) }
+      changed += 1
+    }
+    if (changed > 0) this.save({ ...registry, skills })
+    return changed
+  }
+
   /** Replace a preset's whole member list (overwrite-in-place, the same replace
    *  convention as `categories set`; ADR-0019). Storage is deliberately
    *  unvalidated against the vocabulary — build the preset first, tag skills

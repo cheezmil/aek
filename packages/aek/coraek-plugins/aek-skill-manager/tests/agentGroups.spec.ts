@@ -40,13 +40,18 @@ describe('encodeAgentGroups / parseAgentGroups (the host stores a JSON string)',
 })
 
 describe('default group + named group membership', () => {
-  it('the default group is a plain id list, toggled with the reserved id', () => {
-    let state = defaultAgentGroups()
+  it('the default group is a plain id list, toggled with the reserved id (seeded since ④ m00001)', () => {
+    const state0 = defaultAgentGroups()
+    const seed = [...state0.defaultAgents] // the ④ 21-agent seed, in declared order
+    const seeded = [...seed].sort()
+    // a seeded id is already a member: toggling it off removes it
+    let state = toggleGroupAgent(state0, DEFAULT_GROUP_ID, 'claude-code')
+    expect(state.defaultAgents).toEqual(seeded.filter(id => id !== 'claude-code'))
+    // a foreign id: toggle it on, then off
     state = toggleGroupAgent(state, DEFAULT_GROUP_ID, 'zed')
-    state = toggleGroupAgent(state, DEFAULT_GROUP_ID, 'claude-code')
-    expect(state.defaultAgents).toEqual(['claude-code', 'zed'])
+    expect(state.defaultAgents).toEqual([...seeded, 'zed'].sort().filter(id => id !== 'claude-code'))
     state = toggleGroupAgent(state, DEFAULT_GROUP_ID, 'zed')
-    expect(state.defaultAgents).toEqual(['claude-code'])
+    expect(state.defaultAgents).toEqual(seeded.filter(id => id !== 'claude-code'))
   })
 
   it('an agent may sit in several named groups; unknown groups are a no-op', () => {

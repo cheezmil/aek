@@ -786,44 +786,54 @@ export function NavTree({
             </span>
           </TreeItemLabel>
         </TreeItem>
-        {/* m03069: the card is for ENTRIES, not groups — refresh + favorite
-            (star). A pointer over a group shows no favorite icon. */}
-        {isEntry && data.rawId !== undefined && (
+        {/* m03069: the card is for ENTRIES (refresh + favorite). M round: a
+             panel-published EXTRAS row (the agent drill-in rows) has NO panel
+             refresh/favorite of its own — the row click already owns the drill
+             — so its hover box carries the NAME only. Both kinds of row get the
+             same hover box; the user ruled every group's entries must have it
+             ("不管是什么组里面的条目，指针放在上面要有那个悬浮框"). */}
+        {((isEntry && data.rawId !== undefined) || data.kind === 'extras-row') && (
           <RowActionsFloat
             graceMs={animHoverGrace}
             rowId={data.rawId}
-            name={labelTrunc.has(data.rawId) ? data.label : undefined}
+            name={data.kind === 'extras-row'
+              ? data.label
+              : (labelTrunc.has(data.rawId) ? data.label : undefined)}
           >
-            <TooltipProvider delayDuration={300}>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    className={cn(ROW_ICON_BUTTON, 'hover:rotate-90')}
-                    onClick={() => { onRefresh(data.rawId as PanelId) }}
-                    aria-label={t('nav.refresh')}
-                  >
-                    <Icon name="refresh" size={13} />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent>{t('nav.refresh')}</TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-            <TooltipProvider delayDuration={300}>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    className={cn(ROW_ICON_BUTTON, isFav && 'text-primary')}
-                    onClick={() => { toggleFavorite(data.rawId as PanelId) }}
-                    aria-label={isFav ? t('nav.unfavorite') : t('nav.favorite')}
-                  >
-                    <Icon name="star" size={13} />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent>{isFav ? t('nav.unfavorite') : t('nav.favorite')}</TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
+            {isEntry && data.rawId !== undefined && (
+              <>
+                <TooltipProvider delayDuration={300}>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        className={cn(ROW_ICON_BUTTON, 'hover:rotate-90')}
+                        onClick={() => { onRefresh(data.rawId as PanelId) }}
+                        aria-label={t('nav.refresh')}
+                      >
+                        <Icon name="refresh" size={13} />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent>{t('nav.refresh')}</TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+                <TooltipProvider delayDuration={300}>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        className={cn(ROW_ICON_BUTTON, isFav && 'text-primary')}
+                        onClick={() => { toggleFavorite(data.rawId as PanelId) }}
+                        aria-label={isFav ? t('nav.unfavorite') : t('nav.favorite')}
+                      >
+                        <Icon name="star" size={13} />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent>{isFav ? t('nav.unfavorite') : t('nav.favorite')}</TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              </>
+            )}
           </RowActionsFloat>
         )}
       </div>

@@ -1165,19 +1165,6 @@
         "path": "~/.adal"
       },
       "envProbe": null
-    },
-    {
-      "id": "universal",
-      "label": "Universal",
-      "skillsDir": ".agents/skills",
-      "globalSkillsDir": "$configHome/agents/skills",
-      "installProbe": {
-        "kind": "never"
-      },
-      "envProbe": {
-        "kind": "path-exists",
-        "path": "/opt/.devin"
-      }
     }
   ]
 }

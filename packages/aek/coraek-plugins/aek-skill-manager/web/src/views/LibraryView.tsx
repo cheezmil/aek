@@ -20,7 +20,7 @@ import { type SkillsOverview } from '../useSkills.ts'
 import { filterSkills } from '../domain/filterSkills.ts'
 import { buildCategoryPills, filterByLink, filterByPills, linkCounts, rowLinked, type LinkFilterKey } from '../domain/categoryPills.ts'
 import { deriveRowStatus, type RowStatus } from '../domain/rowStatus.ts'
-import { distCountsText } from '../domain/distribution.ts'
+import { distCountsText, projectRootsOf } from '../domain/distribution.ts'
 import { showUpdateStrip, updatableNames } from '../domain/updateStrip.ts'
 import { showCostLine, costCaliber, formatApproxTokens, skillResidentTokens } from '../domain/costLedger.ts'
 import {
@@ -40,7 +40,7 @@ import {
   ViewHeader,
   wiringOf,
 } from './shared.tsx'
-import { AgentPickerSheet, CategorizeSheet, DetailSheet, UndistributeSheet } from './sheets.tsx'
+import { AgentPickerSheet, CategorizeSheet, CategoryManagerSheet, DetailSheet, GroupManagerSheet, UndistributeSheet } from './sheets.tsx'
 import { useAgentGroups } from './useAgentGroups.ts'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
@@ -86,8 +86,15 @@ function buildRows(overview: SkillsOverview, updatePlan: ReadonlyArray<{ skills:
 type CardAction = 'detail' | 'update' | 'distribute' | 'undistribute' | 'categorize' | 'toggle' | 'archive'
 
 /** The per-row badges (only the exceptional states earn one). */
-function RowBadges({ row, status }: { row: RowState; status: RowStatus }) {
+function RowBadges({ row }: { row: RowState }) {
   const { t, tf } = useI18n()
+  /* ⑨ (m00001): the 可更新 badge and the 分发数 badge are INDEPENDENT — a skill
+     that is both updatable and distributed shows BOTH (the count comes straight
+     off the row, not off the single status.kind, which collapses to 'updatable'
+     when hasUpdate). The status dot still drives its own kind upstream. */
+  const agentCount = row.distributedAgents.length
+  const projectCount = projectRootsOf(row.distribution).length
+  const distributed = agentCount > 0 || projectCount > 0
   return (
     <>
       {row.hasUpdate && (
@@ -98,11 +105,11 @@ function RowBadges({ row, status }: { row: RowState; status: RowStatus }) {
           <TooltipContent>{t('skills.tooltip.updatableBadge')}</TooltipContent>
         </Tooltip>
       )}
-      {status.kind === 'distributed' && (
+      {distributed && (
         <Tooltip delayDuration={300}>
           <TooltipTrigger asChild>
             <Badge variant="outline" className="shrink-0 text-2xxs">
-              {distCountsText((key, n) => tf(key, { n }), status.agentCount, status.projectCount)}
+              {distCountsText((key, n) => tf(key, { n }), agentCount, projectCount)}
             </Badge>
           </TooltipTrigger>
           <TooltipContent>{t('skills.tooltip.distBadge')}</TooltipContent>
@@ -135,9 +142,8 @@ function RowActions({ row, onAction }: {
   const linked = rowLinked(row)
   const items: Array<{ icon: IconName; action: CardAction; label: string; tip: string }> = [
     { icon: 'eye', action: 'detail', label: t('skills.menu.detail'), tip: t('skills.tooltip.detail') },
-    ...(row.hasUpdate ? [{ icon: 'refresh' as const, action: 'update' as const, label: t('skills.menu.update'), tip: t('skills.tooltip.update') }] : []),
+    ...(row.hasUpdate ? [{ icon: 'download' as const, action: 'update' as const, label: t('skills.menu.update'), tip: t('skills.tooltip.update') }] : []),
     { icon: 'link2', action: 'distribute', label: t('skills.menu.distribute'), tip: t('skills.tooltip.distribute') },
-    ...(linked ? [{ icon: 'link2Off' as const, action: 'undistribute' as const, label: t('skills.menu.undistribute'), tip: t('skills.tooltip.undistribute') }] : []),
     // Archived skills hide the archive affordance (the 归档 badge is already
     // on the row; the host route only accepts live hub skills).
     ...(row.archived ? [] : [{ icon: 'archive' as const, action: 'archive' as const, label: t('skills.menu.archive'), tip: t('skills.tooltip.archive') }]),
@@ -216,6 +222,12 @@ export function LibraryView() {
   const [picker, setPicker] = useState<{ skills: string[] } | null>(null)
   const [undistribute, setUndistribute] = useState<{ skills: string[] } | null>(null)
   const [categorizing, setCategorizing] = useState<string[] | null>(null)
+  /** ⑤ (m00001): the group MANAGEMENT sheet — the home face owns group CRUD +
+   *  member choice; the distribute drawer only picks a group. */
+  const [groupMgr, setGroupMgr] = useState(false)
+  /** ⑥ (m00001): the category MANAGEMENT sheet — the home face owns the hub
+   *  category vocabulary CRUD (list / rename / delete, host-authoritative). */
+  const [catMgr, setCatMgr] = useState(false)
 
   const rows = useMemo(() => buildRows(overview, skills.updatePlan), [overview, skills.updatePlan])
   const agents = useMemo(() => toPickerAgents(overview.agents), [overview.agents])
@@ -239,18 +251,20 @@ export function LibraryView() {
   useEffect(() => {
     const onKeydown = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape') return
-      if (detailSkill !== null || picker !== null || undistribute !== null || categorizing !== null) {
+      if (detailSkill !== null || picker !== null || undistribute !== null || categorizing !== null || groupMgr || catMgr) {
         setDetailSkill(null)
         setPicker(null)
         setUndistribute(null)
         setCategorizing(null)
+        setGroupMgr(false)
+        setCatMgr(false)
         return
       }
       setSelection(exitSelection)
     }
     window.addEventListener('keydown', onKeydown)
     return () => { window.removeEventListener('keydown', onKeydown) }
-  }, [detailSkill, picker, undistribute, categorizing])
+  }, [detailSkill, picker, undistribute, categorizing, groupMgr, catMgr])
 
   // Selection-bar writes exit the selection mode on success.
   const runSelectionWrite = (label: string, action: () => Promise<boolean>): void => {
@@ -280,12 +294,14 @@ export function LibraryView() {
     setPicker({ skills: live })
   }
 
-  /** The one-click 分发给所有 Agent (every LIVE library skill → every catalog agent). */
-  const distributeToAllAgents = (): void => {
+  /** ④ (m00001): the one-click 分发给默认分组 — every LIVE library skill goes to
+     the DEFAULT GROUP's agents (defaultAgentIds), not the whole catalog. The
+     default group is seeded with the known agent set (see agentGroups). */
+  const distributeToDefaultGroup = (): void => {
     const live = rows.filter(row => !row.archived).map(row => row.name)
-    if (live.length === 0 || overview.agents.length === 0) return
+    if (live.length === 0 || defaultAgentIds.length === 0) return
     void runWrite(tf('skills.distributeDone', { n: live.length }), () =>
-      skills.distribute({ to: 'user', skills: live, agents: overview.agents.map(agent => agent.id) }),
+      skills.distribute({ to: 'user', skills: live, agents: defaultAgentIds }),
     )
   }
 
@@ -423,7 +439,7 @@ export function LibraryView() {
                     size="sm"
                     className="whitespace-nowrap"
                     disabled={skills.busy || rows.length === 0 || overview.agents.length === 0}
-                    onClick={distributeToAllAgents}
+                    onClick={distributeToDefaultGroup}
                   >
                     <Icon name="tags" size={14} />
                     {t('skills.distributeAll')}
@@ -431,6 +447,27 @@ export function LibraryView() {
                 </TooltipTrigger>
                 <TooltipContent>{t('skills.tooltip.distributeAll')}</TooltipContent>
               </Tooltip>
+              {/* ⑤ (m00001): group CRUD + member choice live on the home face —
+                  the distribute drawer only picks a group. */}
+              <Button
+                size="sm"
+                variant="ghost"
+                className="whitespace-nowrap"
+                onClick={() => { setGroupMgr(true) }}
+              >
+                <Icon name="folderTree" size={14} />
+                {t('skills.group.manage')}
+              </Button>
+              {/* ⑥ (m00001): the hub category vocabulary CRUD lives on the home face. */}
+              <Button
+                size="sm"
+                variant="ghost"
+                className="whitespace-nowrap"
+                onClick={() => { setCatMgr(true) }}
+              >
+                <Icon name="tags" size={14} />
+                {t('skills.category.manage')}
+              </Button>
             </div>
           </div>
         </CardHeader>
@@ -649,6 +686,20 @@ export function LibraryView() {
           onClose={() => { setCategorizing(null) }}
         />
       )}
+      {/* ⑤ (m00001): group management — CRUD + member choice on the home face. */}
+      {groupMgr && (
+        <GroupManagerSheet
+          agents={agents}
+          groups={agentGroups}
+          onClose={() => { setGroupMgr(false) }}
+        />
+      )}
+      {/* ⑥ (m00001): category management — list / rename / delete on the home face. */}
+      {catMgr && (
+        <CategoryManagerSheet
+          onClose={() => { setCatMgr(false) }}
+        />
+      )}
     </div>
   )
 }
@@ -719,7 +770,7 @@ function SkillRowView({ row, status, checked, tokens, onAction, onSelectToggle, 
         <button type="button" onClick={onOpen} className="min-w-0 flex-1 truncate text-left text-sm font-semibold text-text hover:underline">
           {row.title || row.name}
         </button>
-        <RowBadges row={row} status={status} />
+        <RowBadges row={row} />
         <RowActions row={row} onAction={onAction} />
       </div>
       <div className="flex items-center gap-2 pl-11 pr-11">

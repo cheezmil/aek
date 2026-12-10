@@ -92,7 +92,6 @@ const AGENT_ICON_FILES: Readonly<Record<string, string>> = {
   tinycloud: 'tinycloud.svg',
   trae: 'trae.svg',
   trae_cn: 'trae_cn.svg',
-  universal: 'universal.svg',
   warp: 'warp.svg',
   windsurf: 'windsurf.svg',
   workbuddy: 'workbuddy.png',

@@ -32,9 +32,40 @@ export const AGENT_GROUPS_PREF_KEY = 'aek-home.aeksm.agentGroups'
 /** The reserved group id the 默认分组 uses in toggle operations. */
 export const DEFAULT_GROUP_ID = 'default'
 
-/** The empty persisted state: the default group exists and is empty. */
+/**
+ * ④ (m00001): the seed for the 默认分组 — the well-known agent set the user
+ * wants out of the box, so 分发给默认分组 has real content on a fresh
+ * install. The user edits freely afterwards (toggleGroupAgent / removeGroup);
+ * `pruneAgentIds` drops any id the live catalog no longer carries.
+ */
+const SEED_DEFAULT_AGENT_IDS = [
+  'opencode',
+  'claude-code',
+  'antigravity',
+  'antigravity-cli',
+  'chatbox',
+  'openclaw',
+  'codebuddy',
+  'dsh',
+  'hermes-agent',
+  'grok',
+  'pi',
+  'qoder',
+  'qoder-cn',
+  'trae',
+  'workbuddy',
+  'workbuddy-ai',
+  'zcode',
+  'codearts-agent',
+  'codex',
+  'github-copilot',
+  'kimi-code-cli',
+]
+
+/** The persisted default state: the default group seeded with the 21-agent
+ *  set above; no named groups yet. */
 export function defaultAgentGroups(): AgentGroupsState {
-  return { defaultAgents: [], groups: [] }
+  return { defaultAgents: [...SEED_DEFAULT_AGENT_IDS], groups: [] }
 }
 
 /** Encode the state for the host preferences store (JSON string). */

@@ -18,7 +18,7 @@
  *   - `POST /api/aek/skills/add`         → discover + install from a source (428 without `confirm`)
  *   - `POST /api/aek/skills/update`      → update one source group or selected skills (428 without `confirm`)
   *   - `GET  /api/aek/skills/categories`  → the hub's category vocabulary with per-category counts
-  *   - `POST /api/aek/skills/categories`  → one category-axis change `{ action: set|add|remove, skill, values[] }` (428 without `confirm`)
+  *   - `POST /api/aek/skills/categories`  → one category-axis change `{ action: set|add|remove|rename|delete, … }` (428 without `confirm`)
   *   - `POST /api/aek/skills/archive`     → non-destructive removal of hub skills (428 without `confirm`; `aeksm adopt` restores)
  *
  * The write surface follows the console's write-confirm rule: a mutating call
@@ -360,7 +360,31 @@ export function registerSkillsManagerApi(ctx: Context, svc: SkillsManagerService
               sendJson(res, 428, { code: 'confirm-required', message: 'category writes are a write operation: resend with confirm: true' })
               return
             }
-            const action = body.action === 'set' || body.action === 'add' || body.action === 'remove' ? body.action : undefined
+            const rawAction = typeof body.action === 'string' ? body.action : undefined
+            // ⑥ (m00001): bulk category-axis management (rename / delete) rides the
+            // same route — host-authoritative, atomic, one snapshot-backed save.
+            if (rawAction === 'rename') {
+              const from = typeof body.from === 'string' ? body.from.trim() : ''
+              const to = typeof body.to === 'string' ? body.to.trim() : ''
+              if (from === '' || to === '') {
+                sendJson(res, 400, { code: 'bad-request', message: 'body { action: "rename", from, to, confirm: true } is required' })
+                return
+              }
+              const result = engineCall(() => ({ from, to, affected: svc.renameCategory(from, to) }))
+              sendWriteResult(res, result)
+              return
+            }
+            if (rawAction === 'delete') {
+              const category = typeof body.category === 'string' ? body.category.trim() : ''
+              if (category === '') {
+                sendJson(res, 400, { code: 'bad-request', message: 'body { action: "delete", category, confirm: true } is required' })
+                return
+              }
+              const result = engineCall(() => ({ category, affected: svc.deleteCategory(category) }))
+              sendWriteResult(res, result)
+              return
+            }
+            const action = rawAction === 'set' || rawAction === 'add' || rawAction === 'remove' ? rawAction : undefined
             const skill = typeof body.skill === 'string' && body.skill.trim() !== '' ? body.skill : undefined
             const values = asStringArray(body.values)
             if (action === undefined || skill === undefined || values === undefined) {
