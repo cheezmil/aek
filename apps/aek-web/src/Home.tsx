@@ -49,7 +49,7 @@ import {
   panelLabelOf,
 } from './plugin-panels.ts'
 import { registerThemeIframe, unregisterThemeIframe } from './art-global-theme.ts'
-import { notifyExtrasRailNav, registerExtrasIframe, unregisterExtrasIframe } from './extras-bridge.ts'
+import { notifyExtrasRailNav, registerExtrasIframe, setExtrasPanelNavigator, unregisterExtrasIframe } from './extras-bridge.ts'
 
 /**
  * All valid panel ids, used to validate a persisted value.
@@ -327,6 +327,18 @@ function Console() {
   const handleRailSelect = useCallback((id: PanelId): void => {
     setPanel(id)
     notifyExtrasRailNav()
+  }, [setPanel])
+
+  // m11322: an extras tree row (published by a panel SPA) must bring its
+  // OWNING panel to the front when clicked — the EE keep-alive keeps
+  // visited panels' iframes mounted but HIDDEN, so a bare `drill` post
+  // drills a hidden document and the user sees no reaction. The bridge
+  // invokes this navigator with the owning panel id; it is the raw
+  // `setPanel` — NOT `handleRailSelect`, whose `nav-clear` would wipe
+  // the drill just posted.
+  useEffect(() => {
+    setExtrasPanelNavigator((id) => { setPanel(id as PanelId) })
+    return () => { setExtrasPanelNavigator(undefined) }
   }, [setPanel])
 
   // Schema-driven CSS: every numeric sidebar setting lands here. The cast is

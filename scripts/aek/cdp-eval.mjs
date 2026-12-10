@@ -49,7 +49,11 @@ const targets = await res.json()
 const webPort = Number(port) - 1
 const mainUrl = `http://${host}:${webPort}/`
 const pages = targets.filter(t => t.type === 'page')
-const page = pages.find(t => t.url === mainUrl) ?? pages.find(t => t.url.startsWith(mainUrl)) ?? pages[0]
+// SPA panel documents live under the host's `/ui/<panel>/` prefix; aux
+// windows share that prefix, so an aux target must never win over the
+// main console document. Prefer the exact main URL, then any page target
+// NOT under the SPA prefix, then fall back to the first page.
+const page = pages.find(t => t.url === mainUrl) ?? pages.find(t => t.url.startsWith(mainUrl) && !t.url.startsWith(mainUrl + 'ui/')) ?? pages[0]
 if (!page) {
   console.error(`cdp-eval: no page target on ${host}:${port} (is the dev shell running?)`)
   process.exit(1)

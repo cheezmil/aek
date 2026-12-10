@@ -18,7 +18,15 @@
  *
  *   SPA → host : `publish`   { family, groups }  — replace this family's rows
  *   SPA → host : `unpublish` { family }          — clear them (SPA teardown)
- *   host → SPA : `drill`     { family, rowId }  — a tree row was clicked
+ *   host → SPA : `drill`     { family, rowId }  — a tree row was clicked.
+ *                                                  The host ACTIVATES the
+ *                                                  owning panel first (the
+ *                                                  navigator below — keep-alive
+ *                                                  hides, never unmounts, the
+ *                                                  owning iframe, so a bare
+ *                                                  drill to a hidden document
+ *                                                  is invisible, m11322), then
+ *                                                  posts the drill.
  *   host → SPA : `nav-clear` { }                — the user clicked a host
  *                                                  rail row / switched panel
  *                                                  (the SPA resets its own
@@ -33,7 +41,10 @@
  * boundary — that is precisely why `iconUrl` exists.
  *
  * This module is deliberately plugin-agnostic: it knows panel ids and
- * family keys only as opaque strings carried by the messages.
+ * family keys only as opaque strings carried by the messages. The panel
+ * ACTIVATION hook (`setExtrasPanelNavigator`) is the one host-state touch
+ * point: this module stores the callback, and the host (Home.tsx's
+ * Console) wires it to its own panel pref.
  *
  * @module @cheezmil/aek-web/src/extras-bridge
  */
@@ -97,6 +108,12 @@ const elementOwners = new Map<HTMLIFrameElement, string>()
 const panelIframes = new Map<string, HTMLIFrameElement>()
 /** panel id → the families it currently publishes (for teardown cleanup). */
 const publishedFamilies = new Map<string, string[]>()
+/**
+ * The host's panel-activation callback for extras-row clicks (m11322). Set
+ * ONCE by the host Console (`setExtrasPanelNavigator`); undefined until
+ * then, in which case a row click drills without activating a panel.
+ */
+let panelNavigator: ((panelId: string) => void) | undefined
 
 function isKnownIcon(name: string): name is IconName {
   return Object.prototype.hasOwnProperty.call(ICONS, name)
@@ -118,9 +135,9 @@ function forgetFamily(panelId: string, family: string): void {
 
 /**
  * Publish one family's row groups from a registered SPA iframe.
- * Converts the serialized rows into LIVE host rows (click → post `drill`
- * back to the owning iframe); the tree-extras store's shape-dedup makes a
- * re-publish with unchanged data a no-op.
+ * Converts the serialized rows into LIVE host rows (click → activate the
+ * owning panel + post `drill` back to the owning iframe); the tree-extras
+ * store's shape-dedup makes a re-publish with unchanged data a no-op.
  */
 function publish(panelId: string, family: string, groups: SerializedExtrasGroup[]): void {
   const hostGroups: TreeExtrasGroup[] = groups.map((group) => {
@@ -139,7 +156,14 @@ function publish(panelId: string, family: string, groups: SerializedExtrasGroup[
           badge: row.badge ?? null,
           active: row.active === true,
           className: typeof row.className === 'string' ? row.className : undefined,
-          onClick: () => { postToPanel(panelId, { op: 'drill', family, rowId: row.id }) },
+          onClick: () => {
+            // m11322: activate the owning panel FIRST — the keep-alive keeps
+            // the owning SPA iframe mounted but HIDDEN while another panel
+            // is active, so the drill alone would land in a hidden document
+            // and the user sees no reaction.
+            panelNavigator?.(panelId)
+            postToPanel(panelId, { op: 'drill', family, rowId: row.id })
+          },
         })
       }),
     }
@@ -260,4 +284,18 @@ export function notifyExtrasRailNav(): void {
       /* a cross-origin or already-dead frame never receives the clear */
     }
   }
+}
+
+/**
+ * Register the host's panel-activation callback for extras-row clicks
+ * (m11322). A row's `onClick` invokes it with the OWNING panel id BEFORE
+ * posting the drill: the keep-alive (Home.tsx) keeps visited panels'
+ * iframes mounted but hidden, so a drill alone reaches a hidden document
+ * and produces no visible reaction. The host wires it to its panel pref —
+ * the raw setter, NOT its rail handler (whose `nav-clear` would wipe the
+ * drill just posted). Pass `undefined` to detach (test teardown).
+ * @param navigator - invoked with the owning panel id on every row click.
+ */
+export function setExtrasPanelNavigator(navigator: ((panelId: string) => void) | undefined): void {
+  panelNavigator = navigator
 }
