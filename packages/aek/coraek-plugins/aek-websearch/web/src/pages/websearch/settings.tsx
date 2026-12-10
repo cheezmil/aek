@@ -7,9 +7,15 @@
  * key-recycle retention window. Values live in the HOST preferences store
  * (`/api/aek/preferences`) through PrefProvider — never localStorage (C11).
  *
+ * Presentation layer (2026-12-10 rewrite): the shadcn `@/components/ui`
+ * switch and the plain back-link are replaced by the beUI motion kit
+ * (`components/beui/` — a springy switch and a press-scale ghost link). The
+ * data flow (usePref → host preferences store) is untouched.
+ *
  * @module @cheezmil/aek-websearch/web/src/pages/websearch/settings
  */
-import { Switch } from '@/components/ui/switch'
+import { ButtonLink } from '@/components/beui/button'
+import { Switch } from '@/components/beui/switch'
 import { cn } from '@/lib/utils'
 import type { ReactNode } from 'react'
 import { Icon } from '../../Icons.tsx'
@@ -56,13 +62,15 @@ export function WebSearchSettingsPage(): ReactNode {
         <div className={CARD_BODY}>
           <div className="flex items-center justify-between gap-3 mb-4">
             <h1 className="text-base font-bold text-text m-0">{t('settings.group.websearch')}</h1>
-            <a
+            <ButtonLink
+              variant="ghost"
+              size="sm"
               href="#/"
-              className="inline-flex items-center gap-1.5 p-1 px-2.5 border border-border rounded-sm bg-surface-subtle text-text-secondary text-2xs cursor-pointer hover:text-primary hover:border-accent-border hover:bg-accent-soft"
+              className="border border-border bg-surface-subtle text-text-secondary hover:text-primary hover:border-accent-border hover:bg-accent-soft"
             >
               <Icon name="chevronDown" size={12} className="-rotate-90" />
               {t('websearch.back')}
-            </a>
+            </ButtonLink>
           </div>
           <div>
             <div className={ROW}>
@@ -73,7 +81,7 @@ export function WebSearchSettingsPage(): ReactNode {
               <Switch
                 checked={noRanking}
                 onCheckedChange={(checked) => { setNoRanking(checked) }}
-                aria-label={t('settings.websearchNoRanking')}
+                ariaLabel={t('settings.websearchNoRanking')}
               />
             </div>
             <div className={ROW}>

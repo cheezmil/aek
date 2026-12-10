@@ -26,7 +26,7 @@
  *
  * @module @cheezmil/aek-home/src/client/nav-model
  */
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { PREF_KEYS, useSettings } from './preferences.tsx'
 import type { IconName } from './Icons.tsx'
 import { NAV_ICONS } from './icon-registry.ts'
@@ -253,37 +253,105 @@ export function panelAnchorOf(id: string): string | undefined {
 const LAST_SUB_KEY = PREF_KEYS.lastSub
 
 /**
+ * The five level-0 root-group keys (the 五恒显 root groups, in display
+ * order — the same literal union as `NavTree.tsx`'s `NavGroup['key']`).
+ * m11717: a root group carries its OWN last-visited entry memory —
+ * re-expanding a collapsed root group jumps to the user's last entry
+ * inside it, not the group home; only a never-opened group lands on
+ * the home entry.
+ */
+export const ROOT_GROUP_KEYS = ['favorites', 'official', 'community', 'exclusive', 'other'] as const
+export type RootGroupKey = (typeof ROOT_GROUP_KEYS)[number]
+
+/** @param key - a candidate root-group key. @returns true when `key` names one of the five root groups. */
+export function isRootGroupKey(key: string): key is RootGroupKey {
+  return (ROOT_GROUP_KEYS as readonly string[]).includes(key)
+}
+
+/**
  * Z round: the per-plugin memory of the last visited route, stored as
  * `parent:child,parent:child` panel ids (`child === parent` means the
  * default "{name}首页" board). Shared by the main rail (a family row click
  * re-opens the remembered route) and the plugin's own side rail (visiting a
- * route records it).
+ * route records it). m11717: the PARENT may also be a root-group key (the
+ * five 根组) — a root group remembers its last visited entry independently
+ * of the family-level memory. `knownIds` (optional) is the caller's LIVE set
+ * of every panel id (static ∪ manifest-declared); when passed, stored pairs
+ * are validated against it instead of the static NAV_IDS, so declared
+ * families (skills / websearch / icons / …) keep their memory too.
  */
-export function useLastSubMemory(): {
-  /** @returns the last visited route per family. */
-  lastSub: ReadonlyMap<PanelId, PanelId>
-  /** @param parent - the family. @param child - the route just visited. */
-  record: (parent: PanelId, child: PanelId) => void
+/**
+ * m11717 fix (whitelist drift): the pure read-side filter for stored lastSub
+ * pairs. `knownIds` — when provided — is the caller's LIVE panel-id set (static
+ * NAV ∪ manifest-declared panels); without it the static NAV_IDS stand in.
+ * The static-only filter had silently dropped manifest-declared pairs (e.g.
+ * `skills:skillsSettings`), so a collapsed group re-opened to its home
+ * instead of the remembered entry. A pair survives when its parent is a known
+ * panel or a root-group key, and its child is a known panel.
+ */
+export function isUsableLastSubPair(
+  parent: PanelId | RootGroupKey,
+  child: PanelId,
+  knownIds?: readonly string[],
+): boolean {
+  const isKnownPanel = (id: string) => (knownIds !== undefined ? knownIds.includes(id) : NAV_IDS.includes(id))
+  return (isKnownPanel(parent) || isRootGroupKey(parent)) && isKnownPanel(child)
+}
+
+export function useLastSubMemory(knownIds?: readonly string[]): {
+  /** @returns the last visited route per family and per root group. */
+  lastSub: ReadonlyMap<PanelId | RootGroupKey, PanelId>
+  /** @param parent - the family or root group. @param child - the route just visited. */
+  record: (parent: PanelId | RootGroupKey, child: PanelId) => void
 } {
   const { prefs, set } = useSettings()
   const lastSub = useMemo(() => {
-    const map = new Map<PanelId, PanelId>()
+    const map = new Map<PanelId | RootGroupKey, PanelId>()
     if (typeof prefs[LAST_SUB_KEY] === 'string') {
+      /**
+       * m11717 fix (whitelist drift): validate the stored pairs against the
+       * caller's LIVE panel-id set (static NAV ∪ manifest-declared panels) when
+       * `knownIds` is provided, else the static NAV_IDS. The static-only filter
+       * silently dropped manifest-declared pairs (e.g. `skills:skillsSettings`,
+       * `official:skillsSettings`), so a collapsed group re-opened to its home
+       * instead of the remembered entry — the memory that record() had written
+       * was unreadable on the way back.
+       */
+      const known = knownIds ? new Set<string>(knownIds) : null
+      const isKnownPanel = (id: string) => (known !== null ? known.has(id) : NAV_IDS.includes(id))
       for (const part of prefs[LAST_SUB_KEY].split(',')) {
         const at = part.lastIndexOf(':')
         if (at <= 0) continue
-        const parent = part.slice(0, at) as PanelId
+        const parent = part.slice(0, at) as PanelId | RootGroupKey
         const child = part.slice(at + 1) as PanelId
-        if (NAV_IDS.includes(parent) && NAV_IDS.includes(child)) map.set(parent, child)
+        if ((isKnownPanel(parent) || isRootGroupKey(parent)) && isKnownPanel(child)) map.set(parent, child)
       }
     }
     return map
-  }, [prefs])
-  const record = useCallback((parent: PanelId, child: PanelId): void => {
-    const next = new Map(lastSub)
+  }, [prefs, knownIds])
+  /**
+   * m11717 fix (the lost-pair race): one entry click records TWICE back to
+   * back (its family, then its root group — two `record` calls in the same
+   * tick, before React re-renders). Each call used to serialize from the
+   * memoized `lastSub` of the CURRENT render, so the second POST's value —
+   * built from the same stale map — lacked the first pair, and the host's
+   * single-key last-wins merge kept only the root-group pair: the
+   * family-level memory was silently clobbered (repro: click 设置 under
+   * Skill Manager → the pref file got `official:skillsSettings` but lost
+   * `skills:skillsSettings`). A ref every record() updates keeps each POST
+   * a strict superset of the previous one; the effect re-syncs the ref
+   * whenever the host-answered map changes (optimistic merges included).
+   */
+  const mapRef = useRef(lastSub)
+  useEffect(() => {
+    mapRef.current = lastSub
+  }, [lastSub])
+  const record = useCallback((parent: PanelId | RootGroupKey, child: PanelId): void => {
+    const next = new Map(mapRef.current)
     next.set(parent, child)
+    mapRef.current = next
     set(LAST_SUB_KEY, [...next.entries()].map(([parentId, childId]) => `${parentId}:${childId}`).join(','))
-  }, [lastSub, set])
+  }, [set])
   return { lastSub, record }
 }
 

@@ -1,0 +1,26 @@
+# NOTICE — @cheezmil/aek-websearch (vendored beUI kit)
+
+The web-search SPA (`web/`) vendors a subset of the open-source component
+library **beUI** (https://github.com/starc007/ui-components, the
+shadcn-compatible copy-paste registry behind beui.dev), Copyright (c) 2026
+Saurabh Chauhan, licensed under the MIT License
+(see `licenses/beui-MIT.txt`).
+
+- Vendored scope (2026-12-10, m04192 web-search rewrite):
+  - `web/src/components/beui/` — `alert.tsx`, `button.tsx`,
+    `loader.tsx`, `stateful-button.tsx`, `switch.tsx`
+    (verbatim copies of beUI's `components/motion/<name>.tsx`).
+  - `web/src/lib/ease.ts`, `i18n.tsx`, `presence-gate.tsx`,
+    `audio-context.ts`, `sound.tsx`, `sounds/`, `utils.ts`
+    (beUI's `lib/` building blocks the above components import).
+  - `web/src/lib/host-theme.ts` is AEK house code (maps the host console
+    theme into the beUI component defaults), not part of the beUI port.
+- One deviation from upstream: `alert.tsx`'s ref-forwarding callback was
+  adapted for React 19 + motion v15 ref typing (a structural cast instead of
+  the upstream cleanup-returning form). The rest of the vendored files are
+  byte-verbatim.
+- The vendored directory is exempt from the repository lint gates (it keeps
+  upstream style and idioms, same as `aek-ui-gallery/src/web/ported/**`);
+  house code that imports it is linted normally.
+- `package.json` ships `licenses/` so the MIT text travels with the
+  published artifact.

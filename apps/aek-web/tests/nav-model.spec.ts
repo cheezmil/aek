@@ -19,7 +19,7 @@
  * @module aek-home/tests/nav-model.spec
  */
 import { describe, expect, it } from 'vitest'
-import { NAV, NAV_TOP, panelAnchorOf, panelFamilyOf, panelRenderIdOf, subEntriesOf } from '../src/nav-model.ts'
+import { NAV, NAV_TOP, isUsableLastSubPair, panelAnchorOf, panelFamilyOf, panelRenderIdOf, subEntriesOf } from '../src/nav-model.ts'
 
 describe('nav-model: two-level rail contract', () => {
   it('lists every panel exactly once', () => {
@@ -73,6 +73,49 @@ describe('nav-model: panelFamilyOf', () => {
     // `plugins` bucket id owns no routes, so it is the only panel that
     // answers "no family".
     expect(panelFamilyOf('plugins')).toBeUndefined()
+  })
+})
+
+describe('nav-model m11717: isUsableLastSubPair (lastSub read-side filter)', () => {
+  it('static NAV pairs pass without knownIds', () => {
+    expect(isUsableLastSubPair('prompts', 'promptsSettings')).toBe(true)
+  })
+
+  it('manifest-declared pairs are DROPPED by the static fallback (the original bug)', () => {
+    // skills / skillsSettings left the static NAV (m04192③ — manifest
+    // aek.panels); without the caller's live id set the read side filters
+    // them out, and a collapsed group re-opened to its home instead of the
+    // remembered entry.
+    expect(isUsableLastSubPair('skills', 'skillsSettings')).toBe(false)
+  })
+
+  it('the same pairs SURVIVE when the caller passes its live id set', () => {
+    const live = ['skills', 'skillsSettings', 'official']
+    expect(isUsableLastSubPair('skills', 'skillsSettings', live)).toBe(true)
+  })
+
+  it('a root-group parent is admissible even though it is not a panel id', () => {
+    const live = ['skills', 'skillsSettings']
+    expect(isUsableLastSubPair('official', 'skillsSettings', live)).toBe(true)
+    // the static fallback still knows `official` (a root-group key) but NOT
+    // the manifest-declared child — only the live set restores the pair.
+    expect(isUsableLastSubPair('official', 'skillsSettings')).toBe(false)
+    expect(isUsableLastSubPair('official', 'promptsSettings')).toBe(true)
+  })
+
+  it('an unknown child is dropped regardless of knownIds', () => {
+    const live = ['skills', 'skillsSettings', 'official', 'doesNotExist']
+    expect(isUsableLastSubPair('official', 'doesNotExist', live.slice(0, 3))).toBe(false)
+    expect(isUsableLastSubPair('official', 'doesNotExist', live)).toBe(true)
+  })
+
+  it('a root-group key as the CHILD is not a panel and is dropped', () => {
+    // the caller's live set holds PANEL ids only (Sidebar orderIds = NAV ids
+    // ∪ declared panels) — root-group keys never appear in it, so the child
+    // check alone rejects the pair.
+    const live = ['skills', 'skillsSettings']
+    expect(isUsableLastSubPair('official', 'skillsSettings', live)).toBe(true)
+    expect(isUsableLastSubPair('skills', 'official', live)).toBe(false)
   })
 })
 

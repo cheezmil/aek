@@ -189,3 +189,26 @@
     overflow: auto;
   }
 }
+
+/* Skeleton row (mirrors the host console `.aek-skeleton`; the SPA cannot
+   import the host keyframes, so the shimmer lives here). */
+.aek-skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--aek-surface-subtle) 25%,
+    var(--aek-surface) 37%,
+    var(--aek-surface-subtle) 63%
+  );
+  background-size: 400% 100%;
+  animation: aek-shimmer 1.4s ease infinite;
+  border-radius: var(--aek-radius-2xs);
+}
+
+@keyframes aek-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}

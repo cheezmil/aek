@@ -409,7 +409,7 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
    * `nav-model`). A family-row click in THIS rail re-opens the remembered
    * route; the plugin's own side rail records visits.
    */
-  const { lastSub, record } = useLastSubMemory()
+  const { lastSub, record } = useLastSubMemory(orderIds)
   /**
    * H round: whether the host settings map has landed. The row order is a
    * persisted setting that arrives AFTER the first paint — until then the

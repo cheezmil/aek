@@ -1,7 +1,7 @@
 /**
- * The web-search management panel.
+ * The web-search management panel (beUI motion layer, 2026-12-10 rewrite).
  *
- * R1–R7 / R24 (2026-11-09):
+ * R1–R7 / R24 (2026-11-09) — the data rules are UNCHANGED by this rewrite:
  * - R7  a search box at the TOP filters providers and (inside an open pool)
  *       key rows, and highlights the matched text. Clearing restores all.
  * - R2  the add form is a tall <textarea>: one API key per line, imported in
@@ -21,16 +21,31 @@
  * plaintext literal is fetched ONLY when the user clicks an eye or a copy
  * button (`POST /api/aek/websearch/keys/reveal`). The agent never calls it.
  *
- * @module @cheezmil/aek-web/src/WebSearchPanel
+ * Presentation layer (2026-12-10, user round m11717②): the old hand-rolled
+ * utility soup is replaced by the beUI motion kit (verbatim copies in
+ * `components/beui/` — button / stateful-button / switch / alert / loader +
+ * `lib/ease` motion tokens) so the page reads as the console's motion
+ * language: press-scale buttons, a springy switch thumb, animated alerts,
+ * loader states, and a reduced-motion-gated entrance for the tier board.
+ * The DATA FLOW (useKeyPool / useWebsearchRanking / useWebsearchStatus /
+ * usePref) and every i18n key are untouched.
+ *
+ * @module @cheezmil/aek-websearch/web/src/pages/websearch/panel
  */
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useState } from 'react'
-import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
+import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react'
+import { EASE_OUT, SPRING_LAYOUT, SPRING_PANEL, SPRING_SWAP } from '../../lib/ease'
 import { Icon } from '../../Icons.tsx'
 import { useI18n } from '../../i18n.tsx'
 import { formatDisplayPath, parsePathStyle } from '../../paths.ts'
 import { cn } from '@/lib/utils'
-import { Switch as UISwitch } from '@/components/ui/switch'
-import { CopyButton, PanelSearch, Spinner } from '../../ui-kit.tsx'
+import { Button } from '@/components/beui/button'
+import { StatefulButton } from '@/components/beui/stateful-button'
+import { Switch } from '@/components/beui/switch'
+import { Alert, AlertContent, AlertDescription, AlertIcon } from '@/components/beui/alert'
+import { Loader } from '@/components/beui/loader'
+import { CopyButton, PanelSearch } from '../../ui-kit.tsx'
 import { PREF_KEYS, oneOf, parseBoolean, usePref } from '../../preferences.tsx'
 import { useWebsearchRanking } from '../../hooks/useWebsearchRanking.ts'
 import type { FreeFilter, ProviderMeta } from '../../hooks/useWebsearchRanking.ts'
@@ -39,10 +54,9 @@ import type { DisableReason, KeyPoolEntry, KeyPoolState, RecycleEntry } from '..
 import type { ProviderStatus, WebsearchState } from '../../hooks/useWebsearchStatus.ts'
 import type { ConsoleFactsState } from '../../useConsoleFacts.ts'
 
-/* FF round: the old panel module classes, now literal Tailwind utilities (1:1
-   from Home.module.css; off-scale values live in index.css @theme tokens —
-   see the 2026-11-17 FF round notes). State modifiers use MUTUALLY EXCLUSIVE
-   class sets, never stacked utilities fighting for cascade order. */
+/* Console design tokens (aek-* utilities mirrored into the SPA's globals.css
+   @theme). Only DISPLAY surfaces keep hand-written class strings; every
+   CONTROL now comes from the beUI kit. */
 const CARD = 'bg-card border border-border rounded-lg shadow-sm'
 const CARD_BODY = 'p-6'
 const CARD_SUBTITLE = 'mt-1 text-xs text-text-muted'
@@ -52,29 +66,22 @@ const CODE = 'p-0.5 px-1.5 border border-border rounded-code bg-surface-subtle f
 const HINT = 'mt-4 text-text-secondary text-xs leading-160'
 const LOADING_STATE = 'flex items-center justify-center gap-2 min-h-30 text-text-muted text-xs-plus'
 const EMPTY_STATE = LOADING_STATE
-const ERROR_BANNER = 'flex items-center gap-2 mb-4 p-3 px-4 border border-danger-border rounded-sm bg-danger-soft text-danger text-xs-plus'
-const NOTICE_BANNER = 'flex items-center gap-2 mb-4 p-3 px-4 border border-accent-border rounded-sm bg-accent-soft text-accent-ink text-xs-plus'
 const BADGE = 'inline-flex items-center gap-1.25 p-0.75 px-2.25 rounded-full text-2xs font-semibold border border-border bg-surface-subtle text-text-secondary'
 const BADGE_SUCCESS = 'border-success-border bg-success-soft text-success'
 const COUNT_CHIP = 'inline-flex items-center p-0.5 px-2.25 rounded-full text-xs font-semibold tabular-nums border border-border bg-surface-subtle text-text-secondary'
 const CHIP_OFF = 'border-border bg-surface-subtle text-text-muted'
-const PRIMARY_BUTTON = 'inline-flex items-center justify-center gap-2 h-9 px-4 rounded-sm font-semibold cursor-pointer text-inverse bg-primary border border-primary shadow-aek-primary transition-[transform,background-color,border-color] duration-150 ease-aek hover:bg-accent-hover hover:border-accent-hover active:translate-y-px disabled:opacity-50 disabled:cursor-not-allowed'
-const SECONDARY_BUTTON = 'inline-flex items-center justify-center gap-2 h-8.5 px-3.5 border border-input rounded-sm bg-card text-text-secondary text-xs-plus cursor-pointer hover:bg-surface-hover'
-const DANGER_BUTTON = 'bg-danger border-danger'
-const ACTION_BUTTON = 'p-1.25 px-3 border border-border rounded-sm bg-surface-subtle text-text text-xs cursor-pointer hover:not-disabled:border-accent-border hover:not-disabled:bg-accent-soft disabled:opacity-45 disabled:cursor-default'
-const ICON_BUTTON = 'inline-flex items-center justify-center size-8.5 p-0 text-text-secondary bg-card border border-border rounded-sm cursor-pointer transition-[color,border-color,background-color] duration-150 ease-aek hover:text-primary hover:border-accent-border hover:bg-accent-soft disabled:opacity-50 disabled:cursor-not-allowed'
 const MARK = 'px-0.25 bg-amber-200 text-inherit rounded-3xs'
 const RANKING_FILTERS = 'mb-3 p-3 border border-border rounded-sm bg-surface-subtle'
 const FILTER_HEAD = 'flex items-center justify-between gap-3 mb-2'
 const FILTER_TITLE = 'text-xs font-semibold text-text'
 const FILTER_ROW = 'flex flex-wrap items-center gap-2 mt-1.5'
 const FILTER_LABEL = 'shrink-0 grow-0 min-w-20.5 text-text-muted text-2xs'
-const FILTER_CHIPS = 'flex flex-wrap gap-1.5 m-0 p-0'
-const FILTER_CHIP = 'p-1 px-2.75 border border-border rounded-full bg-card text-text-secondary text-2xs font-semibold cursor-pointer hover:border-accent-border hover:text-accent-ink'
-const FILTER_CHIP_ACTIVE = 'border-accent-border bg-accent-soft text-accent-ink'
+const FILTER_CHIPS = 'flex flex-wrap items-center gap-1.5 m-0 p-0'
 const FILTER_ROW_SECONDARY = 'flex flex-wrap items-center gap-2 mt-1.5 pt-0.5 pb-0.5 pl-3 border-l-2 border-input'
 const FILTER_HINT = 'mt-2 text-text-muted text-2xs leading-160'
 const FILTER_BLOCK = 'm-0'
+/** beUI ghost pills, activated state. */
+const CHIP_ON = 'border border-accent-border bg-accent-soft text-accent-ink'
 const BOARD_SKELETON = 'mb-4'
 const SKEL = 'aek-skeleton'
 const SKEL_HEAD = 'aek-skeleton h-4.5 mb-2'
@@ -83,11 +90,9 @@ const SKEL_CHIPS = 'aek-skeleton grow shrink h-5 m-0'
 const SKEL_GROUP_HEAD = 'aek-skeleton h-5 mb-2.5'
 const SKEL_ROW = 'aek-skeleton h-12 mb-2 last:mb-0'
 const TIER_GROUP = 'mb-4 last:mb-0'
-const TIER_GROUP_IN = 'animate-tier-in'
 const TIER_HEAD = 'flex items-center gap-2 mb-2'
 const TIER_TITLE = 'text-xs-plus font-bold text-text'
 const TIER_COUNT = 'text-text-muted text-2xs'
-const RANKING_NOTICE = 'flex items-start gap-2 mb-3 p-3 border border-border rounded-sm bg-surface-subtle text-text-secondary text-xs leading-160'
 const RANKING_UPDATING = 'flex items-center gap-2 mb-3 text-text-muted text-2xs'
 const RANK_CHIP = 'inline mr-1.5 text-text-muted text-2xs font-medium tabular-nums'
 const UNKNOWN_CHIP = 'shrink-0 grow-0 p-0.5 px-2 border border-border rounded-full bg-surface-subtle text-text-muted text-2xs'
@@ -101,24 +106,21 @@ const PROVIDER_ICON = 'inline-flex items-center justify-center shrink-0 grow-0 b
 const PROVIDER_NAME = 'text-text font-semibold'
 const PROVIDER_META = 'text-2xs text-text-muted'
 const PATH_COPY = 'ml-1 align-middle'
-const CHEVRON = 'transition-transform duration-150 ease-aek'
-const CHEVRON_OPEN = 'rotate-180'
 const KEY_ACCORDION = 'my-3 ml-1 p-4 border border-border border-l-3 border-l-primary rounded-sm bg-surface-subtle'
 const KEY_ACCORDION_HEAD = 'flex items-start justify-between gap-3 mb-3'
 const KEY_ACCORDION_TITLE = 'mb-0.5 text-xs-plus font-semibold'
-const REVEAL_ALL_ON = 'text-primary bg-accent-soft border-accent-border'
+/** beUI ghost icon, active (reveal-all on). */
+const REVEAL_ALL_ON = 'border border-accent-border bg-accent-soft text-accent-ink'
 const KEY_TOOLBAR = 'flex flex-col items-stretch gap-2 mb-4'
 const KEY_EDIT_INPUT = 'w-full min-w-35 h-9 px-2.5 text-text bg-card border border-border rounded-sm text-xs-plus focus:outline-2 focus:outline-primary focus:outline-offset-1'
 const KEY_MASKED = 'text-text-secondary font-mono text-xs-plus'
 const KEY_ACTIONS = 'flex items-center gap-1.5 m-0 p-0'
-const KEY_ACTION_BUTTON = 'inline-flex items-center justify-center size-7.5 p-0 text-text-secondary bg-card border border-border rounded-sm cursor-pointer transition-[color,border-color,background-color] duration-150 ease-aek hover:text-primary hover:border-accent-border hover:bg-accent-soft disabled:opacity-50 disabled:cursor-not-allowed'
-const KEY_ACTION_DANGER = 'hover:text-danger hover:border-danger-border hover:bg-danger-soft'
 const KEY_LIST = 'flex flex-col gap-2 m-0 p-0'
 const KEY_ROW = 'flex items-center gap-3 flex-wrap p-2 px-3 border border-border rounded-sm bg-card'
 const KEY_ROW_MAIN = 'flex items-center gap-1.5 grow shrink basis-65 min-w-0'
 const KEY_ROW_STATE = 'flex items-center gap-1.5 flex-wrap'
 const KEY_ROW_ACTIONS = 'shrink-0 grow-0'
-const KEY_BATCH_BAR = 'flex items-center justify-between gap-3'
+const KEY_BATCH_BAR = 'flex items-center justify-end gap-2'
 const KEY_BATCH_INPUT = 'w-full min-h-27 p-2.5 resize-y text-text bg-card border border-border rounded-sm font-mono text-xs-plus leading-160 box-border focus:outline-2 focus:outline-primary focus:outline-offset-1'
 const KEY_BATCH_COUNT = 'text-text-muted text-xs'
 const KEY_PLAIN = 'text-text font-mono text-xs-plus break-all'
@@ -129,12 +131,14 @@ const RECYCLE_COUNT = 'min-w-5 p-0.5 px-1.5 rounded-full bg-surface-hover text-t
 const RECYCLE_HINT = 'mt-1 mb-3 text-text-muted text-xs'
 const RECYCLE_LIST = 'flex flex-col gap-2 m-0 p-0'
 const RECYCLE_META = 'grow shrink flex-col gap-0.5 text-text-muted text-2xs m-0 p-0'
-const MODAL_BACKDROP = 'fixed inset-0 z-60 flex items-center justify-center p-5 bg-overlay/45 backdrop-blur-aek-2'
-const MODAL_CARD = 'w-105 max-w-full p-5 border border-border rounded-md bg-card shadow-aek-modal'
+const MODAL_BACKDROP = 'fixed inset-0 z-60 flex items-center justify-center p-5 bg-black/40 backdrop-blur-sm'
+const MODAL_CARD = 'w-105 max-w-full p-5 border border-border rounded-md bg-card shadow-lg'
 const MODAL_TITLE = 'mb-2 text-sm-plus font-bold'
 const MODAL_TEXT = 'mb-2 text-text-secondary text-xs-plus leading-160'
 const MODAL_TARGET = 'mb-4 p-2 px-2.5 rounded-sm bg-surface-subtle text-text-secondary font-mono text-xs break-all'
 const MODAL_ACTIONS = 'flex justify-end gap-2'
+/** beUI primary painted as the console danger colour. */
+const DANGER_SOLID = 'border-danger bg-danger text-inverse hover:bg-danger/90 hover:border-danger'
 
 /** The two legal first-level values, shared by the preference parser. */
 const FREE_TIER_VALUES: readonly FreeFilter[] = ['yes', 'no']
@@ -397,6 +401,9 @@ export function WebSearchPanel({ state, refreshSignal, facts }: WebSearchPanelPr
   const tierLabel = (label: { zh: string; en: string }): string => locale === 'en-US' ? label.en : label.zh
   const failureReason = ranking.error ?? t('websearch.filter.unknown')
 
+  /** beUI reduced-motion gate: entrances fall back to an opacity step. */
+  const reduce = useReducedMotion() ?? false
+
   /** Render one provider row, with optional remote rank/metadata badges. */
   const renderProvider = (provider: ProviderStatus, rank?: number, meta?: ProviderMeta): ReactNode => {
     const open = expanded === provider.kind
@@ -416,9 +423,9 @@ export function WebSearchPanel({ state, refreshSignal, facts }: WebSearchPanelPr
           className={cn(PROVIDER_ROW, PROVIDER_ROW_CLICKABLE)}
           onClick={handleRowClick}
         >
-          <UISwitch
+          <Switch
             checked={provider.enabled}
-            aria-label={`${t('websearch.col.enabled')} ${provider.kind}`}
+            ariaLabel={`${t('websearch.col.enabled')} ${provider.kind}`}
             disabled={pending === provider.kind}
             onCheckedChange={(next) => { toggle(provider.kind, next) }}
           />
@@ -452,50 +459,67 @@ export function WebSearchPanel({ state, refreshSignal, facts }: WebSearchPanelPr
             <Icon name={provider.enabled ? 'check' : 'alert'} size={12} />
             {provider.enabled ? t('common.enabled') : t('common.disabled')}
           </span>
-          <button
-            type="button"
-            className={ICON_BUTTON}
-            onClick={() =>{  toggleExpanded(provider.kind) }}
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7"
+            onClick={() => { toggleExpanded(provider.kind) }}
             aria-expanded={open}
             title={t('websearch.manageKeys')}
             aria-label={t('websearch.manageKeys')}
           >
-            <Icon name="chevronDown" size={16} className={cn(CHEVRON, open && CHEVRON_OPEN)} />
-          </button>
+            <motion.span
+              animate={{ rotate: open ? 180 : 0 }}
+              transition={SPRING_SWAP}
+              className="inline-flex"
+            >
+              <Icon name="chevronDown" size={15} />
+            </motion.span>
+          </Button>
         </div>
-        {open
-          ? (
-            <KeyPoolBody
-              pool={pool}
-              providerKind={provider.kind}
-              needle={needle}
-              newKeys={newKeys}
-              onNewKeys={setNewKeys}
-              onAdd={submitBatch}
-              batchCount={batchCount}
-              editingId={editingId}
-              onEditStart={(id) =>{  setEditingId(id) }}
-              onEditCancel={() => { setEditingId(undefined); setEditValue('') }}
-              editValue={editValue}
-              onEditValue={setEditValue}
-              onEditSave={submitEdit}
-              revealed={revealed}
-              allRevealed={allRevealed}
-              onToggleReveal={toggleReveal}
-              onToggleRevealAll={toggleRevealAll}
-              resolveKey={resolveKey}
-              onAskDelete={(entry) =>{  setConfirmation({ kind: 'delete', id: entry.id, masked: entry.masked }) }}
-              onAskPurge={(entry) =>{  setConfirmation({ kind: 'purge', id: entry.id, masked: entry.masked }) }}
-              onAskDeleteMany={askDeleteMany}
-              onSetDisabled={(id, disabled) =>{  pool.setDisabled(id, disabled); refresh() }}
-              onRestore={(recycleId) =>{  pool.restore(recycleId); refresh() }}
-              revealError={revealError}
-              confirmation={confirmation}
-              onCancel={() =>{  setConfirmation(undefined) }}
-              onConfirm={confirmWrite}
-            />
-          )
-          : null}
+        <AnimatePresence initial={false}>
+          {open
+            ? (
+              <motion.div
+                key="pool"
+                initial={reduce ? { opacity: 0 } : { opacity: 0, y: -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, transition: { duration: 0.12, ease: EASE_OUT } }}
+                transition={{ duration: 0.22, ease: EASE_OUT }}
+              >
+                <KeyPoolBody
+                  pool={pool}
+                  providerKind={provider.kind}
+                  needle={needle}
+                  newKeys={newKeys}
+                  onNewKeys={setNewKeys}
+                  onAdd={submitBatch}
+                  batchCount={batchCount}
+                  editingId={editingId}
+                  onEditStart={(id) => { setEditingId(id) }}
+                  onEditCancel={() => { setEditingId(undefined); setEditValue('') }}
+                  editValue={editValue}
+                  onEditValue={setEditValue}
+                  onEditSave={submitEdit}
+                  revealed={revealed}
+                  allRevealed={allRevealed}
+                  onToggleReveal={toggleReveal}
+                  onToggleRevealAll={toggleRevealAll}
+                  resolveKey={resolveKey}
+                  onAskDelete={(entry) => { setConfirmation({ kind: 'delete', id: entry.id, masked: entry.masked }) }}
+                  onAskPurge={(entry) => { setConfirmation({ kind: 'purge', id: entry.id, masked: entry.masked }) }}
+                  onAskDeleteMany={askDeleteMany}
+                  onSetDisabled={(id, isDisabled) => { pool.setDisabled(id, isDisabled); refresh() }}
+                  onRestore={(recycleId) => { pool.restore(recycleId); refresh() }}
+                  revealError={revealError}
+                  confirmation={confirmation}
+                  onCancel={() => { setConfirmation(undefined) }}
+                  onConfirm={confirmWrite}
+                />
+              </motion.div>
+            )
+            : null}
+        </AnimatePresence>
       </li>
     )
   }
@@ -544,79 +568,114 @@ export function WebSearchPanel({ state, refreshSignal, facts }: WebSearchPanelPr
             <div className={RANKING_FILTERS}>
               <div className={FILTER_HEAD}>
                 <span className={FILTER_TITLE}>{t('websearch.filter.title')}</span>
-                <button
-                  type="button"
-                  className={ACTION_BUTTON}
-                  onClick={() =>{  setFiltersOpen(open => !open) }}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => { setFiltersOpen(open => !open) }}
                   aria-expanded={filtersOpen}
                 >
                   {filtersOpen ? t('websearch.filter.hide') : t('websearch.filter.show')}
-                </button>
+                </Button>
               </div>
-              {filtersOpen
-                ? (
-                  <>
-                    <div className={FILTER_BLOCK}>
-                      {/* Level 1: one mandatory choice. Plain divs — a list
-                          here would paint default `::marker` bullets next to
-                          every chip (the user's `<::marker>` complaint). */}
-                      <div className={FILTER_ROW}>
-                        <span className={FILTER_LABEL}>{t('websearch.filter.primary')}</span>
-                        <div className={FILTER_CHIPS}>
-                          <button type="button" aria-pressed={freeTier === 'yes'} className={cn(FILTER_CHIP, freeTier === 'yes' && FILTER_CHIP_ACTIVE)} onClick={() =>{  setFreeTier('yes') }}>
-                            {t('websearch.filter.freeYes')}
-                          </button>
-                          <button type="button" aria-pressed={freeTier === 'no'} className={cn(FILTER_CHIP, freeTier === 'no' && FILTER_CHIP_ACTIVE)} onClick={() =>{  setFreeTier('no') }}>
-                            {t('websearch.filter.freeNo')}
-                          </button>
+              <AnimatePresence initial={false}>
+                {filtersOpen
+                  ? (
+                    <motion.div
+                      key="filters"
+                      initial={reduce ? { opacity: 0 } : { opacity: 0, y: -6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, transition: { duration: 0.1, ease: EASE_OUT } }}
+                      transition={{ duration: 0.18, ease: EASE_OUT }}
+                    >
+                      <div className={FILTER_BLOCK}>
+                        {/* Level 1: one mandatory choice. Plain divs — a list
+                            here would paint default `::marker` bullets next to
+                            every chip (the user's `<::marker>` complaint). */}
+                        <div className={FILTER_ROW}>
+                          <span className={FILTER_LABEL}>{t('websearch.filter.primary')}</span>
+                          <div className={FILTER_CHIPS}>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              aria-pressed={freeTier === 'yes'}
+                              className={cn(freeTier === 'yes' && CHIP_ON)}
+                              onClick={() => { setFreeTier('yes') }}
+                            >
+                              {t('websearch.filter.freeYes')}
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              aria-pressed={freeTier === 'no'}
+                              className={cn(freeTier === 'no' && CHIP_ON)}
+                              onClick={() => { setFreeTier('no') }}
+                            >
+                              {t('websearch.filter.freeNo')}
+                            </Button>
+                          </div>
+                        </div>
+                        {/* Level 2: optional multi-select, indented + connected
+                            under level 1 so the hierarchy reads as ONE
+                            structure instead of two disconnected bars. */}
+                        <div className={FILTER_ROW_SECONDARY}>
+                          <span className={FILTER_LABEL}>{t('websearch.filter.secondary')}</span>
+                          <div className={FILTER_CHIPS}>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              aria-pressed={reqPhone}
+                              className={cn(reqPhone && CHIP_ON)}
+                              onClick={() => { setReqPhone(current => !current) }}
+                            >
+                              {t('websearch.filter.phone')}
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              aria-pressed={reqCard}
+                              className={cn(reqCard && CHIP_ON)}
+                              onClick={() => { setReqCard(current => !current) }}
+                            >
+                              {t('websearch.filter.card')}
+                            </Button>
+                            {reqPhone || reqCard
+                              ? (
+                                <Button variant="ghost" size="sm" onClick={() => { setReqPhone(false); setReqCard(false) }}>
+                                  {t('websearch.filter.reset')}
+                                </Button>
+                              )
+                              : null}
+                          </div>
                         </div>
                       </div>
-                      {/* Level 2: optional multi-select, indented + connected
-                          under level 1 so the hierarchy reads as ONE
-                          structure instead of two disconnected bars. */}
-                      <div className={FILTER_ROW_SECONDARY}>
-                        <span className={FILTER_LABEL}>{t('websearch.filter.secondary')}</span>
-                        <div className={FILTER_CHIPS}>
-                          <button type="button" aria-pressed={reqPhone} className={cn(FILTER_CHIP, reqPhone && FILTER_CHIP_ACTIVE)} onClick={() =>{  setReqPhone(current => !current) }}>
-                            {t('websearch.filter.phone')}
-                          </button>
-                          <button type="button" aria-pressed={reqCard} className={cn(FILTER_CHIP, reqCard && FILTER_CHIP_ACTIVE)} onClick={() =>{  setReqCard(current => !current) }}>
-                            {t('websearch.filter.card')}
-                          </button>
-                          {reqPhone || reqCard
-                            ? (
-                              <button type="button" className={ACTION_BUTTON} onClick={() => { setReqPhone(false); setReqCard(false) }}>
-                                {t('websearch.filter.reset')}
-                              </button>
-                            )
-                            : null}
-                        </div>
-                      </div>
-                    </div>
-                    <p className={FILTER_HINT}>{t('websearch.filter.requiresHint')}</p>
-                    {freeTier === 'no' ? <p className={FILTER_HINT}>{t('websearch.filter.freeNoHint')}</p> : null}
-                  </>
-                )
-                : null}
+                      <p className={FILTER_HINT}>{t('websearch.filter.requiresHint')}</p>
+                      {freeTier === 'no' ? <p className={FILTER_HINT}>{t('websearch.filter.freeNoHint')}</p> : null}
+                    </motion.div>
+                  )
+                  : null}
+              </AnimatePresence>
             </div>
           )
           : null}
 
         {/* V round: the layout shape never changes — with a classified board
             the notice sits NEXT TO the stale board; without one, it sits
-            below the grouped skeleton above. */}
-        {status !== undefined && ranking.error !== undefined
-          ? (
-            <div className={RANKING_NOTICE}>
-              <Icon name="alert" size={16} />
-              <span>
-                {classified
-                  ? tf('websearch.ranking.stale', { reason: failureReason, date: ranking.snapshot?.updatedAt ?? '—' })
-                  : tf('websearch.ranking.failed', { reason: failureReason })}
-              </span>
-            </div>
-          )
-          : null}
+            below the grouped skeleton above. beUI Alert: a springy surface
+            entrance + variant tones replace the old flat banner divs. */}
+        <Alert
+          variant="warning"
+          open={status !== undefined && ranking.error !== undefined}
+          className="mb-3"
+        >
+          <AlertIcon />
+          <AlertContent>
+            <AlertDescription>
+              {classified
+                ? tf('websearch.ranking.stale', { reason: failureReason, date: ranking.snapshot?.updatedAt ?? '—' })
+                : tf('websearch.ranking.failed', { reason: failureReason })}
+            </AlertDescription>
+          </AlertContent>
+        </Alert>
 
         {/* W round: the "榜单更新于… 数据来自 GitHub 仓库 / 可见 N 家" meta row
             is gone (user: 去掉). Freshness now shows ONLY as a transient
@@ -630,64 +689,78 @@ export function WebSearchPanel({ state, refreshSignal, facts }: WebSearchPanelPr
         {classified && ranking.snapshot?.stale === true && ranking.error === undefined
           ? (
             <div className={RANKING_UPDATING}>
-              <Spinner />
+              <Loader variant="dots" size={12} speed={1.4} label={tf('websearch.ranking.updating', { date: ranking.snapshot.updatedAt || '—' })} />
               <span>{tf('websearch.ranking.updating', { date: ranking.snapshot.updatedAt || '—' })}</span>
             </div>
           )
           : null}
-        {classified && ranking.refreshFailed !== undefined
-          ? (() => {
-            // The host reports machine tokens ("network-error", …); translate
-            // them, falling back to the raw token if a key is missing.
-            const raw = ranking.refreshFailed.reason
-            const reasonKey = `websearch.ranking.reason.${raw}`
-            const reason = t(reasonKey) === reasonKey ? (raw.length > 0 ? raw : 'unknown') : t(reasonKey)
-            return (
-              <div className={RANKING_NOTICE}>
-                <Icon name="alert" size={16} />
-                <span>{tf('websearch.ranking.refreshFailed', {
+        <Alert
+          variant="warning"
+          open={classified && ranking.refreshFailed !== undefined}
+          className="mb-3"
+        >
+          <AlertIcon />
+          <AlertContent>
+            <AlertDescription>
+              {(() => {
+                // The host reports machine tokens ("network-error", …);
+                // translate them, falling back to the raw token if missing.
+                const raw = ranking.refreshFailed?.reason ?? ''
+                const reasonKey = `websearch.ranking.reason.${raw}`
+                const reason = t(reasonKey) === reasonKey ? (raw.length > 0 ? raw : 'unknown') : t(reasonKey)
+                return tf('websearch.ranking.refreshFailed', {
                   reason,
                   date: ranking.snapshot?.updatedAt ?? '—',
-                })}</span>
-              </div>
-            )
-          })()
-          : null}
+                })
+              })()}
+            </AlertDescription>
+          </AlertContent>
+        </Alert>
 
-        {disabled
+        <Alert variant="info" open={disabled} className="mb-3">
+          <AlertIcon />
+          <AlertContent>
+            <AlertDescription>{t('websearch.disabled')}</AlertDescription>
+          </AlertContent>
+        </Alert>
+
+        <Alert variant="destructive" open={error !== undefined} className="mb-3">
+          <AlertIcon />
+          <AlertContent>
+            <AlertDescription>{tf('websearch.error', { message: error ?? '' })}</AlertDescription>
+          </AlertContent>
+        </Alert>
+
+        {loading
           ? (
-            <div className={NOTICE_BANNER}>
-              <Icon name="lock" size={16} />
-              <span>{t('websearch.disabled')}</span>
+            <div className={LOADING_STATE}>
+              <Loader variant="spinner" size={18} label={t('websearch.loading')} />
+              {t('websearch.loading')}
             </div>
           )
           : null}
-
-        {error !== undefined
-          ? (
-            <div className={ERROR_BANNER}>
-              <Icon name="alert" size={16} />
-              <span>{tf('websearch.error', { message: error })}</span>
-            </div>
-          )
-          : null}
-
-        {loading ? <div className={LOADING_STATE}><Spinner />{t('websearch.loading')}</div> : null}
 
         {/* Six remote groups. Original ranks are displayed as-is, so a filter
             never renumbers the board. Empty groups still show their header.
-            Q round: groups fade/slide in with a small stagger (the
-            "blingbling" entrance the user asked for) and carry a `--i`
-            index for the delay. */}
+            beUI round: instead of the old CSS `animate-tier-in` the groups
+            enter with a reduced-motion-gated stagger, and a filter change
+            glides the surviving rows via shared layout. */}
         {status !== undefined && classified
           ? (
-            <>
+            <LayoutGroup id="websearch-board">
               {groups.map((group, at) => (
-                <section
+                <motion.section
                   key={group.id}
-                  className={cn(TIER_GROUP, TIER_GROUP_IN)}
-                  style={{ '--i': at } as CSSProperties}
+                  layout={!reduce}
+                  initial={reduce ? { opacity: 0 } : { opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{
+                    layout: SPRING_LAYOUT,
+                    opacity: { duration: 0.28, ease: EASE_OUT, delay: at * 0.05 },
+                    y: { duration: 0.28, ease: EASE_OUT, delay: at * 0.05 },
+                  }}
                   aria-label={tierLabel(group.label)}
+                  className={TIER_GROUP}
                 >
                   <header className={TIER_HEAD}>
                     <h3 className={TIER_TITLE}>{tierLabel(group.label)}</h3>
@@ -704,9 +777,9 @@ export function WebSearchPanel({ state, refreshSignal, facts }: WebSearchPanelPr
                       </ul>
                     )
                     : null}
-                </section>
+                </motion.section>
               ))}
-            </>
+            </LayoutGroup>
           )
           : null}
 
@@ -715,9 +788,19 @@ export function WebSearchPanel({ state, refreshSignal, facts }: WebSearchPanelPr
             ranking is not fetched at all in this mode. */}
         {status !== undefined && noRanking
           ? (
-            <ul className={PROVIDER_LIST}>
+            <motion.ul
+              className={PROVIDER_LIST}
+              layout={!reduce}
+              initial={reduce ? { opacity: 0 } : { opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{
+                layout: SPRING_LAYOUT,
+                opacity: { duration: 0.28, ease: EASE_OUT },
+                y: { duration: 0.28, ease: EASE_OUT },
+              }}
+            >
               {providers.map(provider => renderProvider(provider))}
-            </ul>
+            </motion.ul>
           )
           : null}
 
@@ -805,6 +888,11 @@ interface KeyPoolBodyProps {
   onConfirm: () => void
 }
 
+/** beUI ghost icon-button size for the dense key rows. */
+const KEY_ICON_BUTTON = 'h-7 w-7'
+/** beUI danger hover tone for destructive key actions. */
+const KEY_DANGER_HOVER = 'hover:text-danger hover:border-danger-border hover:bg-danger-soft'
+
 /** @param props - one expanded provider's key body. @returns the accordion content. */
 function KeyPoolBody({
   pool, providerKind, needle, newKeys, onNewKeys, onAdd, batchCount, editingId, onEditStart,
@@ -830,25 +918,28 @@ function KeyPoolBody({
           <h3 className={KEY_ACCORDION_TITLE}>{t('keys.title')} · {providerKind}</h3>
           <p className={CARD_SUBTITLE}>{t('keys.subtitle')}</p>
         </div>
-        <button
-          type="button"
-          className={cn(ICON_BUTTON, allRevealed && REVEAL_ALL_ON)}
+        <Button
+          variant="ghost"
+          size="icon"
+          className={cn(KEY_ICON_BUTTON, allRevealed && REVEAL_ALL_ON)}
           onClick={onToggleRevealAll}
           title={allRevealed ? t('keys.hideAll') : t('keys.showAll')}
           aria-label={allRevealed ? t('keys.hideAll') : t('keys.showAll')}
         >
-          <Icon name="eyeAll" size={18} />
-        </button>
+          <Icon name="eyeAll" size={16} />
+        </Button>
       </header>
 
-      {pool.error !== undefined || revealError !== undefined
-        ? (
-          <div className={ERROR_BANNER}>
-            <Icon name="alert" size={16} />
-            <span>{tf('keys.error', { message: pool.error ?? revealError ?? '' })}</span>
-          </div>
-        )
-        : null}
+      <Alert
+        variant="destructive"
+        open={pool.error !== undefined || revealError !== undefined}
+        className="mb-3"
+      >
+        <AlertIcon />
+        <AlertContent>
+          <AlertDescription>{tf('keys.error', { message: pool.error ?? revealError ?? '' })}</AlertDescription>
+        </AlertContent>
+      </Alert>
 
       <form
         className={KEY_TOOLBAR}
@@ -857,7 +948,7 @@ function KeyPoolBody({
         <textarea
           className={KEY_BATCH_INPUT}
           value={newKeys}
-          onChange={(event) =>{  onNewKeys(event.target.value) }}
+          onChange={(event) => { onNewKeys(event.target.value) }}
           placeholder={t('keys.batchPlaceholder')}
           aria-label={t('keys.batchPlaceholder')}
           autoComplete="off"
@@ -865,27 +956,41 @@ function KeyPoolBody({
           rows={5}
         />
         <div className={KEY_BATCH_BAR}>
-          <span className={KEY_BATCH_COUNT}>{batchCount > 0 ? tf('keys.batchCount', { n: batchCount }) : ''}</span>
-          <button type="submit" className={PRIMARY_BUTTON} disabled={pool.pending || batchCount === 0}>
-            <Icon name="plus" size={16} />
+          <span className={cn(KEY_BATCH_COUNT, 'mr-auto')}>{batchCount > 0 ? tf('keys.batchCount', { n: batchCount }) : ''}</span>
+          <StatefulButton
+            type="submit"
+            variant="primary"
+            size="sm"
+            state={pool.pending ? 'loading' : 'idle'}
+            disabled={pool.pending || batchCount === 0}
+            loadingText={t('common.loading')}
+            icon={<Icon name="plus" size={14} />}
+          >
             {batchCount > 1 ? t('keys.addMany') : t('keys.add')}
-          </button>
-          <button
+          </StatefulButton>
+          <Button
             type="button"
-            className={cn(PRIMARY_BUTTON, DANGER_BUTTON)}
+            variant="primary"
+            size="sm"
+            className={DANGER_SOLID}
             onClick={onAskDeleteMany}
             title={t('keys.deleteManyTitle')}
             aria-label={t('keys.deleteManyTitle')}
             disabled={pool.pending || batchCount === 0}
           >
-            <Icon name="trash" size={16} />
+            <Icon name="trash" size={14} />
             {t('keys.delete')}
-          </button>
+          </Button>
         </div>
       </form>
 
       {pool.entries === undefined
-        ? <div className={LOADING_STATE}><Spinner />{t('keys.loading')}</div>
+        ? (
+          <div className={LOADING_STATE}>
+            <Loader variant="spinner" size={18} label={t('keys.loading')} />
+            {t('keys.loading')}
+          </div>
+        )
         : null}
       {pool.entries !== undefined && entries.length === 0
         ? <div className={EMPTY_STATE}>{needle.length > 0 ? t('keys.noMatch') : t('keys.empty')}</div>
@@ -895,7 +1000,12 @@ function KeyPoolBody({
         ? (
           <ul className={KEY_LIST}>
             {entries.map(entry => (
-              <li key={entry.id} className={KEY_ROW}>
+              <motion.li
+                key={entry.id}
+                layout
+                transition={{ layout: SPRING_LAYOUT }}
+                className={KEY_ROW}
+              >
                 <div className={KEY_ROW_MAIN}>
                   {editingId === entry.id
                     ? (
@@ -903,7 +1013,7 @@ function KeyPoolBody({
                         className={KEY_EDIT_INPUT}
                         type="password"
                         value={editValue}
-                        onChange={(event) =>{  onEditValue(event.target.value) }}
+                        onChange={(event) => { onEditValue(event.target.value) }}
                         onKeyDown={(event) => {
                           if (event.key === 'Enter') { event.preventDefault(); onEditSave(entry.id) }
                           if (event.key === 'Escape') onEditCancel()
@@ -919,15 +1029,16 @@ function KeyPoolBody({
                         {highlight(revealed[entry.id] ?? entry.masked, needle, MARK)}
                       </span>
                     )}
-                  <button
-                    type="button"
-                    className={KEY_ACTION_BUTTON}
-                    onClick={() =>{  onToggleReveal(entry.id) }}
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className={KEY_ICON_BUTTON}
+                    onClick={() => { onToggleReveal(entry.id) }}
                     title={entry.id in revealed ? t('keys.hide') : t('keys.show')}
                     aria-label={entry.id in revealed ? t('keys.hide') : t('keys.show')}
                   >
-                    <Icon name={entry.id in revealed ? 'eyeOff' : 'eye'} size={15} />
-                  </button>
+                    <Icon name={entry.id in revealed ? 'eyeOff' : 'eye'} size={14} />
+                  </Button>
                   {/* R4: present whether or not the row is revealed. */}
                   <CopyButton resolve={resolveKey(entry.id)} label={t('keys.copy')} size={15} />
                 </div>
@@ -947,38 +1058,62 @@ function KeyPoolBody({
                     ? (
                       <ul className={KEY_ACTIONS}>
                         <li>
-                          <button type="button" className={KEY_ACTION_BUTTON} onClick={() =>{  onEditSave(entry.id) }} title={t('keys.save')} aria-label={t('keys.save')} disabled={editValue.trim().length === 0}>
-                            <Icon name="check" size={15} />
-                          </button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className={KEY_ICON_BUTTON}
+                            onClick={() => { onEditSave(entry.id) }}
+                            title={t('keys.save')}
+                            aria-label={t('keys.save')}
+                            disabled={editValue.trim().length === 0}
+                          >
+                            <Icon name="check" size={14} />
+                          </Button>
                         </li>
                         <li>
-                          <button type="button" className={KEY_ACTION_BUTTON} onClick={onEditCancel} title={t('keys.cancel')} aria-label={t('keys.cancel')}>
-                            <Icon name="close" size={15} />
-                          </button>
+                          <Button variant="ghost" size="icon" className={KEY_ICON_BUTTON} onClick={onEditCancel} title={t('keys.cancel')} aria-label={t('keys.cancel')}>
+                            <Icon name="close" size={14} />
+                          </Button>
                         </li>
                       </ul>
                     )
                     : (
                       <ul className={KEY_ACTIONS}>
                         <li>
-                          <button type="button" className={KEY_ACTION_BUTTON} onClick={() =>{  onEditStart(entry.id) }} title={t('keys.edit')} aria-label={t('keys.edit')}>
-                            <Icon name="edit" size={15} />
-                          </button>
+                          <Button variant="ghost" size="icon" className={KEY_ICON_BUTTON} onClick={() => { onEditStart(entry.id) }} title={t('keys.edit')} aria-label={t('keys.edit')}>
+                            <Icon name="edit" size={14} />
+                          </Button>
                         </li>
                         <li>
-                          <button type="button" className={KEY_ACTION_BUTTON} onClick={() =>{  onSetDisabled(entry.id, !entry.disabled) }} title={entry.disabled ? t('keys.enable') : t('keys.disable')} aria-label={entry.disabled ? t('keys.enable') : t('keys.disable')} disabled={pool.pending}>
-                            <Icon name={entry.disabled ? 'check' : 'alert'} size={15} />
-                          </button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className={KEY_ICON_BUTTON}
+                            onClick={() => { onSetDisabled(entry.id, !entry.disabled) }}
+                            title={entry.disabled ? t('keys.enable') : t('keys.disable')}
+                            aria-label={entry.disabled ? t('keys.enable') : t('keys.disable')}
+                            disabled={pool.pending}
+                          >
+                            <Icon name={entry.disabled ? 'check' : 'alert'} size={14} />
+                          </Button>
                         </li>
                         <li>
-                          <button type="button" className={cn(KEY_ACTION_BUTTON, KEY_ACTION_DANGER)} onClick={() =>{  onAskDelete(entry) }} title={t('keys.delete')} aria-label={t('keys.delete')} disabled={pool.pending}>
-                            <Icon name="trash" size={15} />
-                          </button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className={cn(KEY_ICON_BUTTON, KEY_DANGER_HOVER)}
+                            onClick={() => { onAskDelete(entry) }}
+                            title={t('keys.delete')}
+                            aria-label={t('keys.delete')}
+                            disabled={pool.pending}
+                          >
+                            <Icon name="trash" size={14} />
+                          </Button>
                         </li>
                       </ul>
                     )}
                 </div>
-              </li>
+              </motion.li>
             ))}
           </ul>
         )
@@ -1003,14 +1138,30 @@ function KeyPoolBody({
                 </ul>
                 <ul className={KEY_ACTIONS}>
                   <li>
-                    <button type="button" className={KEY_ACTION_BUTTON} onClick={() =>{  onRestore(entry.id) }} title={t('keys.restore')} aria-label={t('keys.restore')} disabled={pool.pending}>
-                      <Icon name="restore" size={15} />
-                    </button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className={KEY_ICON_BUTTON}
+                      onClick={() => { onRestore(entry.id) }}
+                      title={t('keys.restore')}
+                      aria-label={t('keys.restore')}
+                      disabled={pool.pending}
+                    >
+                      <Icon name="restore" size={14} />
+                    </Button>
                   </li>
                   <li>
-                    <button type="button" className={cn(KEY_ACTION_BUTTON, KEY_ACTION_DANGER)} onClick={() =>{  onAskPurge(entry) }} title={t('keys.purge')} aria-label={t('keys.purge')} disabled={pool.pending}>
-                      <Icon name="trash" size={15} />
-                    </button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className={cn(KEY_ICON_BUTTON, KEY_DANGER_HOVER)}
+                      onClick={() => { onAskPurge(entry) }}
+                      title={t('keys.purge')}
+                      aria-label={t('keys.purge')}
+                      disabled={pool.pending}
+                    >
+                      <Icon name="trash" size={14} />
+                    </Button>
                   </li>
                 </ul>
               </li>
@@ -1023,47 +1174,63 @@ function KeyPoolBody({
         <span>{t('keys.note')}</span>
       </div>
 
-      {/* R5: in-app confirmation. Cancel closes without touching the host. */}
-      {confirmation !== undefined
-        ? (
-          <div className={MODAL_BACKDROP} role="presentation" onClick={onCancel}>
-            <div
-              className={MODAL_CARD}
-              role="dialog"
-              aria-modal="true"
-              aria-label={confirmation.kind === 'deleteMany' ? t('keys.deleteManyTitle') : t('keys.deleteConfirmTitle')}
-              onClick={(event) =>{  event.stopPropagation() }}
+      {/* R5: in-app confirmation. beUI panel spring for the card entrance;
+          cancel closes without touching the host. */}
+      <AnimatePresence initial={false}>
+        {confirmation !== undefined
+          ? (
+            <motion.div
+              key="backdrop"
+              className={MODAL_BACKDROP}
+              role="presentation"
+              onClick={onCancel}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0, transition: { duration: 0.12, ease: EASE_OUT } }}
+              transition={{ duration: 0.18, ease: EASE_OUT }}
             >
-              <h4 className={MODAL_TITLE}>
-                {confirmation.kind === 'deleteMany' ? t('keys.deleteManyTitle') : t('keys.deleteConfirmTitle')}
-              </h4>
-              <p className={MODAL_TEXT}>
-                {confirmation.kind === 'delete'
-                  ? tf('keys.deleteConfirmText', { days: pool.retentionDays })
-                  : confirmation.kind === 'deleteMany'
-                    ? tf('keys.deleteManyText', { days: pool.retentionDays })
-                    : t('keys.purgeConfirm')}
-              </p>
-              {confirmation.kind === 'deleteMany'
-                ? (
-                  <>
-                    {confirmation.maskedPreview.slice(0, 5).map((masked, index) => (
-                      <p key={index} className={MODAL_TARGET}>{masked}</p>
-                    ))}
-                    {confirmation.keys.length > 5
-                      ? <p className={MODAL_TARGET}>{tf('keys.deleteManyMore', { n: confirmation.keys.length - 5 })}</p>
-                      : null}
-                  </>
-                )
-                : <p className={MODAL_TARGET}>{tf('keys.deleteTarget', { masked: confirmation.masked })}</p>}
-              <div className={MODAL_ACTIONS}>
-                <button type="button" className={SECONDARY_BUTTON} onClick={onCancel}>{t('keys.deleteConfirmCancel')}</button>
-                <button type="button" className={cn(PRIMARY_BUTTON, DANGER_BUTTON)} onClick={onConfirm}>{t('keys.deleteConfirmOk')}</button>
-              </div>
-            </div>
-          </div>
-        )
-        : null}
+              <motion.div
+                className={MODAL_CARD}
+                role="dialog"
+                aria-modal="true"
+                aria-label={confirmation.kind === 'deleteMany' ? t('keys.deleteManyTitle') : t('keys.deleteConfirmTitle')}
+                onClick={(event) => { event.stopPropagation() }}
+                initial={{ scale: 0.96, y: 8, opacity: 0 }}
+                animate={{ scale: 1, y: 0, opacity: 1 }}
+                exit={{ scale: 0.98, y: 6, opacity: 0, transition: { duration: 0.12, ease: EASE_OUT } }}
+                transition={SPRING_PANEL}
+              >
+                <h4 className={MODAL_TITLE}>
+                  {confirmation.kind === 'deleteMany' ? t('keys.deleteManyTitle') : t('keys.deleteConfirmTitle')}
+                </h4>
+                <p className={MODAL_TEXT}>
+                  {confirmation.kind === 'delete'
+                    ? tf('keys.deleteConfirmText', { days: pool.retentionDays })
+                    : confirmation.kind === 'deleteMany'
+                      ? tf('keys.deleteManyText', { days: pool.retentionDays })
+                      : t('keys.purgeConfirm')}
+                </p>
+                {confirmation.kind === 'deleteMany'
+                  ? (
+                    <>
+                      {confirmation.maskedPreview.slice(0, 5).map((masked, index) => (
+                        <p key={index} className={MODAL_TARGET}>{masked}</p>
+                      ))}
+                      {confirmation.keys.length > 5
+                        ? <p className={MODAL_TARGET}>{tf('keys.deleteManyMore', { n: confirmation.keys.length - 5 })}</p>
+                        : null}
+                    </>
+                  )
+                  : <p className={MODAL_TARGET}>{tf('keys.deleteTarget', { masked: confirmation.masked })}</p>}
+                <div className={MODAL_ACTIONS}>
+                  <Button variant="secondary" size="sm" onClick={onCancel}>{t('keys.deleteConfirmCancel')}</Button>
+                  <Button variant="primary" size="sm" className={DANGER_SOLID} onClick={onConfirm}>{t('keys.deleteConfirmOk')}</Button>
+                </div>
+              </motion.div>
+            </motion.div>
+          )
+          : null}
+      </AnimatePresence>
     </div>
   )
 }
@@ -1076,7 +1243,7 @@ function KeyPoolBody({
  * that match the real CSS. The first paint already occupies the final
  * layout, so when the data lands there is no jump, only a shimmer→content
  * cross-fade. The shimmer itself is a pure CSS gradient sweep
- * (`@keyframes` + `background-position`, the standard skeleton pattern
+ * (`@keyframes aek-shimmer` in globals.css, the standard skeleton pattern
  * borrowed from MUI / react-loading-skeleton / HeroUI).
  * @param props.filtersOpen - mirror of the filter box state.
  * @returns the skeleton board.

@@ -51,7 +51,7 @@ import type { ItemInstance } from '@headless-tree/core'
 import { useTree } from '@headless-tree/react'
 import { Icon } from './Icons.tsx'
 import type { IconName } from './Icons.tsx'
-import type { PanelId } from './nav-model.ts'
+import type { PanelId, RootGroupKey } from './nav-model.ts'
 import type { TreeExtrasGroup } from './tree-extras.ts'
 import { familiesWithActiveExtras } from './nav-active.ts'
 import { RowActionsFloat } from './RowActionsFloat.tsx'
@@ -148,7 +148,7 @@ interface NavItemData {
   /** The owning family id, group + entry rows. */
   familyId?: string
   /** The owning root-group key, group + entry rows. */
-  rootKey?: string
+  rootKey?: NavGroup['key']
   /** The home-entry flag, entry rows only. */
   isHome?: boolean
   /** Extras rows: a live icon node (e.g. the panel's AgentIcon) that wins over `icon`. */
@@ -186,8 +186,8 @@ interface NavTreeProps {
   active: PanelId
   /** Select an entry's panel. */
   onSelect: (id: PanelId) => void
-  /** Record a nested-entry visit so the family's home re-opens it. */
-  record: (parent: PanelId, child: PanelId) => void
+  /** Record a nested-entry visit so the family's / root group's home re-opens it. */
+  record: (parent: PanelId | RootGroupKey, child: PanelId) => void
   /** Refresh the entry's panel data. */
   onRefresh: (id: PanelId) => void
   /** Toggle an entry's membership in the 收藏项 root group. */
@@ -195,9 +195,10 @@ interface NavTreeProps {
   /** The raw entry ids currently in the 收藏项 root group. */
   favorites: string[]
   /**
-   * The per-family last-visited route (a family click re-opens it). When a
-   * group the user has already opened is re-expanded, the tree jumps to the
-   * family's remembered entry, else the group's home (m04546).
+   * The per-family AND per-root-group last-visited route (a group click
+   * re-opens it). When a group the user has already opened is re-expanded,
+   * the tree jumps to the remembered entry, else the group's home
+   * (m04546, m11717: the home is only the never-opened fallback).
    */
   lastSub: ReadonlyMap<string, string>
   /** The 动画 hover grace (0 = hide the card immediately on leave). */
@@ -582,6 +583,9 @@ export function NavTree({
         if (data.rawId === undefined) return
         onSelect(data.rawId as PanelId)
         if (data.familyId !== undefined) record(data.familyId as PanelId, data.rawId as PanelId)
+        /* m11717: the owning ROOT group remembers the entry too — re-expanding
+           a collapsed root group re-opens the user's last entry inside it. */
+        if (data.rootKey !== undefined) record(data.rootKey, data.rawId as PanelId)
         return
       }
       /* M round extras: a row delegates its click to the publishing panel's
@@ -601,7 +605,13 @@ export function NavTree({
       // 展开过 → 直达上次选的条目); a family with no remembered route falls to
       // the group's home entry (m04546: 从未展开 → 首页).
       if (item.isExpanded()) return
-      const last = data.familyId !== undefined ? lastSub.get(data.familyId) : undefined
+      /* m11717: root groups read their OWN memory key (recorded on every
+         entry click inside them); family groups keep the family-level
+         memory. Both fall to the group's home entry when nothing is
+         remembered — the home is ONLY the never-opened fallback. */
+      const last = data.kind === 'root-group'
+        ? (data.rootKey !== undefined ? lastSub.get(data.rootKey) : undefined)
+        : (data.familyId !== undefined ? lastSub.get(data.familyId) : undefined)
       const target = last ?? groupHomeOf(data.id)
       if (target !== undefined) onSelect(target as PanelId)
     },
