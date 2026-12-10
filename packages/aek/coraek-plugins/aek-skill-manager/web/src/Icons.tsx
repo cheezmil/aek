@@ -56,7 +56,6 @@ export type IconName =
   | 'link2'
   | 'link2Off'
   | 'power'
-  | 'archive'
   | 'folderTree'
   | 'download'
 
@@ -513,15 +512,6 @@ export const ICONS: Record<IconName, ReactNode> = {
       <line x1="2" x2="22" y1="2" y2="22" />
     </>
   ),
-  /** Lucide `archive`: the skill's archive affordance (content kept, exits the
-    *  management + distribution plane; `aeksm adopt` restores it). */
-  archive: (
-    <>
-      <rect x="2" y="3" width="20" height="5" rx="2" />
-      <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8" />
-      <path d="M10 12h4" />
-    </>
-  ),
   /** ⑤ (m00001): `folder-tree` (lucide shape) — the group management affordance:
     *  a folder holding a hierarchy tree, i.e. named agent groups. */
   folderTree: (
@@ -584,7 +574,6 @@ export const ICON_NAMES: readonly IconName[] = [
   'frame',
   'ellipsis', 'grid', 'tags',
   'link2', 'link2Off', 'power',
-  'archive',
   'folderTree',
   'download',
 ]

@@ -405,7 +405,7 @@ function GroupChip({ agent, active, hint, onToggle }: {
           className={cn(
             'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-2xs transition-colors',
             active
-              ? 'border-primary/50 bg-primary/10 font-bold text-primary-foreground'
+              ? 'border-primary/60 bg-primary/10 font-bold text-foreground'
               : 'border-border bg-card text-muted-foreground hover:border-accent/40',
           )}
         >
@@ -443,7 +443,7 @@ export function CategoryManagerSheet({ onClose }: {
    *  carries a locator box; filter the vocabulary by name. */
   const [categoryQuery, setCategoryQuery] = useState('')
   const skillNames = useMemo(
-    () => (skills.overview?.skills ?? []).filter(row => !row.archived).map(row => row.name).sort(),
+    () => (skills.overview?.skills ?? []).map(row => row.name).sort(),
     [skills.overview],
   )
   const visibleCategories = useMemo(() => {
@@ -693,7 +693,6 @@ export function DetailSheet({ skill, onClose, onUndistribute }: {
     <SheetFrame title={row?.title ?? skill} onClose={onClose} wide>
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          {row?.archived === true && <Badge variant="ghost">{t('skills.archived')}</Badge>}
           <div className="flex-1" />
           {updatable.has(skill) && (
             <Button size="sm" variant="secondary" disabled={skills.busy} onClick={updateNow}>{t('skills.detail.updateNow')}</Button>

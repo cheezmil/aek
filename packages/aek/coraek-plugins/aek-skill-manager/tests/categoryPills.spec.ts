@@ -29,7 +29,6 @@ function skill(name: string, categories: string[] = [], source?: NonNullable<Ski
     consumers: [],
     description: '',
     source: source ?? null,
-    archived: false,
   }
 }
 

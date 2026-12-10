@@ -27,7 +27,7 @@ export class UpdateService {
     const registry = this.registry.load()
     const candidates: UpdateCandidate[] = []
     for (const [skill, entry] of Object.entries(registry.skills || {})) {
-      if (entry.archived || !this.registry.skillExists(skill)) continue
+      if (!this.registry.skillExists(skill)) continue
       // Source-less imports and one-shot/uncheckable kinds stay out via the
       // shared ruling above; entries without a url+subpath pair follow below.
       if (!isUpdatableSourceType(entry.source?.type)) continue

@@ -8,7 +8,7 @@ function ledger(paths: CostLedger['paths']): CostLedger {
     totalTokens: paths.reduce((total, group) => total + group.tokens, 0),
     unmanaged: 0,
     paths,
-    suggestions: { archived: [], topDescriptions: [], scattered: [] },
+    suggestions: { topDescriptions: [], scattered: [] },
     errors: [],
   }
 }

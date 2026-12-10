@@ -40,7 +40,7 @@ export class DoctorService {
     if (undefinedSystem.length > 0) {
       warnings.push(`${undefinedSystem.length} undeclared system skill(s) in ${SYSTEM_SKILL_SHELF_DIR}/ (no package in aek-system-skills.yml): ${undefinedSystem.join(', ')}; run \`aeksm bootstrap\` to back them up into .backups/`)
     }
-    warnings.push(...this.distribute.archivedDistributedWarnings())
+    warnings.push(...this.distribute.missingDistributedWarnings())
     const brokenLinks = [...this.findBrokenLinks([this.home.collectionsDir]), ...this.distribute.runtimeBrokenLinks()].sort()
     const gitStatus = this.git.statusShort(this.home.root)
     const distribution = this.distribute.status()
@@ -65,7 +65,7 @@ export class DoctorService {
       warnings.push(`${scattered.length} scattered skill(s) distributed across several runtime paths; run \`aeksm cost\` for the resident-cost account and consolidation hints`)
     }
     // Same pattern for security: rollup always present; warn only on high.
-    // Scan set matches `audit security` with no args (non-archived hub skills).
+    // Scan set matches `audit security` with no args (every hub skill).
     const security = this.security.hubSummary(this.registry.listSkills().map(skill => skill.name))
     if (security.high > 0) {
       const skillNoun = security.skillsWithHigh.length === 1 ? 'skill' : 'skills'

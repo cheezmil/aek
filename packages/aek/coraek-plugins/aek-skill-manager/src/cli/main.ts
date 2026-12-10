@@ -576,10 +576,9 @@ catalog.command('info')
 program.command('list')
   .description('List installed skills')
   .option('--category <category>', 'filter category')
-  .option('--include-archived', 'include archived entries')
   .option('--brief', 'compact rows (name, title, category, updatable) — for conversation-sized output')
   .action((opts, cmd) => {
-    const rows = services(cmd).registry.listSkills({ category: opts.category, includeArchived: opts.includeArchived })
+    const rows = services(cmd).registry.listSkills({ category: opts.category })
     if (!opts.brief) return print(rows)
     // Full rows carry complete descriptions and consumer lists — tens of KB on
     // a real hub. The brief form answers "what do I have" without them.
@@ -588,14 +587,12 @@ program.command('list')
       title: row.title,
       category: row.category,
       updatable: Boolean(row.source?.url && row.source?.subpath && isUpdatableSourceType(row.source.type)),
-      archived: Boolean(row.archived),
     })))
   })
 
 // The reference layer (ADR-0017): a zero-retention read channel. Raw stdout
 // under the `status` human-readable precedent — never JSON `print` — so agents
-// can pipe the skill body; the archived notice rides stderr to keep stdout
-// byte-exact. No borrow/cleanup lifecycle.
+// can pipe the skill body. No borrow/cleanup lifecycle.
 program.command('get')
   .description("Print a hub skill's full SKILL.md to stdout (zero-retention read; provenance evidence rides the frontmatter)")
   .argument('<skill>')
@@ -603,14 +600,11 @@ program.command('get')
   .action((skill, opts, cmd) => {
     const s = services(cmd)
     const target = s.get.resolve(skill)
-    const archivedNotice = `Note: ${skill} is archived — still readable; it only left the management plane (updates, distribution).`
     if (opts.path) {
       console.log(target.dir)
       console.log('Read-only borrow: do not write into this directory — the hub is canonical; changes go through aeksm commands.')
-      if (target.archived) console.log(archivedNotice)
       return
     }
-    if (target.archived) console.error(archivedNotice)
     process.stdout.write(s.get.read(target))
   })
 
@@ -698,7 +692,7 @@ program.command('update')
     const s = services(cmd)
     if (opts.check) {
       const detection = new DetectionService({ githubApi: new GitHubApiClient(), http: new HttpDownloadClient(), fs: new NodeFileSystem() })
-      const listed = s.registry.listSkills({ includeArchived: false })
+      const listed = s.registry.listSkills()
       const outcomes = await detection.detect(s, listed)
       const detectionLog = detectionLogPath(s.resolution.root)
       const stale: Array<{ skill: string; url: string }> = []
@@ -891,7 +885,7 @@ program.command('check')
     }
     if (opts.freshness) {
       const detection = new DetectionService({ githubApi: new GitHubApiClient(), http: new HttpDownloadClient(), fs: new NodeFileSystem() })
-      const listed = s.registry.listSkills({ includeArchived: false })
+      const listed = s.registry.listSkills()
       const outcomes = await detection.detect(s, listed)
       let stale = 0
       let failed = 0
@@ -923,7 +917,7 @@ program.command('check')
 const audit = program.command('audit').description('Report-only audits over hub skills (security, description overlap, description lint)')
 audit.command('security')
   .description('Scan skill tree(s) for high-signal risks: shell exec, network calls, credential paths, secret-like strings (report-only by default)')
-  .argument('[skills...]', 'canonical skill names; omit to scan every non-archived hub skill')
+  .argument('[skills...]', 'canonical skill names; omit to scan every hub skill')
   .option('--strict', 'exit 1 when any high-severity finding is present (warn/info never fail; default stays report-only)')
   .option('--format <format>', 'json (default) or github (Actions ::error/::warning/::notice annotations for the PR file UI)', 'json')
   .action((skills: string[], opts: { strict?: boolean; format?: string }, cmd) => {
@@ -985,7 +979,7 @@ function applyDescriptionProposals(
 
 audit.command('overlap')
   .description('Find skills whose descriptions compete for the same trigger words (the agent may pick the wrong one); offline, report-only')
-  .argument('[skills...]', 'canonical skill names; omit to compare every non-archived hub skill')
+  .argument('[skills...]', 'canonical skill names; omit to compare every hub skill')
   .option('--threshold <score>', 'minimum overlap score from 0 to 1 to report', '0.3')
   .option('--strict', 'exit 1 when any pair is reported (CI gate)')
   .option('--fix', 'propose a boundary line for each side of every pair, as a diff (writes nothing)')
@@ -1016,7 +1010,7 @@ audit.command('overlap')
   })
 audit.command('descriptions')
   .description('Lint skill descriptions for what makes them fail to trigger: missing, too long, no "use when", wrong point of view, vague; offline, report-only')
-  .argument('[skills...]', 'canonical skill names; omit to lint every non-archived hub skill')
+  .argument('[skills...]', 'canonical skill names; omit to lint every hub skill')
   .option('--strict', 'exit 1 when any error-level finding is present (warnings never fail)')
   .option('--fix', 'propose template rewrites (trigger clause, third person, tag strip, trim to 1024) as a diff (writes nothing)')
   .option('--write', 'with --fix: write the proposed descriptions into the hub SKILL.md files')
@@ -1394,7 +1388,6 @@ program.command('migrate-consumers')
   })
 
 program.command('rebuild-collections').description('Regenerate category collections').action((_opts, cmd) => { services(cmd).views.rebuildCollections(); print('collections rebuilt') })
-program.command('archive').description('Archive canonical skills without permanent deletion').argument('<skills...>').action((skills, _opts, cmd) => print(services(cmd).archive.archiveSkills(skills)))
 program.command('adopt').description('Adopt a real directory from a generated view into canonical skills').argument('<view>').argument('<skill>').argument('[alsoConsumers...]').action((view, skill, alsoConsumers, _opts, cmd) => print(services(cmd).adopt.adopt(view, skill, alsoConsumers || [])))
 program.parseAsync(process.argv).catch((error) => {
   console.error(error instanceof Error ? error.message : String(error))

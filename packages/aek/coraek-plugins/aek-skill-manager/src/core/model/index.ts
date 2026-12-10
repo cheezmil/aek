@@ -74,7 +74,6 @@ export type RegistryEntry = {
   source?: SkillSource
   update_policy?: string
   description?: string
-  archived?: boolean
   /**
    * True when init folded this skill in from a runtime dir — how the skill
    * entered, orthogonal to source/update eligibility (ADR-0006, ADR-0011).
@@ -108,7 +107,6 @@ export type Skill = {
   consumers: string[]
   description: string
   source: SkillSource
-  archived: boolean
 }
 
 export type SkillHome = {
@@ -213,8 +211,6 @@ export type CostSkillLine = {
   descriptionTokens: number
   /** True when the SKILL.md carries no description — counted name-only (US15). */
   incomplete?: boolean
-  /** True when the hub entry is archived but still distributed (US11). */
-  archived?: boolean
 }
 
 /** One physical runtime path's resident account (a shared path appears once). */
@@ -235,8 +231,7 @@ export type CostLedgerError = {
 }
 
 /** A recall suggestion: verbatim runnable, never executed (US9/US10). `tokens`
- *  is the cost the layer ranks by — total residency for the archived layer,
- *  description-only for the top-N layer. */
+ *  is the cost the layer ranks by — description-only for the top-N layer. */
 export type CostSuggestion = {
   skill: string
   runtimeDir: string
@@ -253,15 +248,14 @@ export type CostScatteredSuggestion = {
   commands: string[]
 }
 
-/** The three suggestion layers (ADR-0018): zero-controversy recalls head the
- *  list, then the top-N expensive descriptions, then scattered consolidation. */
+/** The two suggestion layers (ADR-0018): the top-N expensive descriptions
+ *  head the list, then scattered consolidation. */
 export type CostSuggestions = {
-  archived: CostSuggestion[]
   topDescriptions: CostSuggestion[]
   scattered: CostScatteredSuggestion[]
 }
 
-/** The full three-layer account (US18): per-path → per-skill → suggestions. */
+/** The full account (US18): per-path → per-skill → suggestions. */
 export type CostLedger = {
   method: 'char-approx'
   totalTokens: number
@@ -275,7 +269,7 @@ export type CostLedger = {
 /** Hub security rollup for doctor (always present; illness only when high > 0). */
 export type DoctorSecurity = {
   scanner: string
-  /** Non-archived hub skills scanned this check. */
+  /** Hub skills scanned this check. */
   scanned: number
   /** Count of severity=high findings across those skills. */
   high: number

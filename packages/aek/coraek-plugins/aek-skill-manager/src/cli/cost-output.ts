@@ -2,7 +2,7 @@ import { formatApproxTokens, type CostLedger, type ScopedPathCost } from '../cor
 
 /**
  * Human rendering for `aeksm cost` (spec context-cost, Q10 shape):
- * path groups → per-skill lines → total + unmanaged line → the three
+ * path groups → per-skill lines → total + unmanaged line → the two
  * suggestion layers. English per repo CLI convention; every number rides
  * formatApproxTokens; every suggestion shows its verbatim command and nothing
  * is ever executed.
@@ -16,7 +16,7 @@ export function renderCostLedger(ledger: CostLedger): string {
     lines.push(`${group.runtimeDir} (${group.kind}, agents: ${family}) — ${formatApproxTokens(group.tokens)}`)
     const width = Math.max(0, ...group.skills.map(line => line.skill.length))
     for (const line of group.skills) {
-      const marks = [line.archived ? '(archived)' : null, line.incomplete ? 'incomplete' : null].filter(Boolean).join(' ')
+      const marks = [line.incomplete ? 'incomplete' : null].filter(Boolean).join(' ')
       lines.push(`  ${line.skill.padEnd(width)}  ${formatApproxTokens(line.tokens)}${marks ? `  ${marks}` : ''}`)
     }
   }
@@ -28,19 +28,12 @@ export function renderCostLedger(ledger: CostLedger): string {
   }
 
   const suggestions = ledger.suggestions
-  const empty = suggestions.archived.length === 0 && suggestions.topDescriptions.length === 0 && suggestions.scattered.length === 0
+  const empty = suggestions.topDescriptions.length === 0 && suggestions.scattered.length === 0
   lines.push('')
   lines.push('Suggestions (report-only — nothing is executed):')
   if (empty) {
     lines.push('  none')
     return `${lines.join('\n')}\n`
-  }
-  if (suggestions.archived.length > 0) {
-    lines.push('Zero-controversy recalls (archived but still distributed):')
-    for (const item of suggestions.archived) {
-      lines.push(`  ${item.skill} (archived) ${formatApproxTokens(item.tokens)} — ${item.runtimeDir}`)
-      lines.push(`    ${item.command}`)
-    }
   }
   if (suggestions.topDescriptions.length > 0) {
     const count = suggestions.topDescriptions.length
@@ -95,13 +88,9 @@ export function renderCostShare(ledger: CostLedger): string {
   lines.push(`${formatApproxTokens(ledger.totalTokens)} tokens / message · ${skillCount} skill(s) · ${ledger.paths.length} path(s)`)
   if (pathBits.length > 0) lines.push(`Paths: ${pathBits.join(' · ')}`)
   if (heaviest.length > 0) lines.push(`Heaviest: ${heaviest.join(' · ')}`)
-  const archived = ledger.suggestions.archived.length
   const scattered = ledger.suggestions.scattered.length
-  if (archived > 0 || scattered > 0) {
-    const watch: string[] = []
-    if (archived > 0) watch.push(`${archived} archived still distributed`)
-    if (scattered > 0) watch.push(`${scattered} scattered`)
-    lines.push(`Watch: ${watch.join(' · ')}`)
+  if (scattered > 0) {
+    lines.push(`Watch: ${scattered} scattered`)
   }
   if (ledger.unmanaged > 0) lines.push(`${ledger.unmanaged} unmanaged skill(s) not counted`)
   lines.push('Try: aeksm')

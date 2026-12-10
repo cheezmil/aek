@@ -19,7 +19,6 @@
  *   - `POST /api/aek/skills/update`      → update one source group or selected skills (428 without `confirm`)
   *   - `GET  /api/aek/skills/categories`  → the hub's category vocabulary with per-category counts
   *   - `POST /api/aek/skills/categories`  → one category-axis change `{ action: set|add|remove|rename|delete, … }` (428 without `confirm`)
-  *   - `POST /api/aek/skills/archive`     → non-destructive removal of hub skills (428 without `confirm`; `aeksm adopt` restores)
  *
  * The write surface follows the console's write-confirm rule: a mutating call
  * without `confirm: true` is a `428 confirm-required`, mirroring
@@ -406,29 +405,6 @@ export function registerSkillsManagerApi(ctx: Context, svc: SkillsManagerService
           }
           res.setHeader('allow', 'GET, POST')
           sendJson(res, 405, { code: 'method-not-allowed', message: 'GET or POST only' })
-        },
-      }),
-      server.register({
-        kind: 'exact',
-        path: `${SKILLS_API}/archive`,
-        handler: async (req, res) => {
-          if (req.method !== 'POST') {
-            res.setHeader('allow', 'POST')
-            sendJson(res, 405, { code: 'method-not-allowed', message: 'POST only' })
-            return
-          }
-          const body = await readJsonBody(req)
-          if (body?.confirm !== true) {
-            sendJson(res, 428, { code: 'confirm-required', message: 'archiving is a write operation: resend with confirm: true' })
-            return
-          }
-          const skills = asStringArray(body.skills)
-          if (skills === undefined || skills.length === 0) {
-            sendJson(res, 400, { code: 'bad-request', message: 'body { skills: string[], confirm: true } requires a non-empty skills list' })
-            return
-          }
-          const result = engineCall(() => svc.archiveSkills(skills))
-          sendWriteResult(res, result)
         },
       }),
     ]

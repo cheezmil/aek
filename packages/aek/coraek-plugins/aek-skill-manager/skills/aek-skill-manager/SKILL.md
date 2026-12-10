@@ -35,7 +35,7 @@ Keep the first turn short: report state, propose one action, wait. Deeper workfl
 ### Inspect the library
 
 ```bash
-aeksm list [--category <c>] [--include-archived]
+aeksm list [--category <c>]
 aeksm list --brief           # compact rows — use this in conversation first; full rows are tens of KB
 aeksm get <name>             # zero-retention read: full SKILL.md (frontmatter + body) on stdout
 aeksm get <name> --path      # absolute hub dir, for read-only borrowing of sibling files
@@ -53,7 +53,7 @@ aeksm catalog refresh        # re-pull the upstream agent table
 aeksm backup list
 ```
 
-**`get` is the reference layer** — the zero-cost alternative to distributing. When you need a skill once (this conversation only), `get <name>` prints its complete SKILL.md to stdout — raw text, not JSON — and the frontmatter carries the provenance mirror (where the skill came from), so the read doubles as a trust check. Use it, then move on: nothing stays loaded. `--path` prints the hub directory instead — first stdout line, followed by a read-only notice (an archived skill resolves to its `.skills/archive/…` directory) — for reading sibling files (scripts/, references). **Read-only**: the hub is canonical, changes go through aeksm commands. No distribution state is required; archived skills stay readable (in body mode an archived notice rides stderr, stdout stays the file body), and a miss suggests near names.
+**`get` is the reference layer** — the zero-cost alternative to distributing. When you need a skill once (this conversation only), `get <name>` prints its complete SKILL.md to stdout — raw text, not JSON — and the frontmatter carries the provenance mirror (where the skill came from), so the read doubles as a trust check. Use it, then move on: nothing stays loaded. `--path` prints the hub directory instead — first stdout line, followed by a read-only notice — for reading sibling files (scripts/, references). **Read-only**: the hub is canonical, changes go through aeksm commands. No distribution state is required; a miss suggests near names.
 
 ### Install from a source (source-first)
 
@@ -165,13 +165,14 @@ aeksm edit <skill> --title "New title" --description "…" --category <c> --tags
 ```bash
 aeksm provenance list [--json] [--fail-on-imported]  # backfill queue; --fail-on-imported = CI gate on imported-without-source
 aeksm provenance adopt [--dry-run] [--skill <name>]
-aeksm archive <skill>                    # keep content, hide from lists
 aeksm rebuild-collections
 aeksm migrate-consumers                  # one-shot legacy-tag migration
 aeksm migrate-views                      # leftover hub views → runtimes (legacy)
 aeksm bootstrap [--agent <id...>] [--force]  # (re)mount this skill onto agents
 aeksm web [-p 4777]                      # local dashboard
 ```
+
+> **No `archive` command.** The former `aeksm archive` (soft-remove into `.skills/archive/`, recallable) has been removed and will not be re-introduced. There is no archive layer: a skill either lives in the hub's `skills/` tree or it does not. To stop a skill from being visible to agents, `undistribute` it (removes the runtime symlinks/copies); to delete it from the hub entirely, remove its `skills/<name>/` directory through the webui's delete face or `aeksm`-managed sources. Never invent an archive/recover workflow.
 
 ## Workflow: find and install a skill (查找与发现技能)
 
@@ -274,7 +275,7 @@ Skills can ship scripts and docs that call the shell, hit the network, or mentio
 
 ```sh
 aeksm doctor                         # one-glance: security.high + warning when non-zero
-aeksm audit security                 # every non-archived hub skill
+aeksm audit security                 # every hub skill
 aeksm audit security --strict        # CI gate: exit 1 on high only
 aeksm check [--budget <n>] [--freshness] [--overlap] [--descriptions]  # all hub CI gates, one exit code
 aeksm audit overlap                  # skills whose descriptions compete (wrong skill picked); report-only
@@ -299,11 +300,11 @@ aeksm cost --budget <tokens>     # gate: exit 1 when total resident tokens excee
 
 Bootstrap prints `cost --share` and `doctor` as pasteable demos right after the starter prompt — when a user just ran `aeksm`, offer those two next if they ask what else to try.
 
-The JSON carries `paths[]` (each with `runtimeDir`, `kind`, `agents`, per-skill lines), the top-level `totalTokens` and `method`, a three-layer `suggestions` object, an `unmanaged` count for foreign entries the ledger honestly omits, and an `errors` list for unreadable entries (counted 0; entries missing a description are flagged `incomplete`).
+The JSON carries `paths[]` (each with `runtimeDir`, `kind`, `agents`, per-skill lines), the top-level `totalTokens` and `method`, a two-layer `suggestions` object, an `unmanaged` count for foreign entries the ledger honestly omits, and an `errors` list for unreadable entries (counted 0; entries missing a description are flagged `incomplete`).
 
 - **Approximations, always.** `method` is `"char-approx"` (CJK characters ×1, everything else ÷4) and every displayed number is `≈`-prefixed — never relay a ledger number to the user as an exact token count.
-- **Suggest recalls, never execute them.** Every suggestion carries a verbatim runnable `undistribute` command (including the required `--to`, and `--project` where the path is a project target). Acting on it is the user's decision. Only `undistribute` is ever suggested — `get` (the reference layer) and `archive` are user-side follow-ups you may narrate but not run.
-- **Suggestion layers, in order**: archived-but-distributed skills (zero-controversy recalls — the impossible-to-miss head section), top-N most expensive descriptions, and scattered distributions (one skill across several paths — consolidate to one).
+- **Suggest recalls, never execute them.** Every suggestion carries a verbatim runnable `undistribute` command (including the required `--to`, and `--project` where the path is a project target). Acting on it is the user's decision. Only `undistribute` is ever suggested — `get` (the reference layer) is a user-side follow-up you may narrate but not run.
+- **Suggestion layers, in order**: top-N most expensive descriptions, and scattered distributions (one skill across several paths — consolidate to one).
 
 ## Workflow: sync the hub across machines (多机同步)
 

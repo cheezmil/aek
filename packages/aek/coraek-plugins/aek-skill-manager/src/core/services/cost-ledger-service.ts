@@ -1,8 +1,7 @@
 import path from 'node:path'
-import type { DistributionTargetKind, RegistryEntry, SkillHome, CostSkillLine, CostPathGroup, CostLedgerError, CostSuggestion, CostScatteredSuggestion, CostSuggestions, CostLedger } from '../model/index.js'
+import type { DistributionTargetKind, CostSkillLine, CostPathGroup, CostLedgerError, CostSuggestion, CostScatteredSuggestion, CostSuggestions, CostLedger } from '../model/index.js'
 import { isBrokenSymlink, type FileSystemPort } from '../ports/filesystem.js'
 import { parseSkillFrontmatter } from './frontmatter-mirror.js'
-import type { RegistryService } from './registry-service.js'
 import type { DistributeService } from './distribute-service.js'
 
 /**
@@ -75,15 +74,12 @@ type CountedEntry = {
 export class CostLedgerService {
   constructor(
     private readonly fs: FileSystemPort,
-    private readonly home: SkillHome,
-    private readonly registry: RegistryService,
     private readonly distribute: DistributeService,
   ) {}
 
   /** Compute the whole ledger. Read-only over the index, the registry, and the
    *  runtime trees. `top` bounds the expensive-descriptions layer (default 5). */
   ledger(top = 5): CostLedger {
-    const registrySkills = this.registry.load().skills ?? {}
     const groups = new Map<string, { kind: DistributionTargetKind; agents: Set<string>; skills: CostSkillLine[] }>()
     const errors: CostLedgerError[] = []
     const managedPaths = new Set<string>()
@@ -98,7 +94,7 @@ export class CostLedgerService {
         entry.agents.forEach(id => group.agents.add(id))
         groups.set(runtimeDir, group)
 
-        const outcome = this.countEntry(entry.skill, runtimePath, registrySkills[entry.skill])
+        const outcome = this.countEntry(entry.skill, runtimePath)
         if ('error' in outcome) {
           errors.push(outcome.error)
           continue
@@ -146,21 +142,15 @@ export class CostLedgerService {
    *  `name` plus the whitespace-normalized, 500-char-capped description
    *  (tool-skill's per-message catalog line) — that is the text that rides
    *  every message; the body loads on demand and is not resident. Defects
-   *  count 0 and surface as errors; archived-but-distributed entries fall
-   *  back to their archived hub copy (same frontmatter the distribution laid
-   *  down) so they stay counted (US11). */
+   *  count 0 and surface as errors. */
   private countEntry(
     skill: string,
     runtimePath: string,
-    registryEntry: RegistryEntry | undefined,
   ): { line: CostSkillLine } | { error: CostLedgerError } {
     // The shared predicate keeps doctor's broken-links report and this errors
     // section in agreement (US26).
     const broken = isBrokenSymlink(this.fs, runtimePath)
-    let text = this.readSkillMd(path.join(runtimePath, 'SKILL.md'))
-    if (text === null && registryEntry?.archived && typeof registryEntry.archive_path === 'string') {
-      text = this.readSkillMd(path.resolve(this.home.root, registryEntry.archive_path, 'SKILL.md'))
-    }
+    const text = this.readSkillMd(path.join(runtimePath, 'SKILL.md'))
     if (text === null) {
       return { error: { skill, runtimePath, reason: broken ? 'broken symlink' : 'SKILL.md unreadable' } }
     }
@@ -179,7 +169,6 @@ export class CostLedgerService {
         nameTokens,
         descriptionTokens,
         ...(description === null ? { incomplete: true } : {}),
-        ...(registryEntry?.archived ? { archived: true } : {}),
       },
     }
   }
@@ -195,20 +184,9 @@ export class CostLedgerService {
     }
   }
 
-  /** The three suggestion layers, all report-only. Archived entries head the
-   *  list and are excluded from the other layers — one remedy, one command. */
+  /** The two suggestion layers, all report-only — one remedy, one command. */
   private suggestions(counted: ReadonlyArray<CountedEntry>, top: number): CostSuggestions {
-    const archived = counted
-      .filter(item => item.line.archived)
-      .map(item => ({
-        skill: item.line.skill,
-        runtimeDir: item.runtimeDir,
-        tokens: item.line.tokens,
-        command: this.undistributeCommand(item.kind, item.targetRoot, item.line.skill, item.agents),
-      }))
-
-    const topDescriptions = counted
-      .filter(item => !item.line.archived)
+    const topDescriptions = [...counted]
       .sort((a, b) => b.line.descriptionTokens - a.line.descriptionTokens || a.line.skill.localeCompare(b.line.skill))
       .slice(0, Math.max(0, top))
       .map(item => ({
@@ -220,7 +198,6 @@ export class CostLedgerService {
 
     const bySkill = new Map<string, typeof counted>()
     for (const item of counted) {
-      if (item.line.archived) continue // the archived recall already covers every path
       bySkill.set(item.line.skill, [...(bySkill.get(item.line.skill) ?? []), item])
     }
     const scattered = [...bySkill.entries()]
@@ -235,7 +212,7 @@ export class CostLedgerService {
         }
       })
 
-    return { archived, topDescriptions, scattered }
+    return { topDescriptions, scattered }
   }
 
   /** The verbatim recall command — including the required `--to` (and

@@ -8,8 +8,8 @@ const agents: AgentInfo[] = [
 ]
 
 const skills: SkillRow[] = [
-  { name: 'alpha', title: 'Alpha', category: 'experimental', tags: [], categories: [], consumers: [], description: '', source: null, archived: false },
-  { name: 'beta', title: 'Beta', category: 'experimental', tags: [], categories: [], consumers: [], description: '', source: null, archived: false },
+  { name: 'alpha', title: 'Alpha', category: 'experimental', tags: [], categories: [], consumers: [], description: '', source: null },
+  { name: 'beta', title: 'Beta', category: 'experimental', tags: [], categories: [], consumers: [], description: '', source: null },
 ]
 
 const bySkill: DistributionBySkill = {

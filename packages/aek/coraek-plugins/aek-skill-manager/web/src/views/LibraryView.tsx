@@ -73,7 +73,6 @@ function buildRows(overview: SkillsOverview, updatePlan: ReadonlyArray<{ skills:
       consumers: skill.consumers,
       description: skill.description,
       source: skill.source,
-      archived: skill.archived,
       hasUpdate: updatable.has(skill.name),
       warning: erroredBySkill.get(skill.name) ?? null,
       distributedAgents: wiring?.agents ?? [],
@@ -83,7 +82,7 @@ function buildRows(overview: SkillsOverview, updatePlan: ReadonlyArray<{ skills:
 }
 
 /** The row / tile overflow menu's actions. */
-type CardAction = 'detail' | 'update' | 'distribute' | 'undistribute' | 'categorize' | 'toggle' | 'archive'
+type CardAction = 'detail' | 'update' | 'distribute' | 'undistribute' | 'categorize' | 'toggle'
 
 /** The per-row badges (only the exceptional states earn one). */
 function RowBadges({ row }: { row: RowState }) {
@@ -115,14 +114,6 @@ function RowBadges({ row }: { row: RowState }) {
           <TooltipContent>{t('skills.tooltip.distBadge')}</TooltipContent>
         </Tooltip>
       )}
-      {row.archived && (
-        <Tooltip delayDuration={300}>
-          <TooltipTrigger asChild>
-            <Badge variant="ghost" className="shrink-0 text-2xxs">{t('skills.archived')}</Badge>
-          </TooltipTrigger>
-          <TooltipContent>{t('skills.tooltip.archivedBadge')}</TooltipContent>
-        </Tooltip>
-      )}
     </>
   )
 }
@@ -141,12 +132,9 @@ function RowActions({ row, onAction }: {
   const { t } = useI18n()
   const linked = rowLinked(row)
   const items: Array<{ icon: IconName; action: CardAction; label: string; tip: string }> = [
-    { icon: 'eye', action: 'detail', label: t('skills.menu.detail'), tip: t('skills.tooltip.detail') },
+    { icon: 'list', action: 'detail', label: t('skills.menu.detail'), tip: t('skills.tooltip.detail') },
     ...(row.hasUpdate ? [{ icon: 'download' as const, action: 'update' as const, label: t('skills.menu.update'), tip: t('skills.tooltip.update') }] : []),
     { icon: 'link2', action: 'distribute', label: t('skills.menu.distribute'), tip: t('skills.tooltip.distribute') },
-    // Archived skills hide the archive affordance (the 归档 badge is already
-    // on the row; the host route only accepts live hub skills).
-    ...(row.archived ? [] : [{ icon: 'archive' as const, action: 'archive' as const, label: t('skills.menu.archive'), tip: t('skills.tooltip.archive') }]),
     { icon: 'tags', action: 'categorize', label: t('skills.menu.categorize'), tip: t('skills.tooltip.categorize') },
   ]
   return (
@@ -279,29 +267,26 @@ export function LibraryView() {
    * The 分发 action's routing (m01268 ruling): when the 默认分组 is non-empty
    * the write goes STRAIGHT to the default group (no picker); only when it
    * is empty does the picker open, where the group can also be managed.
-   * Archived rows are excluded — the host route accepts live hub skills only.
    */
   const distributeNames = (names: string[]): void => {
-    const live = names.filter(name => !rows.some(row => row.name === name && row.archived))
-    if (live.length === 0) return
+    if (names.length === 0) return
     if (defaultAgentIds.length > 0) {
-      runSelectionWrite(tf('skills.distributeDone', { n: live.length }), async () => {
-        const ok = await skills.distribute({ to: 'user', skills: live, agents: defaultAgentIds })
+      runSelectionWrite(tf('skills.distributeDone', { n: names.length }), async () => {
+        const ok = await skills.distribute({ to: 'user', skills: names, agents: defaultAgentIds })
         return ok
       })
       return
     }
-    setPicker({ skills: live })
+    setPicker({ skills: names })
   }
 
   /** ④ (m00001): the one-click 分发给默认分组 — every LIVE library skill goes to
      the DEFAULT GROUP's agents (defaultAgentIds), not the whole catalog. The
      default group is seeded with the known agent set (see agentGroups). */
   const distributeToDefaultGroup = (): void => {
-    const live = rows.filter(row => !row.archived).map(row => row.name)
-    if (live.length === 0 || defaultAgentIds.length === 0) return
-    void runWrite(tf('skills.distributeDone', { n: live.length }), () =>
-      skills.distribute({ to: 'user', skills: live, agents: defaultAgentIds }),
+    if (rows.length === 0 || defaultAgentIds.length === 0) return
+    void runWrite(tf('skills.distributeDone', { n: rows.length }), () =>
+      skills.distribute({ to: 'user', skills: rows.map(row => row.name), agents: defaultAgentIds }),
     )
   }
 
@@ -339,11 +324,6 @@ export function LibraryView() {
         return
       }
       case 'categorize': setCategorizing(names); return
-      case 'archive':
-        // Non-destructive: the skill's content moves under `.skills/archive/…`
-        // (restored by `aeksm adopt`), same instant-write pipeline as update.
-        runSelectionWrite(t('skills.menu.archive'), () => skills.archive({ skills: names }))
-        return
     }
   }
 
@@ -459,8 +439,8 @@ export function LibraryView() {
                     className="whitespace-nowrap"
                     disabled={skills.busy || rows.length === 0 || overview.agents.length === 0}
                     onClick={() => {
-                      const live = rows.filter(row => !row.archived).map(row => row.name)
-                      if (live.length > 0) setPicker({ skills: live })
+                      const all = rows.map(row => row.name)
+                      if (all.length > 0) setPicker({ skills: all })
                     }}
                   >
                     <Icon name="link2" size={14} />

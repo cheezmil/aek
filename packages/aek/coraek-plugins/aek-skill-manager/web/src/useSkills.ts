@@ -43,7 +43,6 @@ export interface SkillRow {
     /** The ADR-0016 update anchor (git-like sources: the last applied tree id). */
     upstream_tree?: string | null
   } | null
-  archived: boolean
 }
 
 /** One catalog agent: the picker's row. */
@@ -123,7 +122,6 @@ export type CostLedger = DomainCostLedger
 export interface SkillDetail {
   skill: string
   dir: string
-  archived: boolean
   body: string
 }
 
@@ -160,9 +158,6 @@ export interface SkillsState {
   renameCategory: (from: string, to: string) => Promise<boolean>
   /** ⑥ (m00001): delete one domain category from every skill (host-authoritative). */
   deleteCategory: (category: string) => Promise<boolean>
-  /** `aeksm archive` — non-destructive removal from the management plane
-   *  (content kept under `.skills/archive/…`; the `aeksm adopt` face restores). */
-  archive: (request: { skills: string[] }) => Promise<boolean>
 }
 
 /**
@@ -272,6 +267,5 @@ export function useSkills(refreshSignal = 0): SkillsState {
     applyCategories: (action, skill, values) => write('categories', { action, skill, values }),
     renameCategory: (from, to) => write('categories', { action: 'rename', from, to }),
     deleteCategory: category => write('categories', { action: 'delete', category }),
-    archive: request => write('archive', request),
   }
 }

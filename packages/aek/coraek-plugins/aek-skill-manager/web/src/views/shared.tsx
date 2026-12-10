@@ -114,7 +114,6 @@ export interface RowState {
   consumers: string[]
   description: string
   source: SkillRow['source']
-  archived: boolean
   hasUpdate: boolean
   warning: string | null
   distributedAgents: string[]

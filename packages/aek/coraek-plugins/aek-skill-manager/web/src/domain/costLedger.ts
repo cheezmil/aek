@@ -13,8 +13,6 @@ export type CostSkillLine = {
   descriptionTokens: number
   /** True when the SKILL.md carries no description — counted name-only (US15). */
   incomplete?: boolean
-  /** True when the hub entry is archived but still distributed (US11). */
-  archived?: boolean
 }
 
 export type CostPathGroup = {
@@ -33,7 +31,6 @@ export type CostLedger = {
   unmanaged: number
   paths: CostPathGroup[]
   suggestions: {
-    archived: Array<{ skill: string; runtimeDir: string; tokens: number; command: string }>
     topDescriptions: Array<{ skill: string; runtimeDir: string; tokens: number; command: string }>
     scattered: Array<{ skill: string; runtimeDirs: string[]; commands: string[] }>
   }

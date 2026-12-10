@@ -91,9 +91,10 @@ aeksm sync status [--json]
 aeksm sync status --share
 aeksm sync push
 aeksm sync pull
-aeksm archive old-skill
 aeksm rebuild-collections
 ```
+
+> **No archive command.** The former `aeksm archive` (non-destructive removal into `.skills/archive/`) was removed; skills are not archived, so there is no archive layer to recall from. Removing a skill from a hub means deleting its directory through `aeksm add`-managed sources or the webui's delete face — no `archive`/`archived` flag exists anywhere in the CLI, API, or docs, and no future command will re-introduce one.
 
 Distribute targets any catalog agent id (`--agent`, repeatable). Omitting `--agent` applies to the detected set on this machine. User scope defaults to `--mode symlink`, project scope to `--mode copy`; one mode per apply.
 
@@ -164,13 +165,13 @@ Flag mistakes on `cost` (`--top`/`--budget` not a non-negative integer, `--json`
 
 `doctor --share` is the parallel privacy-safe paste card for hub health: skill / managed / outdated / foreign counts, resident-cost magnitude, security high count + scanner id, warning count — never `skillHome`, broken-link paths, skill names, or warning text. Footer is `Try:` / `Reproduce:` + the repo URL.
 
-Suggestions are **report-only** — nothing is ever executed. Three layers: archived-but-distributed skills (zero-controversy recalls) head the list, then the top-N most expensive descriptions, then scattered distributions (one skill across several paths — consolidate to one). Every suggestion carries a verbatim runnable `undistribute` command including the required `--to` (and `--project` for project paths). `doctor` consumes the same core as a structured `residentCost` field and warns only on scattered duplicates; the dashboard consumes it via `GET /api/cost`. See [ADR-0018](adr/0018-resident-cost-ledger.md). The same doctor report also carries a structured `security` rollup (`scanner`, `scanned`, `high`, `skillsWithHigh`) and warns only when `high > 0`, pointing at `audit security --strict` and the copy-paste Action example.
+Suggestions are **report-only** — nothing is ever executed. Two layers: the top-N most expensive descriptions, then scattered distributions (one skill across several paths — consolidate to one). Every suggestion carries a verbatim runnable `undistribute` command including the required `--to` (and `--project` for project paths). `doctor` consumes the same core as a structured `residentCost` field and warns only on scattered duplicates; the dashboard consumes it via `GET /api/cost`. See [ADR-0018](adr/0018-resident-cost-ledger.md). The same doctor report also carries a structured `security` rollup (`scanner`, `scanned`, `high`, `skillsWithHigh`) and warns only when `high > 0`, pointing at `audit security --strict` and the copy-paste Action example.
 
 
 ### audit overlap (skills competing for the same request)
 
 ```sh
-aeksm audit overlap                 # compare every non-archived hub skill
+aeksm audit overlap                 # compare every hub skill
 aeksm audit overlap a b c           # only these skills
 aeksm audit overlap --threshold 0.5 # report fewer, closer pairs (default 0.3)
 aeksm audit overlap --strict        # CI gate: exit 1 when any pair is reported
@@ -182,7 +183,7 @@ Agents choose a skill by matching your message against every skill's `name + des
 ### audit descriptions (will this skill ever trigger?)
 
 ```sh
-aeksm audit descriptions            # lint every non-archived hub skill, worst first
+aeksm audit descriptions            # lint every hub skill, worst first
 aeksm audit descriptions a b        # only these skills
 aeksm audit descriptions --strict   # CI gate: exit 1 on error-level findings (warnings never fail)
 aeksm audit descriptions --json
@@ -222,7 +223,7 @@ aeksm audit descriptions --fix --write  # apply after you have read the diff
 ### audit security (install/update security scan MVP)
 
 ```sh
-aeksm audit security              # scan every non-archived hub skill
+aeksm audit security              # scan every hub skill
 aeksm audit security my-skill     # one (or more) skill name(s)
 aeksm audit security --strict     # CI gate: exit 1 on high-severity findings
 aeksm audit security --format github   # Actions ::error/::warning/::notice (PR Files UI)
@@ -246,7 +247,7 @@ The scanner is a `SecurityScannerPort` — a future SkillSpector / third-party a
 ### trigger test (would this request pick the right skill?)
 
 ```sh
-aeksm trigger test "fill PDF form fields"                 # rank every non-archived hub skill
+aeksm trigger test "fill PDF form fields"                 # rank every hub skill
 aeksm trigger test "write jest unit tests" --top 5        # only show the top 5
 aeksm trigger test "draft release notes" --expect release-notes   # CI: exit 1 unless that skill is #1
 aeksm trigger test "write unit tests with Jest" --expect testing-conventions --top 2  # allow a top-N window
@@ -271,7 +272,7 @@ aeksm get <skill>            # full SKILL.md (frontmatter + body) on stdout
 aeksm get <skill> --path     # canonical hub directory (absolute), for read-only borrowing
 ```
 
-`get` is the zero-retention read channel: a hub skill can be read without being distributed. It prints the skill's SKILL.md verbatim to stdout — raw text, not JSON (the `status` human-readable precedent), so agents can pipe the body directly; the frontmatter carries the provenance mirror (below), so the read doubles as a trust check. No distribution state is required or consulted. `--path` prints the hub directory's absolute path instead — the canonical `skills/<name>/` directory, or `.skills/archive/…` for an archived skill — as the first stdout line, followed by a read-only notice. It exists for reading sibling files (scripts, references): read-only borrowing — the hub is canonical, and changes go through skills-manager commands, never by writing into that directory. Archived skills remain readable (archive exits the management plane — updates, distribution — not readability): the body prints unchanged, with an archived notice on stderr so stdout stays byte-exact. An unknown name fails with near-name suggestions (reusing the edit-distance logic).
+`get` is the zero-retention read channel: a hub skill can be read without being distributed. It prints the skill's SKILL.md verbatim to stdout — raw text, not JSON (the `status` human-readable precedent), so agents can pipe the body directly; the frontmatter carries the provenance mirror (below), so the read doubles as a trust check. No distribution state is required or consulted. `--path` prints the hub directory's absolute path instead — the canonical `skills/<name>/` directory — as the first stdout line, followed by a read-only notice. It exists for reading sibling files (scripts, references): read-only borrowing — the hub is canonical, and changes go through skills-manager commands, never by writing into that directory. An unknown name fails with near-name suggestions (reusing the edit-distance logic).
 
 ### Frontmatter provenance mirror (ADR-0017)
 
@@ -288,7 +289,7 @@ Mirror writes count toward the content fingerprint like any edit — stale copy 
 
 ### provenance (source backfill)
 
-`provenance list` shows every skill still missing a usable source, split into **imported-without-source** (entered via init, no evidence or supplied source) and **locally authored** (never imported, no upstream recorded); archived skills are excluded. `--fail-on-imported` is the CI / hub-hygiene gate: exit 1 when the imported-without-source bucket is non-empty (those skills cannot get tree-SHA updates); locally authored never fails; verdict on stderr, stdout listing/JSON unchanged. `provenance adopt` re-runs the import-time evidence adoption over that legacy imported queue — the same gate init applies, minus the "fresh import this run" condition. Two evidence channels, frontmatter first (ADR-0017): the skill's own SKILL.md `metadata:` mirror covers gh skill installs as well as skills-manager's own writes; the `npx skills` lockfile (ADR-0011) covers the rest. It never guesses: skills carrying neither are skipped (`no_evidence`). `--dry-run` previews; `--skill` limits. Guessed sources are not this command's job — candidates found by searching belong to an agent session and land through `edit` only after the user approves each one (ADR-0012). See [ADR-0012](adr/0012-provenance-backfill-agent-assisted.md).
+`provenance list` shows every skill still missing a usable source, split into **imported-without-source** (entered via init, no evidence or supplied source) and **locally authored** (never imported, no upstream recorded). `--fail-on-imported` is the CI / hub-hygiene gate: exit 1 when the imported-without-source bucket is non-empty (those skills cannot get tree-SHA updates); locally authored never fails; verdict on stderr, stdout listing/JSON unchanged. `provenance adopt` re-runs the import-time evidence adoption over that legacy imported queue — the same gate init applies, minus the "fresh import this run" condition. Two evidence channels, frontmatter first (ADR-0017): the skill's own SKILL.md `metadata:` mirror covers gh skill installs as well as skills-manager's own writes; the `npx skills` lockfile (ADR-0011) covers the rest. It never guesses: skills carrying neither are skipped (`no_evidence`). `--dry-run` previews; `--skill` limits. Guessed sources are not this command's job — candidates found by searching belong to an agent session and land through `edit` only after the user approves each one (ADR-0012). See [ADR-0012](adr/0012-provenance-backfill-agent-assisted.md).
 
 ### init (reverse import)
 

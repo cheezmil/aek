@@ -70,7 +70,7 @@ export class SkillsManagerService extends Service {
   }
 
   /** `aeksm list` — installed hub skills. */
-  list(options?: { category?: string; includeArchived?: boolean }) {
+  list(options?: { category?: string }) {
     return this.services().registry.listSkills(options ?? {})
   }
 
@@ -78,7 +78,7 @@ export class SkillsManagerService extends Service {
   get(skill: string) {
     const s = this.services()
     const target = s.get.resolve(skill)
-    return { skill, dir: target.dir, archived: target.archived, body: s.get.read(target) }
+    return { skill, dir: target.dir, body: s.get.read(target) }
   }
 
   /** `aeksm status` — distribution health plus errored managed entries. */
@@ -162,10 +162,10 @@ export class SkillsManagerService extends Service {
       : ledger
   }
 
-  /** `aeksm audit security` — report-only scan; omitted skills = every non-archived hub skill. */
+  /** `aeksm audit security` — report-only scan; omitted skills = every hub skill. */
   auditSecurity(skills?: readonly string[]) {
     const s = this.services()
-    const names = skills?.length ? skills : s.registry.listSkills({ includeArchived: false }).map(row => row.name)
+    const names = skills?.length ? skills : s.registry.listSkills().map(row => row.name)
     return s.security.scanSkills(names)
   }
 
@@ -247,10 +247,5 @@ export class SkillsManagerService extends Service {
       throw new SkillsManagerError('bad_request', 'delete requires a non-empty category')
     }
     return this.services().registry.deleteCategory(trimmed)
-  }
-
-  /** `aeksm archive` — non-destructive removal (the `aeksm adopt` face restores; no permanent delete exists). */
-  archiveSkills(skills: readonly string[]) {
-    return this.services().archive.archiveSkills(skills)
   }
 }

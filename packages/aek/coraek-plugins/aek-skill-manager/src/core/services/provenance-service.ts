@@ -26,7 +26,7 @@ export class ProvenanceService {
     const importedWithoutSource: ProvenancePending['importedWithoutSource'] = []
     const locallyAuthored: SkillName[] = []
     for (const [skill, entry] of Object.entries(this.registry.load().skills || {})) {
-      if (entry.archived || !this.registry.skillExists(skill)) continue
+      if (!this.registry.skillExists(skill)) continue
       if (entry.source?.url) continue
       if (entry.imported) importedWithoutSource.push({ skill, importedAt: entry.imported_at ?? null })
       else locallyAuthored.push(skill)

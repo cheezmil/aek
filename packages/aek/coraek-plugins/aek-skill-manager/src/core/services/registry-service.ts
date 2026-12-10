@@ -91,10 +91,10 @@ export class RegistryService {
       .sort()
   }
 
-  listSkills(options: { includeArchived?: boolean; consumer?: string; category?: string } = {}): Skill[] {
+  listSkills(options: { consumer?: string; category?: string } = {}): Skill[] {
     const registry = this.load()
     return Object.entries(registry.skills || {})
-      .filter(([name, entry]) => (options.includeArchived || !entry.archived) && this.skillExists(name))
+      .filter(([name]) => this.skillExists(name))
       .map(([name, entry]) => this.toSkill(name, entry))
       .filter(skill => !options.consumer || skill.consumers.includes(options.consumer))
       .filter(skill => !options.category || skill.category === options.category)
@@ -339,7 +339,6 @@ export class RegistryService {
       consumers: entry.consumers !== undefined ? parseAgentTags(entry.consumers, undefined, { allowEmpty: true }) : [],
       description: entry.description || '',
       source: entry.source || {},
-      archived: Boolean(entry.archived),
     }
   }
 }

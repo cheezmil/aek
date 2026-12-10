@@ -607,7 +607,7 @@ export class DistributeService {
       }
       const registry = this.registry.load()
       for (const [skill, item] of Object.entries(registry.skills || {})) {
-        if ((item.consumers || []).includes(consumer) && !item.archived) names.add(skill)
+        if ((item.consumers || []).includes(consumer)) names.add(skill)
       }
       for (const skill of names) {
         if (!this.registry.skillExists(skill)) continue
@@ -651,14 +651,11 @@ export class DistributeService {
     return `Leftover hub views/ tree at ${this.home.viewsDir} is not a consumer load path. Run migrate-views if user runtimes still need wiring.`
   }
 
-  archivedDistributedWarnings() {
+  /** Runtime entries whose hub skill no longer exists — doctor's warning set. */
+  missingDistributedWarnings() {
     const warnings: string[] = []
-    const registry = this.registry.load()
     for (const record of this.loadIndex()) {
       for (const entry of record.entries) {
-        if (registry.skills?.[entry.skill]?.archived) {
-          warnings.push(`Distributed skill is archived on the hub: ${entry.skill} (${record.kind} ${entry.agents.join(',')})`)
-        }
         if (!this.registry.skillExists(entry.skill)) {
           warnings.push(`Distributed skill is missing from the hub: ${entry.skill} (${entry.runtimePath})`)
         }

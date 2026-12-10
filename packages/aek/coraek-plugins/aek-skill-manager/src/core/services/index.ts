@@ -10,7 +10,6 @@ import { UpdateService } from './update-service.js'
 import { DoctorService } from './doctor-service.js'
 import { ActivityService } from './activity-service.js'
 import { PackageService } from './package-service.js'
-import { ArchiveService } from './archive-service.js'
 import { SkillHomeResolver } from './skill-home-resolver.js'
 import { AdoptService } from './adopt-service.js'
 import { CatalogService } from './catalog-service.js'
@@ -75,11 +74,10 @@ export function createCoreServices(options: CoreServicesOptions) {
   const distribute = new DistributeService(options.fs, home, registry, catalog, options.userHome)
   const install = new InstallService(options.fs, home, registry, source, views, distribute)
   const update = new UpdateService(registry, source, install)
-  const cost = new CostLedgerService(options.fs, home, registry, distribute)
+  const cost = new CostLedgerService(options.fs, distribute)
   const security = new SecurityScanService(options.fs, home)
   const doctor = new DoctorService(options.fs, options.git, home, registry, distribute, catalog, cost, security)
   const activity = new ActivityService(options.fs, options.git, home)
-  const archive = new ArchiveService(options.fs, home, registry, views)
   const adopt = new AdoptService()
   const migration = new MigrationService(options.fs, home, distribute, catalog)
   const backups = new BackupService(options.fs, home, registry, distribute)
@@ -91,7 +89,7 @@ export function createCoreServices(options: CoreServicesOptions) {
   const provenance = new ProvenanceService(registry, skillLock, frontmatterEvidence)
   const managerSkill = new ManagerSkillService(options.fs, registry, distribute, views)
   const systemSkill = new SystemSkillService(options.fs, registry, distribute, views)
-  const get = new GetService(options.fs, home, registry)
+  const get = new GetService(options.fs, registry)
   const sync = new SyncService(options.fs, options.git, home)
   const packageService = new PackageService(options.fs, options.processRunner, options.projectRoot)
   return {
@@ -106,7 +104,6 @@ export function createCoreServices(options: CoreServicesOptions) {
     update,
     doctor,
     activity,
-    archive,
     adopt,
     migration,
     init,
@@ -133,7 +130,6 @@ export { UpdateService } from './update-service.js'
 export { DoctorService } from './doctor-service.js'
 export { ActivityService } from './activity-service.js'
 export { PackageService } from './package-service.js'
-export { ArchiveService } from './archive-service.js'
 export { SkillHomeResolver } from './skill-home-resolver.js'
 export { AdoptService } from './adopt-service.js'
 export { CatalogService } from './catalog-service.js'

@@ -17,7 +17,7 @@ export class ViewService {
     }
     const registry = this.registry.load()
     for (const [skill, entry] of Object.entries(registry.skills || {})) {
-      if (entry.archived || !this.registry.skillExists(skill)) continue
+      if (!this.registry.skillExists(skill)) continue
       const category = entry.category || 'experimental'
       const dir = path.join(this.home.collectionsDir, category)
       this.fs.makeDirectory(dir)

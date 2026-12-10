@@ -1,6 +1,6 @@
 /**
  * Host-route unit spec for the skill-hub management API's BH-3 surface
- * (the category-axis + archive routes on `@cheezmil/aek-skill-manager`'s
+ * (the category-axis routes on `@cheezmil/aek-skill-manager`'s
  * admin face). The route module is node-builtin-free on purpose, so the spec
  * drives `registerSkillsManagerApi` with a fake `webServer` seam and a stub
  * service — asserting the wire contracts (envelopes, 428/400/502/405
@@ -96,7 +96,7 @@ function stubService(overrides: Partial<Record<string, unknown>> = {}) {
     status: () => ({ status: { managedEntries: 0, agentCoverage: 0, outdated: 0, foreign: 0, leftoverViews: false }, errored: [] }),
     distributionBySkill: () => ({}),
     doctor: () => ({ skillHome: '/tmp/hub', skillCount: 0, warnings: [], gitStatus: 'clean', catalog: { source: 'x', commit: 'y', date: 'z', ageDays: 0 } }),
-    get: (skill: string) => ({ skill, dir: '/tmp/hub/skills/x', archived: false, body: '# md' }),
+    get: (skill: string) => ({ skill, dir: '/tmp/hub/skills/x', body: '# md' }),
     cost: () => ({ totalTokens: 0, groups: [] }),
     updatePlan: () => ({ groups: [] }),
     distribute: () => ({ ok: true }),
@@ -113,7 +113,6 @@ function stubService(overrides: Partial<Record<string, unknown>> = {}) {
     }),
     renameCategory: (from: string, to: string) => (from === 'web' ? 2 : 0),
     deleteCategory: (category: string) => (category === 'ops' ? 1 : 0),
-    archiveSkills: (skills: readonly string[]) => ({ archived: [...skills], archiveRoot: '/tmp/hub/.skills/archive/t' }),
     ...overrides,
   }
   return base as unknown as SkillsManagerService
@@ -269,59 +268,6 @@ describe('GET /api/aek/skills/categories', () => {
   })
 })
 
-describe('POST /api/aek/skills/archive', () => {
-  it('answers 428 without confirm, 400 for an empty skills list', async () => {
-    const noConfirm = fakeRes()
-    await handlerOf(routeFor('archive'))(fakeReq('POST', JSON.stringify({ skills: ['alpha'] })), asRes(noConfirm))
-    expect(noConfirm.statusCode).toBe(428)
-
-    const empty = fakeRes()
-    await handlerOf(routeFor('archive'))(fakeReq('POST', JSON.stringify({ skills: [], confirm: true })), asRes(empty))
-    expect(empty.statusCode).toBe(400)
-
-    const missing = fakeRes()
-    await handlerOf(routeFor('archive'))(fakeReq('POST', JSON.stringify({ confirm: true })), asRes(missing))
-    expect(missing.statusCode).toBe(400)
-  })
-
-  it('archives (non-destructive) and returns { ok, data: { archived, archiveRoot } }', async () => {
-    const res = fakeRes()
-    await handlerOf(routeFor('archive'))(fakeReq('POST', JSON.stringify({ skills: ['alpha', 'beta'], confirm: true })), asRes(res))
-    expect(res.statusCode).toBe(200)
-    expect(JSON.parse(res.payload ?? '')).toEqual({
-      ok: true,
-      data: { archived: ['alpha', 'beta'], archiveRoot: '/tmp/hub/.skills/archive/t' },
-    })
-  })
-
-  it('surfaces a missing-skill engine failure as 502', async () => {
-    const { server, routes } = fakeServer()
-    const { ctx, effectFn } = fakeCtx(server)
-    registerSkillsManagerApi(
-      ctx,
-      stubService({
-        archiveSkills: () => {
-          throw new SkillsManagerError('skill_missing', 'Skill not found: ghost')
-        },
-      }),
-    )
-    effectFn()()
-    const route = routes.find(item => item.path === `${SKILLS_API}/archive`)
-    expect(route).toBeDefined()
-    const res = fakeRes()
-    await handlerOf(route ?? ({} as Registered))(fakeReq('POST', JSON.stringify({ skills: ['ghost'], confirm: true })), asRes(res))
-    expect(res.statusCode).toBe(502)
-    expect(JSON.parse(res.payload ?? '')).toMatchObject({ ok: false, code: 'skill_missing' })
-  })
-
-  it('answers 405 for GET/PUT', async () => {
-    const res = fakeRes()
-    await handlerOf(routeFor('archive'))(fakeReq('GET'), asRes(res))
-    expect(res.statusCode).toBe(405)
-    expect(res.headers['allow']).toBe('POST')
-  })
-})
-
 describe('POST /api/aek/skills/distribute', () => {
   it('forwards the client mode (symlink / copy / auto) to the engine', async () => {
     const seen: Array<{ mode?: string }> = []
@@ -344,7 +290,7 @@ describe('POST /api/aek/skills/distribute', () => {
 })
 
 describe('admin-face route bookkeeping', () => {
-  it('registers all 10 routes under /api/aek/skills and unregisters them all on dispose', () => {
+  it('registers all 9 routes under /api/aek/skills and unregisters them all on dispose', () => {
     const { server, routes } = fakeServer()
     const { ctx, effectFn } = fakeCtx(server)
     registerSkillsManagerApi(ctx, stubService())
@@ -359,9 +305,8 @@ describe('admin-face route bookkeeping', () => {
       `${SKILLS_API}/add`,
       `${SKILLS_API}/update`,
       `${SKILLS_API}/categories`,
-      `${SKILLS_API}/archive`,
     ])
-    expect(routes.length).toBe(10)
+    expect(routes.length).toBe(9)
     for (const path of expected) expect(routes.some(route => route.path === path), path).toBe(true)
   })
 })

@@ -91,9 +91,10 @@ aeksm sync status [--json]
 aeksm sync status --share
 aeksm sync push
 aeksm sync pull
-aeksm archive old-skill
 aeksm rebuild-collections
 ```
+
+> **没有 archive（归档）命令。** 旧版 `aeksm archive`（软删除到 `.skills/archive/`）已移除：技能不再被归档，自然也不存在可"取回"的归档层。删除技能 = 删除其目录（经 add 管理的来源或 webui 的删除面），CLI / API / 文档中不再有任何 `archive` / `archived` 标记，后续也不会再提供归档功能。
 
 distribute 的目标可以是任意目录中的 agent id（`--agent`，可重复）。省略 `--agent` 时作用于本机检测到的 agent 集合。用户范围默认 `--mode symlink`，项目范围默认 `--mode copy`；每次应用只能用一种模式。
 
@@ -164,13 +165,13 @@ aeksm update --check --fail-on-stale  # 任一 skill 过期时退出 1（树 SHA
 
 `doctor --share` 是并行的 hub 健康粘贴卡：skill / managed / outdated / foreign 计数、常驻成本量级、security high 计数 + scanner id、告警条数——从不带 `skillHome`、断链路径、技能名或告警原文。页脚为 `Try:` / `Reproduce:` + 仓库链接。
 
-建议**只报告不执行**——永远不会代为运行任何命令。三层：archived-but-distributed（零争议收回）置顶，其后是最贵 description top-N，最后是 scattered 分发（同一 skill 散布多条路径——归并到一条）。每条建议附逐字可运行的 `undistribute` 命令，含必需的 `--to`（project 路径带 `--project`）。`doctor` 消费同一核心，输出结构化 `residentCost` 字段且仅在 scattered 重复分发时告警；dashboard 经 `GET /api/cost` 消费。见 [ADR-0018](adr/0018-resident-cost-ledger.md)。同一份 doctor 报告还带结构化 `security` 汇总（`scanner`、`scanned`、`high`、`skillsWithHigh`），仅当 `high > 0` 时告警，并指向 `audit security --strict` 与可拷贝的 Action 示例。
+建议**只报告不执行**——永远不会代为运行任何命令。两层：最贵 description top-N，其后是 scattered 分发（同一 skill 散布多条路径——归并到一条）。每条建议附逐字可运行的 `undistribute` 命令，含必需的 `--to`（project 路径带 `--project`）。`doctor` 消费同一核心，输出结构化 `residentCost` 字段且仅在 scattered 重复分发时告警；dashboard 经 `GET /api/cost` 消费。见 [ADR-0018](adr/0018-resident-cost-ledger.md)。同一份 doctor 报告还带结构化 `security` 汇总（`scanner`、`scanned`、`high`、`skillsWithHigh`），仅当 `high > 0` 时告警，并指向 `audit security --strict` 与可拷贝的 Action 示例。
 
 
 ### audit overlap（争抢同一请求的 skill）
 
 ```sh
-aeksm audit overlap                 # 比较所有未归档 hub skill
+aeksm audit overlap                 # 比较所有 hub skill
 aeksm audit overlap a b c           # 只比较这些 skill
 aeksm audit overlap --threshold 0.5 # 只报更接近的对（默认 0.3）
 aeksm audit overlap --strict        # CI 闸：报出任一对即退出 1
@@ -182,7 +183,7 @@ agent 选 skill 时，是拿你的消息去匹配每个 skill 的 `name + descri
 ### audit descriptions（这个 skill 到底会不会被触发？）
 
 ```sh
-aeksm audit descriptions            # 检查所有未归档 hub skill，最差的排在前面
+aeksm audit descriptions            # 检查所有 hub skill，最差的排在前面
 aeksm audit descriptions a b        # 只检查这些 skill
 aeksm audit descriptions --strict   # CI 闸：有 error 级问题即退出 1（warning 永不失败）
 aeksm audit descriptions --json
@@ -222,7 +223,7 @@ aeksm audit descriptions --fix --write  # 看过 diff 再应用
 ### audit security（装前安全扫描 MVP）
 
 ```sh
-aeksm audit security              # 扫描技能库中所有未归档 skill
+aeksm audit security              # 扫描技能库中所有 skill
 aeksm audit security my-skill     # 指定一个（或多个）skill 名
 aeksm audit security --strict     # CI 闸：仅 high 严重度发现时退出 1
 aeksm audit security --format github   # Actions ::error/::warning/::notice（PR Files 页）
@@ -246,7 +247,7 @@ aeksm audit security --strict --format github  # CI 闸 + 注解
 ### trigger test（这条请求会选中对的 skill 吗？）
 
 ```sh
-aeksm trigger test "填写 PDF 表单字段"                 # 给所有未归档 hub skill 打分排序
+aeksm trigger test "填写 PDF 表单字段"                 # 给所有 hub skill 打分排序
 aeksm trigger test "写 jest 单元测试" --top 5          # 只看前 5
 aeksm trigger test "写 release notes" --expect release-notes   # CI：该 skill 不是第 1 就退出 1
 aeksm trigger test "用 Jest 写单元测试" --expect testing-conventions --top 2  # 允许进前 N
@@ -271,7 +272,7 @@ aeksm get <skill>            # 完整 SKILL.md（frontmatter + 正文）打到 s
 aeksm get <skill> --path     # canonical 技能库目录（绝对路径），用于只读借用
 ```
 
-`get` 是零留存读取通道：技能库里的技能不分发也能读。它把 SKILL.md 原样打到 stdout —— 纯文本而非 JSON（沿用 `status` 的人类可读先例），agent 可直接管道取用正文；frontmatter 携带 provenance 镜像（见下节），读取顺带获得来源可信度。不要求也不查看任何分发状态。`--path` 改为打印技能库目录的绝对路径——canonical 的 `skills/<name>/` 目录，已归档技能则是 `.skills/archive/…` 目录——作为 stdout 首行，随后附一行只读提示。它用于读取附属文件（scripts、参考资料）：只读借用——技能库是唯一权威，改动走 aeksm 命令，绝不向该目录写入。已归档技能仍可读取（archive 退出的是管理面——更新、分发——不是可读性）：正文原样输出，归档提示走 stderr，stdout 保持逐字节不变。名字未命中时报错并给出近似名建议（复用既有编辑距离逻辑）。
+`get` 是零留存读取通道：技能库里的技能不分发也能读。它把 SKILL.md 原样打到 stdout —— 纯文本而非 JSON（沿用 `status` 的人类可读先例），agent 可直接管道取用正文；frontmatter 携带 provenance 镜像（见下节），读取顺带获得来源可信度。不要求也不查看任何分发状态。`--path` 改为打印技能库目录的绝对路径——canonical 的 `skills/<name>/` 目录——作为 stdout 首行，随后附一行只读提示。它用于读取附属文件（scripts、参考资料）：只读借用——技能库是唯一权威，改动走 aeksm 命令，绝不向该目录写入。名字未命中时报错并给出近似名建议（复用既有编辑距离逻辑）。
 
 ### frontmatter provenance 镜像（ADR-0017）
 
@@ -288,7 +289,7 @@ registry 保持唯一 source of truth；SKILL.md frontmatter 的 `metadata:` 块
 
 ### provenance（来源补齐）
 
-`provenance list` 列出所有仍缺可用来源的技能，分为 **imported-without-source**（经 init 进入、无证据也无补录来源）与 **本地自建**（从未导入、无上游记录）两类；已归档技能不列入。`--fail-on-imported` 是 CI / hub 卫生闸：imported-without-source 非空时退出 1（这类 skill 拿不到树 SHA 更新）；本地自建永不触发失败；结论走 stderr，stdout 列表/JSON 不变。`provenance adopt` 对该存量导入队列重跑导入时的证据采纳 —— 与 init 同一套门禁，仅去掉「本轮新导入」条件。两条证据通道、frontmatter 优先（ADR-0017）：SKILL.md 自身的 `metadata:` 镜像覆盖 gh skill 装的与 skills-manager 自己写的；`npx skills` 锁文件（ADR-0011）覆盖其余。它从不猜测：两条通道都无证据的技能直接跳过（`no_evidence`）。`--dry-run` 仅预览；`--skill` 限定范围。搜索得来的候选不归这个命令管 —— 猜测性来源属于 agent 会话，经用户逐条拍板后才能通过 `edit` 写入（ADR-0012）。见 [ADR-0012](adr/0012-provenance-backfill-agent-assisted.md)。
+`provenance list` 列出所有仍缺可用来源的技能，分为 **imported-without-source**（经 init 进入、无证据也无补录来源）与 **本地自建**（从未导入、无上游记录）两类。`--fail-on-imported` 是 CI / hub 卫生闸：imported-without-source 非空时退出 1（这类 skill 拿不到树 SHA 更新）；本地自建永不触发失败；结论走 stderr，stdout 列表/JSON 不变。`provenance adopt` 对该存量导入队列重跑导入时的证据采纳 —— 与 init 同一套门禁，仅去掉「本轮新导入」条件。两条证据通道、frontmatter 优先（ADR-0017）：SKILL.md 自身的 `metadata:` 镜像覆盖 gh skill 装的与 skills-manager 自己写的；`npx skills` 锁文件（ADR-0011）覆盖其余。它从不猜测：两条通道都无证据的技能直接跳过（`no_evidence`）。`--dry-run` 仅预览；`--skill` 限定范围。搜索得来的候选不归这个命令管 —— 猜测性来源属于 agent 会话，经用户逐条拍板后才能通过 `edit` 写入（ADR-0012）。见 [ADR-0012](adr/0012-provenance-backfill-agent-assisted.md)。
 
 ### init（反向导入）
 

@@ -86,8 +86,8 @@ function AgentCards() {
 /**
  * One skill row of an agent's workspace. The reference app's two-step
  * remove is replaced by a plain switch (m05101 ⑥): off = undistribute
- * (recoverable, the archive keeps the skill), on = (re)distribute, so
- * enabling and restoring both run from the same control.
+ * (the skill stays in the library), on = (re)distribute, so enabling
+ * and disabling both run from the same control.
  */
 function WorkspaceSkillRow({ skillName, agentId, agentLabel, installed, centerEnabled, onToggle }: {
   skillName: string
