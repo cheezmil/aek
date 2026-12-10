@@ -43,9 +43,17 @@ export interface AgentGroupsController {
 
 export function useAgentGroups(catalogAgentIds: readonly string[]): AgentGroupsController {
   const [stored, updateStored] = usePref(AGENT_GROUPS_PREF_KEY, encodeAgentGroups(defaultAgentGroups()), parseStored)
+  /** m02356: a SAVED 默认分组 that is empty (pre-seed save) falls back to the
+   *  known seed member set, so 分发给默认分组 has its baseline agents even
+   *  before the user ever edits the group. An explicit full clear reverts to
+   *  the seed on the next load — the seed is the group's default content. */
+  const seed = useMemo(() => pruneAgentIds(defaultAgentGroups(), catalogAgentIds).defaultAgents, [catalogAgentIds])
+  const seedIfEmpty = (base: AgentGroupsState): AgentGroupsState =>
+    base.defaultAgents.length === 0 ? { ...base, defaultAgents: seed } : base
   const parsed = useMemo(() => parseAgentGroups(stored) ?? defaultAgentGroups(), [stored])
-  const state = useMemo(() => pruneAgentIds(parsed, catalogAgentIds), [parsed, catalogAgentIds])
-  const derive = (cur: unknown): AgentGroupsState => pruneAgentIds(parseAgentGroups(cur) ?? defaultAgentGroups(), catalogAgentIds)
+  const state = useMemo(() => seedIfEmpty(pruneAgentIds(parsed, catalogAgentIds)), [parsed, catalogAgentIds, seed])
+  const derive = (cur: unknown): AgentGroupsState =>
+    seedIfEmpty(pruneAgentIds(parseAgentGroups(cur) ?? defaultAgentGroups(), catalogAgentIds))
 
   const setState = (next: AgentGroupsState | ((current: AgentGroupsState) => AgentGroupsState)): void => {
     updateStored(cur => encodeAgentGroups(typeof next === 'function' ? next(derive(cur)) : next))

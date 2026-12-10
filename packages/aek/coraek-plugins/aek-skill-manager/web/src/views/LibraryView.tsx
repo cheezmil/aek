@@ -441,11 +441,33 @@ export function LibraryView() {
                     disabled={skills.busy || rows.length === 0 || overview.agents.length === 0}
                     onClick={distributeToDefaultGroup}
                   >
-                    <Icon name="tags" size={14} />
+                    <Icon name="star" size={14} />
                     {t('skills.distributeAll')}
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>{t('skills.tooltip.distributeAll')}</TooltipContent>
+              </Tooltip>
+              {/* m02356 ⑥: the one-click 分发给其他分组 — the same full-library
+                  write routed through the group-picking drawer (the ⑤ drawer
+                  picks ONE group; the skill distributes to that group's
+                  members). */}
+              <Tooltip delayDuration={300}>
+                <TooltipTrigger asChild>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="whitespace-nowrap"
+                    disabled={skills.busy || rows.length === 0 || overview.agents.length === 0}
+                    onClick={() => {
+                      const live = rows.filter(row => !row.archived).map(row => row.name)
+                      if (live.length > 0) setPicker({ skills: live })
+                    }}
+                  >
+                    <Icon name="link2" size={14} />
+                    {t('skills.distributeOther')}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{t('skills.tooltip.distributeOther')}</TooltipContent>
               </Tooltip>
               {/* ⑤ (m00001): group CRUD + member choice live on the home face —
                   the distribute drawer only picks a group. */}

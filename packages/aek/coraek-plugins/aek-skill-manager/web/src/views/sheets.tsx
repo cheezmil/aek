@@ -27,6 +27,7 @@ import {
 } from '../domain/picker.ts'
 import { SheetFrame, useRunWrite, useSkillView, wiringOf } from './shared.tsx'
 import { renderMarkdownLite } from './markdown.ts'
+import { AgentIcon } from './AgentIcon.tsx'
 import { type AgentGroupsController } from './useAgentGroups.ts'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
@@ -60,7 +61,16 @@ export function AgentPickerSheet({ agents, scope, knownProjects, busy, onConfirm
     { id: DEFAULT_GROUP_ID, name: t('skills.group.default'), count: defaultIds.length, isDefault: true },
     ...groups.state.groups.map(group => ({ id: group.id, name: group.name, count: group.agents.length, isDefault: false })),
   ], [groups, t, defaultIds])
-  const [selectedGroup, setSelectedGroup] = useState<string>(() => groupOptions[0]?.id ?? DEFAULT_GROUP_ID)
+  /** m02356: NO pre-selection — the user picks a group explicitly; the footer
+   *  stays a hint until a group is chosen (the old auto-checked 默认分组 read
+   *  as 「连分组都没选就让我选 Agent」). */
+  const [selectedGroup, setSelectedGroup] = useState<string | null>(null)
+  /** m02356: the group search box — filter the group list by name. */
+  const [groupQuery, setGroupQuery] = useState('')
+  const visibleGroups = useMemo(() => {
+    const q = groupQuery.trim().toLowerCase()
+    return q === '' ? groupOptions : groupOptions.filter(group => group.name.toLowerCase().includes(q))
+  }, [groupOptions, groupQuery])
 
   const switchScope = (next: Scope): void => {
     setPickerScope(next)
@@ -70,7 +80,7 @@ export function AgentPickerSheet({ agents, scope, knownProjects, busy, onConfirm
   const membersOf = (groupId: string): readonly string[] =>
     groupId === DEFAULT_GROUP_ID ? groups.state.defaultAgents : groups.state.groups.find(group => group.id === groupId)?.agents ?? []
   const validIds = useMemo(() => new Set(agents.map(agent => agent.id)), [agents])
-  const selectedMembers = membersOf(selectedGroup).filter(id => validIds.has(id))
+  const selectedMembers = selectedGroup === null ? [] : membersOf(selectedGroup).filter(id => validIds.has(id))
 
   const confirm = (): void => {
     onConfirm([...new Set(selectedMembers)].sort(), pickerScope === 'project' ? projectRoot : undefined, pickerScope)
@@ -91,46 +101,61 @@ export function AgentPickerSheet({ agents, scope, knownProjects, busy, onConfirm
         )}
 
         {/* ⑤: the 选分组面 — pick one group; the distribution targets that group's
-            members. Member counts are live from the host-persisted controller. */}
+            members. Member counts are live from the host-persisted controller.
+            m02356: a search box on top locates the group by name. */}
         <div>
           <div className="mb-2 flex items-center gap-1.5">
             <Icon name="tags" size={14} className="text-muted-foreground" />
             <span className="text-xs font-bold text-muted-foreground">{t('skills.picker.distributeTo')}</span>
           </div>
+          <div className="relative mb-2">
+            <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground">
+              <Icon name="search" size={14} />
+            </span>
+            <Input
+              value={groupQuery}
+              onChange={(e) => { setGroupQuery(e.target.value) }}
+              onKeyDown={(e) => { if (e.key === 'Escape') setGroupQuery('') }}
+              placeholder={t('skills.group.search')}
+              className="h-8 pl-8 text-xs"
+            />
+          </div>
           {groupOptions.length === 0
             ? <div className="text-2xxs text-muted-foreground">{t('skills.picker.noGroupHint')}</div>
-            : (
-              <div className="flex flex-col gap-1.5">
-                {groupOptions.map(group => (
-                  <label
-                    key={group.id}
-                    className={cn(
-                      'flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm transition-colors',
-                      selectedGroup === group.id ? 'border-primary/50 bg-primary/10' : 'border-border bg-card hover:border-accent/40',
-                    )}
-                  >
-                    <input
-                      type="radio"
-                      name="aek-distribute-group"
-                      className="accent-primary"
-                      checked={selectedGroup === group.id}
-                      onChange={() => { setSelectedGroup(group.id) }}
-                    />
-                    <Icon name={group.isDefault ? 'star' : 'tags'} size={13} className={cn('shrink-0', group.isDefault && 'text-accent-ink')} />
-                    <span className="flex-1 text-text">{group.name}</span>
-                    <Badge variant="secondary" className="tabular-nums text-2xxs">{tf('skills.picker.groupCount', { n: group.count })}</Badge>
-                  </label>
-                ))}
-              </div>
-            )}
+            : visibleGroups.length === 0
+              ? <div className="text-2xxs text-muted-foreground">{t('skills.noMatch')}</div>
+              : (
+                <div className="flex flex-col gap-1.5">
+                  {visibleGroups.map(group => (
+                    <label
+                      key={group.id}
+                      className={cn(
+                        'flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm transition-colors',
+                        selectedGroup === group.id ? 'border-primary/50 bg-primary/10' : 'border-border bg-card hover:border-accent/40',
+                      )}
+                    >
+                      <input
+                        type="radio"
+                        name="aek-distribute-group"
+                        className="accent-primary"
+                        checked={selectedGroup === group.id}
+                        onChange={() => { setSelectedGroup(group.id) }}
+                      />
+                      <Icon name={group.isDefault ? 'star' : 'tags'} size={13} className={cn('shrink-0', group.isDefault && 'text-accent-ink')} />
+                      <span className="flex-1 text-text">{group.name}</span>
+                      <Badge variant="secondary" className="tabular-nums text-2xxs">{tf('skills.picker.groupCount', { n: group.count })}</Badge>
+                    </label>
+                  ))}
+                </div>
+              )}
         </div>
 
         <Separator />
         <div className="flex items-center justify-between">
           <div className="text-xs text-muted-foreground">
-            {selectedMembers.length > 0
-              ? tf('skills.picker.groupCount', { n: selectedMembers.length })
-              : t('skills.picker.noGroupHint')}
+            {selectedGroup === null
+              ? t('skills.picker.distributeTo')
+              : tf('skills.picker.groupCount', { n: selectedMembers.length })}
           </div>
           <div className="flex gap-2">
             <Button size="sm" variant="ghost" onClick={onClose}>{t('skills.cancel')}</Button>
@@ -143,9 +168,13 @@ export function AgentPickerSheet({ agents, scope, knownProjects, busy, onConfirm
 }
 
 /** ⑤ (m00001): the group MANAGEMENT sheet — lives on the home face. The user
- *  does ALL group CRUD + member choice HERE (the 默认分组 quick-pick target and
- *  the named groups); the distribute drawer only picks a group. Every change is
- *  host-persisted through the `groups` controller (useAgentGroups). */
+ *  does ALL group CRUD + member choice HERE; the distribute drawer only picks a
+ *  group. Every change is host-persisted through the `groups` controller
+ *  (useAgentGroups). m02356 rework: two-step flow — FIRST pick a group (group
+ *  list with a search box), THEN manage that group's members (agent list with
+ *  a search box + brand-icon chips). Nothing auto-selects on open, so the
+ *  agent pane shows a hint until a group is picked; the 默认分组 is one of the
+ *  rows, not a pre-expanded panel. */
 export function GroupManagerSheet({ agents, groups, onClose }: {
   agents: PickerAgent[]
   groups: AgentGroupsController
@@ -154,8 +183,13 @@ export function GroupManagerSheet({ agents, groups, onClose }: {
   const { t, tf } = useI18n()
   const [newGroupName, setNewGroupName] = useState('')
   const [nameDrafts, setNameDrafts] = useState<Record<string, string>>({})
-  const agentById = useMemo(() => new Map(agents.map(agent => [agent.id, agent])), [agents])
+  const [groupQuery, setGroupQuery] = useState('')
+  const [agentQuery, setAgentQuery] = useState('')
+  /** m02356: no group selected on open — the member pane stays a hint until
+   *  the user picks one. */
+  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null)
   const defaultIds = groups.state.defaultAgents
+  const agentLabel = useMemo(() => new Map(agents.map(agent => [agent.id, agent.label])), [agents])
   const selectableAgents = useMemo(() => agents.filter(agent => agent.invalidReason === null), [agents])
 
   const commitRename = (groupId: string, groupName: string): void => {
@@ -173,89 +207,44 @@ export function GroupManagerSheet({ agents, groups, onClose }: {
     })
   }
 
+  /** The selectable group rows: the 默认分组 + the named groups, filtered by
+   *  the group search box (m02356). */
+  const groupRows = useMemo(() => {
+    const q = groupQuery.trim().toLowerCase()
+    const rows: { id: string; name: string; count: number; isDefault: boolean }[] = [
+      { id: DEFAULT_GROUP_ID, name: t('skills.group.default'), count: defaultIds.length, isDefault: true },
+      ...groups.state.groups.map(group => ({ id: group.id, name: group.name, count: group.agents.length, isDefault: false })),
+    ]
+    if (q === '') return rows
+    const agentMatches = (id: string): boolean => (agentLabel.get(id) ?? id).toLowerCase().includes(q)
+    return rows.filter((row) => {
+      if (row.name.toLowerCase().includes(q)) return true
+      if (row.isDefault) return defaultIds.some(agentMatches)
+      const members = groups.state.groups.find(group => group.id === row.id)?.agents ?? []
+      return members.some(agentMatches)
+    })
+  }, [groupQuery, t, defaultIds, groups.state, agentLabel])
+
+  /** The selected group (null = nothing picked yet → the member pane hints). */
+  const paneGroup = selectedGroupId === null
+    ? undefined
+    : selectedGroupId === DEFAULT_GROUP_ID
+      ? { id: DEFAULT_GROUP_ID, name: t('skills.group.default'), members: defaultIds }
+      : (() => {
+        const named = groups.state.groups.find(group => group.id === selectedGroupId)
+        return named === undefined ? undefined : { id: named.id, name: named.name, members: named.agents }
+      })()
+
+  const agentFilter = useMemo(() => {
+    const q = agentQuery.trim().toLowerCase()
+    if (q === '') return selectableAgents
+    return selectableAgents.filter(agent => agent.label.toLowerCase().includes(q) || agent.id.toLowerCase().includes(q))
+  }, [selectableAgents, agentQuery])
+
   return (
-    <SheetFrame title={t('skills.group.manageTitle')} onClose={onClose}>
+    <SheetFrame title={t('skills.group.manageTitle')} wide onClose={onClose}>
       <div className="flex flex-col gap-4">
-        {/* The 默认分组: free member choice, the 分发 quick-pick target. */}
-        <div className="rounded-lg border border-primary/30 bg-secondary/30 p-3">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Icon name="star" size={14} className="text-accent-ink" />
-            <span className="text-sm font-bold text-text">{t('skills.group.default')}</span>
-            <span className="text-2xxs text-muted-foreground">{t('skills.group.defaultHint')}</span>
-            <Badge variant="secondary" className="ml-auto tabular-nums text-2xxs">{tf('skills.picker.groupCount', { n: defaultIds.length })}</Badge>
-          </div>
-          {selectableAgents.length > 0 && (
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {selectableAgents.map(agent => (
-                <GroupChip
-                  key={agent.id}
-                  agent={agent}
-                  active={defaultIds.includes(agent.id)}
-                  hint={t('skills.group.toggleHint')}
-                  onToggle={() => { groups.toggleAgent(DEFAULT_GROUP_ID, agent.id) }}
-                />
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* The named groups: CRUD + member toggle, host-persisted. */}
-        <div className="flex flex-col gap-2.5">
-          <div className="flex items-center gap-1.5">
-            <Icon name="tags" size={14} className="text-muted-foreground" />
-            <span className="text-xs font-bold text-muted-foreground">{t('skills.group.title')}</span>
-          </div>
-          {groups.state.groups.length === 0 && (
-            <div className="text-2xxs text-muted-foreground">{t('skills.group.empty')}</div>
-          )}
-          {groups.state.groups.map(group => (
-            <div key={group.id} className="rounded-lg border border-border bg-card p-3">
-              <div className="flex items-center gap-2">
-                <Tooltip delayDuration={300}>
-                  <TooltipTrigger asChild>
-                    <span className="inline-flex">
-                      <Input
-                        value={nameDrafts[group.id] ?? group.name}
-                        onChange={(e) => { setNameDrafts(prev => ({ ...prev, [group.id]: e.target.value })) }}
-                        onBlur={() => { commitRename(group.id, group.name) }}
-                        onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
-                        className="h-7 w-32 text-xs"
-                      />
-                    </span>
-                  </TooltipTrigger>
-                  <TooltipContent>{t('skills.group.rename')}</TooltipContent>
-                </Tooltip>
-                <Tooltip delayDuration={300}>
-                  <TooltipTrigger asChild>
-                    <Button size="xs" variant="ghost" aria-label={t('skills.group.remove')} onClick={() => { groups.remove(group.id) }}>
-                      <Icon name="trash" size={13} />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>{t('skills.group.remove')}</TooltipContent>
-                </Tooltip>
-                <Badge variant="secondary" className="ml-auto tabular-nums text-2xxs">{tf('skills.picker.groupCount', { n: group.agents.length })}</Badge>
-              </div>
-              {group.agents.length > 0 && (
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {group.agents.map((id) => {
-                    const agent = agentById.get(id)
-                    if (agent === undefined) return null
-                    return (
-                      <GroupChip
-                        key={id}
-                        agent={agent}
-                        active
-                        hint={t('skills.group.toggleHint')}
-                        onToggle={() => { groups.toggleAgent(group.id, id) }}
-                      />
-                    )
-                  })}
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-
+        {/* 增 — the new-group row (host-persisted). */}
         <form
           className="flex gap-2"
           onSubmit={(e) => {
@@ -268,13 +257,127 @@ export function GroupManagerSheet({ agents, groups, onClose }: {
             value={newGroupName}
             onChange={(e) => { setNewGroupName(e.target.value) }}
             placeholder={t('skills.group.namePlaceholder')}
-            className="h-8 text-xs"
+            className="h-8 min-w-0 flex-1 text-xs"
           />
           <Button size="sm" type="submit" variant="secondary" disabled={newGroupName.trim() === ''}>
             <Icon name="plus" size={14} />
             {t('skills.group.add')}
           </Button>
         </form>
+
+        {/* The group list: 默认分组 + named groups, each a SELECTABLE row
+            (查 + 改 the inline rename + 删 the trash); the group search box
+            (m02356) locates by group name or member agent name. */}
+        <div className="flex flex-col gap-2">
+          <div className="relative">
+            <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground">
+              <Icon name="search" size={14} />
+            </span>
+            <Input
+              value={groupQuery}
+              onChange={(e) => { setGroupQuery(e.target.value) }}
+              onKeyDown={(e) => { if (e.key === 'Escape') setGroupQuery('') }}
+              placeholder={t('skills.group.search')}
+              className="h-9 pl-8 text-sm"
+            />
+          </div>
+          {groupRows.length === 0 && (
+            <div className="text-2xxs text-muted-foreground">{t('skills.noMatch')}</div>
+          )}
+          <div className="flex flex-col gap-1.5">
+            {groupRows.map(row => (
+              <div
+                key={row.id}
+                onClick={() => { setSelectedGroupId(row.id) }}
+                className={cn(
+                  'flex cursor-pointer items-center gap-2 rounded-lg border p-2.5 transition-colors',
+                  selectedGroupId === row.id
+                    ? 'border-primary/50 bg-primary/10'
+                    : 'border-border bg-card hover:border-accent/40',
+                )}
+              >
+                <Icon name={row.isDefault ? 'star' : 'tags'} size={14} className={cn('shrink-0', row.isDefault ? 'text-accent-ink' : 'text-muted-foreground')} />
+                {row.isDefault
+                  ? <span className="min-w-0 flex-1 truncate text-sm font-semibold text-text">{row.name}</span>
+                  : (
+                    <span className="inline-flex" onClick={(e) => { e.stopPropagation() }}>
+                      <Input
+                        value={nameDrafts[row.id] ?? row.name}
+                        onChange={(e) => { setNameDrafts(prev => ({ ...prev, [row.id]: e.target.value })) }}
+                        onBlur={() => { commitRename(row.id, row.name) }}
+                        onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
+                        className="h-7 min-w-0 flex-1 text-xs"
+                      />
+                    </span>
+                  )}
+                <Badge variant="secondary" className="tabular-nums text-2xxs">{tf('skills.picker.groupCount', { n: row.count })}</Badge>
+                {!row.isDefault && (
+                  <Tooltip delayDuration={300}>
+                    <TooltipTrigger asChild>
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        aria-label={t('skills.group.remove')}
+                        onClick={(e) => { e.stopPropagation(); groups.remove(row.id) }}
+                      >
+                        <Icon name="trash" size={13} />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>{t('skills.group.remove')}</TooltipContent>
+                  </Tooltip>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <Separator />
+
+        {/* The member pane: ONLY after a group is picked (m02356). The agent
+            search box locates members; the chips carry the agent brand icon
+            and toggle membership in the picked group. */}
+        {paneGroup === undefined
+          ? (
+            <div className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
+              {t('skills.group.pickFirst')}
+            </div>
+          )
+          : (
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center gap-1.5">
+                <Icon name={paneGroup.id === DEFAULT_GROUP_ID ? 'star' : 'tags'} size={14} className={cn(paneGroup.id === DEFAULT_GROUP_ID ? 'text-accent-ink' : 'text-muted-foreground')} />
+                <span className="min-w-0 truncate text-xs font-bold text-text">{tf('skills.group.memberPane', { name: paneGroup.name })}</span>
+                <Badge variant="secondary" className="tabular-nums text-2xxs">{tf('skills.picker.groupCount', { n: paneGroup.members.length })}</Badge>
+              </div>
+              <div className="relative">
+                <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground">
+                  <Icon name="search" size={14} />
+                </span>
+                <Input
+                  value={agentQuery}
+                  onChange={(e) => { setAgentQuery(e.target.value) }}
+                  onKeyDown={(e) => { if (e.key === 'Escape') setAgentQuery('') }}
+                  placeholder={t('skills.search.agents')}
+                  className="h-9 pl-8 text-sm"
+                />
+              </div>
+              {agentFilter.length === 0
+                ? <div className="text-2xxs text-muted-foreground">{t('skills.noMatch')}</div>
+                : (
+                  <div className="flex flex-wrap gap-1.5">
+                    {agentFilter.map(agent => (
+                      <GroupChip
+                        key={agent.id}
+                        agent={agent}
+                        active={paneGroup.members.includes(agent.id)}
+                        hint={t('skills.group.toggleHint')}
+                        onToggle={() => { groups.toggleAgent(paneGroup.id, agent.id) }}
+                      />
+                    ))}
+                  </div>
+                )}
+            </div>
+          )}
 
         <div className="flex justify-end">
           <Button size="sm" variant="ghost" onClick={onClose}>{t('skills.cancel')}</Button>
@@ -284,7 +387,8 @@ export function GroupManagerSheet({ agents, groups, onClose }: {
   )
 }
 
-/** One group member: a pressable chip, active while the agent sits in the group. */
+/** One group member: a pressable chip with the agent's brand icon (m02356),
+ *  active while the agent sits in the group. */
 function GroupChip({ agent, active, hint, onToggle }: {
   agent: PickerAgent
   active: boolean
@@ -299,14 +403,15 @@ function GroupChip({ agent, active, hint, onToggle }: {
           onClick={onToggle}
           aria-pressed={active}
           className={cn(
-            'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-2xs transition-colors',
+            'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-2xs transition-colors',
             active
               ? 'border-primary/50 bg-primary/10 font-bold text-primary-foreground'
               : 'border-border bg-card text-muted-foreground hover:border-accent/40',
           )}
         >
+          <AgentIcon agentId={agent.id} size={16} plain />
+          <span className="max-w-40 truncate">{agent.label}</span>
           {active && <Icon name="check" size={11} />}
-          {agent.label}
         </button>
       </TooltipTrigger>
       <TooltipContent>{hint}</TooltipContent>
@@ -334,10 +439,18 @@ export function CategoryManagerSheet({ onClose }: {
    *  attaches to. */
   const [newCategoryName, setNewCategoryName] = useState('')
   const [newCategorySkill, setNewCategorySkill] = useState('')
+  /** m02356: the category search box — every face of the skill manager
+   *  carries a locator box; filter the vocabulary by name. */
+  const [categoryQuery, setCategoryQuery] = useState('')
   const skillNames = useMemo(
     () => (skills.overview?.skills ?? []).filter(row => !row.archived).map(row => row.name).sort(),
     [skills.overview],
   )
+  const visibleCategories = useMemo(() => {
+    const q = categoryQuery.trim().toLowerCase()
+    if (q === '') return skills.categories
+    return skills.categories.filter(entry => entry.category.toLowerCase().includes(q))
+  }, [skills.categories, categoryQuery])
 
   const commitRename = (original: string): void => {
     // `Record<string,string>` without noUncheckedIndexedAccess: guard with a
@@ -380,8 +493,27 @@ export function CategoryManagerSheet({ onClose }: {
           {t('skills.category.title')}
         </div>
 
+        {/* m02356: the category search box — locate a vocabulary entry by name. */}
+        {skills.categories.length > 0 && (
+          <div className="relative">
+            <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground">
+              <Icon name="search" size={14} />
+            </span>
+            <Input
+              value={categoryQuery}
+              onChange={(e) => { setCategoryQuery(e.target.value) }}
+              onKeyDown={(e) => { if (e.key === 'Escape') setCategoryQuery('') }}
+              placeholder={t('skills.category.search')}
+              className="h-8 pl-8 text-xs"
+            />
+          </div>
+        )}
+
         {skills.categories.length === 0 && (
           <div className="text-2xxs text-muted-foreground">{t('skills.category.hubEmpty')}</div>
+        )}
+        {skills.categories.length > 0 && visibleCategories.length === 0 && (
+          <div className="text-2xxs text-muted-foreground">{t('skills.noMatch')}</div>
         )}
 
         {/* ⑥ (m00001): 增 — the create affordance: type the new category name +
@@ -418,7 +550,7 @@ export function CategoryManagerSheet({ onClose }: {
         )}
 
         <div className="flex flex-col gap-2">
-          {skills.categories.map((entry) => {
+          {visibleCategories.map((entry) => {
             const draft = renameDrafts[entry.category]
             const name = draft === undefined ? entry.category : draft
             return (

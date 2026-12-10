@@ -53,7 +53,16 @@ const pages = targets.filter(t => t.type === 'page')
 // windows share that prefix, so an aux target must never win over the
 // main console document. Prefer the exact main URL, then any page target
 // NOT under the SPA prefix, then fall back to the first page.
-const page = pages.find(t => t.url === mainUrl) ?? pages.find(t => t.url.startsWith(mainUrl) && !t.url.startsWith(mainUrl + 'ui/')) ?? pages[0]
+// m02356 follow-up: when a `route` is given, prefer the target already
+// parked on that document — the dev shell loads each SPA panel as its own
+// window, so the main skills document IS a `/ui/skills/` target and the
+// no-route heuristic above would pick an aux window instead.
+const routeUrl = route === undefined ? undefined : (/^https?:\/\//.test(route) ? route : `http://${host}:${webPort}${route}`)
+// The SPA router may normalize a trailing slash (`/ui/skills` ↔ `/ui/skills/`).
+const page = (routeUrl !== undefined && pages.find(t => t.url === routeUrl || t.url.replace(/\/$/, '') === routeUrl.replace(/\/$/, '')))
+  ?? pages.find(t => t.url === mainUrl)
+  ?? pages.find(t => t.url.startsWith(mainUrl) && !t.url.startsWith(mainUrl + 'ui/'))
+  ?? pages[0]
 if (!page) {
   console.error(`cdp-eval: no page target on ${host}:${port} (is the dev shell running?)`)
   process.exit(1)
