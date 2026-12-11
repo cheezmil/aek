@@ -19,8 +19,8 @@
  * drill-throughs are panel-local state the extras rows drive.
  *
  * Data: one `useSkills` for the whole panel (the host's `/api/aek/skills/*`,
- * the SAME in-process engine the `aeksm` CLI drives); the shared notice slot
- * (single line, 4s TTL) is owned here. When the host predates the API
+ * the SAME in-process engine the `aeksm` CLI drives); the shared floating
+ * toast stack (bottom-right island; every write's result) is owned here. When the host predates the API
  * (404 = `unsupported`), the panel degrades to the thin CLI-bridge surface
  * (the `SkillsPanel`) instead of a dead page.
  *
@@ -29,14 +29,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Icon } from '../Icons.tsx'
 import { useI18n } from '../i18n.tsx'
-import { PanelCard, Spinner } from '../ui-kit.tsx'
+import { PanelCard } from '../ui-kit.tsx'
 import { useSkills } from '../useSkills.ts'
-import {
-  expireNotice,
-  idleNotice,
-  showNotice,
-  type NoticeSlot,
-} from '../domain/noticeSlot.ts'
 import {
   SkillViewProvider,
   type SkillNav,
@@ -55,8 +49,12 @@ import {
 } from '../host-extras.ts'
 
 import { SkillsPanel } from '../ConsolePanels.tsx'
-import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
+import {
+  AnimatedToastStack,
+  useAnimatedToastStack,
+} from '@/components/beui/animated-toast-stack'
 
 /**
  * The skill-manager panel — the SPA root face (m04192③).
@@ -95,14 +93,79 @@ export function SkillsManagerPanel({ refreshSignal }: { refreshSignal: number })
   }
 
   if (skills.overview === undefined) {
-    return (
-      <PanelCard>
-        <div className="flex items-center justify-center gap-3 py-16"><Spinner /><span className="text-sm text-muted-foreground">{t('skills.loading')}</span></div>
-      </PanelCard>
-    )
+    return <DashboardSkeleton />
   }
 
   return <SkillsPanelBody skills={skills} />
+}
+
+/** One pulsing placeholder bar (the dashboard skeleton's only primitive). */
+function Pulse({ className }: { className?: string }) {
+  return <div className={cn('animate-pulse rounded bg-muted', className)} />
+}
+
+/**
+ * The dashboard face while the overview is still resolving. Mirrors the LAYOUT
+ * of the loaded face — house header, the stat-tile grid + quick-action row,
+ * search + filters, and five table rows — so a fetch that takes a moment reads
+ * as a skeleton, not a stuck, empty card (the 2026-12-11 user complaint that
+ * the bare spinner card 「看起来像页面挂了」).
+ */
+function DashboardSkeleton() {
+  const { t } = useI18n()
+  return (
+    <div className="flex h-full min-h-0 flex-col gap-4" role="status" aria-label={t('skills.loading')}>
+      {/* House header */}
+      <div className="flex items-center gap-3">
+        <Pulse className="h-8 w-8 flex-none" />
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <Pulse className="h-4 w-24" />
+          <Pulse className="h-3 w-40" />
+        </div>
+        <Pulse className="h-8 w-24 flex-none" />
+      </div>
+
+      {/* Overview band: 4 stat tiles + quick-action row */}
+      <div className="flex shrink-0 flex-col gap-3 rounded-xl border border-border bg-card p-3.5 shadow-sm">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          {Array.from({ length: 4 }, (_, i) => (
+            <div key={i} className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3">
+              <Pulse className="h-3 w-16" />
+              <Pulse className="h-5 w-12" />
+            </div>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
+          {Array.from({ length: 5 }, (_, i) => (
+            <Pulse key={i} className="h-8 w-28" />
+          ))}
+        </div>
+      </div>
+
+      {/* Search + filter pills */}
+      <div className="flex min-h-0 flex-col gap-3">
+        <div className="rounded-md border border-border bg-card p-3 shadow-sm">
+          <Pulse className="h-9 w-full" />
+          <div className="mt-2.5 flex gap-2">
+            <Pulse className="h-6 w-20 rounded-full" />
+            <Pulse className="h-6 w-20 rounded-full" />
+          </div>
+        </div>
+        {/* Five table rows */}
+        <div className="rounded-md border border-border bg-card shadow-sm">
+          {Array.from({ length: 5 }, (_, i) => (
+            <div key={i} className="flex items-center gap-3 border-b border-border/60 px-4 py-3 last:border-b-0">
+              <Pulse className="h-4 w-4 flex-none" />
+              <Pulse className="h-3.5 w-32 flex-none" />
+              <Pulse className="h-3.5 flex-1" />
+              <Pulse className="h-3.5 w-24 flex-none" />
+              <Pulse className="h-4 w-20 flex-none" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
 }
 
 /**
@@ -115,23 +178,15 @@ export function SkillsManagerPanel({ refreshSignal }: { refreshSignal: number })
 function SkillsPanelBody({ skills }: { skills: ReturnType<typeof useSkills> }) {
   const { t } = useI18n()
   const [drill, setDrill] = useState<SkillNav | null>(null)
-  const [noticeSlot, setNoticeSlot] = useState<NoticeSlot>(idleNotice)
 
+  // Shared toast stack: every write's result is announced as a floating
+  // bottom-right island (the beUI AnimatedToastStack), NEVER as a
+  // document-flow notice bar (the user's 2026-12-11 ruling; enforced by the
+  // uiNotices build gate).
+  const { toasts, showToast, dismissToast, pause, resume } = useAnimatedToastStack({ limit: 4 })
   const notify = useCallback((kind: 'ok' | 'error', text: string): void => {
-    setNoticeSlot(previous => showNotice(previous, kind, text, Date.now()))
-  }, [])
-
-  // The single notice line expires on its own (the domain's 4s TTL).
-  useEffect(() => {
-    if (noticeSlot.dismissAt === null) return
-    const remaining = noticeSlot.dismissAt - Date.now()
-    if (remaining <= 0) {
-      setNoticeSlot(current => expireNotice(current, Date.now()))
-      return
-    }
-    const timer = setTimeout(() => { setNoticeSlot(current => expireNotice(current, Date.now())) }, remaining)
-    return () => { clearTimeout(timer) }
-  }, [noticeSlot])
+    showToast({ title: text, status: kind === 'ok' ? 'success' : 'error' })
+  }, [showToast])
 
   // Panel-local navigation: add / workspace / project are drill-throughs
   // (the reference's standalone install page was dropped); dashboard is the
@@ -224,17 +279,6 @@ function SkillsPanelBody({ skills }: { skills: ReturnType<typeof useSkills> }) {
           24px short of the window edge. Content-sized views simply don't
           stretch. */}
       <div className="flex h-full min-h-0 flex-col">
-        {/* The shared notice line (every write's result, single slot, 4s TTL) */}
-        {noticeSlot.notice !== null && (
-          <div className={cn(
-            'mb-4 rounded-md border px-3 py-2 text-xs',
-            noticeSlot.notice.kind === 'ok'
-              ? 'border-border bg-secondary/40 text-text'
-              : 'border-destructive/40 bg-destructive/10 text-destructive',
-          )}>
-            {noticeSlot.notice.text}
-          </div>
-        )}
         {/* The ANCHOR sites: the host's anchor-scroll effect (and the
             verify-plugin-rails gate) greps these STATIC containers. */}
         {nav.view === 'dashboard'
@@ -244,6 +288,23 @@ function SkillsPanelBody({ skills }: { skills: ReturnType<typeof useSkills> }) {
             : nav.view === 'workspace'
               ? <AgentWorkspaceView />
               : <EmptyStateView view={nav.view} projectRoot={nav.projectRoot} />}
+        {/* Every write's result, floating bottom-right; it portals to
+            document.body (z-[200]) so it never enters the document flow. */}
+        <AnimatedToastStack
+          toasts={toasts}
+          onDismiss={dismissToast}
+          position="bottom-right"
+          fixed
+          portal
+          maxVisible={4}
+          labels={{
+            dismiss: t('skills.toast.dismiss'),
+            region: t('skills.toast.region'),
+            more: t('skills.toast.more'),
+          }}
+          onPause={pause}
+          onResume={resume}
+        />
       </div>
     </SkillViewProvider>
   )

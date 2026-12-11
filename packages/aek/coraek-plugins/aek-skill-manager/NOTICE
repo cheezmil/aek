@@ -50,6 +50,15 @@ Saurabh Chauhan, licensed under the MIT License (see `licenses/beui-MIT.txt`).
   - `web/src/components/beui/lib/` — `ease.ts`, `touch.ts`, `i18n.tsx`,
     `layers.ts`, `hooks/use-dismiss.ts` (beUI's `lib/` building blocks the
     table imports).
+  - `web/src/components/beui/animated-toast-stack.tsx` +
+    `web/src/components/beui/animated-toast-stack/` (`types.ts`,
+    `use-animated-toast-stack.ts`, `use-content-size.ts`, `toast-body.tsx`)
+    — beUI's `AnimatedToastStack` (a floating bottom-right notification
+    island; `position:fixed z-[200]`, portaled to `document.body`), which
+    the panel root uses for every write's result. It REPLACES the old
+    document-flow notice-bar slot (the user's 2026-12-11 ruling: result
+    toasts must float, never enter the DOM flow; the `uiNotices` build
+    gate enforces this).
 - AEK adaptation points (the vendored files stay byte-verbatim except):
   - `@/components/motion/checkbox` → `../checkbox` and `@/lib/*` →
     `../lib/*` (alias-free relatives inside the vendored `beui/` tree).
@@ -59,12 +68,24 @@ Saurabh Chauhan, licensed under the MIT License (see `licenses/beui-MIT.txt`).
     for beUI's 48px demo rows but renders a giant 80px empty header bar
     under the house 80px skill rows. aeksm passes `headerHeight={44}`
     from `LibraryView`.
+  - `animated-toast-stack.tsx` drops beUI's `useSound` machinery (four
+    `lib/sounds` imports + `SOUND_RANK` + the `sound` prop) and its
+    `useMessages`/LocaleProvider dependency: the SPA has neither beUI's
+    sound engine nor a LocaleProvider, so labels resolve the
+    `animatedToastStackMessages` English defaults over an optional `labels`
+    prop instead (the SPA passes its own i18n `dismiss` / `region` / `more`
+    strings). `@/lib/ease` → `./lib/ease`.
+  - `animated-toast-stack/toast-body.tsx`: beUI's `@/components/motion/tooltip`
+    (a heavy dep) → the house shadcn `@/components/ui/tooltip`;
+    `@/lib/ease` → `../lib/ease`. The close-button hover label rides that
+    shadcn `Tooltip`.
   - `@/lib/utils` is NOT vendored: it resolves to the package's own
     `web/src/lib/utils.ts` (`cn` = clsx + tailwind-merge, identical to
     beUI's).
-  - New web devDeps pulled in by the table: `@tanstack/react-virtual`
+  - New web devDeps pulled in by the table + toast: `@tanstack/react-virtual`
     (3.14.10, the workspace-pinned version), `lucide-react` (table header /
-    row-handle icons).
+    row-handle + toast status icons), `motion` (the beUI toast's AnimatePresence
+    + springs).
 - The vendored directory is exempt from the repository lint gates (it keeps
   upstream style and idioms, same as `aek-websearch/web/src/components/beui/**`
   and `aek-ui-gallery/src/web/ported/**`); house code that imports it is

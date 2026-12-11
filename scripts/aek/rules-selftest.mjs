@@ -445,6 +445,82 @@ function run() {
       record('code file with plugin token fails', !result.ok && problem.includes('aek-prompt-manager'), problem.slice(0, 120))
     } finally { rmSync(root, { recursive: true, force: true }) }
   }
+
+  // ── uiNotices gate (m00015②, 2026-12-11): a plugin SPA must never render
+  //    an operation result as a document-flow notice bar. ─────────────────
+  // 29. A clean plugin web/src (no notice bar) passes.
+  {
+    const root = fakeRepo({ distribution: 'A1' })
+    try {
+      const srcDir = join(root, 'packages', 'aek', 'coraek-plugins', 'fake', 'web', 'src')
+      mkdirSync(srcDir, { recursive: true })
+      writeFileSync(join(srcDir, 'Panel.tsx'), 'export function Panel() { return null }\n')
+      const result = verifyBuildRules({ root, only: 'uiNotices' })
+      record('clean plugin web passes uiNotices', result.ok, result.gates[0]?.problems.join(' ') ?? '')
+    } finally { rmSync(root, { recursive: true, force: true }) }
+  }
+
+  // 30. The exact in-flow notice bar (the user's 2026-12-11 example) fails.
+  {
+    const root = fakeRepo({ distribution: 'A1' })
+    try {
+      const srcDir = join(root, 'packages', 'aek', 'coraek-plugins', 'fake', 'web', 'src')
+      mkdirSync(srcDir, { recursive: true })
+      writeFileSync(join(srcDir, 'Panel.tsx'),
+        [
+          'export function Panel() {',
+          '  const notice = { kind: "ok", text: "distributed" }',
+          '  return notice.kind !== null && (',
+          '    <div className="mb-4 rounded-md border px-3 py-2 text-xs border-destructive/40 bg-destructive/10 text-destructive">',
+          '      {notice.text}',
+          '    </div>',
+          '  )',
+          '}',
+          '',
+        ].join('\n'))
+      const result = verifyBuildRules({ root, only: 'uiNotices' })
+      const problem = result.gates[0]?.problems.join(' ') ?? ''
+      record('in-flow notice bar fails uiNotices', !result.ok && problem.includes('Panel.tsx'), problem.slice(0, 140))
+    } finally { rmSync(root, { recursive: true, force: true }) }
+  }
+
+  // 31. The SAME pill classes on a FLOATING layer (fixed) pass — floating
+  //    overlays are exactly what the rule asks for.
+  {
+    const root = fakeRepo({ distribution: 'A1' })
+    try {
+      const srcDir = join(root, 'packages', 'aek', 'coraek-plugins', 'fake', 'web', 'src')
+      mkdirSync(srcDir, { recursive: true })
+      writeFileSync(join(srcDir, 'Toast.tsx'),
+        [
+          'export function Toast() {',
+          '  const notice = "ok"',
+          '  return (',
+          '    <div className="fixed bottom-4 right-4 z-[200] mb-2 rounded-md border px-3 py-2 text-xs">',
+          '      {notice}',
+          '    </div>',
+          '  )',
+          '}',
+          '',
+        ].join('\n'))
+      const result = verifyBuildRules({ root, only: 'uiNotices' })
+      record('floating notice layer passes uiNotices', result.ok, result.gates[0]?.problems.join(' ') ?? '')
+    } finally { rmSync(root, { recursive: true, force: true }) }
+  }
+
+  // 32. A plain bordered card (no vertical margin, no small text, no notice
+  //    keyword context) is NOT a notice bar and passes.
+  {
+    const root = fakeRepo({ distribution: 'A1' })
+    try {
+      const srcDir = join(root, 'packages', 'aek', 'coraek-plugins', 'fake', 'web', 'src')
+      mkdirSync(srcDir, { recursive: true })
+      writeFileSync(join(srcDir, 'Card.tsx'),
+        'export function Card() {\n  return <div className="rounded-lg border bg-card p-4">body</div>\n}\n')
+      const result = verifyBuildRules({ root, only: 'uiNotices' })
+      record('plain bordered card passes uiNotices', result.ok, result.gates[0]?.problems.join(' ') ?? '')
+    } finally { rmSync(root, { recursive: true, force: true }) }
+  }
 }
 
 run()

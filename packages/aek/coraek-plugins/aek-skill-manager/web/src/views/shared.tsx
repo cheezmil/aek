@@ -1,6 +1,6 @@
 /**
  * The skill-manager view tier's shared pieces: the view context (the root
- * panel's data + cross-tab navigation + the shared notice slot), the sheet
+ * panel's data + cross-tab navigation + the shared floating toast stack), the sheet
  * frame every overlay renders into, and the row-shape helpers the library
  * view and its sheets share.
  *
@@ -76,7 +76,7 @@ export interface SkillViewEnv {
   nav: SkillNav
   /** Cross-view navigation (panel-local state, NOT the console rail). */
   goNav: (next: SkillNav) => void
-  /** The shared notice slot (single line, 4s TTL, above the active view). */
+  /** The shared floating toast stack (bottom-right island; ok → success, err → error). */
   notify: (kind: 'ok' | 'error', text: string) => void
 }
 
@@ -93,13 +93,15 @@ export function useSkillView(): SkillViewEnv {
   return env
 }
 
-/** Run a write-domain action and announce its result into the shared notice
- *  slot (ok → the label; failure → `${label} ✕`). */
+/** Run a write-domain action and announce its result into the shared floating
+ *  toast stack (ok → the label as a success toast; failure → the label as an
+ *  error toast — the toast's status icon carries the ok/err state, so no text
+ *  suffix is needed). */
 export function useRunWrite(): (label: string, action: () => Promise<boolean>) => Promise<void> {
   const { notify } = useSkillView()
   return useCallback(async (label: string, action: () => Promise<boolean>): Promise<void> => {
     const ok = await action()
-    notify(ok ? 'ok' : 'error', ok ? label : `${label} ✕`)
+    notify(ok ? 'ok' : 'error', label)
   }, [notify])
 }
 

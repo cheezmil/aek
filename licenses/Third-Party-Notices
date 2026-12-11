@@ -35,12 +35,15 @@ External packages installed for runtime use or distributed inside the prebuilt b
 | [`@anthropic-ai/claude-agent-sdk`](https://github.com/anthropics/claude-agent-sdk-typescript) | SEE LICENSE IN README.md |
 | [`@anthropic-ai/sdk`](https://github.com/anthropics/anthropic-sdk-typescript) | MIT |
 | [`@babel/code-frame`](https://github.com/babel/babel) | MIT |
+| [`@base-ui/react`](https://github.com/mui/base-ui) | MIT |
 | [`@browserbasehq/stagehand`](https://github.com/browserbase/stagehand) | MIT |
 | [`@deepseek-ai/libreoffice-kit`](https://github.com/deepseek-ai/dsh-libreoffice-kit) | MPL-2.0 |
 | [`@earendil-works/pi-ai`](https://github.com/earendil-works/pi) | MIT |
 | [`@eslint-community/regexpp`](https://github.com/eslint-community/regexpp) | MIT |
 | [`@fortune-sheet/core`](https://github.com/ruilisi/fortune-sheet) | MIT |
 | [`@fortune-sheet/react`](https://github.com/ruilisi/fortune-sheet) | MIT |
+| [`@headless-tree/core`](https://github.com/git@github.com:lukasbach/headless-tree) | MIT |
+| [`@headless-tree/react`](https://github.com/git@github.com:lukasbach/headless-tree) | MIT |
 | [`@joplin/turndown-plugin-gfm`](https://github.com/laurent22/joplin-turndown-plugin-gfm) | MIT |
 | [`@jridgewell/gen-mapping`](https://github.com/jridgewell/sourcemaps) | MIT |
 | [`@js-temporal/polyfill`](https://github.com/js-temporal/temporal-polyfill) | ISC |
@@ -94,6 +97,7 @@ External packages installed for runtime use or distributed inside the prebuilt b
 | [`lucide-react`](https://github.com/lucide-icons/lucide) | ISC |
 | [`mime-types`](https://github.com/jshttp/mime-types) | MIT |
 | [`minisearch`](https://github.com/lucaong/minisearch) | MIT |
+| [`motion`](https://github.com/motiondivision/motion) | MIT |
 | [`negotiator`](https://github.com/jshttp/negotiator) | MIT |
 | [`node-addon-require-builtin`](https://www.npmjs.com/package/node-addon-require-builtin) | MIT |
 | [`node-pty`](https://github.com/microsoft/node-pty) | MIT |
@@ -174,7 +178,6 @@ External packages **directly declared** for development, tests, types, or toolin
 
 | Package | License |
 | --- | --- |
-| [`@base-ui/react`](https://github.com/mui/base-ui) | MIT |
 | [`@dnd-kit/core`](https://github.com/clauderic/dnd-kit) | MIT |
 | [`@dnd-kit/sortable`](https://github.com/clauderic/dnd-kit) | MIT |
 | [`@dnd-kit/utilities`](https://github.com/clauderic/dnd-kit) | MIT |
@@ -258,7 +261,6 @@ External packages **directly declared** for development, tests, types, or toolin
 | [`micromark-util-symbol`](https://github.com/micromark/micromark/tree/main/packages/micromark-util-symbol) | MIT |
 | [`micromark-util-types`](https://github.com/micromark/micromark/tree/main/packages/micromark-util-types) | MIT |
 | [`monaco-editor`](https://github.com/microsoft/monaco-editor) | MIT |
-| [`motion`](https://github.com/motiondivision/motion) | MIT |
 | [`next-themes`](https://github.com/pacocoursey/next-themes) | MIT |
 | [`oxlint`](https://github.com/oxc-project/oxc) | MIT |
 | [`oxlint-tsgolint`](https://github.com/oxc-project/tsgolint) | MIT |

@@ -12,6 +12,9 @@
  * receiving clicks. Everything interactive opts out through ui-web base.css; a
  * box that selector cannot cover subtracts itself in its own sheet. Composed
  * geometry itself is the browser lane's claim — ui-theme cannot see layout.
+ * One exception: the quick-prompt aux window is a separate BrowserWindow that
+ * loads its own SPA sheet, and its self-drawn title bar declares its own drag
+ * band in that sheet — that window's chrome, never a main-shell row.
  */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -30,6 +33,12 @@ const WINDOWS_CAPTION = 'client/ui-layout/src/client/AppFrame.module.css'
 
 /** That caption row's selector, as authored. */
 const WINDOWS_CAPTION_SELECTOR = ':global([data-windows-titlebar]) .frame::before'
+
+/** The quick-prompt aux window's self-drawn title bar, relative to packages/; that separate window's own chrome. */
+const AUX_TITLEBAR = 'aek/coraek-plugins/aek-quick-prompt/web/src/globals.css'
+
+/** That title bar's drag rule, as authored in the aux window's own sheet. */
+const AUX_TITLEBAR_SELECTOR = '.aek-aux-titlebar'
 
 /** The mark a chrome row puts on the element that owns its drag. */
 const DRAG_MARK = 'data-window-drag'
@@ -238,12 +247,16 @@ describe('window drag-region ownership', () => {
     expect(dragSelectors('.a { app-region: no-drag !important; }')).toEqual([])
   })
 
-  it('declares the window drag surface in exactly two places', () => {
+  it('declares the window drag surface in exactly three places', () => {
     // Rows mark themselves instead of each sheet declaring its own drag, so the
-    // tree holds one darwin rule — the mark rule in the shell sheet — plus the
-    // Windows caption row, which is that platform's own chrome. A third
-    // declaration, a per-sheet row rule, or a darwin band on the frame fails here.
+    // main shell tree holds one darwin rule — the mark rule in the shell sheet —
+    // plus the Windows caption row, which is that platform's own chrome. The
+    // quick-prompt aux window is a separate BrowserWindow that loads its own SPA
+    // sheet; its self-drawn title bar declares its own drag band as that
+    // window's chrome. A per-sheet row rule on the main frame, a darwin band on
+    // the frame, or any fourth owner fails here.
     expect(dragOwners()).toEqual([
+      { file: AUX_TITLEBAR, selectors: [AUX_TITLEBAR_SELECTOR] },
       { file: WINDOWS_CAPTION, selectors: [WINDOWS_CAPTION_SELECTOR] },
       { file: SHELL_SHEET, selectors: [SHELL_DRAG_SELECTOR] },
     ])

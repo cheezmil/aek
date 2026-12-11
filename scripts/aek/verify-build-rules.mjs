@@ -29,6 +29,15 @@
  *               into its iframes); custom = the plugin owns its look.
  *               Undeclared / illegal = build failure (no fallback, no
  *               default — same posture as the classes gate).
+ *   - uiNotices (m00015②, 2026-12-11) a plugin's console SPA must never
+ *               announce an operation result as a document-flow notice bar /
+ *               pill (an in-flow bordered `mb-… rounded … px-… py-… text-xs`
+ *               line that shifts the layout). Result notices are FLOATING
+ *               overlays only (a fixed/absolute layer or a portaled toast,
+ *               e.g. the vendored beUI `AnimatedToastStack`). Scans every
+ *               plugin `web/src/**` house source (the lint-exempt vendored
+ *               `components/beui/**` subtree is skipped) for the in-flow
+ *               notice-pill signature; any hit blocks the build.
  *   - navLabels (m05137) the primary-rail ENTRY-label iron rule is intact:
  *               home entries show exactly 首页 / Home, settings entries exactly
  *               设置 / Settings (never a family-name duplicate), and every tree
@@ -141,6 +150,105 @@ export function checkUiStyle(root = repoRoot()) {
     }
   }
   return { ok: problems.length === 0, problems, checked }
+}
+
+/**
+ * m00015② (2026-12-11 user ruling): a coraek plugin's console SPA must NEVER
+ * announce an operation result as a document-flow notice bar/pill — the kind
+ * of in-flow bordered line (`mb-4 rounded-md border px-3 py-2 text-xs …
+ * 「已分发 1 项技能 ✕」`) that shifts the layout and reads as cheap. Result
+ * notifications are FLOATING overlays only (a fixed/absolute layer or a
+ * portaled toast island, e.g. the vendored beUI `AnimatedToastStack`).
+ *
+ * This gate scans every coraek plugin's `web/src/**` house source (the
+ * vendored `components/beui/**` subtree stays lint-exempt and is skipped)
+ * for the in-flow notice-pill signature:
+ *   - a className string carrying ALL of `border` + `rounded` + `px-` +
+ *     `py-` + a vertical margin (`mb-`/`mt-`/`mx-`/`my-`) + small text
+ *     (`text-xs`/`text-sm`/`text-2xs`), AND
+ *   - NOT a floating layer (no `fixed`/`absolute`/`sticky` in the string), AND
+ *   - the surrounding element (±8 lines) references a notice/status keyword
+ *     (`notice`, `toast`, `notify`, `status`, `message`, `kind`,
+ *     `destructive`, `ok`, `error`).
+ * Any hit is a build failure: the plugin must float its notices instead.
+ * @param {string} [root] - repository root.
+ * @returns {{ ok: boolean, problems: string[], checked: number, hits: number }} result.
+ */
+export function checkUiNotices(root = repoRoot()) {
+  const problems = []
+  let checked = 0
+  let hits = 0
+
+  // ── the in-flow notice-pill signature (all required, order-independent) ──
+  const REQUIRED = ['border', 'rounded', 'px-', 'py-']
+  const VERTICAL_MARGIN = /(^|\s|['"])(mb|mt|mx|my)-/
+  const SMALL_TEXT = /(^|\s|['"])text-(xs|sm|2xs)(\s|['"]|$)/
+  const FLOATING = /(^|\s|['"])(fixed|absolute|sticky)(\s|['"]|$)/
+  // A line near the hit that proves it is a notice/status surface, not a
+  // generic bordered card.
+  const NOTICE_KEYWORD =
+    /notice|Notice|toast|Toast|notify|Notify|status|message|kind|destructive|'ok'|"ok"|'error'|"error"/
+
+  // Quoted class strings on a line: single/double/backtick literals.
+  const CLASS_LITERAL = /(['"`])((?:[^'"`\\]|\\.)*)\1/g
+
+  function fileHits(source, rel) {
+    const lines = source.split('\n')
+    const found = []
+    for (let i = 0; i < lines.length; i += 1) {
+      const line = lines[i]
+      if (!line.includes('className')) continue
+      let m
+      CLASS_LITERAL.lastIndex = 0
+      while ((m = CLASS_LITERAL.exec(line)) !== null) {
+        const cls = m[2]
+        if (!cls.includes('border') || !cls.includes('rounded')) continue
+        if (!cls.includes('px-') || !cls.includes('py-')) continue
+        if (!VERTICAL_MARGIN.test(cls)) continue
+        if (!SMALL_TEXT.test(cls)) continue
+        if (FLOATING.test(cls)) continue // a floating layer is allowed
+        // ±8-line notice-context window (the element rendering the notice).
+        const lo = Math.max(0, i - 8)
+        const hi = Math.min(lines.length, i + 9)
+        const context = lines.slice(lo, hi).join('\n')
+        if (!NOTICE_KEYWORD.test(context)) continue
+        found.push({ line: i + 1, cls })
+        hits += 1
+      }
+    }
+    return found
+  }
+
+  function walk(dirPath, onFile) {
+    if (!existsSync(dirPath)) return
+    for (const entry of readdirSync(dirPath)) {
+      const abs = join(dirPath, entry)
+      if (statSync(abs).isDirectory()) {
+        // The vendored beUI subtree stays lint-exempt and is not house code.
+        if (entry === 'beui') continue
+        walk(abs, onFile)
+      } else if (/\.(tsx|jsx|ts|js|mjs)$/.test(entry)) {
+        onFile(abs)
+      }
+    }
+  }
+
+  for (const dir of pluginDirs(root)) {
+    const webSrc = join(root, dir, 'web', 'src')
+    if (!existsSync(webSrc)) continue
+    walk(webSrc, abs => {
+      checked += 1
+      const source = readFileSync(abs, 'utf8')
+      for (const hit of fileHits(source, relative(root, abs))) {
+        problems.push(
+          `${relative(root, abs)}:${hit.line} — 文档流里的通知条（${hit.cls.trim()}）`
+          + ` 违反了「操作结果必须悬浮、严禁进入文档流」的规则（m00015②，2026-12-11）。`
+          + ' 请改用悬浮 toast（如 beUI 的 AnimatedToastStack，fixed/portal 渲染），不要渲染一个带 border/rounded/mb 的内联条。',
+        )
+      }
+    })
+  }
+  return { ok: problems.length === 0, problems, checked, hits }
 }
 
 /**
@@ -400,7 +508,7 @@ export function checkPluginLeak(root = repoRoot()) {
 export function verifyBuildRules(options = {}) {
   const root = options.root ?? repoRoot()
   const requested = options.only === undefined
-    ? ['classes', 'signing', 'publish', 'external', 'hosts', 'uiStyle', 'navLabels', 'i18n', 'pluginLeak']
+    ? ['classes', 'signing', 'publish', 'external', 'hosts', 'uiStyle', 'uiNotices', 'navLabels', 'i18n', 'pluginLeak']
     : [options.only]
   /** @type {{ name: string, ok: boolean, problems: string[] }[]} */
   const gates = []
@@ -434,6 +542,10 @@ export function verifyBuildRules(options = {}) {
   if (requested.includes('uiStyle')) {
     const result = checkUiStyle(root)
     gates.push({ name: 'uiStyle', ok: result.ok, problems: result.problems })
+  }
+  if (requested.includes('uiNotices')) {
+    const result = checkUiNotices(root)
+    gates.push({ name: 'uiNotices', ok: result.ok, problems: result.problems })
   }
   if (requested.includes('navLabels')) {
     const result = checkNavLabels(root)
@@ -493,6 +605,13 @@ export function assertBuildRules(options = {}) {
       lines.push('    · "follow" = 插件 console SPA 跟随 webui 宿主样式（宿主把 live 主题广播进其 iframe）；')
       lines.push('    · "custom" = 插件自定义样式（宿主不向其 iframe 广播主题）。')
       lines.push('  没有第三类，也没有默认值。宿主据此决定是否向该插件的 iframe 注入主题变量。')
+    }
+    if (gate.name === 'uiNotices') {
+      lines.push('', '  操作结果通知必须「悬浮」，严禁进入文档流（m00015②，2026-12-11 用户裁定）：')
+      lines.push('    · 结果通知一律用悬浮 toast 岛（fixed/absolute/portal 渲染，如 beUI 的 AnimatedToastStack）；')
+      lines.push('    · 禁止渲染一个带 border/rounded/px/py/mb 的内联文档流通知条（那种「已分发 1 项技能 ✕」式提示）。')
+      lines.push('  修复：把命中处改成悬浮 toast（如各插件 web 已 vendored 的 beUI AnimatedToastStack，position=fixed + portal）。')
+      lines.push('  单独复查（只读）：node scripts/aek/verify-build-rules.mjs --only uiNotices')
     }
     if (gate.name === 'navLabels') {
       lines.push('', '  一级侧边栏条目标签铁律（m05137）：')

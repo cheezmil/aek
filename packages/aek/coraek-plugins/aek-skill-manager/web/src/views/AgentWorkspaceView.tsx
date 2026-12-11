@@ -232,7 +232,7 @@ export function AgentWorkspaceView() {
       setAddOpen(false)
       notify('ok', tf('skills.ws.addOk', { agent: agent?.label ?? agentId, n: String(count) }))
     } else {
-      notify('error', `${t('skills.ws.addSkills')} ✕`)
+      notify('error', t('skills.ws.addSkills'))
     }
   }
 
