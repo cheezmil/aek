@@ -19,7 +19,6 @@ import { Table, type TableColumn } from '@/components/beui/table'
 import { type SkillsOverview } from '../useSkills.ts'
 import { filterSkills } from '../domain/filterSkills.ts'
 import { buildCategoryPills, filterByLink, filterByPills, linkCounts, rowLinked, type LinkFilterKey } from '../domain/categoryPills.ts'
-import { deriveRowStatus, type RowStatus } from '../domain/rowStatus.ts'
 import { distCountsText, projectRootsOf } from '../domain/distribution.ts'
 import { showUpdateStrip, updatableNames } from '../domain/updateStrip.ts'
 import { showCostLine, costCaliber, formatApproxTokens, skillResidentTokens } from '../domain/costLedger.ts'
@@ -32,7 +31,6 @@ import {
 } from '../domain/selection.ts'
 import {
   type RowState,
-  statusDotClass,
   toPickerAgents,
   useRunWrite,
   useSkillView,
@@ -52,8 +50,10 @@ import { SkillSwitch } from '@/components/ui/skill-switch'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
 /** The beUI Table's row height (m04304②: the vendored @tanstack virtualizer
-    replaces the hand-rolled VirtualList that white-screened on fast scroll). */
-const ROW_HEIGHT = 80
+    replaces the hand-rolled VirtualList that white-screened on fast scroll;
+    2026-12-11 m10597: 52 — the library's own data-table template row height,
+    single-line cells, no two-line card rows). */
+const ROW_HEIGHT = 52
 
 /** The derived rows (the registry skill + the four status domains). */
 function buildRows(overview: SkillsOverview, updatePlan: ReadonlyArray<{ skills: Array<{ skill: string }> }> | undefined): RowState[] {
@@ -83,40 +83,6 @@ function buildRows(overview: SkillsOverview, updatePlan: ReadonlyArray<{ skills:
 
 /** The row / tile overflow menu's actions. */
 type CardAction = 'detail' | 'update' | 'distribute' | 'undistribute' | 'categorize' | 'toggle'
-
-/** The per-row badges (only the exceptional states earn one). */
-function RowBadges({ row }: { row: RowState }) {
-  const { t, tf } = useI18n()
-  /* ⑨ (m00001): the 可更新 badge and the 分发数 badge are INDEPENDENT — a skill
-     that is both updatable and distributed shows BOTH (the count comes straight
-     off the row, not off the single status.kind, which collapses to 'updatable'
-     when hasUpdate). The status dot still drives its own kind upstream. */
-  const agentCount = row.distributedAgents.length
-  const projectCount = projectRootsOf(row.distribution).length
-  const distributed = agentCount > 0 || projectCount > 0
-  return (
-    <>
-      {row.hasUpdate && (
-        <Tooltip delayDuration={300}>
-          <TooltipTrigger asChild>
-            <Badge variant="secondary" className="shrink-0 text-2xxs">{t('skills.status.updatable')}</Badge>
-          </TooltipTrigger>
-          <TooltipContent>{t('skills.tooltip.updatableBadge')}</TooltipContent>
-        </Tooltip>
-      )}
-      {distributed && (
-        <Tooltip delayDuration={300}>
-          <TooltipTrigger asChild>
-            <Badge variant="outline" className="shrink-0 text-2xxs">
-              {distCountsText((key, n) => tf(key, { n }), agentCount, projectCount)}
-            </Badge>
-          </TooltipTrigger>
-          <TooltipContent>{t('skills.tooltip.distBadge')}</TooltipContent>
-        </Tooltip>
-      )}
-    </>
-  )
-}
 
 /** The inline action cluster (2026-12-07 user ruling: the row's options are
  *  icons, not a text menu — "将这些选项变成图标…指针放在图标上需要提示这个
@@ -327,46 +293,55 @@ export function LibraryView() {
     }
   }
 
-  const statusOf = (row: RowState): RowStatus => deriveRowStatus({
-    hasUpdate: row.hasUpdate,
-    detection: 'skipped',
-    warning: row.warning,
-    distributedAgents: row.distributedAgents,
-    distribution: row.distribution,
-  })
-
   const cost = skills.cost
   const doctor = overview.doctor
   const caliber = cost !== undefined ? costCaliber(cost) : null
   const skillsPath = overview.home.replace(/[/\\]+$/, '') + '/skills/'
   const filtersActive = activeCats.size > 0 || linkFilter !== 'all'
 
-  /** BO round: the path chip's copy button (m07690 item 2). */
-  const copyPath = (): void => {
-    void navigator.clipboard.writeText(skillsPath).then(() => {
-      setPathCopied(true)
-      notify('ok', t('skills.copied'))
-      window.setTimeout(() => { setPathCopied(false) }, 2000)
-    })
-  }
-
-  const rowProps = (row: RowState, status: RowStatus) => ({
-    row,
-    status,
-    tokens: skillResidentTokens(cost ?? null, row.name),
-    onAction: (action: CardAction): void => { openAction(action, [row.name]) },
-    onOpen: () => { setDetailSkill(row.name) },
-  })
-
-  /** The beUI Table's columns (m04304②): the wide skill column (the old
-      card's two lines; the checkbox comes from the table's `selectable`
-      column) + the right-pinned actions column. */
+  /** The beUI Table's columns (m10597: follow the library's own data-table
+      template — single-line 52px rows; the name cell is the template's
+      `font-medium` cell; the status earns its OWN narrow pill column (the
+      template's StatusBadge pattern, no more badges stacked under the
+      title); the distributed-agent count and the resident tokens follow the
+      template's right-aligned `tabular-nums` MRR column pattern; the
+      icon cluster stays right-pinned in its own column. */
   const columns: TableColumn<RowState>[] = [
     {
       key: 'skill',
       header: t('skills.table.header.skill'),
-      width: 'calc(100% - 248px)', // 48px checkbox + 200px actions
-      cell: row => <SkillRowCell {...rowProps(row, statusOf(row))} />,
+      width: '1.6fr',
+      cell: row => <SkillRowCell row={row} onOpen={() => { setDetailSkill(row.name) }} />,
+    },
+    {
+      key: 'description',
+      header: t('skills.table.header.description'),
+      width: '2fr',
+      cell: row => (
+        <span className="block truncate text-xs text-muted-foreground">
+          {row.description !== '' ? row.description : row.name}
+        </span>
+      ),
+    },
+    {
+      key: 'status',
+      header: t('skills.table.header.status'),
+      width: '110px',
+      cell: row => <StatusPillCell row={row} />,
+    },
+    {
+      key: 'agents',
+      header: t('skills.table.header.agents'),
+      align: 'right',
+      width: '110px',
+      cell: row => <AgentsCell row={row} />,
+    },
+    {
+      key: 'tokens',
+      header: t('skills.table.header.tokens'),
+      align: 'right',
+      width: '130px',
+      cell: row => <TokensCell tokens={skillResidentTokens(cost ?? null, row.name)} />,
     },
     {
       key: 'actions',
@@ -380,6 +355,15 @@ export function LibraryView() {
       ),
     },
   ]
+
+  /** BO round: the path chip's copy button (m07690 item 2). */
+  const copyPath = (): void => {
+    void navigator.clipboard.writeText(skillsPath).then(() => {
+      setPathCopied(true)
+      notify('ok', t('skills.copied'))
+      window.setTimeout(() => { setPathCopied(false) }, 2000)
+    })
+  }
 
   /** m04304②: the beUI Table is a fixed-height scroll box. The flex-1 wrapper
    *  collapses to 0 as soon as the toolbar overflows the keep-alive face, so
@@ -671,7 +655,7 @@ export function LibraryView() {
           white-screened on fast wheel scroll, BQ18). It owns the scroll box;
           its height tracks the flex-1 wrapper measured above. The empty case
           renders as the table's own emptyState row. */}
-      <div className="min-h-0">
+      <div className="min-h-0 [&_table]:w-full">
         <Table
           data={filtered}
           columns={columns}
@@ -680,11 +664,11 @@ export function LibraryView() {
           selectedRowIds={[...selection.names]}
           onSelectionChange={(ids) => { setSelection(ids.length > 0 ? { active: true, names: ids } : idleSelection) }}
           rowHeight={ROW_HEIGHT}
-          /* Compact 44px header bar: beUI's header row defaults to rowHeight
-             (80px here = a giant empty bar with floating text, m10199). */
-          headerHeight={44}
+          /* m10597: the template default header height (= rowHeight) is the
+             library's own data-table look — no more giant empty 80px bar. */
           height={listHeight}
           overscan={16}
+          className="rounded-2xl"
           emptyState={t('skills.empty')}
           labels={{
             empty: t('skills.table.label.empty'),
@@ -766,63 +750,85 @@ export function LibraryView() {
   )
 }
 
-interface RowSlotProps {
-  row: RowState
-  status: RowStatus
-  /** The skill's resident tokens in one agent context, or null when it is
-   *  not in the ledger (undistributed / ledger not loaded yet). */
-  tokens: number | null
-  onAction: (action: CardAction) => void
-  onOpen: () => void
+/** The beUI Table's skill column cell (m10597, the library's own data-table
+ *  template: a single-line `font-medium` truncated name — no two-line card,
+ *  no stacked badges, no status dot). Clicking it opens the detail sheet
+ *  (the description + the resident footprint live in the sheet, not the row). */
+function SkillRowCell({ row, onOpen }: { row: RowState; onOpen: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="block w-full min-w-0 truncate text-left text-sm font-medium text-text hover:underline"
+    >
+      {row.title || row.name}
+    </button>
+  )
 }
 
-/** The per-skill resident footprint badge: what the skill's session-catalog
- *  line (name + capped description) occupies in one agent context, with the
- *  counting caliber on hover. */
-function SkillCostBadge({ tokens }: { tokens: number }) {
+/** The status column cell (the template's StatusBadge pattern: one pill,
+ *  only the exceptional states earn one). */
+function StatusPillCell({ row }: { row: RowState }) {
   const { t } = useI18n()
+  if (row.warning !== null) {
+    return (
+      <Tooltip delayDuration={300}>
+        <TooltipTrigger asChild>
+          <span className="rounded-full bg-destructive/10 px-2 py-0.5 font-medium text-2xs text-destructive">
+            {t('skills.status.warning')}
+          </span>
+        </TooltipTrigger>
+        <TooltipContent>{row.warning}</TooltipContent>
+      </Tooltip>
+    )
+  }
+  if (row.hasUpdate) {
+    return (
+      <Tooltip delayDuration={300}>
+        <TooltipTrigger asChild>
+          <span className="rounded-full bg-accent/10 px-2 py-0.5 font-medium text-2xs text-accent-ink">
+            {t('skills.status.updatable')}
+          </span>
+        </TooltipTrigger>
+        <TooltipContent>{t('skills.tooltip.updatableBadge')}</TooltipContent>
+      </Tooltip>
+    )
+  }
+  return null
+}
+
+/** The distributed-agent count column (the template's right-aligned
+ *  `tabular-nums` MRR pattern: plain small text, no badge box). */
+function AgentsCell({ row }: { row: RowState }) {
+  const { t, tf } = useI18n()
+  const agentCount = row.distributedAgents.length
+  const projectCount = projectRootsOf(row.distribution).length
+  if (agentCount === 0 && projectCount === 0) return null
   return (
     <Tooltip delayDuration={300}>
       <TooltipTrigger asChild>
-        <Badge variant="ghost" className="shrink-0 tabular-nums text-2xxs">
-          {formatApproxTokens(tokens)} {t('skills.costUnit')}
-        </Badge>
+        <span className="tabular-nums text-xs text-muted-foreground">
+          {distCountsText((key, n) => tf(key, { n }), agentCount, projectCount)}
+        </span>
       </TooltipTrigger>
-      <TooltipContent>{t('skills.skillCost')}</TooltipContent>
+      <TooltipContent>{t('skills.tooltip.distBadge')}</TooltipContent>
     </Tooltip>
   )
 }
 
-/** The beUI Table's skill cell (m04304②): the old card's two lines inside
- *  the table row — the checkbox column, the row's own hover/selected paint
- *  and the virtualizer all come from the vendored Table, so no card chrome
- *  and no shadcn Checkbox. The actions cluster lives in its own right-pinned
- *  column (LibraryView's `columns`). */
-function SkillRowCell({ row, status, tokens, onOpen }: RowSlotProps) {
-  const { t, tf } = useI18n()
-  const statusTooltip = status.kind === 'distributed'
-    ? tf('skills.status.tooltip.distributed', { a: status.agentCount, p: status.projectCount })
-    : t(`skills.status.tooltip.${status.kind}`)
+/** The resident-tokens column (the template's right-aligned `tabular-nums`
+ *  pattern; empty when the skill is not in the cost ledger). */
+function TokensCell({ tokens }: { tokens: number | null }) {
+  const { t } = useI18n()
+  if (tokens === null) return null
   return (
-    <div className="flex min-w-0 flex-col justify-center gap-1">
-      <div className="flex min-w-0 items-center gap-2.5">
-        <Tooltip delayDuration={300}>
-          <TooltipTrigger asChild>
-            <span className={cn('inline-block h-2 w-2 shrink-0 rounded-full', statusDotClass(status))} />
-          </TooltipTrigger>
-          <TooltipContent>{statusTooltip}</TooltipContent>
-        </Tooltip>
-        <button type="button" onClick={onOpen} className="min-w-0 flex-1 truncate text-left text-sm font-semibold text-text hover:underline">
-          {row.title || row.name}
-        </button>
-        <RowBadges row={row} />
-      </div>
-      <div className="flex min-w-0 items-center gap-2 pl-4.5">
-        <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-          {row.description !== '' ? row.description : row.name}
+    <Tooltip delayDuration={300}>
+      <TooltipTrigger asChild>
+        <span className="tabular-nums text-xs text-muted-foreground">
+          {formatApproxTokens(tokens)} {t('skills.costUnit')}
         </span>
-        {tokens !== null && <SkillCostBadge tokens={tokens} />}
-      </div>
-    </div>
+      </TooltipTrigger>
+      <TooltipContent>{t('skills.skillCost')}</TooltipContent>
+    </Tooltip>
   )
 }
