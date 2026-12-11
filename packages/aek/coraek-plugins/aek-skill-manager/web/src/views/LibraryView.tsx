@@ -16,7 +16,6 @@ import { formatDisplayPath, parsePathStyle } from '../paths.ts'
 import { PREF_KEYS, usePref } from '../preferences.tsx'
 import { useConsoleFacts } from '../useConsoleFacts.ts'
 import { Table, type TableColumn } from '@/components/beui/table'
-import { Card as BeuiCard } from '@/components/beui/card'
 import { NumberTicker } from '@/components/beui/number-ticker'
 import { AnimatedBadge } from '@/components/beui/animated-badge'
 import { type SkillsOverview } from '../useSkills.ts'
@@ -157,52 +156,70 @@ function FilterPill({ label, count, active, onToggle }: {
   )
 }
 
-/** One dashboard stat tile (2026-12-11 m02871 round: the beUI motion layer).
- *  The beUI muted compact Card carries a quiet uppercase caption + corner icon
- *  chip on top and the beUI `NumberTicker` rolling digits below — the digits
- *  roll on entrance (beUI's signature) and roll again whenever the value
- *  changes (post-update). Replaces the hand-rolled white div + static text
- *  that read as "low-grade". `tone` recolors the digits + chip. */
+/** One dashboard KPI tile (2026-12-12 m03673 redesign: a modern horizontal
+ *  KPI card — a solid state-colored icon block on the left, the label +
+ *  the beUI `NumberTicker` rolling digits on the right. The old vertical
+ *  muted beUI Card with a tiny corner chip read as a flat gray box; the
+ *  icon block + the state wash (accent when an update is available) give
+ *  the row real hierarchy. `tone` = 'accent' signals "action available". */
 function StatTile({ label, value, icon, tone = 'default' }: {
   label: string
   value: number
   icon: IconName
   tone?: 'default' | 'accent'
 }) {
-  const valueCls = tone === 'accent' ? 'text-accent-ink' : 'text-text'
-  const chipCls = tone === 'accent'
-    ? 'bg-accent-soft text-accent-ink'
-    : 'bg-surface-subtle text-text-muted'
+  const accent = tone === 'accent'
   return (
-    <BeuiCard variant="muted" size="compact" className="gap-2 px-4 py-3">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-2xxs font-semibold tracking-aek-label text-text-muted">{label}</span>
-        <span className={cn('flex h-6 w-6 items-center justify-center rounded-2xs', chipCls)}>
-          <Icon name={icon} size={13} />
-        </span>
+    <div
+      className={cn(
+        'flex items-center gap-3 rounded-2xl border px-4 py-3.5',
+        accent ? 'border-accent-border/60 bg-accent-soft/40' : 'border-border/70 bg-card',
+      )}
+    >
+      <div className={cn(
+        'flex h-11 w-11 flex-none items-center justify-center rounded-xl',
+        accent ? 'bg-accent text-white' : 'bg-surface-subtle text-text-muted',
+      )}>
+        <Icon name={icon} size={20} />
       </div>
-      <NumberTicker value={value} className={cn('text-2xl font-semibold', valueCls)} />
-    </BeuiCard>
+      <div className="flex min-w-0 flex-col gap-1">
+        <span className="text-2xs font-medium tracking-wide text-text-muted">{label}</span>
+        <NumberTicker
+          value={value}
+          className={cn('text-2xl font-bold leading-none tracking-tight', accent ? 'text-accent-ink' : 'text-text')}
+        />
+      </div>
+    </div>
   )
 }
 
-/** The hub-status stat tile: same beUI card shell, but the value is the beUI
- *  `AnimatedBadge` (its status icon rolls when the hub state changes). */
+/** The hub-status KPI tile: the whole tile carries the state wash — a
+ *  danger-tinted border + background while the hub is degraded, a quiet
+ *  success icon block when healthy. The beUI `AnimatedBadge` rolls its
+ *  status icon when the hub state changes. */
 function StatusStatTile({ label, warnings }: { label: string; warnings: number }) {
   const { t, tf } = useI18n()
   const healthy = warnings === 0
   return (
-    <BeuiCard variant="muted" size="compact" className="gap-2 px-4 py-3">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-2xxs font-semibold tracking-aek-label text-text-muted">{label}</span>
-        <span className={cn('flex h-6 w-6 items-center justify-center rounded-2xs', healthy ? 'bg-success-soft text-success' : 'bg-danger-soft text-danger')}>
-          <Icon name={healthy ? 'shield' : 'alert'} size={13} />
-        </span>
+    <div
+      className={cn(
+        'flex items-center gap-3 rounded-2xl border px-4 py-3.5',
+        healthy ? 'border-border/70 bg-card' : 'border-danger-border/60 bg-danger-soft/40',
+      )}
+    >
+      <div className={cn(
+        'flex h-11 w-11 flex-none items-center justify-center rounded-xl',
+        healthy ? 'bg-success text-white' : 'bg-danger text-white',
+      )}>
+        <Icon name={healthy ? 'shield' : 'alert'} size={20} />
       </div>
-      <AnimatedBadge status={healthy ? 'success' : 'danger'} size="sm">
-        {healthy ? t('skills.stat.value.healthy') : tf('skills.stat.value.warnings', { n: warnings })}
-      </AnimatedBadge>
-    </BeuiCard>
+      <div className="flex min-w-0 flex-col gap-1">
+        <span className="text-2xs font-medium tracking-wide text-text-muted">{label}</span>
+        <AnimatedBadge status={healthy ? 'success' : 'danger'} size="sm">
+          {healthy ? t('skills.stat.value.healthy') : tf('skills.stat.value.warnings', { n: warnings })}
+        </AnimatedBadge>
+      </div>
+    </div>
   )
 }
 
@@ -489,8 +506,8 @@ export function LibraryView() {
           inside the face's `flex min-h-0 flex-1 flex-col`. */}
       <Card size="sm" className="shrink-0">
         <CardContent className="flex flex-col gap-3 p-3.5">
-          {/* Stat tiles: 2×2 on the narrow shell (~574px), 4-up when roomy. */}
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          {/* Stat KPI tiles: 2×2 on the narrow shell (~574px), 4-up when roomy. */}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <StatTile label={t('skills.stat.label.skills')} value={rows.length} icon="bookOpenText" />
             <StatTile label={t('skills.stat.label.agents')} value={overview.agents.length} icon="globe" />
             <StatTile label={t('skills.stat.label.updatable')} value={updatableCount} icon="refresh" tone={updatableCount > 0 ? 'accent' : 'default'} />
