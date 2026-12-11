@@ -9,7 +9,7 @@
  * cluster (RowActions, 2026-12-07 user ruling: options are icons, not a text
  * menu), each a real affordance with a tooltip naming its function.
  */
-import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useI18n } from '../i18n.tsx'
 import { Icon, type IconName } from '../Icons.tsx'
 import { formatDisplayPath, parsePathStyle } from '../paths.ts'
@@ -305,15 +305,35 @@ export function LibraryView() {
       template's StatusBadge pattern, no more badges stacked under the
       title); the distributed-agent count and the resident tokens follow the
       template's right-aligned `tabular-nums` MRR column pattern; the
-      icon cluster stays right-pinned in its own column. */
+      icon cluster stays right-pinned in its own column.
+
+      m10952: the column SET is responsive to the face width — the fixed
+      columns (checkbox 48 + status 110 + agents 110 + tokens 130 + actions
+      200 = 598px) already exceed the narrow face (the prod shell's 900x700
+      gives 574px), so the fr columns crush to "技…" and the actions run off
+      the box. Below the thresholds columns drop in order: narrow (<760) →
+      [skill, agents, actions]; mid (760–999) → + status + tokens; wide
+      (≥1000) → + description. */
+  const widthRef = useRef<HTMLDivElement>(null)
+  const [faceW, setFaceW] = useState(0)
+  useLayoutEffect(() => {
+    const el = widthRef.current
+    if (!el) return undefined
+    const ro = new ResizeObserver(() => { setFaceW(el.clientWidth) })
+    ro.observe(el)
+    setFaceW(el.clientWidth)
+    return () => { ro.disconnect() }
+  }, [])
+  const narrow = faceW > 0 && faceW < 760
+  const mid = faceW > 0 && faceW >= 760 && faceW < 1000
   const columns: TableColumn<RowState>[] = [
     {
       key: 'skill',
       header: t('skills.table.header.skill'),
-      width: '1.6fr',
+      width: '1fr',
       cell: row => <SkillRowCell row={row} onOpen={() => { setDetailSkill(row.name) }} />,
     },
-    {
+    ...(!narrow && !mid ? [({
       key: 'description',
       header: t('skills.table.header.description'),
       width: '2fr',
@@ -322,13 +342,13 @@ export function LibraryView() {
           {row.description !== '' ? row.description : row.name}
         </span>
       ),
-    },
-    {
+    } satisfies TableColumn<RowState>)] : []),
+    ...(!narrow ? [({
       key: 'status',
       header: t('skills.table.header.status'),
       width: '110px',
       cell: row => <StatusPillCell row={row} />,
-    },
+    } satisfies TableColumn<RowState>)] : []),
     {
       key: 'agents',
       header: t('skills.table.header.agents'),
@@ -336,13 +356,13 @@ export function LibraryView() {
       width: '110px',
       cell: row => <AgentsCell row={row} />,
     },
-    {
+    ...(!narrow ? [({
       key: 'tokens',
       header: t('skills.table.header.tokens'),
       align: 'right',
       width: '130px',
       cell: row => <TokensCell tokens={skillResidentTokens(cost ?? null, row.name)} />,
-    },
+    } satisfies TableColumn<RowState>)] : []),
     {
       key: 'actions',
       header: t('skills.table.header.actions'),
@@ -655,7 +675,7 @@ export function LibraryView() {
           white-screened on fast wheel scroll, BQ18). It owns the scroll box;
           its height tracks the flex-1 wrapper measured above. The empty case
           renders as the table's own emptyState row. */}
-      <div className="min-h-0 [&_table]:w-full">
+      <div ref={widthRef} className="min-h-0 [&_table]:w-full">
         <Table
           data={filtered}
           columns={columns}
