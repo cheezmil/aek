@@ -32,6 +32,12 @@
  * torn down `Page.reload` never answers and the call times out; in that case
  * restart the shell (`start-dev.mjs`) instead.
  *
+ * The READY WAIT (poll for `aside nav`) is wedge-tolerant: when the held CDP
+ * session stops answering (observed mid collapse/restore on `--slot next`),
+ * the probe tears it down and rebuilds a FULL fresh session on the console
+ * target (re-list → `Page.enable` → ping). A failed rebuild burns no probe
+ * budget; the 90s global watchdog stays the outer bound.
+ *
  * @module scripts/aek/capture-ui
  */
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
@@ -191,12 +197,13 @@ class Cdp {
         if (attempt === 0) {
           // Abandon the wedged session entirely (its pending replies can
           // never come) and retry the call on a fresh socket pointed at the
-          // CURRENT page target.
+          // CURRENT CONSOLE target (a page reload orphans the old target's
+          // WS url, and a blind `find` could rebind to an aux window).
           this.pending.clear()
           this.close()
           const fresh = await getJson('/json/list')
-          const live = fresh.find(item => item.type === 'page' && String(item.url).includes(String(slotCfg.webPort)))
-          this.url = (live ?? fresh.find(item => item.type === 'page'))?.webSocketDebuggerUrl ?? this.url
+          const live = pickConsolePage(fresh) ?? fresh.find(item => item.type === 'page')
+          this.url = live?.webSocketDebuggerUrl ?? this.url
           await this.open()
           continue
         }
@@ -209,6 +216,21 @@ class Cdp {
   close() {
     this.ws.close()
   }
+}
+
+/**
+ * Pick the CONSOLE page out of a `/json/list` snapshot: a same-port page whose
+ * URL is NOT an aux route (`/ui/*`), falling back to the first same-port page
+ * only when no console is up. The dev shell hosts aux windows (quick prompt,
+ * …) on the SAME web port, so a blind `find` can rebind a rebuilt session to
+ * one of those — every console probe on it is a false negative, and aux
+ * sessions wedge on their own.
+ * @param list - the parsed `/json/list` body.
+ * @returns {any} the target entry, or `undefined` when nothing matches.
+ */
+function pickConsolePage(list) {
+  const samePort = list.filter(item => item.type === 'page' && String(item.url).includes(String(slotCfg.webPort)))
+  return samePort.find(item => !String(item.url).includes('/ui/')) ?? samePort[0]
 }
 
 /** @param cdp @param path @returns {Promise<void>} */
@@ -232,8 +254,7 @@ try {
 // under `/ui/*`, e.g. the "AEK Quick Prompt" window) — those pages have no
 // sidebar. Pick the CONSOLE page: a same-port page target whose URL is NOT an
 // aux route; fall back to the first same-port match only when no console is up.
-const samePort = targets.filter(item => item.type === 'page' && String(item.url).includes(String(slotCfg.webPort)))
-const page = samePort.find(item => !String(item.url).includes('/ui/')) ?? samePort[0]
+const page = pickConsolePage(targets)
 if (page === undefined) {
   process.stdout.write(`SKIPPED  no console page on CDP ${String(CDP_PORT)} — is the ${slotCfg.productName} dev shell running?\n`)
   process.exit(0)
@@ -272,14 +293,54 @@ if (forceMotion) {
 
 // The shell may still be painting right after a restart; wait for the React
 // root before clicking anything, otherwise the panel click lands on nothing.
+//
+// The held session can WEDGE here (observed mid collapse/restore on `--slot
+// next`: the target answers every FRESH session but stops answering the one
+// we hold — probes time out while a standalone cdp-eval evaluates in 3ms).
+// The old loop had no recovery of its own: `send`'s single internal rebuild
+// either rebound to an aux window or wedged too, its throw escaped the loop
+// and the script died with `ready` never computed. Recovery now = a FULL
+// fresh session on the CONSOLE target (tear down, re-list, `Page.enable`,
+// ping to prove it answers); a failed rebuild burns NO probe budget, and the
+// 90s global watchdog above stays the outer bound.
+const rebuildCdp = async () => {
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const list = await getJson('/json/list')
+    const target = pickConsolePage(list)
+    if (target !== undefined) {
+      const fresh = new Cdp(target.webSocketDebuggerUrl)
+      await fresh.open()
+      await fresh.send('Page.enable')
+      // Prove the fresh session answers before handing it back: a session
+      // that wedges instantly is exactly the wedge mode this recovery is
+      // for — a dead ping means the TARGET itself is wedged and a longer
+      // backoff (or a shell restart) is what actually helps.
+      await fresh.send('Runtime.evaluate', { expression: '1', returnByValue: true }, { timeoutMs: 5000 })
+      process.stderr.write('[shot] ready-wait session wedged — rebuilt a fresh CDP session\n')
+      return fresh
+    }
+    await new Promise(resolve => setTimeout(resolve, 1000))
+  }
+  throw new Error('CDP console target gone — restart the shell and retry')
+}
 let ready = false
-for (let i = 0; i < 40; i++) {
-  const probe = await cdp.send('Runtime.evaluate', {
-    expression: "document.querySelector('aside nav') !== null",
-    returnByValue: true,
-  })
-  if (probe.result?.value === true) { ready = true; break }
-  await new Promise(resolve => setTimeout(resolve, 250))
+let probes = 0
+while (probes < 40) {
+  try {
+    // 5s probe timeout (vs the 15s default): a wedge is the ONLY thing that
+    // makes this trivial DOM query take >5s, so surface it three times
+    // faster and let the rebuild below take over.
+    const probe = await cdp.send('Runtime.evaluate', {
+      expression: "document.querySelector('aside nav') !== null",
+      returnByValue: true,
+    }, { timeoutMs: 5000 })
+    probes += 1
+    if (probe.result?.value === true) { ready = true; break }
+    await new Promise(resolve => setTimeout(resolve, 250))
+  } catch (error) {
+    process.stderr.write(`[shot] ready-wait probe failed (${String(error?.message ?? error)}) — rebuilding session\n`)
+    cdp = await rebuildCdp()
+  }
 }
 process.stdout.write(`[shot] console ready=${String(ready)}\n`)
 
