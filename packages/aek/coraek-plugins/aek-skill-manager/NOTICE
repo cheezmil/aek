@@ -64,6 +64,14 @@ Saurabh Chauhan, licensed under the MIT License (see `licenses/beui-MIT.txt`).
     (2026-12-11 home rework): `Card` (muted variant, compact size,
     interactive press spring), `NumberTicker` (stat numbers), `Loader`
     (skeleton shimmer tiles), `AnimatedBadge` (status pills).
+  - `web/src/components/beui/{alert,collapsible}.tsx` +
+    `web/src/components/beui/lib/presence-gate.tsx`
+    (2026-12-12 home rework, m03871/m04015 whole-page pass): beUI's
+    `Animated Alert` (variant-tinted dismissible feedback surface — the
+    doctor-warning band and the not-bootstrapped banner) and beUI's
+    `Animated Collapsible` (the warning-detail disclosure, spring layout
+    reveal), built on beUI's `PresenceGate` (`useIsPresent` render-prop
+    gate that keeps an exiting overlay inert while its visual exit plays).
 - AEK adaptation points (the vendored files stay byte-verbatim except):
   - `@/components/motion/checkbox` → `../checkbox` and `@/lib/*` →
     `../lib/*` (alias-free relatives inside the vendored `beui/` tree).

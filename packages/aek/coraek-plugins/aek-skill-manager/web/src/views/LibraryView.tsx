@@ -44,8 +44,9 @@ import { useAgentGroups } from './useAgentGroups.ts'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { Card, CardContent } from '@/components/beui/card'
+import { Collapsible, CollapsibleContent, CollapsibleIndicator, CollapsibleTrigger } from '@/components/beui/collapsible'
+import { Alert, AlertContent, AlertDescription, AlertIcon, AlertTitle } from '@/components/beui/alert'
 import { Input } from '@/components/ui/input'
 import { SkillSwitch } from '@/components/ui/skill-switch'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -156,14 +157,11 @@ function FilterPill({ label, count, active, onToggle }: {
   )
 }
 
-/** One dashboard KPI cell (2026-12-12 m03871 whole-page redesign): the
- *  earlier rounded-2xl boxes-in-a-box tile was the page's main "low-grade"
- *  tell — four 281px boxes with dead right halves stacked inside a card.
- *  Now a FLAT cell: a label row (15px state icon + 11px tracking-wide
- *  caption) over the big tabular value; columns separate by spacing alone,
- *  no inner borders, no per-cell backgrounds. `tone` = 'accent' colors the
- *  row + value when "action available" (shadcn `accent` is the soft wash
- *  here — use `primary`/`accent-ink` for the solid brand orange). */
+/** One dashboard KPI tile (m03871→59f80257 boxed style, restored): a
+ *  rounded-2xl bordered box with a 40px rounded icon block on the left,
+ *  the label in the middle (flex-1, truncate), and the value pinned to the
+ *  right edge. `tone` = 'accent' gives the box a soft accent wash + a solid
+ *  primary-orange icon block when the stat is "hot" (value > 0). */
 function StatTile({ label, value, icon, tone = 'default' }: {
   label: string
   value: number
@@ -172,42 +170,44 @@ function StatTile({ label, value, icon, tone = 'default' }: {
 }) {
   const hot = tone === 'accent' && value > 0
   return (
-    <div className="min-w-0">
-      <div className="flex items-center gap-1.5">
-        <span className={hot ? 'text-accent-ink' : 'text-text-muted'}>
-          <Icon name={icon} size={15} />
-        </span>
-        <span className={cn('truncate text-2xs font-medium tracking-wide', hot ? 'text-accent-ink' : 'text-text-muted')}>{label}</span>
+    <div className={cn(
+      'flex items-center gap-3 rounded-2xl border px-4 py-3',
+      hot && 'border-accent-border/60 bg-accent-soft/40',
+    )}>
+      <div className={cn(
+        'flex h-10 w-10 shrink-0 items-center justify-center rounded-lg',
+        hot ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground',
+      )}>
+        <Icon name={icon} size={18} />
       </div>
-      <div className="mt-2">
-        <NumberTicker
-          value={value}
-          className={cn('text-[26px] font-semibold leading-none tracking-tight tabular-nums', hot ? 'text-accent-ink' : 'text-text')}
-        />
-      </div>
+      <span className={cn('flex-1 truncate text-2xs font-medium tracking-wide', hot ? 'text-accent-ink' : 'text-muted-foreground')}>
+        {label}
+      </span>
+      <NumberTicker
+        value={value}
+        className={cn('text-2xl font-bold tabular-nums', hot ? 'text-accent-ink' : 'text-text')}
+      />
     </div>
   )
 }
 
-/** The hub-status KPI cell: same flat label-row-over-value layout; the beUI
- *  `AnimatedBadge` (its status icon rolls when the hub state changes) sits
- *  in the value slot; the row icon carries the state color. */
+/** The hub-status KPI tile: same boxed layout; the beUI `AnimatedBadge`
+ *  (its status icon rolls when the hub state changes) sits in the value slot. */
 function StatusStatTile({ label, warnings }: { label: string; warnings: number }) {
   const { t, tf } = useI18n()
   const healthy = warnings === 0
   return (
-    <div className="min-w-0">
-      <div className="flex items-center gap-1.5">
-        <span className={healthy ? 'text-success' : 'text-danger'}>
-          <Icon name={healthy ? 'shield' : 'alert'} size={15} />
-        </span>
-        <span className="truncate text-2xs font-medium tracking-wide text-text-muted">{label}</span>
+    <div className="flex items-center gap-3 rounded-2xl border px-4 py-3">
+      <div className={cn(
+        'flex h-10 w-10 shrink-0 items-center justify-center rounded-lg',
+        healthy ? 'bg-success/15 text-success' : 'bg-danger/15 text-danger',
+      )}>
+        <Icon name={healthy ? 'shield' : 'alert'} size={18} />
       </div>
-      <div className="mt-2 flex">
-        <AnimatedBadge status={healthy ? 'success' : 'danger'} size="sm">
-          {healthy ? t('skills.stat.value.healthy') : tf('skills.stat.value.warnings', { n: warnings })}
-        </AnimatedBadge>
-      </div>
+      <span className="flex-1 truncate text-2xs font-medium tracking-wide text-muted-foreground">{label}</span>
+      <AnimatedBadge status={healthy ? 'success' : 'danger'} size="sm">
+        {healthy ? t('skills.stat.value.healthy') : tf('skills.stat.value.warnings', { n: warnings })}
+      </AnimatedBadge>
     </div>
   )
 }
@@ -487,131 +487,132 @@ export function LibraryView() {
         </Button>
       </ViewHeader>
 
-      {/* Overview band (2026-12-11 m00018 redesign): a clean dashboard header —
-          a stat-tile grid (技能 / Agent / 可更新 / 状态) over a labeled quick
-          actions row + a quiet right-side read-out. Replaces the cramped
-          CardTitle + badge cluster + bare-icon-button stack that read as
-          "low-grade". m04304 fix kept: shrink-0 so the card doesn't collapse
-          inside the face's `flex min-h-0 flex-1 flex-col`. */}
-      <Card size="sm" className="shrink-0">
-        <CardContent className="flex flex-col gap-3.5 p-5">
-          {/* Flat KPI cells (m03871): 2×2 on the narrow shell (~574px), 4-up
-              when roomy — spacing-separated columns, no inner boxes. */}
-          <div className="grid grid-cols-2 gap-x-8 gap-y-4 sm:grid-cols-4">
+      {/* Overview band (m03871 whole-page redesign v2): beUI Card (rounded-2xl
+          motion surface) with boxed KPI tiles (59f80257 two-anchor layout),
+          a bordered quick-actions row, and a beUI Animated Collapsible for
+          doctor warnings. shrink-0 so the card doesn't collapse inside the
+          face's `flex min-h-0 flex-1 flex-col`. */}
+      <Card size="compact" className="shrink-0 gap-0">
+        <CardContent className="flex flex-col gap-3">
+          {/* Boxed KPI tiles: 2×2 on the narrow shell (~574px), 4-up when roomy. */}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <StatTile label={t('skills.stat.label.skills')} value={rows.length} icon="bookOpenText" />
             <StatTile label={t('skills.stat.label.agents')} value={overview.agents.length} icon="globe" />
             <StatTile label={t('skills.stat.label.updatable')} value={updatableCount} icon="refresh" tone={updatableCount > 0 ? 'accent' : 'default'} />
             <StatusStatTile label={t('skills.stat.label.status')} warnings={doctor.warnings.length} />
           </div>
 
-          {/* Quick actions — the update CTA is the page's one SOLID primary;
-              the secondary verbs stay ghost; the quiet read-out (cost /
-              outdated / not-bootstrapped) pins to the right. */}
-          <div className="h-px w-full bg-border/60" aria-hidden />
-          <div className="flex flex-wrap items-center gap-1.5">
-            {showUpdateStrip(updatableCount) && (
-              <Button
-                size="sm"
-                className="whitespace-nowrap"
-                disabled={skills.busy}
-                onClick={() => { void runWrite(t('skills.updateAll'), () => skills.update({ skills: updatableNames(rows) })) }}
-              >
-                <Icon name="refresh" size={14} />
-                {t('skills.updateAll')}
-              </Button>
-            )}
-            <Tooltip delayDuration={300}>
-              <TooltipTrigger asChild>
+          {/* Quick actions + doctor warnings, separated by a hairline. */}
+          <div className="border-t border-border pt-3">
+            <div className="flex flex-wrap items-center gap-2">
+              {showUpdateStrip(updatableCount) && (
                 <Button
                   size="sm"
                   variant="secondary"
                   className="whitespace-nowrap"
-                  disabled={skills.busy || rows.length === 0 || overview.agents.length === 0}
-                  onClick={distributeToDefaultGroup}
+                  disabled={skills.busy}
+                  onClick={() => { void runWrite(t('skills.updateAll'), () => skills.update({ skills: updatableNames(rows) })) }}
                 >
-                  <Icon name="star" size={14} />
-                  {t('skills.distributeAll')}
+                  <Icon name="refresh" size={14} />
+                  {t('skills.updateAll')}
                 </Button>
-              </TooltipTrigger>
-              <TooltipContent>{t('skills.tooltip.distributeAll')}</TooltipContent>
-            </Tooltip>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="whitespace-nowrap"
-              disabled={skills.busy || rows.length === 0 || overview.agents.length === 0}
-              onClick={() => {
-                const all = rows.map(row => row.name)
-                if (all.length > 0) setPicker({ skills: all })
-              }}
-            >
-              <Icon name="link2" size={14} />
-              {t('skills.distributeOther')}
-            </Button>
-            <Button size="sm" variant="ghost" className="whitespace-nowrap" onClick={() => { setGroupMgr(true) }}>
-              <Icon name="folderTree" size={14} />
-              {t('skills.group.manage')}
-            </Button>
-            <Button size="sm" variant="ghost" className="whitespace-nowrap" onClick={() => { setCatMgr(true) }}>
-              <Icon name="tags" size={14} />
-              {t('skills.category.manage')}
-            </Button>
-            <div className="ml-auto flex flex-wrap items-center gap-1.5 text-2xs text-text-muted">
-              {showCostLine(cost ?? null) && cost !== undefined && caliber !== null && (
-                <Tooltip delayDuration={300}>
-                  <TooltipTrigger asChild>
-                    <span className="cursor-help tabular-nums">{t('skills.cost')} {formatApproxTokens(caliber.max)} {t('skills.costUnit')}</span>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    {tf('skills.costCaliber', {
-                      n: caliber.dirs,
-                      avg: formatApproxTokens(caliber.avg),
-                      max: formatApproxTokens(caliber.max),
-                    })}
-                  </TooltipContent>
-                </Tooltip>
               )}
-              {overview.distribution.status.outdated > 0 && <AnimatedBadge status="warning" size="sm">{tf('skills.outdated', { n: overview.distribution.status.outdated })}</AnimatedBadge>}
-              {!overview.bootstrapped && <AnimatedBadge status="danger" size="sm">{t('skills.notBootstrapped')}</AnimatedBadge>}
+              <Tooltip delayDuration={300}>
+                <TooltipTrigger asChild>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="whitespace-nowrap"
+                    disabled={skills.busy || rows.length === 0 || overview.agents.length === 0}
+                    onClick={distributeToDefaultGroup}
+                  >
+                    <Icon name="star" size={14} />
+                    {t('skills.distributeAll')}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{t('skills.tooltip.distributeAll')}</TooltipContent>
+              </Tooltip>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="whitespace-nowrap"
+                disabled={skills.busy || rows.length === 0 || overview.agents.length === 0}
+                onClick={() => {
+                  const all = rows.map(row => row.name)
+                  if (all.length > 0) setPicker({ skills: all })
+                }}
+              >
+                <Icon name="link2" size={14} />
+                {t('skills.distributeOther')}
+              </Button>
+              <Button size="sm" variant="ghost" className="whitespace-nowrap" onClick={() => { setGroupMgr(true) }}>
+                <Icon name="folderTree" size={14} />
+                {t('skills.group.manage')}
+              </Button>
+              <Button size="sm" variant="ghost" className="whitespace-nowrap" onClick={() => { setCatMgr(true) }}>
+                <Icon name="tags" size={14} />
+                {t('skills.category.manage')}
+              </Button>
+              <div className="ml-auto flex flex-wrap items-center gap-1.5 text-2xs text-text-muted">
+                {showCostLine(cost ?? null) && cost !== undefined && caliber !== null && (
+                  <Tooltip delayDuration={300}>
+                    <TooltipTrigger asChild>
+                      <span className="cursor-help tabular-nums">{t('skills.cost')} {formatApproxTokens(caliber.max)} {t('skills.costUnit')}</span>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      {tf('skills.costCaliber', {
+                        n: caliber.dirs,
+                        avg: formatApproxTokens(caliber.avg),
+                        max: formatApproxTokens(caliber.max),
+                      })}
+                    </TooltipContent>
+                  </Tooltip>
+                )}
+                {overview.distribution.status.outdated > 0 && <AnimatedBadge status="warning" size="sm">{tf('skills.outdated', { n: overview.distribution.status.outdated })}</AnimatedBadge>}
+                {!overview.bootstrapped && <AnimatedBadge status="danger" size="sm">{t('skills.notBootstrapped')}</AnimatedBadge>}
+              </div>
             </div>
-          </div>
 
-          {/* Doctor warnings — expandable, only when the hub is degraded.
-              m03871: the trigger was invisible 11px gray text; it is now a
-              red chip with a state icon, and the details indent under it. */}
-          {doctor.warnings.length > 0 && (
-            <Collapsible>
-              <CollapsibleTrigger className="flex items-center gap-1 rounded-md px-1.5 py-1 text-2xs font-medium text-danger hover:bg-danger-soft/60 data-[state=open]:bg-danger-soft/60">
-                <Icon name="alert" size={12} />
-                {tf('skills.stat.degraded', { n: doctor.warnings.length })} · {t('skills.status.doctorDetails')}
-              </CollapsibleTrigger>
-              <CollapsibleContent className="flex flex-col gap-0.5 py-1 pl-1 text-2xs text-text-muted">
-                {doctor.warnings.map((w, i) => <span key={i} className="pl-2">{w}</span>)}
-              </CollapsibleContent>
-            </Collapsible>
-          )}
+            {/* Doctor warnings — beUI Animated Collapsible (spring open/close). */}
+            {doctor.warnings.length > 0 && (
+              <div className="mt-2">
+                <Collapsible>
+                  <CollapsibleTrigger
+                    render={<button type="button" className="flex items-center gap-1.5 rounded-md px-1.5 py-1 text-2xs font-medium text-danger hover:bg-danger-soft/60" />}
+                  >
+                    <Icon name="alert" size={12} />
+                    {tf('skills.stat.degraded', { n: doctor.warnings.length })} · {t('skills.status.doctorDetails')}
+                    <CollapsibleIndicator className="text-danger" />
+                  </CollapsibleTrigger>
+                  <CollapsibleContent contentClassName="flex flex-col gap-0.5 py-1 pl-4 text-2xs text-text-muted">
+                    {doctor.warnings.map((w, i) => <span key={i}>{w}</span>)}
+                  </CollapsibleContent>
+                </Collapsible>
+              </div>
+            )}
+          </div>
         </CardContent>
       </Card>
 
       {/* m11963: the doctor strip is merged into the hub card's CardDescription
-          — the page went from 7 stacked strips to 5, reducing the "barcode" effect. */}
+          — the page went from 7 stacked strips to 5, reducing the "barcode" effect.
+          m03871 v2: the not-bootstrapped banner is now a beUI Alert (destructive
+          variant, rounded-2xl motion surface, animated icon + close button). */}
       {!overview.bootstrapped && (
-        /* m03871: a neutral gray dashed box read as "dead" — the block is a
-           degraded-state banner (danger wash + strong title), not filler. */
-        <div className="rounded-lg border border-danger-border/60 bg-danger-soft/40 p-4 text-sm text-muted-foreground">
-          <div className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-danger">
-            <Icon name="alert" size={15} />
-            {t('skills.notBootstrappedTitle')}
-          </div>
-          <div className="whitespace-pre-wrap pl-5 text-2xs leading-relaxed">{t('skills.notBootstrappedHint')}</div>
-        </div>
+        <Alert variant="destructive">
+          <AlertIcon />
+          <AlertContent>
+            <AlertTitle>{t('skills.notBootstrappedTitle')}</AlertTitle>
+            <AlertDescription>{t('skills.notBootstrappedHint')}</AlertDescription>
+          </AlertContent>
+        </Alert>
       )}
 
       {/* The search + filter toolbar — pinned below the title bar while the
           page scrolls, the settings face's frosted `aek-sticky-panel-search`
-          strip (one quiet card, shadcn input + pills). */}
-      <Card size="sm" className="aek-sticky-panel-search">
-        <CardContent className="flex flex-col gap-2.5">
+          strip (beUI Card compact, shadcn input + pills). */}
+      <Card size="compact" className="aek-sticky-panel-search gap-0">
+        <CardContent>
           <div className="relative">
             <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground">
               <Icon name="search" size={14} />
@@ -621,13 +622,13 @@ export function LibraryView() {
               onChange={(e) => { setQuery(e.target.value) }}
               onKeyDown={(e) => { if (e.key === 'Escape') setQuery('') }}
               placeholder={t('skills.search')}
-              className="h-8 pl-8 pr-12 text-sm"
+              className="h-9 pl-9 pr-12 text-sm"
             />
             <span className="absolute right-2.5 top-1/2 -translate-y-1/2">
               <Badge variant="secondary" className="tabular-nums text-2xxs">{filtered.length}</Badge>
             </span>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
             <span className="text-2xxs font-bold text-muted-foreground">{t('skills.filter.category')}</span>
             {catPills.map(pill => (
               <FilterPill
