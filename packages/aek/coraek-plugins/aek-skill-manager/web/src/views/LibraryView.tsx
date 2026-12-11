@@ -10,7 +10,6 @@
  * menu), each a real affordance with a tooltip naming its function.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { motion, useReducedMotion } from 'motion/react'
 import { useI18n } from '../i18n.tsx'
 import { Icon, type IconName } from '../Icons.tsx'
 import { formatDisplayPath, parsePathStyle } from '../paths.ts'
@@ -19,7 +18,11 @@ import { useConsoleFacts } from '../useConsoleFacts.ts'
 import { Table, type TableColumn } from '@/components/beui/table'
 import { NumberTicker } from '@/components/beui/number-ticker'
 import { AnimatedBadge } from '@/components/beui/animated-badge'
-import { EASE_OUT } from '@/components/beui/lib/ease'
+import { ScrollReveal } from '@/components/beui/scroll-reveal'
+import { RefreshButton } from '@/components/beui/refresh-button'
+import { Switch as BeuiSwitch } from '@/components/beui/switch'
+import { Button as BeuiButton } from '@/components/beui/button/base'
+import { StatefulButton } from '@/components/beui/button/stateful'
 import { type DoctorWarning, type DoctorWarningCode, type SkillsOverview } from '../useSkills.ts'
 import { filterSkills } from '../domain/filterSkills.ts'
 import { buildCategoryPills, filterByLink, filterByPills, linkCounts, rowLinked, type LinkFilterKey } from '../domain/categoryPills.ts'
@@ -45,12 +48,10 @@ import { AgentPickerSheet, CategorizeSheet, CategoryManagerSheet, DetailSheet, G
 import { useAgentGroups } from './useAgentGroups.ts'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/beui/card'
 import { Collapsible, CollapsibleContent, CollapsibleIndicator, CollapsibleTrigger } from '@/components/beui/collapsible'
 import { Alert, AlertContent, AlertDescription, AlertIcon, AlertTitle } from '@/components/beui/alert'
 import { Input } from '@/components/ui/input'
-import { SkillSwitch } from '@/components/ui/skill-switch'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
 /** The beUI Table's row height (m04304②: the vendored @tanstack virtualizer
@@ -112,33 +113,33 @@ function RowActions({ row, onAction }: {
       {items.map(({ icon, action, label, tip }) => (
         <Tooltip key={action} delayDuration={300}>
           <TooltipTrigger asChild>
-            <Button
-              size="icon-sm"
+            <BeuiButton
               variant="ghost"
+              size="icon"
+              className="h-7 w-7"
               aria-label={label}
               onClick={() => { onAction(action) }}
             >
               <Icon name={icon} size={16} />
-            </Button>
+            </BeuiButton>
           </TooltipTrigger>
           <TooltipContent>{tip}</TooltipContent>
         </Tooltip>
       ))}
-      <Tooltip delayDuration={300}>
-        <TooltipTrigger asChild>
-          <SkillSwitch
-            checked={linked}
-            ariaLabel={t('skills.tooltip.toggle')}
-            onCheckedChange={() => { onAction('toggle') }}
-          />
-        </TooltipTrigger>
-        <TooltipContent>{t('skills.tooltip.toggle')}</TooltipContent>
-      </Tooltip>
+      {/* m05302 ② re-voiced on the beUI Switch: the library's spring thumb
+          (heavy mass, press squish, disabled shake) replaces the hand-rolled
+          shadcn switch. No tooltip: the control's own aria-label names it. */}
+      <BeuiSwitch
+        checked={linked}
+        ariaLabel={t('skills.tooltip.toggle')}
+        onCheckedChange={() => { onAction('toggle') }}
+      />
     </div>
   )
 }
 
-/** One filter pill (a shadcn Button wearing the house pill shape). */
+/** One filter pill — the beUI Button (press-spring + the library's rounded
+ *  shape) wearing the house pill metrics. */
 function FilterPill({ label, count, active, onToggle }: {
   label: string
   count: number
@@ -146,16 +147,16 @@ function FilterPill({ label, count, active, onToggle }: {
   onToggle: () => void
 }) {
   return (
-    <Button
-      size="xs"
+    <BeuiButton
+      size="sm"
       variant={active ? 'secondary' : 'outline'}
       aria-pressed={active}
       onClick={onToggle}
-      className={cn('h-6 rounded-full px-2.5 gap-1.5 text-2xxs font-normal', !active && 'text-muted-foreground')}
+      className={cn('h-6 px-2.5 gap-1.5 text-2xxs font-normal', !active && 'text-muted-foreground')}
     >
       {label}
       <span className={cn('tabular-nums', !active && 'text-muted-foreground')}>{count}</span>
-    </Button>
+    </BeuiButton>
   )
 }
 
@@ -311,7 +312,6 @@ function DoctorWarningRow({ warning }: { warning: DoctorWarning | string }) {
 
 export function LibraryView() {
   const { t, tf } = useI18n()
-  const reduceMotion = useReducedMotion() ?? false
   const { skills, goNav, notify } = useSkillView()
   const runWrite = useRunWrite()
   const overview = skills.overview as SkillsOverview
@@ -340,6 +340,9 @@ export function LibraryView() {
   /** The hub-health strip's open state: the status badge and the strip's
    *  trigger share it, so the badge expands the findings in place. */
   const [doctorOpen, setDoctorOpen] = useState(false)
+  /** The beUI StatefulButton's phase for the 全部更新 action: idle → loading
+   *  (spinner + 更新中…) → success (check + 完成, back to idle after 1.6s). */
+  const [updatePhase, setUpdatePhase] = useState<'idle' | 'loading' | 'success'>('idle')
 
   const rows = useMemo(() => buildRows(overview, skills.updatePlan), [overview, skills.updatePlan])
   const agents = useMemo(() => toPickerAgents(overview.agents), [overview.agents])
@@ -582,40 +585,31 @@ export function LibraryView() {
           </span>
         )}
       >
-        <Tooltip delayDuration={300}>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="size-8 px-0"
-              aria-label={t('skills.refresh')}
-              disabled={skills.busy}
-              onClick={skills.refresh}
-            >
-              <Icon name="refresh" size={15} />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{t('skills.refresh')}</TooltipContent>
-        </Tooltip>
-        <Button size="sm" onClick={() => { goNav({ view: 'add' }) }}>
+        {/* The beUI RefreshButton: the full refresh choreography (wound
+            arrows, spin-up, breathing arc, coast-to-upright, the check
+            draw) with the label morphing 刷新 → 刷新中 → 已更新. */}
+        <RefreshButton
+          onRefresh={() => skills.refresh()}
+          disabled={skills.busy}
+          labels={{
+            refresh: t('skills.refreshShort'),
+            refreshing: t('skills.refreshing'),
+            updated: t('skills.refreshDone'),
+          }}
+          className="h-8 shrink-0 gap-1.5 text-2xs"
+        />
+        <BeuiButton variant="primary" size="sm" onClick={() => { goNav({ view: 'add' }) }}>
           <Icon name="plus" size={14} />
           {t('skills.add')}
-        </Button>
+        </BeuiButton>
       </ViewHeader>
 
-      {/* Overview band (m04015 whole-page pass v3): one quiet card — a
-          hairline stat grid (no boxed tiles, no icon blocks: small label
-          over the value), a contextual action row, and the hub-health
-          strip. The entrance is a one-shot 250ms fade-rise (transform +
-          opacity only, reduced-motion aware, the beUI convention).
+      {/* The page entrance is the beUI ScrollReveal choreography (fade +
+          rise + a ≤8px blur, reduced-motion aware): the overview card, the
+          sticky toolbar and the table list reveal in staggered order.
           shrink-0 so the card doesn't collapse inside the face's
           `flex min-h-0 flex-1 flex-col`. */}
-      <motion.div
-        initial={{ opacity: 0, y: reduceMotion ? 0 : 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.25, ease: EASE_OUT }}
-        className="shrink-0"
-      >
+      <ScrollReveal delay={0.05} className="shrink-0">
         <Card size="compact" className="gap-0">
           <CardContent className="flex flex-col">
             {/* The quiet stat band: 2×2 on the narrow shell (~574px), 4-up
@@ -635,20 +629,35 @@ export function LibraryView() {
             {/* Contextual bulk actions + the quiet admin pair, over a hairline. */}
             <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border/70 pt-3">
               {showUpdateStrip(updatableCount) && (
-                <Button
+                <StatefulButton
                   size="sm"
                   variant="secondary"
                   className="whitespace-nowrap"
+                  state={updatePhase}
+                  icon={<Icon name="refresh" size={14} />}
+                  loadingText={t('skills.updating')}
+                  successText={t('skills.updateDone')}
                   disabled={skills.busy}
-                  onClick={() => { void runWrite(t('skills.updateAll'), () => skills.update({ skills: updatableNames(rows) })) }}
+                  onClick={() => {
+                    setUpdatePhase('loading')
+                    void runWrite(t('skills.updateAll'), async () => {
+                      const ok = await skills.update({ skills: updatableNames(rows) })
+                      if (ok) {
+                        setUpdatePhase('success')
+                        window.setTimeout(() => { setUpdatePhase('idle') }, 1600)
+                      } else {
+                        setUpdatePhase('idle')
+                      }
+                      return ok
+                    })
+                  }}
                 >
-                  <Icon name="refresh" size={14} />
                   {t('skills.updateAll')}
-                </Button>
+                </StatefulButton>
               )}
               <Tooltip delayDuration={300}>
                 <TooltipTrigger asChild>
-                  <Button
+                  <BeuiButton
                     size="sm"
                     variant="ghost"
                     className="whitespace-nowrap"
@@ -657,11 +666,11 @@ export function LibraryView() {
                   >
                     <Icon name="star" size={14} />
                     {t('skills.distributeAll')}
-                  </Button>
+                  </BeuiButton>
                 </TooltipTrigger>
                 <TooltipContent>{t('skills.tooltip.distributeAll')}</TooltipContent>
               </Tooltip>
-              <Button
+              <BeuiButton
                 size="sm"
                 variant="ghost"
                 className="whitespace-nowrap"
@@ -673,16 +682,16 @@ export function LibraryView() {
               >
                 <Icon name="link2" size={14} />
                 {t('skills.distributeOther')}
-              </Button>
+              </BeuiButton>
               <span className="h-4 w-px flex-none bg-border" aria-hidden="true" />
-              <Button size="sm" variant="ghost" onClick={() => { setGroupMgr(true) }}>
+              <BeuiButton size="sm" variant="ghost" onClick={() => { setGroupMgr(true) }}>
                 <Icon name="folderTree" size={14} />
                 {t('skills.group.manage')}
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => { setCatMgr(true) }}>
+              </BeuiButton>
+              <BeuiButton size="sm" variant="ghost" onClick={() => { setCatMgr(true) }}>
                 <Icon name="tags" size={14} />
                 {t('skills.category.manage')}
-              </Button>
+              </BeuiButton>
               <div className="ml-auto flex flex-wrap items-center gap-1.5 text-2xs text-text-muted">
                 {showCostLine(cost ?? null) && cost !== undefined && caliber !== null && (
                   <Tooltip delayDuration={300}>
@@ -711,7 +720,7 @@ export function LibraryView() {
             )}
           </CardContent>
         </Card>
-      </motion.div>
+      </ScrollReveal>
 
       {/* m11963: the doctor strip is merged into the hub card's CardDescription
           — the page went from 7 stacked strips to 5, reducing the "barcode" effect.
@@ -773,22 +782,23 @@ export function LibraryView() {
             />
             <div className="ml-auto flex items-center gap-1.5">
               {filtersActive && (
-                <Button size="xs" variant="ghost" onClick={() => { setActiveCats(new Set()); setLinkFilter('all') }}>
+                <BeuiButton size="sm" variant="ghost" className="h-6 px-2.5 text-2xxs" onClick={() => { setActiveCats(new Set()); setLinkFilter('all') }}>
                   {t('skills.filter.clear')}
-                </Button>
+                </BeuiButton>
               )}
               <Tooltip delayDuration={300}>
                 <TooltipTrigger asChild>
-                  <Button
-                    size="xs"
+                  <BeuiButton
+                    size="sm"
                     variant={selection.active ? 'secondary' : 'ghost'}
+                    className="h-6 px-2.5 text-2xxs"
                     disabled={filtered.length === 0}
                     onClick={() => {
                       setSelection(selection.active ? idleSelection : { active: true, names: filtered.map(row => row.name) })
                     }}
                   >
                     {selection.active ? t('skills.clearSelection') : t('skills.selectAll')}
-                  </Button>
+                  </BeuiButton>
                 </TooltipTrigger>
                 <TooltipContent>{t('skills.tooltip.selectall')}</TooltipContent>
               </Tooltip>
@@ -801,12 +811,12 @@ export function LibraryView() {
       {selection.active && (
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-accent-border/70 bg-accent-soft/50 px-3.5 py-2.5">
           <Badge variant="secondary" className="tabular-nums text-2xxs">{selectionCount(selection)} {t('skills.selected')}</Badge>
-          <Button size="sm" variant="secondary" onClick={() => { openAction('distribute', [...selection.names]) }}><Icon name="link2" size={14} />{t('skills.distribute')}</Button>
-          <Button size="sm" variant="ghost" onClick={() => { setPicker({ skills: [...selection.names] }) }}>{t('skills.picker.agentSelection')}</Button>
-          <Button size="sm" variant="secondary" onClick={() => { openAction('undistribute', [...selection.names]) }}>{t('skills.undistribute')}</Button>
-          <Button size="sm" variant="secondary" onClick={() => { runSelectionWrite(t('skills.updateSelected'), () => skills.update({ skills: updatableNames(selectedRows) })) }}><Icon name="refresh" size={14} />{t('skills.updateSelected')}</Button>
-          <Button size="sm" variant="secondary" onClick={() => { openAction('categorize', [...selection.names]) }}>{t('skills.batch.categorize')}</Button>
-          <Button size="sm" variant="ghost" className="ml-auto" onClick={() => { setSelection(exitSelection(selection)) }}>{t('skills.clearSelection')}</Button>
+          <BeuiButton size="sm" variant="secondary" onClick={() => { openAction('distribute', [...selection.names]) }}><Icon name="link2" size={14} />{t('skills.distribute')}</BeuiButton>
+          <BeuiButton size="sm" variant="ghost" onClick={() => { setPicker({ skills: [...selection.names] }) }}>{t('skills.picker.agentSelection')}</BeuiButton>
+          <BeuiButton size="sm" variant="secondary" onClick={() => { openAction('undistribute', [...selection.names]) }}>{t('skills.undistribute')}</BeuiButton>
+          <BeuiButton size="sm" variant="secondary" onClick={() => { runSelectionWrite(t('skills.updateSelected'), () => skills.update({ skills: updatableNames(selectedRows) })) }}><Icon name="refresh" size={14} />{t('skills.updateSelected')}</BeuiButton>
+          <BeuiButton size="sm" variant="secondary" onClick={() => { openAction('categorize', [...selection.names]) }}>{t('skills.batch.categorize')}</BeuiButton>
+          <BeuiButton size="sm" variant="ghost" className="ml-auto" onClick={() => { setSelection(exitSelection(selection)) }}>{t('skills.clearSelection')}</BeuiButton>
         </div>
       )}
 

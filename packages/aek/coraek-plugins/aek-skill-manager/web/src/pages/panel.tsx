@@ -50,7 +50,7 @@ import {
 
 import { SkillsPanel } from '../ConsolePanels.tsx'
 import { cn } from '@/lib/utils'
-import { Button } from '@/components/ui/button'
+import { Button } from '@/components/beui/button/base'
 import {
   AnimatedToastStack,
   useAnimatedToastStack,
