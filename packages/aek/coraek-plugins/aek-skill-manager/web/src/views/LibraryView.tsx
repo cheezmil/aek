@@ -226,12 +226,31 @@ const DOCTOR_DANGER_CODES: ReadonlySet<DoctorWarningCode> = new Set([
  * stable `code` (never the raw English `message`) + a monospace fix-command
  * chip when the check knows a remediation.
  */
-function DoctorWarningRow({ warning }: { warning: DoctorWarning }) {
+/**
+ * One doctor finding row. Tolerates BOTH wire shapes so a host older than the
+ * structured-warning contract (which still serves a plain string finding)
+ * renders its text instead of an empty row:
+ *   - structured `{ code, params, remediation, message }` → localized by
+ *     stable `code`, with a monospace remediation chip when the check knows one;
+ *   - legacy `string` → shown verbatim as the label (no code, no chip).
+ */
+function DoctorWarningRow({ warning }: { warning: DoctorWarning | string }) {
   const { t, tf } = useI18n()
+  // Legacy host: the finding is a raw (English) string, not a structured object.
+  if (typeof warning === 'string') {
+    return (
+      <li className="flex items-start gap-1.5">
+        <Icon name="alert" size={12} className="mt-0.5 flex-none text-text-muted" />
+        <span className="min-w-0 flex-1 break-words text-text-muted">{warning}</span>
+      </li>
+    )
+  }
   const danger = DOCTOR_DANGER_CODES.has(warning.code)
   const key = `skills.doctor.${warning.code}`
   const text = tf(key, warning.params)
-  const label = text === key ? warning.message : text
+  // Unknown code → tf returns the key itself; fall back to the machine `message`
+  // (never an empty label). Known code → the localized interpolation wins.
+  const label = text === key ? (warning.message ?? text) : text
   return (
     <li className="flex items-start gap-1.5">
       <Icon
