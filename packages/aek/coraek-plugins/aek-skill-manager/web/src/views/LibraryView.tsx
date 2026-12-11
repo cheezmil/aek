@@ -16,6 +16,9 @@ import { formatDisplayPath, parsePathStyle } from '../paths.ts'
 import { PREF_KEYS, usePref } from '../preferences.tsx'
 import { useConsoleFacts } from '../useConsoleFacts.ts'
 import { Table, type TableColumn } from '@/components/beui/table'
+import { Card as BeuiCard } from '@/components/beui/card'
+import { NumberTicker } from '@/components/beui/number-ticker'
+import { AnimatedBadge } from '@/components/beui/animated-badge'
 import { type SkillsOverview } from '../useSkills.ts'
 import { filterSkills } from '../domain/filterSkills.ts'
 import { buildCategoryPills, filterByLink, filterByPills, linkCounts, rowLinked, type LinkFilterKey } from '../domain/categoryPills.ts'
@@ -154,38 +157,52 @@ function FilterPill({ label, count, active, onToggle }: {
   )
 }
 
-/** One dashboard stat tile (2026-12-11 m00018 redesign): a quiet uppercase
- *  caption on top, a big tabular value, and a corner icon chip. `tone` recolors
- *  the value + chip (accent = updatable, success/danger = hub status). Replaces
- *  the cramped CardTitle + badge cluster that read as "low-grade". */
+/** One dashboard stat tile (2026-12-11 m02871 round: the beUI motion layer).
+ *  The beUI muted compact Card carries a quiet uppercase caption + corner icon
+ *  chip on top and the beUI `NumberTicker` rolling digits below — the digits
+ *  roll on entrance (beUI's signature) and roll again whenever the value
+ *  changes (post-update). Replaces the hand-rolled white div + static text
+ *  that read as "low-grade". `tone` recolors the digits + chip. */
 function StatTile({ label, value, icon, tone = 'default' }: {
   label: string
-  value: string | number
+  value: number
   icon: IconName
-  tone?: 'default' | 'accent' | 'success' | 'danger'
+  tone?: 'default' | 'accent'
 }) {
-  const valueCls = {
-    default: 'text-text',
-    accent: 'text-accent-ink',
-    success: 'text-success',
-    danger: 'text-danger',
-  }[tone]
-  const chipCls = {
-    default: 'bg-surface-subtle text-text-muted',
-    accent: 'bg-accent-soft text-accent-ink',
-    success: 'bg-success-soft text-success',
-    danger: 'bg-danger-soft text-danger',
-  }[tone]
+  const valueCls = tone === 'accent' ? 'text-accent-ink' : 'text-text'
+  const chipCls = tone === 'accent'
+    ? 'bg-accent-soft text-accent-ink'
+    : 'bg-surface-subtle text-text-muted'
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3 shadow-sm">
+    <BeuiCard variant="muted" size="compact" className="gap-2 px-4 py-3">
       <div className="flex items-center justify-between gap-2">
         <span className="text-2xxs font-semibold tracking-aek-label text-text-muted">{label}</span>
         <span className={cn('flex h-6 w-6 items-center justify-center rounded-2xs', chipCls)}>
           <Icon name={icon} size={13} />
         </span>
       </div>
-      <div className={cn('text-lg font-bold leading-tight tabular-nums', valueCls)}>{value}</div>
-    </div>
+      <NumberTicker value={value} className={cn('text-2xl font-semibold', valueCls)} />
+    </BeuiCard>
+  )
+}
+
+/** The hub-status stat tile: same beUI card shell, but the value is the beUI
+ *  `AnimatedBadge` (its status icon rolls when the hub state changes). */
+function StatusStatTile({ label, warnings }: { label: string; warnings: number }) {
+  const { t, tf } = useI18n()
+  const healthy = warnings === 0
+  return (
+    <BeuiCard variant="muted" size="compact" className="gap-2 px-4 py-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-2xxs font-semibold tracking-aek-label text-text-muted">{label}</span>
+        <span className={cn('flex h-6 w-6 items-center justify-center rounded-2xs', healthy ? 'bg-success-soft text-success' : 'bg-danger-soft text-danger')}>
+          <Icon name={healthy ? 'shield' : 'alert'} size={13} />
+        </span>
+      </div>
+      <AnimatedBadge status={healthy ? 'success' : 'danger'} size="sm">
+        {healthy ? t('skills.stat.value.healthy') : tf('skills.stat.value.warnings', { n: warnings })}
+      </AnimatedBadge>
+    </BeuiCard>
   )
 }
 
@@ -477,14 +494,7 @@ export function LibraryView() {
             <StatTile label={t('skills.stat.label.skills')} value={rows.length} icon="bookOpenText" />
             <StatTile label={t('skills.stat.label.agents')} value={overview.agents.length} icon="globe" />
             <StatTile label={t('skills.stat.label.updatable')} value={updatableCount} icon="refresh" tone={updatableCount > 0 ? 'accent' : 'default'} />
-            <StatTile
-              label={t('skills.stat.label.status')}
-              value={doctor.warnings.length === 0
-                ? t('skills.stat.value.healthy')
-                : tf('skills.stat.value.warnings', { n: doctor.warnings.length })}
-              icon={doctor.warnings.length === 0 ? 'shield' : 'alert'}
-              tone={doctor.warnings.length === 0 ? 'success' : 'danger'}
-            />
+            <StatusStatTile label={t('skills.stat.label.status')} warnings={doctor.warnings.length} />
           </div>
 
           {/* Quick actions — labeled buttons (no bare-icon cluster); the quiet
@@ -553,8 +563,8 @@ export function LibraryView() {
                   </TooltipContent>
                 </Tooltip>
               )}
-              {overview.distribution.status.outdated > 0 && <Badge variant="secondary" className="text-2xxs">{tf('skills.outdated', { n: overview.distribution.status.outdated })}</Badge>}
-              {!overview.bootstrapped && <Badge variant="destructive" className="text-2xxs">{t('skills.notBootstrapped')}</Badge>}
+              {overview.distribution.status.outdated > 0 && <AnimatedBadge status="warning" size="sm">{tf('skills.outdated', { n: overview.distribution.status.outdated })}</AnimatedBadge>}
+              {!overview.bootstrapped && <AnimatedBadge status="danger" size="sm">{t('skills.notBootstrapped')}</AnimatedBadge>}
             </div>
           </div>
 

@@ -59,6 +59,11 @@ Saurabh Chauhan, licensed under the MIT License (see `licenses/beui-MIT.txt`).
     document-flow notice-bar slot (the user's 2026-12-11 ruling: result
     toasts must float, never enter the DOM flow; the `uiNotices` build
     gate enforces this).
+  - `web/src/components/beui/{card,number-ticker,loader,animated-badge}.tsx`
+    — beUI’s motion display components for the library dashboard
+    (2026-12-11 home rework): `Card` (muted variant, compact size,
+    interactive press spring), `NumberTicker` (stat numbers), `Loader`
+    (skeleton shimmer tiles), `AnimatedBadge` (status pills).
 - AEK adaptation points (the vendored files stay byte-verbatim except):
   - `@/components/motion/checkbox` → `../checkbox` and `@/lib/*` →
     `../lib/*` (alias-free relatives inside the vendored `beui/` tree).
@@ -86,6 +91,20 @@ Saurabh Chauhan, licensed under the MIT License (see `licenses/beui-MIT.txt`).
     (3.14.10, the workspace-pinned version), `lucide-react` (table header /
     row-handle + toast status icons), `motion` (the beUI toast's AnimatePresence
     + springs).
+  - Root-level vendored files (`card.tsx`, `loader.tsx`,
+    `number-ticker.tsx`, `animated-badge.tsx`) resolve the building blocks
+    as `./lib/*` (lib sits at `beui/lib/`); `table/*` keeps `../lib/*`.
+  - `card.tsx` (vendored from beUI’s motion-v12 line): the workspace
+    pins motion v15, whose `style` prop is narrowed to `MotionStyle`
+    (keyframe / MotionValue values), so the render site re-widens the
+    component’s `CSSProperties` prop through a local type-only
+    `CardStyleProp` alias.
+  - `loader.tsx` (via `useMessages`) and `number-ticker.tsx` (via
+    `useLocale`) resolve copy through the vendored `./lib/i18n` English
+    defaults — the SPA has no LocaleProvider; the SPA feeds its own i18n
+    strings through the components’ `label` / `labels` props.
+  - `animated-badge.tsx` renders its status icons from `lucide-react`
+    (already a web devDep for the table / toast layers).
 - The vendored directory is exempt from the repository lint gates (it keeps
   upstream style and idioms, same as `aek-websearch/web/src/components/beui/**`
   and `aek-ui-gallery/src/web/ported/**`); house code that imports it is
