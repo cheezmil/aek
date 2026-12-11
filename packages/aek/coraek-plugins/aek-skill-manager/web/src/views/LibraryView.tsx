@@ -229,8 +229,8 @@ function DoctorStrip({ warnings, open, onOpenChange }: {
               className="flex w-full items-center gap-2 px-3 py-2 text-left text-danger outline-none hover:bg-danger-soft focus-visible:ring-2 focus-visible:ring-danger/40"
             >
               <Icon name="alert" size={14} />
-              <span className="text-2xs font-semibold">{tf('skills.stat.degraded', { n: warnings.length })}</span>
-              <span className="text-2xs text-danger/70">{t('skills.status.doctorDetails')}</span>
+              <span className="shrink-0 whitespace-nowrap text-2xs font-semibold">{tf('skills.stat.degraded', { n: warnings.length })}</span>
+              <span className="shrink-0 whitespace-nowrap text-2xs text-danger/70">{t('skills.status.doctorDetails')}</span>
               <CollapsibleIndicator className="ml-auto text-danger" />
             </button>
           )}
