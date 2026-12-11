@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url'
 import { homedir } from 'node:os'
 import { resolveAekHome, resolveAekRoot } from '../../packages/aek/base/coraek/home.mjs'
 import { SLOTS, slotConfig, slotHome, containerForHome, webUrl } from '../../packages/aek/base/coraek/slots.mjs'
+import { readShellCdpPort, effectiveCdpPort } from '../../packages/aek/base/coraek/shell-cdp.mjs'
 import { readSlotLock, isPidAlive } from '../../packages/aek/base/coraek/slot-lock.mjs'
 import { assertBuildIdentity } from './signing-identity.mjs'
 import { assertBuildRules } from './verify-build-rules.mjs'
@@ -351,6 +352,22 @@ function resolveSlotCfg(slot) {
   }
 }
 
+/**
+ * The CDP ports a slot's shell may be running on: the slot-table default plus
+ * the operator override (m11254) when set. Detection / ownership checks must
+ * accept either, or a shell restarted on a custom port would read as foreign.
+ * @param slot - 'aek' | 'next'.
+ * @returns {number[]} candidate CDP ports (unique, table default first).
+ */
+export function slotCdpPorts(slot) {
+  const s = resolveSlotCfg(slot)
+  if (!s) return []
+  const ports = [s.cdpPort]
+  const override = readShellCdpPort(slot)
+  if (override !== null && override !== s.cdpPort) ports.push(override)
+  return ports
+}
+
 export function spawnWebServerForSlot(slot, options = {}) {
   const s = resolveSlotCfg(slot)
   if (!s) throw new Error(`Unknown slot: ${slot}`)
@@ -387,7 +404,8 @@ export function slotProcesses(slot) {
   const foreign = []
   if (!s) return { ours, foreign }
   const home = slotHome(slot)
-  for (const [kind, port] of [['web', s.webPort], ['cdp', s.cdpPort]]) {
+  const cdpPorts = slotCdpPorts(slot)
+  for (const [kind, port] of [['web', s.webPort], ...cdpPorts.map(p => ['cdp', p])]) {
     let pids = []
     try {
       // LISTEN only — `lsof -ti :port` also lists CONNECTED peers (the shell's
@@ -404,7 +422,7 @@ export function slotProcesses(slot) {
         cmd.includes(`${home}/`) || cmd.trimEnd().endsWith(home) ||
         cmd.includes(`--port ${s.webPort}`) ||
         cmd.includes(`--trusted-host ${s.webHost}`) ||
-        cmd.includes(`--remote-debugging-port=${s.cdpPort}`)
+        cdpPorts.some(p => cmd.includes(`--remote-debugging-port=${p}`))
       ;(owned ? ours : foreign).push(entry)
     }
   }
@@ -436,9 +454,10 @@ export function slotOwnedPids(slot) {
       cmd = execFileSync('/bin/ps', ['-p', String(pid), '-o', 'command='], { encoding: 'utf8' })
     } catch { continue }
     // A recycled pid belongs to something else now — never kill it.
+    const cdpPorts = slotCdpPorts(slot)
     if (cmd.includes(`${home}/`) || cmd.trimEnd().endsWith(home) ||
         cmd.includes(`--port ${s.webPort}`) ||
-        cmd.includes(`--remote-debugging-port=${s.cdpPort}`)) pids.add(Number(pid))
+        cdpPorts.some(p => cmd.includes(`--remote-debugging-port=${p}`))) pids.add(Number(pid))
   }
   return [...pids]
 }
@@ -638,7 +657,8 @@ export function slotShellPids(slot) {
     `/${name}.app/Contents/MacOS/`,
     `/${name}.bundle/Contents/MacOS/`,
   ])
-  const markers = [`--remote-debugging-port=${s.cdpPort}`, ...bundleMarkers]
+  const cdpPorts = slotCdpPorts(slot)
+  const markers = cdpPorts.flatMap(p => [`--remote-debugging-port=${p}`]).concat(bundleMarkers)
   const matches = (cmd) => markers.some(marker => cmd.includes(marker))
   const pids = new Set()
 
@@ -678,14 +698,17 @@ export function slotShellPids(slot) {
   //    ~200ms, and every poll would pay it even though step 1 already knows the
   //    answer. Kept as a fallback for a shell whose argv we cannot parse.
   if (pids.size === 0) {
-    let listeners = []
-    try { listeners = listenPids(s.cdpPort) } catch { /* no listener */ }
-    for (const pid of listeners) {
-      let cmd
-      try {
-        cmd = execFileSync('/bin/ps', ['-p', pid, '-o', 'command='], { encoding: 'utf8' })
-      } catch { continue }
-      if (matches(cmd)) pids.add(Number(pid))
+    for (const port of cdpPorts) {
+      let listeners = []
+      try { listeners = listenPids(port) } catch { /* no listener */ }
+      for (const pid of listeners) {
+        let cmd
+        try {
+          cmd = execFileSync('/bin/ps', ['-p', pid, '-o', 'command='], { encoding: 'utf8' })
+        } catch { continue }
+        if (matches(cmd)) pids.add(Number(pid))
+      }
+      if (pids.size > 0) break
     }
   }
   return [...pids]
@@ -1573,18 +1596,21 @@ export function launchShellForSlot(slot, options = {}) {
   if (!existsSync(bundle)) {
     if (!brandDevBundle(slot)) return null
   }
+  // m11254: the CDP port honours the per-slot operator override
+  // (`<home>/shell-cdp-port.json`); no override → the slot-table default.
+  const cdpPort = effectiveCdpPort(slot)
   const env = electronEnv({
     DSH_HOME: home,
     AEK_HOME: home,
     AEK_SLOT: slot,
     AEK_WEB_PORT: String(s.webPort),
-    AEK_CDP_PORT: String(s.cdpPort),
+    AEK_CDP_PORT: String(cdpPort),
     AEK_MODE: 'dev',
     ...(options.headless ? { AEK_HEADLESS: '1' } : {}),
   })
   const bin = electronBin(bundle, s.devAppName)
-  console.error(`[start] shell[${slot}] → ${bundle} (web ${s.webPort}, home ${home})`)
-  const shellProc = spawn(bin, [mainJs, `--remote-debugging-port=${s.cdpPort}`], {
+  console.error(`[start] shell[${slot}] → ${bundle} (web ${s.webPort}, cdp ${cdpPort}, home ${home})`)
+  const shellProc = spawn(bin, [mainJs, `--remote-debugging-port=${cdpPort}`], {
     cwd: PROJECT_ROOT, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true,
   })
   shellProc.unref?.()

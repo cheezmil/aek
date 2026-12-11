@@ -86,6 +86,10 @@
       "types": "./ai-release.d.mts",
       "default": "./ai-release.mjs"
     },
+    "./shell-cdp": {
+      "types": "./shell-cdp.d.mts",
+      "default": "./shell-cdp.mjs"
+    },
     "./build-flags": {
       "types": "./build-flags.d.mts",
       "default": "./build-flags.mjs"
@@ -170,6 +174,8 @@
     "runtimes.d.mts",
     "ai-release.mjs",
     "ai-release.d.mts",
+    "shell-cdp.mjs",
+    "shell-cdp.d.mts",
     "build-flags.mjs",
     "build-flags.d.mts",
     "icon-sets.mjs",

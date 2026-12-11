@@ -29,6 +29,7 @@ import { registerAiReleaseApi } from './ai-release-api.ts'
 import { AuxWindowRegistryService, registerAuxWindowsApi } from './aux-windows-api.ts'
 import { registerBuildFlagsApi } from './build-flags-api.ts'
 import { registerIconSetsApi } from './icon-sets-api.ts'
+import { registerShellCdpApi } from './shell-cdp-api.ts'
 
 // Re-export AEK framework types so plugins don't import cordis/cosmokit directly.
 export type { Context } from '@deepseek-ai/cordis'
@@ -71,6 +72,7 @@ export function apply(ctx: Context): void {
   registerAiReleaseApi(ctx)
   registerBuildFlagsApi(ctx)
   registerIconSetsApi(ctx)
+  registerShellCdpApi(ctx)
   // The aux-window registry is created unconditionally (it needs no seam), so
   // `ctx.auxWindows` exists even in headless compositions; only the merged
   // GET /api/aek/aux-windows route is registered when the webServer seam is

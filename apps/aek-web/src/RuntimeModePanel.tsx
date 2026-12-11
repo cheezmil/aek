@@ -15,7 +15,7 @@
  *
  * @module @cheezmil/aek-web/src/RuntimeModePanel
  */
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Icon } from './Icons.tsx'
 import { useI18n } from './i18n.tsx'
@@ -26,6 +26,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
+import { Input } from '@/components/ui/input'
 import { CopyButton, PanelCard, Spinner, ToggleSwitch } from './ui-kit.tsx'
 import type { SlotEndpoint } from './useConsoleFacts.ts'
 import { useConsoleFacts } from './useConsoleFacts.ts'
@@ -33,6 +34,8 @@ import type { Half, HalfAction, InFlightInstance } from './useInstances.ts'
 import { useInstances } from './useInstances.ts'
 import { useAiRelease } from './useAiRelease.ts'
 import { useBuildFlags } from './useBuildFlags.ts'
+import { useShellCdp } from './useShellCdp.ts'
+import type { SlotShellCdp } from './useShellCdp.ts'
 
 /** The two slots, in display order. */
 const SLOTS = ['aek', 'next'] as const
@@ -152,6 +155,88 @@ function HalfRow({ label, on, note, busyKey, base, onStart, onStop, onRestart }:
   )
 }
 
+/** Props for {@link CdpPortRow}. */
+interface CdpPortRowProps {
+  /** The slot this row controls. */
+  slot: Slot
+  /** The host-persisted view for this slot. */
+  view: SlotShellCdp
+  /** Whether a write for this slot is in flight. */
+  busy: boolean
+  /** Persist (or clear, `null`) the override for this slot. */
+  apply: (slot: Slot, port: number | null) => Promise<void>
+}
+
+/**
+ * m11254: one slot's custom shell CDP port. The operator types a port
+ * (1024–65535) and applies it; the host persists
+ * `<slotHome>/shell-cdp-port.json`, and the launcher plus the packaged
+ * shell's main process both honour it on the next shell start. Reset
+ * clears the override.
+ * @param props - slot, live view, in-flight flag, the write action.
+ * @returns the row.
+ */
+function CdpPortRow({ slot, view, busy, apply }: CdpPortRowProps): ReactNode {
+  const { t, tf } = useI18n()
+  const [value, setValue] = useState(String(view.port))
+  // Follow the host view: a successful write refreshes it, and the input
+  // must not keep showing the pre-write text.
+  useEffect(() => {
+    setValue(String(view.port))
+  }, [view.port])
+
+  const parsed = Number(value.trim())
+  const valid = Number.isInteger(parsed) && parsed >= 1024 && parsed <= 65535
+  // Typing the table default with no override is a no-op: disable it.
+  const sameAsDefault = valid && parsed === view.defaultPort
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <Label htmlFor={`cdp-port-${slot}`} className="text-xs text-text-secondary">{t('runtime.cdp.portLabel')}</Label>
+        <span className="text-2xxs tabular-nums text-text-muted">{tf('runtime.cdp.defaultNote', { port: String(view.defaultPort) })}</span>
+      </div>
+      <div className="flex items-center gap-1.5">
+        <Input
+          id={`cdp-port-${slot}`}
+          type="number"
+          inputMode="numeric"
+          min={1024}
+          max={65535}
+          step={1}
+          className="h-7 w-24 min-w-0 flex-none text-xs tabular-nums"
+          value={value}
+          onChange={(event) => { setValue(event.target.value) }}
+          disabled={busy}
+        />
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-7 px-2.5 text-xs"
+          disabled={busy || !valid || (sameAsDefault && !view.overridden)}
+          onClick={() => { void apply(slot, valid ? parsed : null) }}
+          title={t('runtime.cdp.desc')}
+        >
+          {t('runtime.cdp.apply')}
+        </Button>
+        {view.overridden ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 px-2.5 text-xs"
+            disabled={busy}
+            onClick={() => { void apply(slot, null) }}
+            title={t('runtime.cdp.desc')}
+          >
+            {t('runtime.cdp.reset')}
+          </Button>
+        ) : null}
+      </div>
+      <p className="text-2xxs leading-normal text-text-muted">{t('runtime.cdp.desc')}</p>
+    </div>
+  )
+}
+
 /**
  * Render the instance manager.
  * @returns the panel surface.
@@ -165,6 +250,9 @@ export function RuntimeModePanel({ refreshSignal }: { refreshSignal: number }) {
   // BB round: the build-flag switch (source maps) — same host-persisted,
   // script-readable pattern as the auto-release switch above.
   const buildFlags = useBuildFlags(refreshSignal)
+  // m11254: the per-slot custom shell CDP port — same host-persisted,
+  // 404-hides-itself pattern as the auto-release switch above.
+  const cdp = useShellCdp(refreshSignal)
   // Q round: path display style (abbreviated ~/ · %USERPROFILE%\ vs full).
   const [pathStyle] = usePref(PREF_KEYS.pathStyle, 'abbreviated', parsePathStyle)
 
@@ -251,6 +339,17 @@ export function RuntimeModePanel({ refreshSignal }: { refreshSignal: number }) {
   }
 
   /**
+   * m11254: persist (or clear) one slot's CDP port override, then refresh
+   * the endpoint views and — when the shell is running — restart the shell
+   * half so the new port takes effect without a manual stop / start.
+   */
+  const applyCdp = (slot: Slot, port: number | null): Promise<void> => cdp.setPort(slot, port).then((ok) => {
+    if (!ok) return
+    facts.refresh()
+    if (halfOn(slot, 'shell')) state.act(slot, 'shell', 'restart')
+  })
+
+  /**
    * X2 item 13: the in-flight pipeline of one slot — the same step-chip
    * language as the roster's operation pipelines (requested → applied → the
    * live outcome), with a done-over-total percentage.
@@ -291,6 +390,7 @@ export function RuntimeModePanel({ refreshSignal }: { refreshSignal: number }) {
             const shell = halfOn(slot, 'shell')
             const running = web || shell
             const endpoint = endpointFor(slot)
+            const cdpView = cdp.slots[slot]
             const name = slot === 'aek' ? t('runtime.aek') : t('runtime.next')
             return (
               <li key={slot}>
@@ -421,6 +521,18 @@ export function RuntimeModePanel({ refreshSignal }: { refreshSignal: number }) {
                         )
                         : <li className="flex items-center justify-center gap-2 min-h-30 text-xs-plus text-text-muted">{t('common.loading')}</li>}
                     </ul>
+
+                    {/* m11254: the free-form shell CDP port for this slot.
+                        Hides itself on older hosts (no route → 404 →
+                        unsupported) and while the view is still loading. */}
+                    {!cdp.unsupported && cdpView !== undefined ? (
+                      <CdpPortRow
+                        slot={slot}
+                        view={cdpView}
+                        busy={cdp.busy === slot}
+                        apply={applyCdp}
+                      />
+                    ) : null}
                   </CardContent>
                 </Card>
               </li>

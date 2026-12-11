@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { resolveAekHome } from '@cheezmil/coraek/home'
 import { bindHost, isSlot, resolveSlot, slotConfig, slotHome } from '@cheezmil/coraek/slots'
+import { readShellCdpPort } from '@cheezmil/coraek/shell-cdp'
 import { readSlotLock, writeSlotLock, clearSlotLock, isPidAlive } from '@cheezmil/coraek/slot-lock'
 import log from 'electron-log/main'
 import { disposeAuxWindows, initAuxWindows, refreshAuxWindows } from './aux-windows.js'
@@ -167,6 +168,21 @@ let shellUrl = CANONICAL_URL
   if (!setupSeen) shellUrl += '/setup'
 }
 const CDP_PORT = Number(process.env.AEK_CDP_PORT ?? packaged?.cdpPort ?? SLOT_CFG.cdpPort)
+// m11254: a packaged shell launched from the Dock / Spotlight carries neither
+// the launcher's `AEK_CDP_PORT` env nor its `--remote-debugging-port` flag, so
+// its CDP port is off by default. The operator can opt one slot in from the
+// console's 运行实例 panel (per-slot override, `shell-cdp-port.json` in the
+// slot home); when set, open the CDP port here with the same Chromium switch
+// the launcher passes on the command line for dev shells.
+try {
+  const cdpOverride = readShellCdpPort(SLOT)
+  if (cdpOverride !== null && !process.env.AEK_CDP_PORT) {
+    app.commandLine.appendSwitch('remote-debugging-port', String(cdpOverride))
+  }
+} catch {
+  // A broken override store must never block the shell from starting: CDP
+  // simply stays off.
+}
 // Title bar: keep the ORIGINAL native frame (R10) but WITHOUT any text in it
 // (2026-11-09 follow-up). `title: ''` plus blocking `page-title-updated` keeps
 // the macOS traffic lights and the standard bar while leaving the centre empty;

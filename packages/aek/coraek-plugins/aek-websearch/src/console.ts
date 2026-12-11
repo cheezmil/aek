@@ -26,6 +26,7 @@ import { fileURLToPath } from 'node:url'
 import type { Context } from '@cheezmil/coraek/types'
 import { resolveAekHomeStrict } from '@cheezmil/coraek/home'
 import { SLOT_NAMES, slotConfig, slotHome, webUrl, resolveSlot } from '@cheezmil/coraek/slots'
+import { effectiveCdpPort } from '@cheezmil/coraek/shell-cdp'
 import { readPluginMeta, scanLanguages, pluginClassOf } from '@cheezmil/coraek/plugin-meta'
 import { CapabilitySupervisor } from '@cheezmil/coraek/external-supervisor'
 import { discoverAekSiblingPackages, readRuntimeDocV2, startRuntimeGroup, stopRuntimeGroup } from '@cheezmil/coraek/runtime'
@@ -989,7 +990,9 @@ function endpoints(): SlotEndpoint[] {
       productName: cfg.productName,
       url: webUrl(slot),
       webPort: cfg.webPort,
-      cdpPort: cfg.cdpPort,
+      // m11254: honour the per-slot operator override; falls back to the
+      // slot-table default when no override is set.
+      cdpPort: effectiveCdpPort(slot),
       bundleId: cfg.bundleId,
     }
   })
