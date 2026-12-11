@@ -70,3 +70,8 @@ native/system/test/bin/
 
 # cicd.mjs 的每次运行期可弃物（dev-bin 符号链接等，rm -rf 安全；机器相关，绝不入库）
 .ci/
+# The skill-manager SPA's vendored beUI lib/ pieces (ease/i18n/touch/
+# use-dismiss) are source code, not tsc output — the blanket `lib/` above
+# must not swallow them (m04304: beui/table 的 ../lib/i18n 在 release 冷树
+# vite 解析失败，根因同 m05087；包级 .gitignore 已锚定 /lib/，此处补根级豁免)。
+!packages/aek/coraek-plugins/aek-skill-manager/web/src/components/beui/lib/
