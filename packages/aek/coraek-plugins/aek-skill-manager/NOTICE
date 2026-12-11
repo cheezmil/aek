@@ -53,6 +53,12 @@ Saurabh Chauhan, licensed under the MIT License (see `licenses/beui-MIT.txt`).
 - AEK adaptation points (the vendored files stay byte-verbatim except):
   - `@/components/motion/checkbox` → `../checkbox` and `@/lib/*` →
     `../lib/*` (alias-free relatives inside the vendored `beui/` tree).
+  - `table/types.ts` + `table/index.tsx` + `table/table-header.tsx` gain one
+    optional prop, `headerHeight` (default = `rowHeight`, the upstream
+    behavior): beUI's header row is sized to `rowHeight`, which is correct
+    for beUI's 48px demo rows but renders a giant 80px empty header bar
+    under the house 80px skill rows. aeksm passes `headerHeight={44}`
+    from `LibraryView`.
   - `@/lib/utils` is NOT vendored: it resolves to the package's own
     `web/src/lib/utils.ts` (`cn` = clsx + tailwind-merge, identical to
     beUI's).

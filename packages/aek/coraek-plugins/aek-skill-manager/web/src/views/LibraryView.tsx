@@ -680,6 +680,9 @@ export function LibraryView() {
           selectedRowIds={[...selection.names]}
           onSelectionChange={(ids) => { setSelection(ids.length > 0 ? { active: true, names: ids } : idleSelection) }}
           rowHeight={ROW_HEIGHT}
+          /* Compact 44px header bar: beUI's header row defaults to rowHeight
+             (80px here = a giant empty bar with floating text, m10199). */
+          headerHeight={44}
           height={listHeight}
           overscan={16}
           emptyState={t('skills.empty')}

@@ -94,6 +94,7 @@ export function Table<T>({
   onInsertColumn,
   onDeleteColumn,
   rowHeight = 48,
+  headerHeight,
   height = 440,
   overscan = 10,
   onEndReached,
@@ -298,6 +299,7 @@ export function Table<T>({
           <TableHeader
             columns={orderedColumns}
             rowHeight={rowHeight}
+            headerHeight={headerHeight ?? rowHeight}
             reduce={!!reduce}
             thRefs={thRefs}
             selectable={selectable}

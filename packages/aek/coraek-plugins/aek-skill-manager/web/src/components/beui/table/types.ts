@@ -76,6 +76,12 @@ export interface TableProps<T> {
   onDeleteColumn?: (columnKey: string, index: number) => void;
   /** Fixed row height in px - required for virtualization. */
   rowHeight?: number;
+  /**
+   * Height of the header row in px. Default: `rowHeight` (the upstream
+   * beUI behavior - header and data rows share one height). Pass a
+   * smaller value when data rows are taller than a compact header bar.
+   */
+  headerHeight?: number;
   /** Scroll viewport height in px. */
   height?: number;
   /** Rows rendered above/below the viewport. */
