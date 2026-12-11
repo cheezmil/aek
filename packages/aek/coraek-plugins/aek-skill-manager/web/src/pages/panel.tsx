@@ -55,8 +55,6 @@ import {
   AnimatedToastStack,
   useAnimatedToastStack,
 } from '@/components/beui/animated-toast-stack'
-import { Card as BeuiCard } from '@/components/beui/card'
-import { Loader } from '@/components/beui/loader'
 
 /**
  * The skill-manager panel — the SPA root face (m04192③).
@@ -127,14 +125,15 @@ function DashboardSkeleton() {
         <Pulse className="h-8 w-24 flex-none" />
       </div>
 
-      {/* Overview band: 4 stat tiles + quick-action row */}
+      {/* Overview band: the quiet stat grid (one bordered band, hairline
+          cells — the loaded face's layout, m04015 v3) + the quick-action row. */}
       <div className="flex shrink-0 flex-col gap-3 rounded-xl border border-border bg-card p-3.5 shadow-sm">
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border/70 bg-border/50 sm:grid-cols-4">
           {Array.from({ length: 4 }, (_, i) => (
-            <BeuiCard key={i} variant="muted" size="compact" className="gap-2 px-4 py-3">
+            <div key={i} className="flex flex-col gap-1.5 bg-background px-4 py-3">
               <Pulse className="h-3 w-16" />
-              <Loader variant="dots" size={14} speed={0.9} label={t('skills.loading')} className="text-muted-foreground" />
-            </BeuiCard>
+              <Pulse className="h-6 w-10" />
+            </div>
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">

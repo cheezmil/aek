@@ -10,6 +10,7 @@
  * menu), each a real affordance with a tooltip naming its function.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { motion, useReducedMotion } from 'motion/react'
 import { useI18n } from '../i18n.tsx'
 import { Icon, type IconName } from '../Icons.tsx'
 import { formatDisplayPath, parsePathStyle } from '../paths.ts'
@@ -18,6 +19,7 @@ import { useConsoleFacts } from '../useConsoleFacts.ts'
 import { Table, type TableColumn } from '@/components/beui/table'
 import { NumberTicker } from '@/components/beui/number-ticker'
 import { AnimatedBadge } from '@/components/beui/animated-badge'
+import { EASE_OUT } from '@/components/beui/lib/ease'
 import { type DoctorWarning, type DoctorWarningCode, type SkillsOverview } from '../useSkills.ts'
 import { filterSkills } from '../domain/filterSkills.ts'
 import { buildCategoryPills, filterByLink, filterByPills, linkCounts, rowLinked, type LinkFilterKey } from '../domain/categoryPills.ts'
@@ -157,57 +159,88 @@ function FilterPill({ label, count, active, onToggle }: {
   )
 }
 
-/** One dashboard KPI tile (m03871→59f80257 boxed style, restored): a
- *  rounded-2xl bordered box with a 40px rounded icon block on the left,
- *  the label in the middle (flex-1, truncate), and the value pinned to the
- *  right edge. `tone` = 'accent' gives the box a soft accent wash + a solid
- *  primary-orange icon block when the stat is "hot" (value > 0). */
-function StatTile({ label, value, icon, tone = 'default' }: {
+/** One cell of the quiet stat band (m04015 whole-page pass: no box, no icon
+ *  block — a hairline-grid cell, small label over the value. `hot` tints the
+ *  value with the brand accent so the actionable stat (可更新 > 0) is the
+ *  only number that shouts). */
+function StatCell({ label, value, hot = false }: {
   label: string
   value: number
-  icon: IconName
-  tone?: 'default' | 'accent'
+  hot?: boolean
 }) {
-  const hot = tone === 'accent' && value > 0
   return (
-    <div className={cn(
-      'flex items-center gap-3 rounded-2xl border px-4 py-3',
-      hot && 'border-accent-border/60 bg-accent-soft/40',
-    )}>
-      <div className={cn(
-        'flex h-10 w-10 shrink-0 items-center justify-center rounded-lg',
-        hot ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground',
-      )}>
-        <Icon name={icon} size={18} />
-      </div>
-      <span className={cn('flex-1 truncate text-2xs font-medium tracking-wide', hot ? 'text-accent-ink' : 'text-muted-foreground')}>
-        {label}
-      </span>
-      <NumberTicker
-        value={value}
-        className={cn('text-2xl font-bold tabular-nums', hot ? 'text-accent-ink' : 'text-text')}
-      />
+    <div className="flex flex-col gap-1.5 bg-background px-4 py-3">
+      <span className="text-2xs font-medium tracking-wide text-muted-foreground">{label}</span>
+      <NumberTicker value={value} className={cn('text-2xl font-semibold tabular-nums', hot ? 'text-primary' : 'text-text')} />
     </div>
   )
 }
 
-/** The hub-status KPI tile: same boxed layout; the beUI `AnimatedBadge`
- *  (its status icon rolls when the hub state changes) sits in the value slot. */
-function StatusStatTile({ label, warnings }: { label: string; warnings: number }) {
+/** The hub-status cell: the beUI `AnimatedBadge` (icon + label roll when the
+ *  hub state changes) in the value slot. Degraded → the badge is a button
+ *  that expands the findings strip in place (shared `open` state). */
+function StatusCell({ label, warnings, open, onToggle }: {
+  label: string
+  warnings: number
+  open: boolean
+  onToggle: () => void
+}) {
   const { t, tf } = useI18n()
   const healthy = warnings === 0
   return (
-    <div className="flex items-center gap-3 rounded-2xl border px-4 py-3">
-      <div className={cn(
-        'flex h-10 w-10 shrink-0 items-center justify-center rounded-lg',
-        healthy ? 'bg-success/15 text-success' : 'bg-danger/15 text-danger',
-      )}>
-        <Icon name={healthy ? 'shield' : 'alert'} size={18} />
+    <div className="flex flex-col gap-1.5 bg-background px-4 py-3">
+      <span className="text-2xs font-medium tracking-wide text-muted-foreground">{label}</span>
+      <div className="flex items-center">
+        {healthy ? (
+          <AnimatedBadge status="success" size="sm">{t('skills.stat.value.healthy')}</AnimatedBadge>
+        ) : (
+          <button
+            type="button"
+            onClick={onToggle}
+            aria-expanded={open}
+            title={t('skills.status.doctorDetails')}
+            className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+          >
+            <AnimatedBadge status="danger" size="sm">{tf('skills.stat.value.warnings', { n: warnings })}</AnimatedBadge>
+          </button>
+        )}
       </div>
-      <span className="flex-1 truncate text-2xs font-medium tracking-wide text-muted-foreground">{label}</span>
-      <AnimatedBadge status={healthy ? 'success' : 'danger'} size="sm">
-        {healthy ? t('skills.stat.value.healthy') : tf('skills.stat.value.warnings', { n: warnings })}
-      </AnimatedBadge>
+    </div>
+  )
+}
+
+/** The hub-health strip (m04424: the doctor findings were a bare red text
+ *  line the user could not parse — now a designed danger-wash band: the
+ *  trigger names what it is (「库有 N 条告警 · 告警明细」) and the beUI
+ *  Collapsible springs the localized rows open in place). */
+function DoctorStrip({ warnings, open, onOpenChange }: {
+  warnings: ReadonlyArray<DoctorWarning | string>
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  const { t, tf } = useI18n()
+  return (
+    <div className="overflow-hidden rounded-xl border border-danger-border/60 bg-danger-soft/60">
+      <Collapsible open={open} onOpenChange={onOpenChange}>
+        <CollapsibleTrigger
+          render={(
+            <button
+              type="button"
+              className="flex w-full items-center gap-2 px-3 py-2 text-left text-danger outline-none hover:bg-danger-soft focus-visible:ring-2 focus-visible:ring-danger/40"
+            >
+              <Icon name="alert" size={14} />
+              <span className="text-2xs font-semibold">{tf('skills.stat.degraded', { n: warnings.length })}</span>
+              <span className="text-2xs text-danger/70">{t('skills.status.doctorDetails')}</span>
+              <CollapsibleIndicator className="ml-auto text-danger" />
+            </button>
+          )}
+        />
+        <CollapsibleContent contentClassName="max-h-72 overflow-y-auto px-3 pb-2.5">
+          <ul className="flex flex-col gap-1 pl-4">
+            {warnings.map((w, i) => <DoctorWarningRow key={i} warning={w} />)}
+          </ul>
+        </CollapsibleContent>
+      </Collapsible>
     </div>
   )
 }
@@ -278,6 +311,7 @@ function DoctorWarningRow({ warning }: { warning: DoctorWarning | string }) {
 
 export function LibraryView() {
   const { t, tf } = useI18n()
+  const reduceMotion = useReducedMotion() ?? false
   const { skills, goNav, notify } = useSkillView()
   const runWrite = useRunWrite()
   const overview = skills.overview as SkillsOverview
@@ -303,6 +337,9 @@ export function LibraryView() {
   /** ⑥ (m00001): the category MANAGEMENT sheet — the home face owns the hub
    *  category vocabulary CRUD (list / rename / delete, host-authoritative). */
   const [catMgr, setCatMgr] = useState(false)
+  /** The hub-health strip's open state: the status badge and the strip's
+   *  trigger share it, so the badge expands the findings in place. */
+  const [doctorOpen, setDoctorOpen] = useState(false)
 
   const rows = useMemo(() => buildRows(overview, skills.updatePlan), [overview, skills.updatePlan])
   const agents = useMemo(() => toPickerAgents(overview.agents), [overview.agents])
@@ -545,30 +582,58 @@ export function LibraryView() {
           </span>
         )}
       >
+        <Tooltip delayDuration={300}>
+          <TooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="size-8 px-0"
+              aria-label={t('skills.refresh')}
+              disabled={skills.busy}
+              onClick={skills.refresh}
+            >
+              <Icon name="refresh" size={15} />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{t('skills.refresh')}</TooltipContent>
+        </Tooltip>
         <Button size="sm" onClick={() => { goNav({ view: 'add' }) }}>
           <Icon name="plus" size={14} />
           {t('skills.add')}
         </Button>
       </ViewHeader>
 
-      {/* Overview band (m03871 whole-page redesign v2): beUI Card (rounded-2xl
-          motion surface) with boxed KPI tiles (59f80257 two-anchor layout),
-          a bordered quick-actions row, and a beUI Animated Collapsible for
-          doctor warnings. shrink-0 so the card doesn't collapse inside the
-          face's `flex min-h-0 flex-1 flex-col`. */}
-      <Card size="compact" className="shrink-0 gap-0">
-        <CardContent className="flex flex-col gap-3">
-          {/* Boxed KPI tiles: 2×2 on the narrow shell (~574px), 4-up when roomy. */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <StatTile label={t('skills.stat.label.skills')} value={rows.length} icon="bookOpenText" />
-            <StatTile label={t('skills.stat.label.agents')} value={overview.agents.length} icon="globe" />
-            <StatTile label={t('skills.stat.label.updatable')} value={updatableCount} icon="refresh" tone={updatableCount > 0 ? 'accent' : 'default'} />
-            <StatusStatTile label={t('skills.stat.label.status')} warnings={doctor.warnings.length} />
-          </div>
+      {/* Overview band (m04015 whole-page pass v3): one quiet card — a
+          hairline stat grid (no boxed tiles, no icon blocks: small label
+          over the value), a contextual action row, and the hub-health
+          strip. The entrance is a one-shot 250ms fade-rise (transform +
+          opacity only, reduced-motion aware, the beUI convention).
+          shrink-0 so the card doesn't collapse inside the face's
+          `flex min-h-0 flex-1 flex-col`. */}
+      <motion.div
+        initial={{ opacity: 0, y: reduceMotion ? 0 : 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.25, ease: EASE_OUT }}
+        className="shrink-0"
+      >
+        <Card size="compact" className="gap-0">
+          <CardContent className="flex flex-col">
+            {/* The quiet stat band: 2×2 on the narrow shell (~574px), 4-up
+                when roomy; hairline gaps, no inner boxes. */}
+            <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border/70 bg-border/50 sm:grid-cols-4">
+              <StatCell label={t('skills.stat.label.skills')} value={rows.length} />
+              <StatCell label={t('skills.stat.label.agents')} value={overview.agents.length} />
+              <StatCell label={t('skills.stat.label.updatable')} value={updatableCount} hot={updatableCount > 0} />
+              <StatusCell
+                label={t('skills.stat.label.status')}
+                warnings={doctor.warnings.length}
+                open={doctorOpen}
+                onToggle={() => { setDoctorOpen(open => !open) }}
+              />
+            </div>
 
-          {/* Quick actions + doctor warnings, separated by a hairline. */}
-          <div className="border-t border-border pt-3">
-            <div className="flex flex-wrap items-center gap-2">
+            {/* Contextual bulk actions + the quiet admin pair, over a hairline. */}
+            <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border/70 pt-3">
               {showUpdateStrip(updatableCount) && (
                 <Button
                   size="sm"
@@ -609,11 +674,12 @@ export function LibraryView() {
                 <Icon name="link2" size={14} />
                 {t('skills.distributeOther')}
               </Button>
-              <Button size="sm" variant="ghost" className="whitespace-nowrap" onClick={() => { setGroupMgr(true) }}>
+              <span className="h-4 w-px flex-none bg-border" aria-hidden="true" />
+              <Button size="sm" variant="ghost" onClick={() => { setGroupMgr(true) }}>
                 <Icon name="folderTree" size={14} />
                 {t('skills.group.manage')}
               </Button>
-              <Button size="sm" variant="ghost" className="whitespace-nowrap" onClick={() => { setCatMgr(true) }}>
+              <Button size="sm" variant="ghost" onClick={() => { setCatMgr(true) }}>
                 <Icon name="tags" size={14} />
                 {t('skills.category.manage')}
               </Button>
@@ -637,28 +703,15 @@ export function LibraryView() {
               </div>
             </div>
 
-            {/* Doctor warnings — beUI Animated Collapsible (spring open/close). */}
+            {/* The hub-health strip (only when the doctor found something). */}
             {doctor.warnings.length > 0 && (
-              <div className="mt-2">
-                <Collapsible>
-                  <CollapsibleTrigger
-                    render={<button type="button" className="flex items-center gap-1.5 rounded-md px-1.5 py-1 text-2xs font-medium text-danger hover:bg-danger-soft/60" />}
-                  >
-                    <Icon name="alert" size={12} />
-                    {tf('skills.stat.degraded', { n: doctor.warnings.length })} · {t('skills.status.doctorDetails')}
-                    <CollapsibleIndicator className="text-danger" />
-                  </CollapsibleTrigger>
-                  <CollapsibleContent contentClassName="py-1.5 pl-1 text-2xs">
-                    <ul className="flex flex-col gap-1">
-                      {doctor.warnings.map((w, i) => <DoctorWarningRow key={i} warning={w} />)}
-                    </ul>
-                  </CollapsibleContent>
-                </Collapsible>
+              <div className="mt-3">
+                <DoctorStrip warnings={doctor.warnings} open={doctorOpen} onOpenChange={setDoctorOpen} />
               </div>
             )}
-          </div>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      </motion.div>
 
       {/* m11963: the doctor strip is merged into the hub card's CardDescription
           — the page went from 7 stacked strips to 5, reducing the "barcode" effect.
@@ -674,9 +727,10 @@ export function LibraryView() {
         </Alert>
       )}
 
-      {/* The search + filter toolbar — pinned below the title bar while the
-          page scrolls, the settings face's frosted `aek-sticky-panel-search`
-          strip (beUI Card compact, shadcn input + pills). */}
+      {/* The search + filter toolbar — pinned to the page top while the table
+          scrolls (the SPA's own frosted `aek-sticky-panel-search` rule in
+          globals.css — the host's same-named rule does not cross the iframe
+          boundary; beUI Card compact, shadcn input + pills). */}
       <Card size="compact" className="aek-sticky-panel-search gap-0">
         <CardContent>
           <div className="relative">
