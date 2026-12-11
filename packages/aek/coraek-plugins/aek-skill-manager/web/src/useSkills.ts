@@ -71,11 +71,37 @@ export interface DistributionHealth {
   leftoverViews: boolean
 }
 
+/** Stable doctor warning codes (localize by code, never by message text). */
+export type DoctorWarningCode =
+  | 'registry-missing'
+  | 'skills-dir-missing'
+  | 'leftover-views'
+  | 'double-nested'
+  | 'undeclared-system'
+  | 'missing-distributed'
+  | 'outdated'
+  | 'foreign-files'
+  | 'catalog-stale'
+  | 'imported-no-source'
+  | 'scattered'
+  | 'security-high'
+
+/** One structured doctor finding. */
+export interface DoctorWarning {
+  code: DoctorWarningCode
+  /** Counts / names carried by the message, for i18n interpolation. */
+  params?: Record<string, number | string>
+  /** Suggested remediation command, when the check knows one. */
+  remediation?: string
+  /** English detail text (machine-readable; UI localizes by `code`). */
+  message: string
+}
+
 /** The doctor report (read-only hub health). */
 export interface DoctorReport {
   skillHome: string
   skillCount: number
-  warnings: string[]
+  warnings: DoctorWarning[]
   gitStatus: string
   catalog: { source: string; commit: string; date: string; ageDays: number }
 }

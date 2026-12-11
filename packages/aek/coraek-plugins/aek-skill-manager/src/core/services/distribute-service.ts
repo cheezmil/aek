@@ -10,6 +10,7 @@ import {
   type DistributionIndexEntry,
   type DistributionIndexRecord,
   type DistributionTargetKind,
+  type DoctorWarning,
   type PresetEntry,
   type SkillHome,
   type SkillName,
@@ -646,18 +647,27 @@ export class DistributeService {
     }
   }
 
-  leftoverViewWarning() {
+  /** One structured warning for the leftover hub views/ tree, or null when clean. */
+  leftoverViewWarning(): DoctorWarning | null {
     if (this.fs.kind(this.home.viewsDir) !== 'directory') return null
-    return `Leftover hub views/ tree at ${this.home.viewsDir} is not a consumer load path. Run migrate-views if user runtimes still need wiring.`
+    return {
+      code: 'leftover-views',
+      message: `Leftover hub views/ tree at ${this.home.viewsDir} is not a consumer load path. Run migrate-views if user runtimes still need wiring.`,
+      remediation: 'aeksm doctor --migrate-views',
+    }
   }
 
   /** Runtime entries whose hub skill no longer exists — doctor's warning set. */
-  missingDistributedWarnings() {
-    const warnings: string[] = []
+  missingDistributedWarnings(): DoctorWarning[] {
+    const warnings: DoctorWarning[] = []
     for (const record of this.loadIndex()) {
       for (const entry of record.entries) {
         if (!this.registry.skillExists(entry.skill)) {
-          warnings.push(`Distributed skill is missing from the hub: ${entry.skill} (${entry.runtimePath})`)
+          warnings.push({
+            code: 'missing-distributed',
+            params: { skill: entry.skill, path: entry.runtimePath },
+            message: `Distributed skill is missing from the hub: ${entry.skill} (${entry.runtimePath})`,
+          })
         }
       }
     }

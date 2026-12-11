@@ -1,5 +1,5 @@
 import path from 'node:path'
-import type { DoctorReport, SkillHome } from '../model/index.js'
+import type { DoctorReport, DoctorWarning, SkillHome } from '../model/index.js'
 import { isBrokenSymlink, type FileSystemPort } from '../ports/filesystem.js'
 import type { GitPort } from '../ports/git.js'
 import { RegistryService } from './registry-service.js'
@@ -27,52 +27,101 @@ export class DoctorService {
   ) {}
 
   check(): DoctorReport {
-    const warnings: string[] = []
-    if (this.fs.kind(this.home.registryFile) !== 'file') warnings.push(`Missing registry: ${this.home.registryFile}`)
-    if (this.fs.kind(this.home.skillsDir) !== 'directory') warnings.push(`Missing skills directory: ${this.home.skillsDir}`)
+    const warnings: DoctorWarning[] = []
+    if (this.fs.kind(this.home.registryFile) !== 'file') {
+      warnings.push({
+        code: 'registry-missing',
+        message: `Missing registry: ${this.home.registryFile}`,
+        remediation: 'aeksm bootstrap',
+      })
+    }
+    if (this.fs.kind(this.home.skillsDir) !== 'directory') {
+      warnings.push({
+        code: 'skills-dir-missing',
+        message: `Missing skills directory: ${this.home.skillsDir}`,
+        remediation: 'aeksm bootstrap',
+      })
+    }
     const leftover = this.distribute.leftoverViewWarning()
     if (leftover) warnings.push(leftover)
     const doubleNested = this.findDoubleNestedSkills()
     if (doubleNested.length > 0) {
-      warnings.push(`${doubleNested.length} skill(s) have a redundant nested copy (<skill>/<skill>/SKILL.md): ${doubleNested.join(', ')}; remove the inner directory (it is never discovered and breaks the refresh fingerprint)`)
+      warnings.push({
+        code: 'double-nested',
+        params: { n: doubleNested.length, names: doubleNested.join(', ') },
+        message: `${doubleNested.length} skill(s) have a redundant nested copy (<skill>/<skill>/SKILL.md): ${doubleNested.join(', ')}; remove the inner directory (it is never discovered and breaks the refresh fingerprint)`,
+      })
     }
     const undefinedSystem = this.findUndefinedSystemSkills()
     if (undefinedSystem.length > 0) {
-      warnings.push(`${undefinedSystem.length} undeclared system skill(s) in ${SYSTEM_SKILL_SHELF_DIR}/ (no package in aek-system-skills.yml): ${undefinedSystem.join(', ')}; run \`aeksm bootstrap\` to back them up into .backups/`)
+      warnings.push({
+        code: 'undeclared-system',
+        params: { n: undefinedSystem.length, names: undefinedSystem.join(', ') },
+        message: `${undefinedSystem.length} undeclared system skill(s) in ${SYSTEM_SKILL_SHELF_DIR}/ (no package in aek-system-skills.yml): ${undefinedSystem.join(', ')}; run \`aeksm bootstrap\` to back them up into .backups/`,
+        remediation: 'aeksm bootstrap',
+      })
     }
     warnings.push(...this.distribute.missingDistributedWarnings())
     const brokenLinks = [...this.findBrokenLinks([this.home.collectionsDir]), ...this.distribute.runtimeBrokenLinks()].sort()
     const gitStatus = this.git.statusShort(this.home.root)
     const distribution = this.distribute.status()
-    if (distribution.outdated > 0) warnings.push(`${distribution.outdated} distributed skill(s) are outdated versus the hub`)
-    if (distribution.foreign > 0) warnings.push(`${distribution.foreign} unmanaged file(s) in consumer runtime skill directories`)
+    if (distribution.outdated > 0) {
+      warnings.push({
+        code: 'outdated',
+        params: { n: distribution.outdated },
+        message: `${distribution.outdated} distributed skill(s) are outdated versus the hub`,
+        remediation: 'aeksm redistribute --refresh',
+      })
+    }
+    if (distribution.foreign > 0) {
+      warnings.push({
+        code: 'foreign-files',
+        params: { n: distribution.foreign },
+        message: `${distribution.foreign} unmanaged file(s) in consumer runtime skill directories`,
+      })
+    }
     const catalog = this.catalog.snapshotInfo()
     if (catalog.ageDays > CATALOG_STALE_DAYS) {
-      warnings.push(`Agent catalog snapshot is ${catalog.ageDays} days old (upstream ${catalog.commit.slice(0, 10)}); run \`aeksm catalog refresh\` to update`)
+      warnings.push({
+        code: 'catalog-stale',
+        params: { n: catalog.ageDays, commit: catalog.commit.slice(0, 10) },
+        message: `Agent catalog snapshot is ${catalog.ageDays} days old (upstream ${catalog.commit.slice(0, 10)}); run \`aeksm catalog refresh\` to update`,
+        remediation: 'aeksm catalog refresh',
+      })
     }
     const importedWithoutSource = Object.entries(this.registry.load().skills || {})
       .filter(([, entry]) => entry.imported && !entry.source?.url)
       .map(([skill, entry]) => ({ skill, importedAt: entry.imported_at ?? null }))
       .sort((a, b) => a.skill.localeCompare(b.skill))
     if (importedWithoutSource.length > 0) {
-      warnings.push(`${importedWithoutSource.length} imported skill(s) have no managed source and may be stale; supply one with \`aeksm edit <skill> --source-url <url>\` to enable updates`)
+      warnings.push({
+        code: 'imported-no-source',
+        params: { n: importedWithoutSource.length },
+        message: `${importedWithoutSource.length} imported skill(s) have no managed source and may be stale; supply one with \`aeksm edit <skill> --source-url <url>\` to enable updates`,
+      })
     }
     // The account, not an illness: the ledger is always attached untouched, and
     // resident cost earns a warning only when scattered duplicates exist.
     const residentCost = this.costLedger.ledger()
     const { scattered } = residentCost.suggestions
     if (scattered.length > 0) {
-      warnings.push(`${scattered.length} scattered skill(s) distributed across several runtime paths; run \`aeksm cost\` for the resident-cost account and consolidation hints`)
+      warnings.push({
+        code: 'scattered',
+        params: { n: scattered.length },
+        message: `${scattered.length} scattered skill(s) distributed across several runtime paths; run \`aeksm cost\` for the resident-cost account and consolidation hints`,
+        remediation: 'aeksm cost',
+      })
     }
     // Same pattern for security: rollup always present; warn only on high.
     // Scan set matches `audit security` with no args (every hub skill).
     const security = this.security.hubSummary(this.registry.listSkills().map(skill => skill.name))
     if (security.high > 0) {
-      const skillNoun = security.skillsWithHigh.length === 1 ? 'skill' : 'skills'
-      const findingNoun = security.high === 1 ? 'finding' : 'findings'
-      warnings.push(
-        `${security.high} high-severity security ${findingNoun} across ${security.skillsWithHigh.length} ${skillNoun}; run \`aeksm audit security --strict\` (CI example: examples/github-actions/audit-security.yml)`,
-      )
+      warnings.push({
+        code: 'security-high',
+        params: { n: security.high, skills: security.skillsWithHigh.length },
+        message: `${security.high} high-severity security ${security.high === 1 ? 'finding' : 'findings'} across ${security.skillsWithHigh.length} ${security.skillsWithHigh.length === 1 ? 'skill' : 'skills'}; run \`aeksm audit security --strict\` (CI example: examples/github-actions/audit-security.yml)`,
+        remediation: 'aeksm audit security --strict',
+      })
     }
     return {
       skillHome: this.home.root,

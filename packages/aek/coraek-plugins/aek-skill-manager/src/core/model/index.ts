@@ -277,12 +277,41 @@ export type DoctorSecurity = {
   skillsWithHigh: string[]
 }
 
+/**
+ * Stable discriminants for doctor warnings. UI layers localize by `code`
+ * (never by the free-form `message` text), so the message stays a
+ * machine-readable English detail for CLI / JSON consumers.
+ */
+export type DoctorWarningCode =
+  | 'registry-missing'
+  | 'skills-dir-missing'
+  | 'leftover-views'
+  | 'double-nested'
+  | 'undeclared-system'
+  | 'missing-distributed'
+  | 'outdated'
+  | 'foreign-files'
+  | 'catalog-stale'
+  | 'imported-no-source'
+  | 'scattered'
+  | 'security-high'
+
+/** One structured doctor finding; `message` is the English detail text. */
+export type DoctorWarning = {
+  code: DoctorWarningCode
+  /** Counts / names / ids carried by the message, for i18n interpolation. */
+  params?: Record<string, number | string>
+  /** Suggested remediation command, when the check knows one. */
+  remediation?: string
+  message: string
+}
+
 export type DoctorReport = {
   skillHome: string
   skillCount: number
   distribution: DistributionHealth
   brokenLinks: string[]
-  warnings: string[]
+  warnings: DoctorWarning[]
   gitStatus: string
   catalog: { source: 'injected' | 'hub' | 'bundled'; commit: string; date: string; ageDays: number }
   /** The resident-cost account (ADR-0018), always present and sourced from the

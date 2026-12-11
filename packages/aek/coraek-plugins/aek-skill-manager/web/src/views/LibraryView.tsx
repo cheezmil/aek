@@ -18,7 +18,7 @@ import { useConsoleFacts } from '../useConsoleFacts.ts'
 import { Table, type TableColumn } from '@/components/beui/table'
 import { NumberTicker } from '@/components/beui/number-ticker'
 import { AnimatedBadge } from '@/components/beui/animated-badge'
-import { type SkillsOverview } from '../useSkills.ts'
+import { type DoctorWarning, type DoctorWarningCode, type SkillsOverview } from '../useSkills.ts'
 import { filterSkills } from '../domain/filterSkills.ts'
 import { buildCategoryPills, filterByLink, filterByPills, linkCounts, rowLinked, type LinkFilterKey } from '../domain/categoryPills.ts'
 import { distCountsText, projectRootsOf } from '../domain/distribution.ts'
@@ -209,6 +209,51 @@ function StatusStatTile({ label, warnings }: { label: string; warnings: number }
         {healthy ? t('skills.stat.value.healthy') : tf('skills.stat.value.warnings', { n: warnings })}
       </AnimatedBadge>
     </div>
+  )
+}
+
+/** Doctor codes that mark a structurally broken hub (danger) vs a
+ *  hygiene advisory (warning). Drives the row icon / text color. */
+const DOCTOR_DANGER_CODES: ReadonlySet<DoctorWarningCode> = new Set([
+  'registry-missing',
+  'skills-dir-missing',
+  'missing-distributed',
+  'security-high',
+])
+
+/**
+ * One localized doctor warning row: severity icon + i18n text resolved by
+ * stable `code` (never the raw English `message`) + a monospace fix-command
+ * chip when the check knows a remediation.
+ */
+function DoctorWarningRow({ warning }: { warning: DoctorWarning }) {
+  const { t, tf } = useI18n()
+  const danger = DOCTOR_DANGER_CODES.has(warning.code)
+  const key = `skills.doctor.${warning.code}`
+  const text = tf(key, warning.params)
+  const label = text === key ? warning.message : text
+  return (
+    <li className="flex items-start gap-1.5">
+      <Icon
+        name="alert"
+        size={12}
+        className={`mt-0.5 flex-none ${danger ? 'text-danger' : 'text-text-muted'}`}
+      />
+      <span className={`min-w-0 flex-1 break-words ${danger ? 'text-text' : 'text-text-muted'}`}>{label}</span>
+      {warning.remediation ? (
+        <Tooltip delayDuration={200}>
+          <TooltipTrigger asChild>
+            <code
+              className="flex-none cursor-help rounded bg-secondary px-1.5 py-0.5 font-mono text-2xs text-text-muted"
+              title={warning.remediation}
+            >
+              {warning.remediation}
+            </code>
+          </TooltipTrigger>
+          <TooltipContent>{t('skills.doctor.fix')}</TooltipContent>
+        </Tooltip>
+      ) : null}
+    </li>
   )
 }
 
@@ -584,8 +629,10 @@ export function LibraryView() {
                     {tf('skills.stat.degraded', { n: doctor.warnings.length })} · {t('skills.status.doctorDetails')}
                     <CollapsibleIndicator className="text-danger" />
                   </CollapsibleTrigger>
-                  <CollapsibleContent contentClassName="flex flex-col gap-0.5 py-1 pl-4 text-2xs text-text-muted">
-                    {doctor.warnings.map((w, i) => <span key={i}>{w}</span>)}
+                  <CollapsibleContent contentClassName="py-1.5 pl-1 text-2xs">
+                    <ul className="flex flex-col gap-1">
+                      {doctor.warnings.map((w, i) => <DoctorWarningRow key={i} warning={w} />)}
+                    </ul>
                   </CollapsibleContent>
                 </Collapsible>
               </div>
