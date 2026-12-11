@@ -45,7 +45,6 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Input } from '@/components/ui/input'
-import { Separator } from '@/components/ui/separator'
 import { SkillSwitch } from '@/components/ui/skill-switch'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
@@ -448,15 +447,56 @@ export function LibraryView() {
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <div className="min-w-0">
               <CardTitle className="font-bold tabular-nums text-text">{tf('skills.stat.skills', { n: rows.length })}</CardTitle>
-              <CardDescription className="text-xs">
-                {tf('status.agents', { n: overview.agents.length })} · {tf('skills.stat.updatable', { n: updatableCount })}
+              <CardDescription className="flex flex-wrap items-center gap-1.5 text-xs">
+                <span>{tf('status.agents', { n: overview.agents.length })} · {tf('skills.stat.updatable', { n: updatableCount })}</span>
+                {showCostLine(cost ?? null) && cost !== undefined && caliber !== null && (
+                  <Tooltip delayDuration={300}>
+                    <TooltipTrigger asChild>
+                      <span className="cursor-help tabular-nums">· {t('skills.cost')} {formatApproxTokens(caliber.max)} {t('skills.costUnit')}</span>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      {tf('skills.costCaliber', {
+                        n: caliber.dirs,
+                        avg: formatApproxTokens(caliber.avg),
+                        max: formatApproxTokens(caliber.max),
+                      })}
+                    </TooltipContent>
+                  </Tooltip>
+                )}
+                {doctor.warnings.length === 0
+                  ? <Badge variant="secondary" className="text-2xxs"><Icon name="shield" size={10} />{t('skills.stat.healthy')}</Badge>
+                  : <span className="inline-flex items-center gap-1">
+                    <Badge variant="destructive" className="text-2xxs"><Icon name="alert" size={10} />{tf('skills.stat.degraded', { n: doctor.warnings.length })}</Badge>
+                    <Collapsible>
+                      <CollapsibleTrigger className="rounded px-1 py-0.5 text-2xxs text-muted-foreground hover:bg-secondary">
+                        {t('skills.status.doctorDetails')}
+                      </CollapsibleTrigger>
+                      <CollapsibleContent className="flex flex-col gap-0.5 pl-1 pt-1 text-xs text-muted-foreground">
+                        {doctor.warnings.map((w, i) => <span key={i} className="pl-2">{w}</span>)}
+                      </CollapsibleContent>
+                    </Collapsible>
+                  </span>}
+                {overview.distribution.status.outdated > 0 && <Badge variant="secondary" className="text-2xxs">{tf('skills.outdated', { n: overview.distribution.status.outdated })}</Badge>}
+                {!overview.bootstrapped && <Badge variant="destructive" className="text-2xxs">{t('skills.notBootstrapped')}</Badge>}
               </CardDescription>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              {showUpdateStrip(updatableCount) && (
+                <Button
+                  size="sm"
+                  className="whitespace-nowrap"
+                  disabled={skills.busy}
+                  onClick={() => { void runWrite(t('skills.updateAll'), () => skills.update({ skills: updatableNames(rows) })) }}
+                >
+                  <Icon name="refresh" size={14} />
+                  {t('skills.updateAll')}
+                </Button>
+              )}
               <Tooltip delayDuration={300}>
                 <TooltipTrigger asChild>
                   <Button
                     size="sm"
+                    variant="secondary"
                     className="whitespace-nowrap"
                     disabled={skills.busy || rows.length === 0 || overview.agents.length === 0}
                     onClick={distributeToDefaultGroup}
@@ -474,9 +514,8 @@ export function LibraryView() {
               <Tooltip delayDuration={300}>
                 <TooltipTrigger asChild>
                   <Button
-                    size="sm"
+                    size="icon-sm"
                     variant="ghost"
-                    className="whitespace-nowrap"
                     disabled={skills.busy || rows.length === 0 || overview.agents.length === 0}
                     onClick={() => {
                       const all = rows.map(row => row.name)
@@ -484,103 +523,41 @@ export function LibraryView() {
                     }}
                   >
                     <Icon name="link2" size={14} />
-                    {t('skills.distributeOther')}
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>{t('skills.tooltip.distributeOther')}</TooltipContent>
               </Tooltip>
-              {/* ⑤ (m00001): group CRUD + member choice live on the home face —
-                  the distribute drawer only picks a group. */}
-              <Button
-                size="sm"
-                variant="ghost"
-                className="whitespace-nowrap"
-                onClick={() => { setGroupMgr(true) }}
-              >
-                <Icon name="folderTree" size={14} />
-                {t('skills.group.manage')}
-              </Button>
-              {/* ⑥ (m00001): the hub category vocabulary CRUD lives on the home face. */}
-              <Button
-                size="sm"
-                variant="ghost"
-                className="whitespace-nowrap"
-                onClick={() => { setCatMgr(true) }}
-              >
-                <Icon name="tags" size={14} />
-                {t('skills.category.manage')}
-              </Button>
+              <Tooltip delayDuration={300}>
+                <TooltipTrigger asChild>
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    onClick={() => { setGroupMgr(true) }}
+                  >
+                    <Icon name="folderTree" size={14} />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{t('skills.group.manage')}</TooltipContent>
+              </Tooltip>
+              <Tooltip delayDuration={300}>
+                <TooltipTrigger asChild>
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    onClick={() => { setCatMgr(true) }}
+                  >
+                    <Icon name="tags" size={14} />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{t('skills.category.manage')}</TooltipContent>
+              </Tooltip>
             </div>
           </div>
         </CardHeader>
-        {showUpdateStrip(updatableCount) && (
-          <>
-            <Separator />
-            <CardContent className="flex items-center gap-3">
-              <span className="text-xs font-bold text-accent-ink">{tf('skills.stat.updatable', { n: updatableCount })}</span>
-              <Button
-                size="sm"
-                className="ml-auto"
-                disabled={skills.busy}
-                onClick={() => { void runWrite(t('skills.updateAll'), () => skills.update({ skills: updatableNames(rows) })) }}
-              >
-                <Icon name="refresh" size={14} />
-                {t('skills.updateAll')}
-              </Button>
-            </CardContent>
-          </>
-        )}
-        {showCostLine(cost ?? null) && cost !== undefined && caliber !== null && (
-          <>
-            <Separator />
-            <CardContent className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs text-muted-foreground">
-                {t('skills.cost')}{' '}
-                <span className="text-sm font-bold tabular-nums text-text">{formatApproxTokens(caliber.max)}</span>{' '}
-                {t('skills.costUnit')} · {t('skills.costPerAgent')}
-              </span>
-              {caliber.dirs > 0 && (
-                <span className="text-2xxs text-muted-foreground">
-                  {tf('skills.costCaliber', {
-                    n: caliber.dirs,
-                    avg: formatApproxTokens(caliber.avg),
-                    max: formatApproxTokens(caliber.max),
-                  })}
-                </span>
-              )}
-            </CardContent>
-          </>
-        )}
       </Card>
 
-      {/* m04304①: the doctor badge left the CardHeader button row (a bare,
-          unexplained count the user couldn't read) and now owns this strip
-          below the hub card — self-explanatory: the degraded badge names the
-          check. 2026-12-11 (m09964 fix): the warning list is COLLAPSED by
-          default — 67 "Distributed skill is missing from the hub" lines used
-          to own the whole page and crush the hub card through the face's
-          min-h-0 shrink chain. One badge row; detail expands on demand. */}
-      <div className="flex flex-col gap-1.5">
-        <div className="flex flex-wrap items-center gap-2">
-          {doctor.warnings.length === 0
-            ? <Badge variant="secondary" className="text-2xxs"><Icon name="shield" size={12} />{t('skills.status.doctorLabel')} · {t('skills.stat.healthy')}</Badge>
-            : <Badge variant="destructive" className="text-2xxs"><Icon name="alert" size={12} />{t('skills.status.doctorLabel')} · {tf('skills.stat.degraded', { n: doctor.warnings.length })}</Badge>}
-          {!overview.bootstrapped && <Badge variant="destructive" className="text-2xxs">{t('skills.notBootstrapped')}</Badge>}
-          {overview.distribution.status.outdated > 0 && <Badge variant="secondary" className="text-2xxs">{tf('skills.outdated', { n: overview.distribution.status.outdated })}</Badge>}
-          {doctor.warnings.length > 0 && (
-            <Collapsible>
-              <CollapsibleTrigger className="flex items-center gap-1 rounded px-1.5 py-0.5 text-2xs text-muted-foreground hover:bg-secondary hover:text-text">
-                <Icon name="chevronDown" size={12} className="transition-transform data-[state=open]:rotate-180" />
-                {t('skills.status.doctorDetails')}
-              </CollapsibleTrigger>
-              <CollapsibleContent className="flex flex-col gap-0.5 pl-1 pt-1 text-xs text-muted-foreground">
-                <span className="text-2xs font-bold uppercase tracking-wide">{t('skills.status.doctorDetail')}</span>
-                {doctor.warnings.map((warning, index) => <div key={index} className="pl-3">{warning}</div>)}
-              </CollapsibleContent>
-            </Collapsible>
-          )}
-        </div>
-      </div>
+      {/* m11963: the doctor strip is merged into the hub card's CardDescription
+          — the page went from 7 stacked strips to 5, reducing the "barcode" effect. */}
       {!overview.bootstrapped && (
         <div className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">
           <div className="mb-2 text-sm font-bold text-text">{t('skills.notBootstrappedTitle')}</div>
@@ -602,7 +579,7 @@ export function LibraryView() {
               onChange={(e) => { setQuery(e.target.value) }}
               onKeyDown={(e) => { if (e.key === 'Escape') setQuery('') }}
               placeholder={t('skills.search')}
-              className="h-9 pl-8 pr-12 text-sm"
+              className="h-8 pl-8 pr-12 text-sm"
             />
             <span className="absolute right-2.5 top-1/2 -translate-y-1/2">
               <Badge variant="secondary" className="tabular-nums text-2xxs">{filtered.length}</Badge>
