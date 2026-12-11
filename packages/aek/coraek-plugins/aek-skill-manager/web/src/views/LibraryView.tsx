@@ -156,12 +156,13 @@ function FilterPill({ label, count, active, onToggle }: {
   )
 }
 
-/** One dashboard KPI tile (2026-12-12 m03673 redesign: a modern horizontal
- *  KPI card — a solid state-colored icon block on the left, the label +
- *  the beUI `NumberTicker` rolling digits on the right. The old vertical
- *  muted beUI Card with a tiny corner chip read as a flat gray box; the
- *  icon block + the state wash (accent when an update is available) give
- *  the row real hierarchy. `tone` = 'accent' signals "action available". */
+/** One dashboard KPI tile (2026-12-12 m03774 spacing fix): a two-anchor
+ *  composition — the state-colored icon block + the caption on the left,
+ *  the value pinned to the RIGHT edge, all vertically centered on one row.
+ *  The previous stacked (caption over number, both left) layout left a dead
+ *  half of every 281px tile empty; anchoring the value to the far edge
+ *  balances the tile at any width. `tone` = 'accent' signals "action
+ *  available" (whole-tile wash + solid accent icon block). */
 function StatTile({ label, value, icon, tone = 'default' }: {
   label: string
   value: number
@@ -172,49 +173,48 @@ function StatTile({ label, value, icon, tone = 'default' }: {
   return (
     <div
       className={cn(
-        'flex items-center gap-3 rounded-2xl border px-4 py-3.5',
+        'flex items-center gap-3 rounded-2xl border px-4 py-3',
         accent ? 'border-accent-border/60 bg-accent-soft/40' : 'border-border/70 bg-card',
       )}
     >
       <div className={cn(
-        'flex h-11 w-11 flex-none items-center justify-center rounded-xl',
-        accent ? 'bg-accent text-white' : 'bg-surface-subtle text-text-muted',
+        'flex h-10 w-10 flex-none items-center justify-center rounded-lg',
+        /* shadcn `accent` = the SOFT wash (globals.css L127); the solid brand
+           orange is `primary` — a white icon on `bg-accent` is invisible. */
+        accent ? 'bg-primary text-primary-foreground' : 'bg-surface-subtle text-text-muted',
       )}>
-        <Icon name={icon} size={20} />
+        <Icon name={icon} size={18} />
       </div>
-      <div className="flex min-w-0 flex-col gap-1">
-        <span className="text-2xs font-medium tracking-wide text-text-muted">{label}</span>
-        <NumberTicker
-          value={value}
-          className={cn('text-2xl font-bold leading-none tracking-tight', accent ? 'text-accent-ink' : 'text-text')}
-        />
-      </div>
+      <span className="min-w-0 flex-1 truncate text-2xs font-medium tracking-wide text-text-muted">{label}</span>
+      <NumberTicker
+        value={value}
+        className={cn('shrink-0 text-2xl font-bold leading-none tracking-tight', accent ? 'text-accent-ink' : 'text-text')}
+      />
     </div>
   )
 }
 
-/** The hub-status KPI tile: the whole tile carries the state wash — a
- *  danger-tinted border + background while the hub is degraded, a quiet
- *  success icon block when healthy. The beUI `AnimatedBadge` rolls its
- *  status icon when the hub state changes. */
+/** The hub-status KPI tile: same two-anchor layout, the beUI `AnimatedBadge`
+ *  pinned to the right edge (its status icon rolls when the hub state
+ *  changes). The whole tile carries the state wash while degraded. */
 function StatusStatTile({ label, warnings }: { label: string; warnings: number }) {
   const { t, tf } = useI18n()
   const healthy = warnings === 0
   return (
     <div
       className={cn(
-        'flex items-center gap-3 rounded-2xl border px-4 py-3.5',
+        'flex items-center gap-3 rounded-2xl border px-4 py-3',
         healthy ? 'border-border/70 bg-card' : 'border-danger-border/60 bg-danger-soft/40',
       )}
     >
       <div className={cn(
-        'flex h-11 w-11 flex-none items-center justify-center rounded-xl',
+        'flex h-10 w-10 flex-none items-center justify-center rounded-lg',
         healthy ? 'bg-success text-white' : 'bg-danger text-white',
       )}>
-        <Icon name={healthy ? 'shield' : 'alert'} size={20} />
+        <Icon name={healthy ? 'shield' : 'alert'} size={18} />
       </div>
-      <div className="flex min-w-0 flex-col gap-1">
-        <span className="text-2xs font-medium tracking-wide text-text-muted">{label}</span>
+      <span className="min-w-0 flex-1 truncate text-2xs font-medium tracking-wide text-text-muted">{label}</span>
+      <div className="shrink-0">
         <AnimatedBadge status={healthy ? 'success' : 'danger'} size="sm">
           {healthy ? t('skills.stat.value.healthy') : tf('skills.stat.value.warnings', { n: warnings })}
         </AnimatedBadge>
