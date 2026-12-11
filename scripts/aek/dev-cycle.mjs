@@ -576,7 +576,7 @@ async function runCycle() {
   // state after the attempt, auto-retry ONCE from the release tree, and only
   // then degrade to a loud, actionable warning.
   const doInstall = () => spawnSync(NODE, [installScript, 'install', 'aek', '--yes'], {
-    cwd: releaseService ?? ROOT, stdio: 'inherit', timeout: 120_000,
+    cwd: releaseDir ?? ROOT, stdio: 'inherit', timeout: 120_000,
   })
   const first = doInstall()
   let loaded = agentLoaded('aek')
@@ -616,8 +616,10 @@ function main() {
       console.log('DRY RUN — 未加 --yes，什么都不会改。先跑 plan 看清楚，确认后：')
       console.log('  node scripts/aek/dev-cycle.mjs run --yes')
       process.exit(0)
+      return
     }
     runCycle().then(code => process.exit(code))
+    return
   }
   console.error(`unknown subcommand: ${command}`)
   guide()
