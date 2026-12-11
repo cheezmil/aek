@@ -209,9 +209,12 @@ export function ViewHeader({ icon, iconNode, title, subtitle, onBack, children }
           </span>
         )}
       <div className="min-w-0 flex-1">
-        <h2 className="truncate text-base font-bold tracking-tight text-text">{title}</h2>
+        {/* m03871: the house title was 16px — visually outclassed by the KPI
+           numbers (26px), so the page had no protagonist. 20px semibold puts
+           the hierarchy back in the right order. */}
+        <h2 className="truncate text-xl font-semibold tracking-tight text-text">{title}</h2>
         {subtitle !== undefined && (
-          <div className="mt-0.5 truncate text-xs text-muted-foreground">{subtitle}</div>
+          <div className="mt-1 truncate text-xs text-muted-foreground">{subtitle}</div>
         )}
       </div>
       {children !== undefined && <div className="flex flex-none items-center gap-2">{children}</div>}
