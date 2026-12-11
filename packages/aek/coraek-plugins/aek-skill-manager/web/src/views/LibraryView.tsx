@@ -45,6 +45,7 @@ import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
 import { SkillSwitch } from '@/components/ui/skill-switch'
@@ -425,8 +426,13 @@ export function LibraryView() {
         </Button>
       </ViewHeader>
 
-      {/* Hub state: counts + the update strip + the resident cost, one card. */}
-      <Card size="sm">
+      {/* Hub state: counts + the update strip + the resident cost, one card.
+          m04304 fix: shrink-0 — this card is a flex item of the face's
+          `flex min-h-0 flex-1 flex-col`; without it the card's min-height:auto
+          collapses (the face's min-h-0 makes the shrink chain work) and its
+          overflow-hidden clips the 39px header to a 24px sliver → the bare
+          orange button block the user saw. */}
+      <Card size="sm" className="shrink-0">
         {/* 2026-12-10 (m10034 ①): the hub header is a FLEX row, not the shadcn
             CardAction grid — `has-data-[slot=card-action]:grid-cols-[1fr_auto]`
             squeezed the 1fr title column to a one-character-per-line wrap
@@ -546,7 +552,10 @@ export function LibraryView() {
       {/* m04304①: the doctor badge left the CardHeader button row (a bare,
           unexplained count the user couldn't read) and now owns this strip
           below the hub card — self-explanatory: the degraded badge names the
-          check, and the actual warnings render right underneath it. */}
+          check. 2026-12-11 (m09964 fix): the warning list is COLLAPSED by
+          default — 67 "Distributed skill is missing from the hub" lines used
+          to own the whole page and crush the hub card through the face's
+          min-h-0 shrink chain. One badge row; detail expands on demand. */}
       <div className="flex flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2">
           {doctor.warnings.length === 0
@@ -554,13 +563,19 @@ export function LibraryView() {
             : <Badge variant="destructive" className="text-2xxs"><Icon name="alert" size={12} />{t('skills.status.doctorLabel')} · {tf('skills.stat.degraded', { n: doctor.warnings.length })}</Badge>}
           {!overview.bootstrapped && <Badge variant="destructive" className="text-2xxs">{t('skills.notBootstrapped')}</Badge>}
           {overview.distribution.status.outdated > 0 && <Badge variant="secondary" className="text-2xxs">{tf('skills.outdated', { n: overview.distribution.status.outdated })}</Badge>}
+          {doctor.warnings.length > 0 && (
+            <Collapsible>
+              <CollapsibleTrigger className="flex items-center gap-1 rounded px-1.5 py-0.5 text-2xs text-muted-foreground hover:bg-secondary hover:text-text">
+                <Icon name="chevronDown" size={12} className="transition-transform data-[state=open]:rotate-180" />
+                {t('skills.status.doctorDetails')}
+              </CollapsibleTrigger>
+              <CollapsibleContent className="flex flex-col gap-0.5 pl-1 pt-1 text-xs text-muted-foreground">
+                <span className="text-2xs font-bold uppercase tracking-wide">{t('skills.status.doctorDetail')}</span>
+                {doctor.warnings.map((warning, index) => <div key={index} className="pl-3">{warning}</div>)}
+              </CollapsibleContent>
+            </Collapsible>
+          )}
         </div>
-        {doctor.warnings.length > 0 && (
-          <div className="flex flex-col gap-0.5 pl-1 text-xs text-muted-foreground">
-            <span className="text-2xs font-bold uppercase tracking-wide">{t('skills.status.doctorDetail')}</span>
-            {doctor.warnings.map((warning, index) => <div key={index} className="pl-3">{warning}</div>)}
-          </div>
-        )}
       </div>
       {!overview.bootstrapped && (
         <div className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">
