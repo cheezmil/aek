@@ -9,13 +9,13 @@
  * cluster (RowActions, 2026-12-07 user ruling: options are icons, not a text
  * menu), each a real affordance with a tooltip naming its function.
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { useI18n } from '../i18n.tsx'
 import { Icon, type IconName } from '../Icons.tsx'
 import { formatDisplayPath, parsePathStyle } from '../paths.ts'
 import { PREF_KEYS, usePref } from '../preferences.tsx'
 import { useConsoleFacts } from '../useConsoleFacts.ts'
-import { VirtualList } from '../VirtualList.tsx'
+import { Table, type TableColumn } from '@/components/beui/table'
 import { type SkillsOverview } from '../useSkills.ts'
 import { filterSkills } from '../domain/filterSkills.ts'
 import { buildCategoryPills, filterByLink, filterByPills, linkCounts, rowLinked, type LinkFilterKey } from '../domain/categoryPills.ts'
@@ -28,7 +28,6 @@ import {
   idleSelection,
   isSelected,
   selectionCount,
-  toggleSelection,
   type SelectionState,
 } from '../domain/selection.ts'
 import {
@@ -46,14 +45,14 @@ import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
 import { SkillSwitch } from '@/components/ui/skill-switch'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
-/** One virtual row slot: the 80px card + its 8px gap (the virtual pitch). */
-const ROW_PITCH = 88
+/** The beUI Table's row height (m04304②: the vendored @tanstack virtualizer
+    replaces the hand-rolled VirtualList that white-screened on fast scroll). */
+const ROW_HEIGHT = 80
 
 /** The derived rows (the registry skill + the four status domains). */
 function buildRows(overview: SkillsOverview, updatePlan: ReadonlyArray<{ skills: Array<{ skill: string }> }> | undefined): RowState[] {
@@ -353,19 +352,53 @@ export function LibraryView() {
   const rowProps = (row: RowState, status: RowStatus) => ({
     row,
     status,
-    checked: isSelected(selection, row.name),
     tokens: skillResidentTokens(cost ?? null, row.name),
     onAction: (action: CardAction): void => { openAction(action, [row.name]) },
-    onSelectToggle: () => { setSelection(prev => toggleSelection(prev, row.name)) },
     onOpen: () => { setDetailSkill(row.name) },
   })
 
+  /** The beUI Table's columns (m04304②): the wide skill column (the old
+      card's two lines; the checkbox comes from the table's `selectable`
+      column) + the right-pinned actions column. */
+  const columns: TableColumn<RowState>[] = [
+    {
+      key: 'skill',
+      header: t('skills.table.header.skill'),
+      width: 'calc(100% - 248px)', // 48px checkbox + 200px actions
+      cell: row => <SkillRowCell {...rowProps(row, statusOf(row))} />,
+    },
+    {
+      key: 'actions',
+      header: t('skills.table.header.actions'),
+      align: 'right',
+      width: '200px',
+      cell: row => (
+        <div className="flex h-full items-center justify-end">
+          <RowActions row={row} onAction={(action) => { openAction(action, [row.name]) }} />
+        </div>
+      ),
+    },
+  ]
+
+  /** m04304②: the beUI Table is a fixed-height scroll box. The flex-1 wrapper
+   *  collapses to 0 as soon as the toolbar overflows the keep-alive face, so
+   *  a viewport-derived height (0.7 × window, clamped 360–720) is the stable
+   *  box height; the page keeps its natural document scroll. */
+  const [listHeight, setListHeight] = useState(
+    () => Math.min(720, Math.max(360, Math.round(window.innerHeight * 0.7))),
+  )
+  useLayoutEffect(() => {
+    const fit = (): void => {
+      setListHeight(Math.min(720, Math.max(360, Math.round(window.innerHeight * 0.7))))
+    }
+    window.addEventListener('resize', fit)
+    return () => { window.removeEventListener('resize', fit) }
+  }, [])
+
   return (
-    /* The view fills the keep-alive face: the virtual box (list / grid) runs
-       in document flow (`height="document"`) — the page scrolls, no inner
-       overflow box can trap the wheel — while the toolbar card stays pinned
-       below the title bar (the house `aek-sticky-panel-search` frosted
-       strip, the settings face's pattern). */
+    /* The view fills the keep-alive face (m04304②): the beUI Table owns its
+       own scroll box at a viewport-derived height; the page keeps its
+       natural document scroll. */
     <div className="flex min-h-0 flex-1 flex-col gap-4">
       {/* The house header + the face's actions (add + the shadcn view toggle). */}
       <ViewHeader
@@ -410,9 +443,6 @@ export function LibraryView() {
               </CardDescription>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              {doctor.warnings.length === 0
-                ? <Badge variant="secondary" className="text-2xxs">{t('skills.stat.healthy')}</Badge>
-                : <Badge variant="destructive" className="text-2xxs">{tf('skills.stat.degraded', { n: doctor.warnings.length })}</Badge>}
               <Tooltip delayDuration={300}>
                 <TooltipTrigger asChild>
                   <Button
@@ -513,22 +543,29 @@ export function LibraryView() {
         )}
       </Card>
 
-      {/* Not bootstrapped: the doctor hint, never a silent empty page */}
-      {(!overview.bootstrapped || overview.distribution.status.outdated > 0) && (
+      {/* m04304①: the doctor badge left the CardHeader button row (a bare,
+          unexplained count the user couldn't read) and now owns this strip
+          below the hub card — self-explanatory: the degraded badge names the
+          check, and the actual warnings render right underneath it. */}
+      <div className="flex flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2">
-          {!overview.bootstrapped && <Badge variant="destructive">{t('skills.notBootstrapped')}</Badge>}
-          {overview.distribution.status.outdated > 0 && <Badge variant="secondary">{tf('skills.outdated', { n: overview.distribution.status.outdated })}</Badge>}
+          {doctor.warnings.length === 0
+            ? <Badge variant="secondary" className="text-2xxs"><Icon name="shield" size={12} />{t('skills.status.doctorLabel')} · {t('skills.stat.healthy')}</Badge>
+            : <Badge variant="destructive" className="text-2xxs"><Icon name="alert" size={12} />{t('skills.status.doctorLabel')} · {tf('skills.stat.degraded', { n: doctor.warnings.length })}</Badge>}
+          {!overview.bootstrapped && <Badge variant="destructive" className="text-2xxs">{t('skills.notBootstrapped')}</Badge>}
+          {overview.distribution.status.outdated > 0 && <Badge variant="secondary" className="text-2xxs">{tf('skills.outdated', { n: overview.distribution.status.outdated })}</Badge>}
         </div>
-      )}
+        {doctor.warnings.length > 0 && (
+          <div className="flex flex-col gap-0.5 pl-1 text-xs text-muted-foreground">
+            <span className="text-2xs font-bold uppercase tracking-wide">{t('skills.status.doctorDetail')}</span>
+            {doctor.warnings.map((warning, index) => <div key={index} className="pl-3">{warning}</div>)}
+          </div>
+        )}
+      </div>
       {!overview.bootstrapped && (
         <div className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">
           <div className="mb-2 text-sm font-bold text-text">{t('skills.notBootstrappedTitle')}</div>
           <div className="whitespace-pre-wrap">{t('skills.notBootstrappedHint')}</div>
-          {doctor.warnings.length > 0 && (
-            <ul className="mt-2 list-disc pl-5 text-xs">
-              {doctor.warnings.map((warning, index) => <li key={index}>{warning}</li>)}
-            </ul>
-          )}
         </div>
       )}
 
@@ -614,25 +651,30 @@ export function LibraryView() {
         </div>
       )}
 
-      {/* The library body: virtual card rows */}
-      {filtered.length === 0
-        ? <div className="flex flex-1 flex-col items-center justify-center gap-2 py-10 text-center text-sm text-muted-foreground">{t('skills.empty')}</div>
-        : (
-          <VirtualList
-            items={filtered}
-            rowHeight={ROW_PITCH}
-            height="document"
-            renderRow={(index) => {
-              const row = filtered[index]
-              return (
-                <SkillRowView
-                  key={row.name}
-                  {...rowProps(row, statusOf(row))}
-                />
-              )
-            }}
-          />
-        )}
+      {/* m04304②: the library list is now the beUI vendored Table (the
+          @tanstack/react-virtual engine — the hand-rolled VirtualList
+          white-screened on fast wheel scroll, BQ18). It owns the scroll box;
+          its height tracks the flex-1 wrapper measured above. The empty case
+          renders as the table's own emptyState row. */}
+      <div className="min-h-0">
+        <Table
+          data={filtered}
+          columns={columns}
+          getRowId={row => row.name}
+          selectable
+          selectedRowIds={[...selection.names]}
+          onSelectionChange={(ids) => { setSelection(ids.length > 0 ? { active: true, names: ids } : idleSelection) }}
+          rowHeight={ROW_HEIGHT}
+          height={listHeight}
+          overscan={16}
+          emptyState={t('skills.empty')}
+          labels={{
+            empty: t('skills.table.label.empty'),
+            selectAll: t('skills.table.label.selectAll'),
+            selectRow: t('skills.table.label.selectRow'),
+          }}
+        />
+      </div>
 
       {/* Overlays */}
       {detailSkill !== null && (
@@ -709,12 +751,10 @@ export function LibraryView() {
 interface RowSlotProps {
   row: RowState
   status: RowStatus
-  checked: boolean
   /** The skill's resident tokens in one agent context, or null when it is
    *  not in the ledger (undistributed / ledger not loaded yet). */
   tokens: number | null
   onAction: (action: CardAction) => void
-  onSelectToggle: () => void
   onOpen: () => void
 }
 
@@ -735,34 +775,19 @@ function SkillCostBadge({ tokens }: { tokens: number }) {
   )
 }
 
-/** One virtual slot's 80px card row. BQ18: the card fills the TOP of its
- *  88px slot (VirtualList wraps every row in a fixed-pitch slot); the slot's
- *  trailing 8px headroom is the inter-row gap — the card stays top-aligned so
- *  the row pitch is exact and the band never drifts off its virtual slots.
- *  Every row control carries its own hover tooltip (m01268: 条目必须有悬浮框). */
-function SkillRowView({ row, status, checked, tokens, onAction, onSelectToggle, onOpen }: RowSlotProps) {
+/** The beUI Table's skill cell (m04304②): the old card's two lines inside
+ *  the table row — the checkbox column, the row's own hover/selected paint
+ *  and the virtualizer all come from the vendored Table, so no card chrome
+ *  and no shadcn Checkbox. The actions cluster lives in its own right-pinned
+ *  column (LibraryView's `columns`). */
+function SkillRowCell({ row, status, tokens, onOpen }: RowSlotProps) {
   const { t, tf } = useI18n()
   const statusTooltip = status.kind === 'distributed'
     ? tf('skills.status.tooltip.distributed', { a: status.agentCount, p: status.projectCount })
     : t(`skills.status.tooltip.${status.kind}`)
   return (
-    <div className={cn(
-      'relative flex h-20 flex-col justify-center gap-1.5 rounded-lg border border-border bg-card px-3 transition-colors hover:border-accent/40',
-      checked && 'border-primary/50 bg-secondary/30',
-    )}>
-      <div className="flex items-center gap-2.5">
-        <Tooltip delayDuration={300}>
-          <TooltipTrigger asChild>
-            <span className="inline-flex">
-              <Checkbox
-                checked={checked}
-                onCheckedChange={onSelectToggle}
-                aria-label={row.name}
-              />
-            </span>
-          </TooltipTrigger>
-          <TooltipContent>{t('skills.tooltip.checkbox')}</TooltipContent>
-        </Tooltip>
+    <div className="flex min-w-0 flex-col justify-center gap-1">
+      <div className="flex min-w-0 items-center gap-2.5">
         <Tooltip delayDuration={300}>
           <TooltipTrigger asChild>
             <span className={cn('inline-block h-2 w-2 shrink-0 rounded-full', statusDotClass(status))} />
@@ -773,9 +798,8 @@ function SkillRowView({ row, status, checked, tokens, onAction, onSelectToggle, 
           {row.title || row.name}
         </button>
         <RowBadges row={row} />
-        <RowActions row={row} onAction={onAction} />
       </div>
-      <div className="flex items-center gap-2 pl-11 pr-11">
+      <div className="flex min-w-0 items-center gap-2 pl-4.5">
         <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
           {row.description !== '' ? row.description : row.name}
         </span>

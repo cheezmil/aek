@@ -24,6 +24,7 @@
     "vendor/**", // Vendored source keeps upstream style and idioms.
     "packages/aek/coraek-plugins/aek-ui-gallery/src/web/ported/**", // Vendored shadcnspace (MIT) component port keeps upstream style and idioms; see the package NOTICE.
     "packages/aek/coraek-plugins/aek-websearch/web/src/components/beui/**", // Vendored beUI (MIT) motion components keep upstream style and idioms; see the package NOTICE.
+    "packages/aek/coraek-plugins/aek-skill-manager/web/src/components/beui/**", // Vendored beUI (MIT) table kit (starc007-ui-components copy-paste registry) keeps upstream style and idioms; see the package NOTICE.
     "apps/aek-web/src/components/reui/**", // ReUI (MIT) registry base component (shadcn CLI output) keeps upstream style and idioms; regenerable via `shadcn add @reui/c-tree-3` (scripts/aek/import-reui-tree.mjs).
     "apps/aek-web/src/components/examples/**", // ReUI (MIT) registry examples kept upstream as reference for the primary-sidebar tree row layer; house adaptations live outside this folder and are linted normally.
     "packages/experimental/claude-code-mods/examples/*/{hooks,tests,types}/**", // Claude Code's published example mods and their tests keep the upstream style; see the headers.

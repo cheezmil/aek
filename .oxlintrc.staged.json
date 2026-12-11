@@ -17,6 +17,7 @@
     "apps/aek-web/src/components/reui/**", // ReUI (MIT) registry base component (shadcn CLI output) keeps upstream style/idioms; mirrors .oxlintrc.json exemption (see scripts/aek/import-reui-tree.mjs).
     "apps/aek-web/src/components/examples/**", // ReUI (MIT) registry examples kept upstream as reference; mirrors .oxlintrc.json exemption.
     "packages/aek/coraek-plugins/aek-websearch/web/src/components/beui/**", // beUI (MIT) vendored components (starc007-ui-components copy-paste registry, see packages/aek/coraek-plugins/aek-websearch/NOTICE) keep upstream style/idioms; mirrors .oxlintrc.json exemption.
+    "packages/aek/coraek-plugins/aek-skill-manager/web/src/components/beui/**", // beUI (MIT) vendored table kit (starc007-ui-components copy-paste registry, see packages/aek/coraek-plugins/aek-skill-manager/NOTICE) keeps upstream style/idioms; mirrors .oxlintrc.json exemption.
     "**/*.js",
     "**/*.mjs",
     "**/*.config.ts",

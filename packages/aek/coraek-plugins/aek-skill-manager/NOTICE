@@ -34,6 +34,38 @@ pinned to the source git SHA and date so the provenance stays auditable.
   upstream repo ships no LICENSE file at the pinned SHA; its MIT license is
   evidenced by the `"license": "MIT"` field in its package.json (line 6).
 
+## Vendored web components
+
+The skill-manager SPA (`web/`) vendors a subset of the open-source component
+library **beUI** (https://github.com/starc007/ui-components, the
+shadcn-compatible copy-paste registry behind beui.dev), Copyright (c) 2026
+Saurabh Chauhan, licensed under the MIT License (see `licenses/beui-MIT.txt`).
+
+- Vendored scope (2026-12-11, m04304 library-list rewrite):
+  - `web/src/components/beui/table/` — the beUI virtualized `Table`
+    (verbatim copies of beUI's `components/motion/table/*`), replacing the
+    house hand-rolled `VirtualList` (fast-scroll white-screen, BQ18).
+  - `web/src/components/beui/checkbox.tsx` — beUI's motion `Checkbox`
+    (the table's selectable-column control).
+  - `web/src/components/beui/lib/` — `ease.ts`, `touch.ts`, `i18n.tsx`,
+    `layers.ts`, `hooks/use-dismiss.ts` (beUI's `lib/` building blocks the
+    table imports).
+- AEK adaptation points (the vendored files stay byte-verbatim except):
+  - `@/components/motion/checkbox` → `../checkbox` and `@/lib/*` →
+    `../lib/*` (alias-free relatives inside the vendored `beui/` tree).
+  - `@/lib/utils` is NOT vendored: it resolves to the package's own
+    `web/src/lib/utils.ts` (`cn` = clsx + tailwind-merge, identical to
+    beUI's).
+  - New web devDeps pulled in by the table: `@tanstack/react-virtual`
+    (3.14.10, the workspace-pinned version), `lucide-react` (table header /
+    row-handle icons).
+- The vendored directory is exempt from the repository lint gates (it keeps
+  upstream style and idioms, same as `aek-websearch/web/src/components/beui/**`
+  and `aek-ui-gallery/src/web/ported/**`); house code that imports it is
+  linted normally.
+- `package.json` ships `licenses/` so the MIT text travels with the
+  published artifact.
+
 ## License chain
 
 All sources above are MIT. The MIT license grants broad rights and requires
