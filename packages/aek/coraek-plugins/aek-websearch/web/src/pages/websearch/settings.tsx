@@ -7,31 +7,32 @@
  * key-recycle retention window. Values live in the HOST preferences store
  * (`/api/aek/preferences`) through PrefProvider — never localStorage (C11).
  *
- * Presentation layer (2026-12-10 rewrite): the shadcn `@/components/ui`
- * switch and the plain back-link are replaced by the beUI motion kit
- * (`components/beui/` — a springy switch and a press-scale ghost link). The
- * data flow (usePref → host preferences store) is untouched.
+ * Presentation layer (2026-12-12, house-style rewrite): the page speaks the
+ * console's house language — a glyph-tile header with a back link, and the
+ * three preference rows inside one beUI Card with hairline dividers. The
+ * beUI motion kit (`components/beui/` — switch, press-scale link, card)
+ * renders every control; the data flow (usePref → host preferences store)
+ * is untouched.
  *
  * @module @cheezmil/aek-websearch/web/src/pages/websearch/settings
  */
 import { ButtonLink } from '@/components/beui/button'
+import { Card, CardContent } from '@/components/beui/card'
 import { Switch } from '@/components/beui/switch'
+import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import type { ReactNode } from 'react'
 import { Icon } from '../../Icons.tsx'
 import { useI18n } from '../../i18n.tsx'
 import { PREF_KEYS, parseBoolean, usePref } from '../../preferences.tsx'
+import { ViewHeader } from '../../ui-kit.tsx'
 
-/* Host-parity class strings (verbatim from apps/aek-web/src/ui-kit.tsx). */
-const CARD = 'bg-card border border-border rounded-lg shadow-sm'
-const CARD_BODY = 'p-6'
-
-const ROW = 'flex items-start justify-between gap-4 py-3.5 border-b border-border last:border-b-0 last:pb-0'
-const ROW_TEXT = 'flex flex-col gap-0.5 min-w-0'
-const ROW_LABEL = 'text-xs-plus font-semibold text-text'
-const ROW_HINT = 'text-text-secondary text-xs leading-160'
-const RANGE_INPUT = 'w-24.5 shrink-0 h-8.5 px-2.5 border border-input rounded-sm bg-card text-text text-xs cursor-text outline-none focus:border-ring focus-visible:ring-3 focus-visible:ring-ring/50'
-const RANGE_UNIT = 'text-text-muted text-2xs shrink-0 mt-1.5'
+/* House display-surface class strings. */
+const ROW = 'flex items-center justify-between gap-4 border-b border-border/70 py-3.5 last:border-b-0'
+const ROW_TEXT = 'flex min-w-0 flex-col gap-0.5'
+const ROW_LABEL = 'text-xs-plus font-medium text-text'
+const ROW_HINT = 'text-2xs leading-[1.5] text-muted-foreground'
+const RANGE_UNIT = 'shrink-0 text-2xs text-muted-foreground'
 
 /** The ranking-TTL parser: a whole number within 1–168, else undefined. */
 function parseTtlHours(raw: unknown): number | undefined {
@@ -57,22 +58,25 @@ export function WebSearchSettingsPage(): ReactNode {
   const [retentionDays, setRetentionDays] = usePref(PREF_KEYS.keyRetentionDays, 7, parseRetentionDays)
 
   return (
-    <div className="flex flex-col items-center min-h-full">
-      <div className={cn(CARD, 'w-full max-w-100')}>
-        <div className={CARD_BODY}>
-          <div className="flex items-center justify-between gap-3 mb-4">
-            <h1 className="text-base font-bold text-text m-0">{t('settings.group.websearch')}</h1>
-            <ButtonLink
-              variant="ghost"
-              size="sm"
-              href="#/"
-              className="border border-border bg-surface-subtle text-text-secondary hover:text-primary hover:border-accent-border hover:bg-accent-soft"
-            >
-              <Icon name="chevronDown" size={12} className="-rotate-90" />
-              {t('websearch.back')}
-            </ButtonLink>
-          </div>
-          <div>
+    <div className="flex flex-col items-center">
+      <div className="flex w-full max-w-100 flex-col gap-4">
+        <ViewHeader
+          icon="globe"
+          title={t('settings.group.websearch')}
+        >
+          <ButtonLink
+            variant="ghost"
+            size="sm"
+            href="#/"
+            className="border border-border bg-surface-subtle text-text-secondary hover:text-primary hover:border-accent-border hover:bg-accent-soft"
+          >
+            <Icon name="arrowLeft" size={13} />
+            {t('websearch.back')}
+          </ButtonLink>
+        </ViewHeader>
+
+        <Card size="compact">
+          <CardContent className="flex flex-col">
             <div className={ROW}>
               <div className={ROW_TEXT}>
                 <span className={ROW_LABEL}>{t('settings.websearchNoRanking')}</span>
@@ -90,9 +94,8 @@ export function WebSearchSettingsPage(): ReactNode {
                 <span className={ROW_HINT}>{t('settings.websearchRankingTtlHint')}</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <input
+                <Input
                   type="number"
-                  className={RANGE_INPUT}
                   min={1}
                   max={168}
                   step={1}
@@ -102,6 +105,7 @@ export function WebSearchSettingsPage(): ReactNode {
                     if (Number.isFinite(value) && value >= 1 && value <= 168) setTtlHours(Math.round(value))
                   }}
                   aria-label={t('settings.websearchRankingTtl')}
+                  className={cn('w-24 h-8.5 shrink-0 text-xs-plus cursor-text bg-background')}
                 />
                 <span className={RANGE_UNIT}>{t('common.hours')}</span>
               </div>
@@ -112,9 +116,8 @@ export function WebSearchSettingsPage(): ReactNode {
                 <span className={ROW_HINT}>{t('settings.keyRetentionDaysHint')}</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <input
+                <Input
                   type="number"
-                  className={RANGE_INPUT}
                   min={1}
                   max={90}
                   step={1}
@@ -124,12 +127,13 @@ export function WebSearchSettingsPage(): ReactNode {
                     if (Number.isFinite(value) && value >= 1 && value <= 90) setRetentionDays(Math.round(value))
                   }}
                   aria-label={t('settings.keyRetentionDays')}
+                  className={cn('w-24 h-8.5 shrink-0 text-xs-plus cursor-text bg-background')}
                 />
                 <span className={RANGE_UNIT}>{t('common.days')}</span>
               </div>
             </div>
-          </div>
-        </div>
+          </CardContent>
+        </Card>
       </div>
     </div>
   )

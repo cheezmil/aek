@@ -55,7 +55,11 @@ function Pages(): ReactNode {
 export default function App(): ReactNode {
   return (
     <div className="h-full overflow-y-auto p-6">
-      <Pages />
+      {/* The panel face centers in wide host iframes; the settings face
+          centers itself. */}
+      <div className="mx-auto w-full max-w-[1080px]">
+        <Pages />
+      </div>
     </div>
   )
 }

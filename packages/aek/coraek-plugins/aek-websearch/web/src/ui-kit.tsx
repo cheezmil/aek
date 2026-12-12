@@ -8,10 +8,13 @@
  *
  * @module @cheezmil/aek-websearch/web/src/ui-kit
  */
-import { useEffect, useState } from 'react'
-import { Icon } from './Icons.tsx'
+import { useEffect, useState, type ReactNode } from 'react'
+import { Icon, type IconName } from './Icons.tsx'
 import { useI18n } from './i18n.tsx'
 import { cn } from '@/lib/utils'
+import { Button } from '@/components/beui/button'
+import { NumberTicker } from '@/components/beui/number-ticker'
+import { AnimatedBadge, type AnimatedBadgeStatus } from '@/components/beui/animated-badge'
 
 /* Host-parity class strings (verbatim from apps/aek-web/src/ui-kit.tsx). */
 const ICON_BUTTON = 'inline-flex items-center justify-center size-8.5 p-0 text-text-secondary bg-card border border-border rounded-sm cursor-pointer transition-[color,border-color,background-color] duration-150 ease-aek hover:text-primary hover:border-accent-border hover:bg-accent-soft disabled:opacity-50 disabled:cursor-not-allowed'
@@ -137,5 +140,149 @@ export function PanelSearch({ value, onChange, placeholder, plain }: PanelSearch
           : null}
       </div>
     </div>
+  )
+}
+
+/* ---------------------------------------------------------------------------
+ * House-style widgets (mirror aek-skill-manager's LibraryView composition so
+ * the web-search page reads as the console's house language: a quiet header,
+ * a hairline KPI band, and pill filters). Data flows are owned by the pages;
+ * these are presentational.
+ * ------------------------------------------------------------------------- */
+
+/** Props for {@link ViewHeader}. */
+export interface ViewHeaderProps {
+  /** Optional house glyph tile in place of a back button. */
+  icon?: IconName
+  /** Page title. */
+  title: string
+  /** Optional second line under the title. */
+  subtitle?: ReactNode
+  /** Present = a drill-through page: the back button is the exit. */
+  onBack?: () => void
+  /** Right-aligned actions. */
+  children?: ReactNode
+}
+
+/**
+ * The house page header: a glyph tile (or a back button on drill-through
+ * pages), a semibold title, an optional subtitle line and right-aligned
+ * actions. Matches the console's protagonist scale (20px title).
+ * @param props - header pieces.
+ * @returns the header row.
+ */
+export function ViewHeader({ icon, title, subtitle, onBack, children }: ViewHeaderProps) {
+  const { t } = useI18n()
+  return (
+    <div className="flex items-center gap-3">
+      {onBack !== undefined && (
+        <button
+          type="button"
+          onClick={onBack}
+          aria-label={t('websearch.back')}
+          className="flex h-7 w-7 flex-none items-center justify-center rounded-md border border-border bg-background text-muted-foreground hover:bg-secondary hover:text-text"
+        >
+          <Icon name="arrowLeft" size={14} />
+        </button>
+      )}
+      {icon !== undefined && (
+        <span className="flex h-8 w-8 flex-none items-center justify-center rounded-md bg-accent-soft text-accent-ink">
+          <Icon name={icon} size={15} />
+        </span>
+      )}
+      <div className="min-w-0 flex-1">
+        <h2 className="m-0 truncate text-xl font-semibold tracking-tight text-text">{title}</h2>
+        {subtitle !== undefined && (
+          <div className="mt-1 truncate text-xs text-muted-foreground">{subtitle}</div>
+        )}
+      </div>
+      {children !== undefined && <div className="flex flex-none items-center gap-2">{children}</div>}
+    </div>
+  )
+}
+
+/** Props for {@link StatCell}. */
+export interface StatCellProps {
+  /** The small label over the value. */
+  label: string
+  /** The KPI value. */
+  value: number
+  /** Tint the value with the brand accent (the one number that shouts). */
+  hot?: boolean
+}
+
+/**
+ * One cell of the quiet stat band: a small tracking-wide label over a
+ * tabular KPI that counts up via the beUI `NumberTicker`. No box, no icon —
+ * the hairline grid around the band does the separating.
+ * @param props - label, value and the hot flag.
+ * @returns the cell.
+ */
+export function StatCell({ label, value, hot = false }: StatCellProps) {
+  return (
+    <div className="flex flex-col gap-1.5 bg-background px-4 py-3">
+      <span className="text-2xs font-medium tracking-wide text-muted-foreground">{label}</span>
+      <NumberTicker value={value} className={cn('text-2xl font-semibold tabular-nums', hot ? 'text-primary' : 'text-text')} />
+    </div>
+  )
+}
+
+/** Props for {@link StatusCell}. */
+export interface StatusCellProps {
+  /** The small label over the badge. */
+  label: string
+  /** The beUI badge tone. */
+  status: AnimatedBadgeStatus
+  /** The badge text. */
+  text: string
+}
+
+/**
+ * The stat-band status cell: a beUI `AnimatedBadge` (icon + label roll on
+ * state change) in the value slot.
+ * @param props - label, tone and text.
+ * @returns the cell.
+ */
+export function StatusCell({ label, status, text }: StatusCellProps) {
+  return (
+    <div className="flex flex-col gap-1.5 bg-background px-4 py-3">
+      <span className="text-2xs font-medium tracking-wide text-muted-foreground">{label}</span>
+      <div className="flex items-center">
+        <AnimatedBadge status={status} size="sm">{text}</AnimatedBadge>
+      </div>
+    </div>
+  )
+}
+
+/** Props for {@link FilterPill}. */
+export interface FilterPillProps {
+  /** The pill label. */
+  label: string
+  /** Optional trailing count. */
+  count?: number
+  /** Whether the filter is active. */
+  active: boolean
+  /** Toggle the filter. */
+  onToggle: () => void
+}
+
+/**
+ * One filter pill — the beUI Button (press-spring + the library's rounded
+ * shape) wearing the house pill metrics. Inactive pills mute their text.
+ * @param props - label, optional count, active state and toggle.
+ * @returns the pill.
+ */
+export function FilterPill({ label, count, active, onToggle }: FilterPillProps) {
+  return (
+    <Button
+      size="sm"
+      variant={active ? 'secondary' : 'outline'}
+      aria-pressed={active}
+      onClick={onToggle}
+      className={cn('h-6 px-2.5 gap-1.5 text-2xxs font-normal', !active && 'text-muted-foreground')}
+    >
+      {label}
+      {count !== undefined && <span className={cn('tabular-nums', !active && 'text-muted-foreground')}>{count}</span>}
+    </Button>
   )
 }

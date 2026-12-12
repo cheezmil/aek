@@ -13,6 +13,7 @@ import type { ReactNode } from 'react'
 /** Every icon this SPA can render. */
 export type IconName =
   | 'alert'
+  | 'arrowLeft'
   | 'check'
   | 'chevronDown'
   | 'close'
@@ -21,8 +22,10 @@ export type IconName =
   | 'eye'
   | 'eyeAll'
   | 'eyeOff'
+  | 'globe'
   | 'lock'
   | 'plus'
+  | 'refresh'
   | 'restore'
   | 'search'
   | 'shield'
@@ -35,6 +38,13 @@ const ICONS: Record<IconName, ReactNode> = {
       <circle cx="12" cy="12" r="9" />
       <path d="M12 8v4" />
       <path d="M12 16h.01" />
+    </>
+  ),
+  /** Lucide `arrow-left`: the house header back affordance. */
+  arrowLeft: (
+    <>
+      <path d="m12 19-7-7 7-7" />
+      <path d="M19 12H5" />
     </>
   ),
   check: <path d="m5 13 4 4L19 7" />,
@@ -77,6 +87,14 @@ const ICONS: Record<IconName, ReactNode> = {
       <path d="M12 1v2M12 21v2M1 12h2M21 12h2" />
     </>
   ),
+  /** Lucide `globe`: the web-search family header glyph. */
+  globe: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18" />
+      <path d="M12 3a15.3 15.3 0 0 1 0 18 15.3 15.3 0 0 1 0-18" />
+    </>
+  ),
   /** Lucide `lock`. */
   lock: (
     <>
@@ -85,6 +103,15 @@ const ICONS: Record<IconName, ReactNode> = {
     </>
   ),
   plus: <path d="M12 5v14M5 12h14" />,
+  /** Lucide `refresh-cw`: the board refresh affordance in the house header. */
+  refresh: (
+    <>
+      <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+      <path d="M21 3v5h-5" />
+      <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+      <path d="M8 16H3v5" />
+    </>
+  ),
   /** Lucide `rotate-ccw`: restore from the key recycle bin. */
   restore: (
     <>

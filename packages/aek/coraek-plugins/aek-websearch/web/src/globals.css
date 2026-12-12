@@ -64,6 +64,10 @@
   --color-surface: var(--aek-surface);
   --color-surface-subtle: var(--aek-surface-subtle);
   --color-surface-hover: var(--aek-surface-hover);
+  /* beui card's interactive hover + focus rings read `border-border-strong`;
+     the raw --aek-border-strong was defined but never bridged to a color
+     utility, so the mapping had to exist for that class to emit. */
+  --color-border-strong: var(--aek-border-strong);
   --color-text: var(--aek-text);
   --color-text-secondary: var(--aek-text-secondary);
   --color-text-muted: var(--aek-text-muted);

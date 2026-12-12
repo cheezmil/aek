@@ -119,6 +119,20 @@ const ZH: Record<string, string | undefined> = {
   'websearch.ranking.rank': '{n}',
   'websearch.ranking.groupCount': '{n} 家',
   'websearch.ranking.empty': '没有符合筛选条件的提供商','websearch.back': '返回',
+  'websearch.title': 'Web Search',
+  'websearch.subtitle': '提供商与密钥池管理',
+  'websearch.refresh': '刷新',
+  'websearch.stat.providers': '提供商',
+  'websearch.stat.keys': '密钥',
+  'websearch.stat.enabled': '已启用',
+  'websearch.stat.status': '状态',
+  'websearch.status.healthy': '正常',
+  'websearch.status.stale': '缓存中',
+  'websearch.status.refreshFailed': '更新失败',
+  'websearch.status.failed': '拉取失败',
+  'websearch.status.flat': '扁平列表',
+  'websearch.status.disabled': '已停用',
+  'websearch.status.loading': '读取中',
 
 }
 
@@ -219,6 +233,20 @@ const EN: Record<string, string | undefined> = {
   'websearch.ranking.rank': '{n}',
   'websearch.ranking.groupCount': '{n} providers',
   'websearch.ranking.empty': 'No providers match these filters','websearch.back': 'Back',
+  'websearch.title': 'Web Search',
+  'websearch.subtitle': 'Providers & key pools',
+  'websearch.refresh': 'Refresh',
+  'websearch.stat.providers': 'Providers',
+  'websearch.stat.keys': 'Keys',
+  'websearch.stat.enabled': 'Enabled',
+  'websearch.stat.status': 'Status',
+  'websearch.status.healthy': 'Healthy',
+  'websearch.status.stale': 'Cached',
+  'websearch.status.refreshFailed': 'Refresh failed',
+  'websearch.status.failed': 'Fetch failed',
+  'websearch.status.flat': 'Flat list',
+  'websearch.status.disabled': 'Disabled',
+  'websearch.status.loading': 'Loading',
 
 }
 

@@ -1,5 +1,5 @@
 /**
- * The web-search management panel (beUI motion layer, 2026-12-10 rewrite).
+ * The web-search management panel (house-style motion layer, 2026-12-12).
  *
  * R1–R7 / R24 (2026-11-09) — the data rules are UNCHANGED by this rewrite:
  * - R7  a search box at the TOP filters providers and (inside an open pool)
@@ -21,14 +21,16 @@
  * plaintext literal is fetched ONLY when the user clicks an eye or a copy
  * button (`POST /api/aek/websearch/keys/reveal`). The agent never calls it.
  *
- * Presentation layer (2026-12-10, user round m11717②): the old hand-rolled
- * utility soup is replaced by the beUI motion kit (verbatim copies in
- * `components/beui/` — button / stateful-button / switch / alert / loader +
- * `lib/ease` motion tokens) so the page reads as the console's motion
- * language: press-scale buttons, a springy switch thumb, animated alerts,
- * loader states, and a reduced-motion-gated entrance for the tier board.
- * The DATA FLOW (useKeyPool / useWebsearchRanking / useWebsearchStatus /
- * usePref) and every i18n key are untouched.
+ * Presentation layer (2026-12-12, house-style rewrite): the flat bordered
+ * card is gone. The page now speaks the console's house language — a quiet
+ * glyph-tile header, a hairline KPI band (beUI NumberTicker + AnimatedBadge),
+ * a card-wrapped search / pill-filter toolbar, tier groups as beUI Cards and
+ * provider rows as press-feedback cards — all through the component library
+ * (beUI `Card` / `AnimatedBadge` / `Button` / `Alert` / `Switch` /
+ * `StatefulButton` / `Loader` + the house widgets `ViewHeader` / `StatCell` /
+ * `StatusCell` / `FilterPill`). The DATA FLOW (useKeyPool /
+ * useWebsearchRanking / useWebsearchStatus / usePref) and every i18n key are
+ * untouched.
  *
  * @module @cheezmil/aek-websearch/web/src/pages/websearch/panel
  */
@@ -45,7 +47,9 @@ import { StatefulButton } from '@/components/beui/stateful-button'
 import { Switch } from '@/components/beui/switch'
 import { Alert, AlertContent, AlertDescription, AlertIcon } from '@/components/beui/alert'
 import { Loader } from '@/components/beui/loader'
-import { CopyButton, PanelSearch } from '../../ui-kit.tsx'
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/beui/card'
+import { AnimatedBadge, type AnimatedBadgeStatus } from '@/components/beui/animated-badge'
+import { CopyButton, FilterPill, PanelSearch, StatCell, StatusCell, ViewHeader } from '../../ui-kit.tsx'
 import { PREF_KEYS, oneOf, parseBoolean, usePref } from '../../preferences.tsx'
 import { useWebsearchRanking } from '../../hooks/useWebsearchRanking.ts'
 import type { FreeFilter, ProviderMeta } from '../../hooks/useWebsearchRanking.ts'
@@ -54,88 +58,56 @@ import type { DisableReason, KeyPoolEntry, KeyPoolState, RecycleEntry } from '..
 import type { ProviderStatus, WebsearchState } from '../../hooks/useWebsearchStatus.ts'
 import type { ConsoleFactsState } from '../../useConsoleFacts.ts'
 
-/* Console design tokens (aek-* utilities mirrored into the SPA's globals.css
-   @theme). Only DISPLAY surfaces keep hand-written class strings; every
-   CONTROL now comes from the beUI kit. */
-const CARD = 'bg-card border border-border rounded-lg shadow-sm'
-const CARD_BODY = 'p-6'
-const CARD_SUBTITLE = 'mt-1 text-xs text-text-muted'
-const NOTE = 'flex gap-3 p-4 border border-dashed border-input rounded-sm bg-surface-subtle text-text-secondary text-xs-plus'
-const NOTE_ICON = 'shrink-0 grow-0 text-primary'
-const CODE = 'p-0.5 px-1.5 border border-border rounded-code bg-surface-subtle font-mono text-2xs text-text-secondary break-all'
-const HINT = 'mt-4 text-text-secondary text-xs leading-160'
-const LOADING_STATE = 'flex items-center justify-center gap-2 min-h-30 text-text-muted text-xs-plus'
-const EMPTY_STATE = LOADING_STATE
-const BADGE = 'inline-flex items-center gap-1.25 p-0.75 px-2.25 rounded-full text-2xs font-semibold border border-border bg-surface-subtle text-text-secondary'
-const BADGE_SUCCESS = 'border-success-border bg-success-soft text-success'
-const COUNT_CHIP = 'inline-flex items-center p-0.5 px-2.25 rounded-full text-xs font-semibold tabular-nums border border-border bg-surface-subtle text-text-secondary'
-const CHIP_OFF = 'border-border bg-surface-subtle text-text-muted'
+/* Console display-surface class strings. Every CONTROL comes from the beUI
+   kit; only quiet display surfaces keep hand-written strings. */
 const MARK = 'px-0.25 bg-amber-200 text-inherit rounded-3xs'
-const RANKING_FILTERS = 'mb-3 p-3 border border-border rounded-sm bg-surface-subtle'
-const FILTER_HEAD = 'flex items-center justify-between gap-3 mb-2'
-const FILTER_TITLE = 'text-xs font-semibold text-text'
-const FILTER_ROW = 'flex flex-wrap items-center gap-2 mt-1.5'
-const FILTER_LABEL = 'shrink-0 grow-0 min-w-20.5 text-text-muted text-2xs'
-const FILTER_CHIPS = 'flex flex-wrap items-center gap-1.5 m-0 p-0'
-const FILTER_ROW_SECONDARY = 'flex flex-wrap items-center gap-2 mt-1.5 pt-0.5 pb-0.5 pl-3 border-l-2 border-input'
-const FILTER_HINT = 'mt-2 text-text-muted text-2xs leading-160'
-const FILTER_BLOCK = 'm-0'
-/** beUI ghost pills, activated state. */
-const CHIP_ON = 'border border-accent-border bg-accent-soft text-accent-ink'
-const BOARD_SKELETON = 'mb-4'
-const SKEL = 'aek-skeleton'
-const SKEL_HEAD = 'aek-skeleton h-4.5 mb-2'
-const SKEL_LABEL = 'aek-skeleton shrink-0 grow-0 w-21.5 h-5 m-0'
-const SKEL_CHIPS = 'aek-skeleton grow shrink h-5 m-0'
-const SKEL_GROUP_HEAD = 'aek-skeleton h-5 mb-2.5'
-const SKEL_ROW = 'aek-skeleton h-12 mb-2 last:mb-0'
-const TIER_GROUP = 'mb-4 last:mb-0'
-const TIER_HEAD = 'flex items-center gap-2 mb-2'
-const TIER_TITLE = 'text-xs-plus font-bold text-text'
-const TIER_COUNT = 'text-text-muted text-2xs'
-const RANKING_UPDATING = 'flex items-center gap-2 mb-3 text-text-muted text-2xs'
-const RANK_CHIP = 'inline mr-1.5 text-text-muted text-2xs font-medium tabular-nums'
-const UNKNOWN_CHIP = 'shrink-0 grow-0 p-0.5 px-2 border border-border rounded-full bg-surface-subtle text-text-muted text-2xs'
-const PROVIDER_LIST = 'flex flex-col gap-2 m-0 p-0'
-const PROVIDER_ITEM = 'border border-border rounded-sm bg-card overflow-hidden'
-const PROVIDER_ITEM_OPEN = 'border-accent-border bg-surface-subtle'
-const PROVIDER_ROW = 'flex items-center gap-3 p-3 px-4'
-const PROVIDER_ROW_CLICKABLE = 'cursor-pointer'
-const PROVIDER_MAIN = 'grow shrink min-w-0'
-const PROVIDER_ICON = 'inline-flex items-center justify-center shrink-0 grow-0 basis-8 size-8 rounded-sm bg-surface-hover text-primary'
-const PROVIDER_NAME = 'text-text font-semibold'
-const PROVIDER_META = 'text-2xs text-text-muted'
-const PATH_COPY = 'ml-1 align-middle'
-const KEY_ACCORDION = 'my-3 ml-1 p-4 border border-border border-l-3 border-l-primary rounded-sm bg-surface-subtle'
-const KEY_ACCORDION_HEAD = 'flex items-start justify-between gap-3 mb-3'
-const KEY_ACCORDION_TITLE = 'mb-0.5 text-xs-plus font-semibold'
+const FILTER_LABEL = 'shrink-0 grow-0 min-w-16 text-2xs font-medium text-muted-foreground'
+const FILTER_HINT = 'text-2xs leading-[1.5] text-muted-foreground'
+const NOTE = 'flex gap-3 p-3.5 border border-dashed border-input rounded-xl bg-surface-subtle text-text-secondary text-2xs leading-[1.5]'
+const NOTE_ICON = 'shrink-0 grow-0 text-primary'
+const CODE = 'px-1.5 py-0.5 border border-border rounded-md bg-surface-subtle font-mono text-2xs text-text-secondary break-all'
+const LOADING_STATE = 'flex min-h-24 items-center justify-center gap-2 rounded-xl border border-dashed border-border text-text-muted text-xs-plus'
+const EMPTY_STATE = LOADING_STATE
+const COUNT_CHIP = 'inline-flex items-center p-0.5 px-2.25 rounded-full text-2xs font-semibold tabular-nums border border-border bg-surface-subtle text-text-secondary'
+const CHIP_OFF = 'border-border bg-surface-subtle text-text-muted'
 /** beUI ghost icon, active (reveal-all on). */
 const REVEAL_ALL_ON = 'border border-accent-border bg-accent-soft text-accent-ink'
-const KEY_TOOLBAR = 'flex flex-col items-stretch gap-2 mb-4'
-const KEY_EDIT_INPUT = 'w-full min-w-35 h-9 px-2.5 text-text bg-card border border-border rounded-sm text-xs-plus focus:outline-2 focus:outline-primary focus:outline-offset-1'
-const KEY_MASKED = 'text-text-secondary font-mono text-xs-plus'
-const KEY_ACTIONS = 'flex items-center gap-1.5 m-0 p-0'
-const KEY_LIST = 'flex flex-col gap-2 m-0 p-0'
-const KEY_ROW = 'flex items-center gap-3 flex-wrap p-2 px-3 border border-border rounded-sm bg-card'
+const SKEL = 'aek-skeleton'
+const TIER_GROUP = 'mb-4 last:mb-0'
+const RANK_CHIP = 'mr-1.5 text-2xs font-semibold text-primary tabular-nums'
+const UNKNOWN_CHIP = 'shrink-0 grow-0 p-0.5 px-2 border border-border rounded-full bg-surface-subtle text-text-muted text-2xs'
+const PROVIDER_LIST = 'flex flex-col gap-2 m-0 p-0'
+/** House glyph tile (skill-manager icon language). */
+const PROVIDER_TILE = 'inline-flex size-8 shrink-0 grow-0 items-center justify-center rounded-md bg-accent-soft text-accent-ink'
+const PROVIDER_NAME = 'text-sm font-semibold text-text'
+const PROVIDER_META = 'text-2xs text-text-muted'
+const KEY_ICON_BUTTON = 'h-7 w-7'
+/** beUI danger hover tone for destructive key actions. */
+const KEY_DANGER_HOVER = 'hover:text-danger hover:border-danger-border hover:bg-danger-soft'
+const KEY_ROW = 'flex items-center gap-3 flex-wrap p-2.5 border border-border/70 rounded-lg bg-background'
 const KEY_ROW_MAIN = 'flex items-center gap-1.5 grow shrink basis-65 min-w-0'
 const KEY_ROW_STATE = 'flex items-center gap-1.5 flex-wrap'
 const KEY_ROW_ACTIONS = 'shrink-0 grow-0'
-const KEY_BATCH_BAR = 'flex items-center justify-end gap-2'
-const KEY_BATCH_INPUT = 'w-full min-h-27 p-2.5 resize-y text-text bg-card border border-border rounded-sm font-mono text-xs-plus leading-160 box-border focus:outline-2 focus:outline-primary focus:outline-offset-1'
+const KEY_EDIT_INPUT = 'w-full min-w-35 h-9 px-2.5 text-text bg-transparent border border-input rounded-lg text-xs-plus outline-none focus:border-ring focus-visible:ring-3 focus-visible:ring-ring/50'
+const KEY_MASKED = 'text-text-secondary font-mono text-xs-plus'
+const KEY_ACTIONS = 'flex items-center gap-1.5 m-0 p-0'
+const KEY_LIST = 'mt-3 flex flex-col gap-2 m-0 p-0'
+const KEY_BATCH_BAR = 'mt-2 flex items-center justify-end gap-2'
+const KEY_BATCH_INPUT = 'w-full min-h-27 p-2.5 resize-y rounded-lg border border-input bg-transparent text-text font-mono text-xs-plus leading-[1.5] box-border outline-none focus:border-ring focus-visible:ring-3 focus-visible:ring-ring/50'
 const KEY_BATCH_COUNT = 'text-text-muted text-xs'
 const KEY_PLAIN = 'text-text font-mono text-xs-plus break-all'
 const REASON_TAG = 'p-0.5 px-2 border border-danger-border rounded-full bg-danger-soft text-danger text-2xs'
-const RECYCLE_HEAD = 'flex items-center gap-2 mt-5'
-const RECYCLE_TITLE = 'm-0 text-xs-plus font-semibold'
+const RECYCLE_HEAD = 'flex items-center gap-2'
+const RECYCLE_TITLE = 'm-0 text-xs-plus font-semibold text-text'
 const RECYCLE_COUNT = 'min-w-5 p-0.5 px-1.5 rounded-full bg-surface-hover text-text-secondary text-2xs text-center'
-const RECYCLE_HINT = 'mt-1 mb-3 text-text-muted text-xs'
+const RECYCLE_HINT = 'mb-3 text-text-muted text-2xs'
 const RECYCLE_LIST = 'flex flex-col gap-2 m-0 p-0'
 const RECYCLE_META = 'grow shrink flex-col gap-0.5 text-text-muted text-2xs m-0 p-0'
 const MODAL_BACKDROP = 'fixed inset-0 z-60 flex items-center justify-center p-5 bg-black/40 backdrop-blur-sm'
-const MODAL_CARD = 'w-105 max-w-full p-5 border border-border rounded-md bg-card shadow-lg'
-const MODAL_TITLE = 'mb-2 text-sm-plus font-bold'
-const MODAL_TEXT = 'mb-2 text-text-secondary text-xs-plus leading-160'
-const MODAL_TARGET = 'mb-4 p-2 px-2.5 rounded-sm bg-surface-subtle text-text-secondary font-mono text-xs break-all'
+const MODAL_CARD = 'w-105 max-w-full p-5 border border-border rounded-xl bg-card shadow-lg'
+const MODAL_TITLE = 'mb-2 text-sm-plus font-bold text-text'
+const MODAL_TEXT = 'mb-2 text-text-secondary text-xs-plus leading-[1.5]'
+const MODAL_TARGET = 'mb-4 p-2 px-2.5 rounded-md bg-surface-subtle text-text-secondary font-mono text-xs break-all'
 const MODAL_ACTIONS = 'flex justify-end gap-2'
 /** beUI primary painted as the console danger colour. */
 const DANGER_SOLID = 'border-danger bg-danger text-inverse hover:bg-danger/90 hover:border-danger'
@@ -195,6 +167,32 @@ type Confirmation =
  */
 function maskLocal(key: string): string {
   return key.length <= 8 ? '****' : `${key.slice(0, 4)}…${key.slice(-4)}`
+}
+
+/**
+ * The stat-band status: one beUI AnimatedBadge tone + text for the whole
+ * panel, derived from the host state (disabled > error > flat > refresh-
+ * failed > stale > loading > healthy).
+ * @param state - shared host state.
+ * @param ranking - the ranking hook result.
+ * @param noRanking - the "不进行任何排行分类" setting.
+ * @param t - translation function.
+ * @returns the badge status + label key text.
+ */
+function panelStatus(
+  state: WebsearchState,
+  ranking: { error?: string; refreshFailed?: { reason: string; date?: string } },
+  noRanking: boolean,
+  classified: boolean,
+  t: (key: string) => string,
+): { status: AnimatedBadgeStatus; text: string } {
+  if (state.disabled) return { status: 'neutral', text: t('websearch.status.disabled') }
+  if (state.error !== undefined) return { status: 'danger', text: t('websearch.status.failed') }
+  if (state.status === undefined) return { status: 'loading', text: t('websearch.status.loading') }
+  if (noRanking) return { status: 'neutral', text: t('websearch.status.flat') }
+  if (classified && ranking.refreshFailed !== undefined) return { status: 'danger', text: t('websearch.status.refreshFailed') }
+  if (classified && ranking.error !== undefined) return { status: 'warning', text: t('websearch.status.stale') }
+  return { status: 'success', text: t('websearch.status.healthy') }
 }
 
 /**
@@ -265,6 +263,12 @@ export function WebSearchPanel({ state, refreshSignal, facts }: WebSearchPanelPr
       || t('common.enabled').toLowerCase().includes(needle)
       || t('common.disabled').toLowerCase().includes(needle)
   })
+  /** House stat band numbers (the UNFILTERED host state, not the needle view). */
+  const allProviders = status?.providers ?? []
+  const totalKeys = allProviders.reduce((total, provider) => total + (provider.keyCount ?? 0), 0)
+  const enabledCount = allProviders.filter(provider => provider.enabled).length
+  const statusBadge = panelStatus(state, ranking, noRanking, !noRanking && ranking.snapshot !== undefined, t)
+
   /**
    * The draft's UNIQUE keys (first-occurrence order): duplicate lines in the
    * box collapse to one here, and the host collapses the rest against the
@@ -404,7 +408,7 @@ export function WebSearchPanel({ state, refreshSignal, facts }: WebSearchPanelPr
   /** beUI reduced-motion gate: entrances fall back to an opacity step. */
   const reduce = useReducedMotion() ?? false
 
-  /** Render one provider row, with optional remote rank/metadata badges. */
+  /** Render one provider row as a press-feedback card, with rank/metadata. */
   const renderProvider = (provider: ProviderStatus, rank?: number, meta?: ProviderMeta): ReactNode => {
     const open = expanded === provider.kind
     /**
@@ -418,108 +422,115 @@ export function WebSearchPanel({ state, refreshSignal, facts }: WebSearchPanelPr
       toggleExpanded(provider.kind)
     }
     return (
-      <li key={provider.kind} className={cn(PROVIDER_ITEM, open && PROVIDER_ITEM_OPEN)}>
-        <div
-          className={cn(PROVIDER_ROW, PROVIDER_ROW_CLICKABLE)}
-          onClick={handleRowClick}
+      <li key={provider.kind} className="list-none">
+        <Card
+          variant="outlined"
+          size="compact"
+          className={cn('gap-0 overflow-hidden p-0', open && 'border-accent-border bg-surface-subtle/40')}
         >
-          <Switch
-            checked={provider.enabled}
-            ariaLabel={`${t('websearch.col.enabled')} ${provider.kind}`}
-            disabled={pending === provider.kind}
-            onCheckedChange={(next) => { toggle(provider.kind, next) }}
-          />
-          <span className={PROVIDER_ICON}><Icon name="search" size={16} /></span>
-          <div className={PROVIDER_MAIN}>
-            <div className={PROVIDER_NAME} title={meta?.note}>
-              {/* X round: the ordinal sticks to the provider NAME instead of
-                  floating between the name block and the chip cluster. */}
-              {rank !== undefined
-                ? <span className={RANK_CHIP}>{tf('websearch.ranking.rank', { n: rank })}</span>
-                : null}
-              {highlight(provider.kind, needle, MARK)}
-            </div>
-            <div className={PROVIDER_META}>
-              {provider.hasPool ? t('websearch.pool') : t('websearch.noPool')}
-            </div>
-          </div>
-          {meta?.freeTier === null
-            ? (
-              <span className={UNKNOWN_CHIP} title={meta.note || t('websearch.filter.unknownNote')}>
-                {t('websearch.filter.unknown')}
-              </span>
-            )
-            : null}
-          <span className={cn(COUNT_CHIP, provider.keyCount === undefined && CHIP_OFF)}>
-            {provider.keyCount === undefined
-              ? (provider.hasPool ? '—' : t('websearch.noPool'))
-              : String(provider.keyCount)}
-          </span>
-          <span className={cn(BADGE, provider.enabled && BADGE_SUCCESS)}>
-            <Icon name={provider.enabled ? 'check' : 'alert'} size={12} />
-            {provider.enabled ? t('common.enabled') : t('common.disabled')}
-          </span>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-7 w-7"
-            onClick={() => { toggleExpanded(provider.kind) }}
-            aria-expanded={open}
-            title={t('websearch.manageKeys')}
-            aria-label={t('websearch.manageKeys')}
+          <div
+            className="flex cursor-pointer items-center gap-3 p-3 pl-4 transition-colors hover:bg-surface-hover"
+            onClick={handleRowClick}
           >
-            <motion.span
-              animate={{ rotate: open ? 180 : 0 }}
-              transition={SPRING_SWAP}
-              className="inline-flex"
+            <Switch
+              checked={provider.enabled}
+              ariaLabel={`${t('websearch.col.enabled')} ${provider.kind}`}
+              disabled={pending === provider.kind}
+              onCheckedChange={(next) => { toggle(provider.kind, next) }}
+            />
+            <span className={PROVIDER_TILE}><Icon name="search" size={15} /></span>
+            <div className="grow shrink min-w-0">
+              <div className={PROVIDER_NAME} title={meta?.note}>
+                {/* X round: the ordinal sticks to the provider NAME instead of
+                    floating between the name block and the chip cluster. */}
+                {rank !== undefined
+                  ? <span className={RANK_CHIP}>{tf('websearch.ranking.rank', { n: rank })}</span>
+                  : null}
+                {highlight(provider.kind, needle, MARK)}
+              </div>
+              <div className={PROVIDER_META}>
+                {provider.hasPool ? t('websearch.pool') : t('websearch.noPool')}
+              </div>
+            </div>
+            {meta?.freeTier === null
+              ? (
+                <span className={UNKNOWN_CHIP} title={meta.note || t('websearch.filter.unknownNote')}>
+                  {t('websearch.filter.unknown')}
+                </span>
+              )
+              : null}
+            <span className={cn(COUNT_CHIP, provider.keyCount === undefined && CHIP_OFF)}>
+              {provider.keyCount === undefined
+                ? (provider.hasPool ? '—' : t('websearch.noPool'))
+                : String(provider.keyCount)}
+            </span>
+            <AnimatedBadge status={provider.enabled ? 'success' : 'neutral'} size="sm">
+              {provider.enabled ? t('common.enabled') : t('common.disabled')}
+            </AnimatedBadge>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7"
+              onClick={() => { toggleExpanded(provider.kind) }}
+              aria-expanded={open}
+              title={t('websearch.manageKeys')}
+              aria-label={t('websearch.manageKeys')}
             >
-              <Icon name="chevronDown" size={15} />
-            </motion.span>
-          </Button>
-        </div>
-        <AnimatePresence initial={false}>
-          {open
-            ? (
-              <motion.div
-                key="pool"
-                initial={reduce ? { opacity: 0 } : { opacity: 0, y: -6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, transition: { duration: 0.12, ease: EASE_OUT } }}
-                transition={{ duration: 0.22, ease: EASE_OUT }}
+              <motion.span
+                animate={{ rotate: open ? 180 : 0 }}
+                transition={SPRING_SWAP}
+                className="inline-flex"
               >
-                <KeyPoolBody
-                  pool={pool}
-                  providerKind={provider.kind}
-                  needle={needle}
-                  newKeys={newKeys}
-                  onNewKeys={setNewKeys}
-                  onAdd={submitBatch}
-                  batchCount={batchCount}
-                  editingId={editingId}
-                  onEditStart={(id) => { setEditingId(id) }}
-                  onEditCancel={() => { setEditingId(undefined); setEditValue('') }}
-                  editValue={editValue}
-                  onEditValue={setEditValue}
-                  onEditSave={submitEdit}
-                  revealed={revealed}
-                  allRevealed={allRevealed}
-                  onToggleReveal={toggleReveal}
-                  onToggleRevealAll={toggleRevealAll}
-                  resolveKey={resolveKey}
-                  onAskDelete={(entry) => { setConfirmation({ kind: 'delete', id: entry.id, masked: entry.masked }) }}
-                  onAskPurge={(entry) => { setConfirmation({ kind: 'purge', id: entry.id, masked: entry.masked }) }}
-                  onAskDeleteMany={askDeleteMany}
-                  onSetDisabled={(id, isDisabled) => { pool.setDisabled(id, isDisabled); refresh() }}
-                  onRestore={(recycleId) => { pool.restore(recycleId); refresh() }}
-                  revealError={revealError}
-                  confirmation={confirmation}
-                  onCancel={() => { setConfirmation(undefined) }}
-                  onConfirm={confirmWrite}
-                />
-              </motion.div>
-            )
-            : null}
-        </AnimatePresence>
+                <Icon name="chevronDown" size={15} />
+              </motion.span>
+            </Button>
+          </div>
+          <AnimatePresence initial={false}>
+            {open
+              ? (
+                <motion.div
+                  key="pool"
+                  initial={reduce ? { opacity: 0 } : { opacity: 0, y: -6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, transition: { duration: 0.12, ease: EASE_OUT } }}
+                  transition={{ duration: 0.22, ease: EASE_OUT }}
+                >
+                  <CardContent className="p-4 pt-0">
+                    <KeyPoolBody
+                      pool={pool}
+                      providerKind={provider.kind}
+                      needle={needle}
+                      newKeys={newKeys}
+                      onNewKeys={setNewKeys}
+                      onAdd={submitBatch}
+                      batchCount={batchCount}
+                      editingId={editingId}
+                      onEditStart={(id) => { setEditingId(id) }}
+                      onEditCancel={() => { setEditingId(undefined); setEditValue('') }}
+                      editValue={editValue}
+                      onEditValue={setEditValue}
+                      onEditSave={submitEdit}
+                      revealed={revealed}
+                      allRevealed={allRevealed}
+                      onToggleReveal={toggleReveal}
+                      onToggleRevealAll={toggleRevealAll}
+                      resolveKey={resolveKey}
+                      onAskDelete={(entry) => { setConfirmation({ kind: 'delete', id: entry.id, masked: entry.masked }) }}
+                      onAskPurge={(entry) => { setConfirmation({ kind: 'purge', id: entry.id, masked: entry.masked }) }}
+                      onAskDeleteMany={askDeleteMany}
+                      onSetDisabled={(id, isDisabled) => { pool.setDisabled(id, isDisabled); refresh() }}
+                      onRestore={(recycleId) => { pool.restore(recycleId); refresh() }}
+                      revealError={revealError}
+                      confirmation={confirmation}
+                      onCancel={() => { setConfirmation(undefined) }}
+                      onConfirm={confirmWrite}
+                    />
+                  </CardContent>
+                </motion.div>
+              )
+              : null}
+          </AnimatePresence>
+        </Card>
       </li>
     )
   }
@@ -536,297 +547,276 @@ export function WebSearchPanel({ state, refreshSignal, facts }: WebSearchPanelPr
     : ''
 
   return (
-    <section className={CARD}>
-      <div className={CARD_BODY}>
-        <PanelSearch value={query} onChange={setQuery} placeholder={t('websearch.search')} />
+    <div className="flex flex-col gap-4">
+      {/* House header: glyph tile + title + a one-click host refresh. */}
+      <ViewHeader
+        icon="globe"
+        title={t('websearch.title')}
+        subtitle={t('websearch.subtitle')}
+      >
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => { refresh() }}
+          disabled={loading}
+        >
+          <Icon name="refresh" size={14} />
+          {t('websearch.refresh')}
+        </Button>
+      </ViewHeader>
 
-        {/* Q round: while the FIRST read of the board is in flight (or has
-            FAILED and no classified snapshot exists yet), render a FIXED-SHAPE
-            skeleton (same groups, rows and heights as the real board, with a
-            shimmer sweep) so the layout is stable from the first paint — no
-            jump when the data lands. V round: a failed first read keeps the
-            SAME skeleton shape (plus a notice) instead of a flat fallback
-            list, so the shape never changes. */}
-        {/* X round: the VERY FIRST paint (host status still in flight) also
-            shows the skeleton — the user must see element shape immediately,
-            never a lone spinner. The V-round case below covers the second-
-            half (status loaded but no classified snapshot yet). */}
-        {status === undefined && !disabled
-          ? <RankingSkeleton filtersOpen={filtersOpen} />
-          : null}
-        {/* Y round: with "不进行任何排行分类" on, there is no board and no
-            skeleton — the flat provider list below is the content. */}
-        {status !== undefined && !classified && !noRanking
-          ? <RankingSkeleton filtersOpen={filtersOpen} />
-          : null}
+      {/* Quiet KPI band: four hairline cells, one hot number, one status badge. */}
+      <div className="rounded-xl border border-border bg-card p-3.5 shadow-sm">
+        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border/70 bg-border/50 sm:grid-cols-4">
+          <StatCell label={t('websearch.stat.providers')} value={allProviders.length} />
+          <StatCell label={t('websearch.stat.keys')} value={totalKeys} hot={totalKeys > 0} />
+          <StatCell label={t('websearch.stat.enabled')} value={enabledCount} />
+          <StatusCell label={t('websearch.stat.status')} status={statusBadge.status} text={statusBadge.text} />
+        </div>
+      </div>
 
-        {/* Level 1 is mandatory and exclusive; level 2 is a multi-select
-            that NESTS under level 1 (they are related, not disjoint). The
-            whole bar disappears when the remote ranking cannot be fetched. */}
-        {classified
-          ? (
-            <div className={RANKING_FILTERS}>
-              <div className={FILTER_HEAD}>
-                <span className={FILTER_TITLE}>{t('websearch.filter.title')}</span>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => { setFiltersOpen(open => !open) }}
-                  aria-expanded={filtersOpen}
-                >
-                  {filtersOpen ? t('websearch.filter.hide') : t('websearch.filter.show')}
-                </Button>
-              </div>
-              <AnimatePresence initial={false}>
-                {filtersOpen
-                  ? (
-                    <motion.div
-                      key="filters"
-                      initial={reduce ? { opacity: 0 } : { opacity: 0, y: -6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, transition: { duration: 0.1, ease: EASE_OUT } }}
-                      transition={{ duration: 0.18, ease: EASE_OUT }}
-                    >
-                      <div className={FILTER_BLOCK}>
-                        {/* Level 1: one mandatory choice. Plain divs — a list
-                            here would paint default `::marker` bullets next to
-                            every chip (the user's `<::marker>` complaint). */}
-                        <div className={FILTER_ROW}>
-                          <span className={FILTER_LABEL}>{t('websearch.filter.primary')}</span>
-                          <div className={FILTER_CHIPS}>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              aria-pressed={freeTier === 'yes'}
-                              className={cn(freeTier === 'yes' && CHIP_ON)}
-                              onClick={() => { setFreeTier('yes') }}
-                            >
-                              {t('websearch.filter.freeYes')}
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              aria-pressed={freeTier === 'no'}
-                              className={cn(freeTier === 'no' && CHIP_ON)}
-                              onClick={() => { setFreeTier('no') }}
-                            >
-                              {t('websearch.filter.freeNo')}
-                            </Button>
+      {/* Search + pill-filter toolbar (house: one compact Card, hairline parts). */}
+      <Card size="compact" className="gap-0">
+        <CardContent className="flex flex-col gap-3">
+          <PanelSearch value={query} onChange={setQuery} placeholder={t('websearch.search')} plain />
+          {classified
+            ? (
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-2xs font-semibold text-text">{t('websearch.filter.title')}</span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => { setFiltersOpen(open => !open) }}
+                    aria-expanded={filtersOpen}
+                  >
+                    {filtersOpen ? t('websearch.filter.hide') : t('websearch.filter.show')}
+                  </Button>
+                </div>
+                <AnimatePresence initial={false}>
+                  {filtersOpen
+                    ? (
+                      <motion.div
+                        key="filters"
+                        initial={reduce ? { opacity: 0 } : { opacity: 0, y: -6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, transition: { duration: 0.1, ease: EASE_OUT } }}
+                        transition={{ duration: 0.18, ease: EASE_OUT }}
+                      >
+                        {/* Level 1 is mandatory and exclusive ("yes" by default);
+                            level 2 is a multi-select that NESTS under level 1 —
+                            the two pill rows read as ONE structure. */}
+                        <div className="flex flex-col gap-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className={FILTER_LABEL}>{t('websearch.filter.primary')}</span>
+                            <FilterPill label={t('websearch.filter.freeYes')} active={freeTier === 'yes'} onToggle={() => { setFreeTier('yes') }} />
+                            <FilterPill label={t('websearch.filter.freeNo')} active={freeTier === 'no'} onToggle={() => { setFreeTier('no') }} />
                           </div>
-                        </div>
-                        {/* Level 2: optional multi-select, indented + connected
-                            under level 1 so the hierarchy reads as ONE
-                            structure instead of two disconnected bars. */}
-                        <div className={FILTER_ROW_SECONDARY}>
-                          <span className={FILTER_LABEL}>{t('websearch.filter.secondary')}</span>
-                          <div className={FILTER_CHIPS}>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              aria-pressed={reqPhone}
-                              className={cn(reqPhone && CHIP_ON)}
-                              onClick={() => { setReqPhone(current => !current) }}
-                            >
-                              {t('websearch.filter.phone')}
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              aria-pressed={reqCard}
-                              className={cn(reqCard && CHIP_ON)}
-                              onClick={() => { setReqCard(current => !current) }}
-                            >
-                              {t('websearch.filter.card')}
-                            </Button>
+                          <div className="flex flex-wrap items-center gap-2 pl-4">
+                            <span className={FILTER_LABEL}>{t('websearch.filter.secondary')}</span>
+                            <FilterPill label={t('websearch.filter.phone')} active={reqPhone} onToggle={() => { setReqPhone(current => !current) }} />
+                            <FilterPill label={t('websearch.filter.card')} active={reqCard} onToggle={() => { setReqCard(current => !current) }} />
                             {reqPhone || reqCard
                               ? (
-                                <Button variant="ghost" size="sm" onClick={() => { setReqPhone(false); setReqCard(false) }}>
-                                  {t('websearch.filter.reset')}
-                                </Button>
+                                <FilterPill
+                                  label={t('websearch.filter.reset')}
+                                  active={false}
+                                  onToggle={() => { setReqPhone(false); setReqCard(false) }}
+                                />
                               )
                               : null}
                           </div>
                         </div>
-                      </div>
-                      <p className={FILTER_HINT}>{t('websearch.filter.requiresHint')}</p>
-                      {freeTier === 'no' ? <p className={FILTER_HINT}>{t('websearch.filter.freeNoHint')}</p> : null}
-                    </motion.div>
-                  )
-                  : null}
-              </AnimatePresence>
-            </div>
-          )
-          : null}
-
-        {/* V round: the layout shape never changes — with a classified board
-            the notice sits NEXT TO the stale board; without one, it sits
-            below the grouped skeleton above. beUI Alert: a springy surface
-            entrance + variant tones replace the old flat banner divs. */}
-        <Alert
-          variant="warning"
-          open={status !== undefined && ranking.error !== undefined}
-          className="mb-3"
-        >
-          <AlertIcon />
-          <AlertContent>
-            <AlertDescription>
-              {classified
-                ? tf('websearch.ranking.stale', { reason: failureReason, date: ranking.snapshot?.updatedAt ?? '—' })
-                : tf('websearch.ranking.failed', { reason: failureReason })}
-            </AlertDescription>
-          </AlertContent>
-        </Alert>
-
-        {/* W round: the "榜单更新于… 数据来自 GitHub 仓库 / 可见 N 家" meta row
-            is gone (user: 去掉). Freshness now shows ONLY as a transient
-            indicator: while the host serves a cache that is past its TTL and
-            is refreshing in the background, a small chip says so — no
-            permanent meta line. */}
-        {/* Y round: "后台更新中" is only honest while a refresh is GENUINELY
-            in flight (host `stale`). Once the refresh FAILED, the host flips
-            to `refreshFailed` and the chip must turn into an honest
-            "更新失败" notice instead of spinning forever on a stale date. */}
-        {classified && ranking.snapshot?.stale === true && ranking.error === undefined
-          ? (
-            <div className={RANKING_UPDATING}>
-              <Loader variant="dots" size={12} speed={1.4} label={tf('websearch.ranking.updating', { date: ranking.snapshot.updatedAt || '—' })} />
-              <span>{tf('websearch.ranking.updating', { date: ranking.snapshot.updatedAt || '—' })}</span>
-            </div>
-          )
-          : null}
-        <Alert
-          variant="warning"
-          open={classified && ranking.refreshFailed !== undefined}
-          className="mb-3"
-        >
-          <AlertIcon />
-          <AlertContent>
-            <AlertDescription>
-              {(() => {
-                // The host reports machine tokens ("network-error", …);
-                // translate them, falling back to the raw token if missing.
-                const raw = ranking.refreshFailed?.reason ?? ''
-                const reasonKey = `websearch.ranking.reason.${raw}`
-                const reason = t(reasonKey) === reasonKey ? (raw.length > 0 ? raw : 'unknown') : t(reasonKey)
-                return tf('websearch.ranking.refreshFailed', {
-                  reason,
-                  date: ranking.snapshot?.updatedAt ?? '—',
-                })
-              })()}
-            </AlertDescription>
-          </AlertContent>
-        </Alert>
-
-        <Alert variant="info" open={disabled} className="mb-3">
-          <AlertIcon />
-          <AlertContent>
-            <AlertDescription>{t('websearch.disabled')}</AlertDescription>
-          </AlertContent>
-        </Alert>
-
-        <Alert variant="destructive" open={error !== undefined} className="mb-3">
-          <AlertIcon />
-          <AlertContent>
-            <AlertDescription>{tf('websearch.error', { message: error ?? '' })}</AlertDescription>
-          </AlertContent>
-        </Alert>
-
-        {loading
-          ? (
-            <div className={LOADING_STATE}>
-              <Loader variant="spinner" size={18} label={t('websearch.loading')} />
-              {t('websearch.loading')}
-            </div>
-          )
-          : null}
-
-        {/* Six remote groups. Original ranks are displayed as-is, so a filter
-            never renumbers the board. Empty groups still show their header.
-            beUI round: instead of the old CSS `animate-tier-in` the groups
-            enter with a reduced-motion-gated stagger, and a filter change
-            glides the surviving rows via shared layout. */}
-        {status !== undefined && classified
-          ? (
-            <LayoutGroup id="websearch-board">
-              {groups.map((group, at) => (
-                <motion.section
-                  key={group.id}
-                  layout={!reduce}
-                  initial={reduce ? { opacity: 0 } : { opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{
-                    layout: SPRING_LAYOUT,
-                    opacity: { duration: 0.28, ease: EASE_OUT, delay: at * 0.05 },
-                    y: { duration: 0.28, ease: EASE_OUT, delay: at * 0.05 },
-                  }}
-                  aria-label={tierLabel(group.label)}
-                  className={TIER_GROUP}
-                >
-                  <header className={TIER_HEAD}>
-                    <h3 className={TIER_TITLE}>{tierLabel(group.label)}</h3>
-                    <span className={TIER_COUNT}>{tf('websearch.ranking.groupCount', { n: group.items.length })}</span>
-                  </header>
-                  {group.items.length > 0
-                    ? (
-                      <ul className={PROVIDER_LIST}>
-                        {group.items.map(provider => renderProvider(
-                          provider,
-                          group.ranks[provider.kind],
-                          metaByKind.get(provider.kind),
-                        ))}
-                      </ul>
+                        <p className={FILTER_HINT}>{t('websearch.filter.requiresHint')}</p>
+                        {freeTier === 'no' ? <p className={FILTER_HINT}>{t('websearch.filter.freeNoHint')}</p> : null}
+                      </motion.div>
                     )
                     : null}
-                </motion.section>
-              ))}
-            </LayoutGroup>
-          )
-          : null}
+                </AnimatePresence>
+              </div>
+            )
+            : null}
+        </CardContent>
+      </Card>
 
-        {/* Y round: the "不进行任何排行分类" switch — one flat provider list,
-            no tier groups, no rank numbers, no remote metadata chips: the
-            ranking is not fetched at all in this mode. */}
-        {status !== undefined && noRanking
-          ? (
-            <motion.ul
-              className={PROVIDER_LIST}
-              layout={!reduce}
-              initial={reduce ? { opacity: 0 } : { opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{
-                layout: SPRING_LAYOUT,
-                opacity: { duration: 0.28, ease: EASE_OUT },
-                y: { duration: 0.28, ease: EASE_OUT },
-              }}
-            >
-              {providers.map(provider => renderProvider(provider))}
-            </motion.ul>
-          )
-          : null}
+      {/* Q round: while the FIRST read of the board is in flight (or has
+          FAILED and no classified snapshot exists yet), render a FIXED-SHAPE
+          skeleton (same groups and row heights as the real board, with a
+          shimmer sweep) so the layout is stable from the first paint. */}
+      {status === undefined && !disabled
+        ? <RankingSkeleton filtersOpen={filtersOpen} />
+        : null}
+      {status !== undefined && !classified && !noRanking
+        ? <RankingSkeleton filtersOpen={filtersOpen} />
+        : null}
 
-        {status !== undefined && visibleCount === 0
-          ? (
-            <div className={EMPTY_STATE}>
-              {needle.length > 0
-                ? t('websearch.noMatch')
-                : classified ? t('websearch.ranking.empty') : t('websearch.empty')}
-            </div>
-          )
-          : null}
+      {/* V round: the layout shape never changes — with a classified board
+          the notice sits NEXT TO the stale board; without one, it sits
+          below the grouped skeleton above. */}
+      <Alert
+        variant="warning"
+        open={status !== undefined && ranking.error !== undefined}
+        className="mb-3"
+      >
+        <AlertIcon />
+        <AlertContent>
+          <AlertDescription>
+            {classified
+              ? tf('websearch.ranking.stale', { reason: failureReason, date: ranking.snapshot?.updatedAt ?? '—' })
+              : tf('websearch.ranking.failed', { reason: failureReason })}
+          </AlertDescription>
+        </AlertContent>
+      </Alert>
 
-        {status !== undefined
-          ? (
-            <p className={HINT}>
-              <span>{t('websearch.config')}</span>
-              <code className={CODE} title={providersFile}>{providersFileDisplay}</code>
-              {/* Q round: copy icon right after the path; copies the RAW
-                  absolute path regardless of the display style. */}
-              <CopyButton value={providersFile ?? ''} label={t('common.copy')} size={13} className={PATH_COPY} />
-            </p>
-          )
-          : null}
-      </div>
-    </section>
+      {/* W round: freshness shows ONLY as a transient chip — no permanent
+          meta line. Y round: the chip turns into an honest "更新失败"
+          notice once the refresh FAILED (`refreshFailed`).
+          m00015②: the chip FLOATS (fixed layer, bottom-right) — it never
+          enters the document flow. */}
+      {classified && ranking.snapshot?.stale === true && ranking.error === undefined
+        ? (
+          <div className="fixed bottom-4 right-4 z-40 inline-flex items-center gap-2 rounded-full border border-border bg-surface-subtle px-3 py-1.5 text-2xs text-muted-foreground shadow-md">
+            <Loader variant="dots" size={12} speed={1.4} label={tf('websearch.ranking.updating', { date: ranking.snapshot.updatedAt || '—' })} />
+            <span>{tf('websearch.ranking.updating', { date: ranking.snapshot.updatedAt || '—' })}</span>
+          </div>
+        )
+        : null}
+      <Alert
+        variant="warning"
+        open={classified && ranking.refreshFailed !== undefined}
+        className="mb-3"
+      >
+        <AlertIcon />
+        <AlertContent>
+          <AlertDescription>
+            {(() => {
+              // The host reports machine tokens ("network-error", …);
+              // translate them, falling back to the raw token if missing.
+              const raw = ranking.refreshFailed?.reason ?? ''
+              const reasonKey = `websearch.ranking.reason.${raw}`
+              const reason = t(reasonKey) === reasonKey ? (raw.length > 0 ? raw : 'unknown') : t(reasonKey)
+              return tf('websearch.ranking.refreshFailed', {
+                reason,
+                date: ranking.snapshot?.updatedAt ?? '—',
+              })
+            })()}
+          </AlertDescription>
+        </AlertContent>
+      </Alert>
+
+      <Alert variant="info" open={disabled} className="mb-3">
+        <AlertIcon />
+        <AlertContent>
+          <AlertDescription>{t('websearch.disabled')}</AlertDescription>
+        </AlertContent>
+      </Alert>
+
+      <Alert variant="destructive" open={error !== undefined} className="mb-3">
+        <AlertIcon />
+        <AlertContent>
+          <AlertDescription>{tf('websearch.error', { message: error ?? '' })}</AlertDescription>
+        </AlertContent>
+      </Alert>
+
+      {loading
+        ? (
+          <div className={LOADING_STATE}>
+            <Loader variant="spinner" size={18} label={t('websearch.loading')} />
+            {t('websearch.loading')}
+          </div>
+        )
+        : null}
+
+      {/* Six remote groups. Original ranks are displayed as-is, so a filter
+          never renumbers the board. Empty groups still show their header.
+          House round: every tier is a beUI Card; surviving rows glide on a
+          filter change via shared layout. */}
+      {status !== undefined && classified
+        ? (
+          <LayoutGroup id="websearch-board">
+            {groups.map((group, at) => (
+              <motion.section
+                key={group.id}
+                layout={!reduce}
+                initial={reduce ? { opacity: 0 } : { opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{
+                  layout: SPRING_LAYOUT,
+                  opacity: { duration: 0.28, ease: EASE_OUT, delay: at * 0.05 },
+                  y: { duration: 0.28, ease: EASE_OUT, delay: at * 0.05 },
+                }}
+                aria-label={tierLabel(group.label)}
+                className={TIER_GROUP}
+              >
+                <Card variant="outlined" size="compact">
+                  <CardHeader>
+                    <CardTitle as="h3" className="text-xs-plus font-bold text-text">{tierLabel(group.label)}</CardTitle>
+                    <CardAction>
+                      <span className={COUNT_CHIP}>{tf('websearch.ranking.groupCount', { n: group.items.length })}</span>
+                    </CardAction>
+                  </CardHeader>
+                  {group.items.length > 0
+                    ? (
+                      <CardContent>
+                        <ul className={PROVIDER_LIST}>
+                          {group.items.map(provider => renderProvider(
+                            provider,
+                            group.ranks[provider.kind],
+                            metaByKind.get(provider.kind),
+                          ))}
+                        </ul>
+                      </CardContent>
+                    )
+                    : null}
+                </Card>
+              </motion.section>
+            ))}
+          </LayoutGroup>
+        )
+        : null}
+
+      {/* Y round: the "不进行任何排行分类" switch — one flat provider list,
+          no tier groups, no rank numbers, no remote metadata chips. */}
+      {status !== undefined && noRanking
+        ? (
+          <motion.ul
+            className={PROVIDER_LIST}
+            layout={!reduce}
+            initial={reduce ? { opacity: 0 } : { opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{
+              layout: SPRING_LAYOUT,
+              opacity: { duration: 0.28, ease: EASE_OUT },
+              y: { duration: 0.28, ease: EASE_OUT },
+            }}
+          >
+            {providers.map(provider => renderProvider(provider))}
+          </motion.ul>
+        )
+        : null}
+
+      {status !== undefined && visibleCount === 0
+        ? (
+          <div className={EMPTY_STATE}>
+            {needle.length > 0
+              ? t('websearch.noMatch')
+              : classified ? t('websearch.ranking.empty') : t('websearch.empty')}
+          </div>
+        )
+        : null}
+
+      {status !== undefined
+        ? (
+          <p className="mt-1 flex flex-wrap items-center gap-1.5 text-2xs leading-[1.5] text-muted-foreground">
+            <span>{t('websearch.config')}</span>
+            <code className={CODE} title={providersFile}>{providersFileDisplay}</code>
+            {/* Q round: copy icon right after the path; copies the RAW
+                absolute path regardless of the display style. */}
+            <CopyButton value={providersFile ?? ''} label={t('common.copy')} size={13} />
+          </p>
+        )
+        : null}
+    </div>
   )
 }
 
@@ -888,11 +878,6 @@ interface KeyPoolBodyProps {
   onConfirm: () => void
 }
 
-/** beUI ghost icon-button size for the dense key rows. */
-const KEY_ICON_BUTTON = 'h-7 w-7'
-/** beUI danger hover tone for destructive key actions. */
-const KEY_DANGER_HOVER = 'hover:text-danger hover:border-danger-border hover:bg-danger-soft'
-
 /** @param props - one expanded provider's key body. @returns the accordion content. */
 function KeyPoolBody({
   pool, providerKind, needle, newKeys, onNewKeys, onAdd, batchCount, editingId, onEditStart,
@@ -912,11 +897,11 @@ function KeyPoolBody({
   })
 
   return (
-    <div className={KEY_ACCORDION}>
-      <header className={KEY_ACCORDION_HEAD}>
+    <div className="rounded-xl border border-border bg-card p-4 shadow-sm">
+      <header className="flex items-start justify-between gap-3">
         <div>
-          <h3 className={KEY_ACCORDION_TITLE}>{t('keys.title')} · {providerKind}</h3>
-          <p className={CARD_SUBTITLE}>{t('keys.subtitle')}</p>
+          <h3 className="mb-0.5 m-0 text-sm font-semibold text-text">{t('keys.title')} · {providerKind}</h3>
+          <p className="m-0 text-2xs leading-[1.5] text-muted-foreground">{t('keys.subtitle')}</p>
         </div>
         <Button
           variant="ghost"
@@ -933,7 +918,7 @@ function KeyPoolBody({
       <Alert
         variant="destructive"
         open={pool.error !== undefined || revealError !== undefined}
-        className="mb-3"
+        className="mt-3 mb-3"
       >
         <AlertIcon />
         <AlertContent>
@@ -942,8 +927,8 @@ function KeyPoolBody({
       </Alert>
 
       <form
-        className={KEY_TOOLBAR}
         onSubmit={(event) => { event.preventDefault(); onAdd() }}
+        className="mt-3"
       >
         <textarea
           className={KEY_BATCH_INPUT}
@@ -986,14 +971,14 @@ function KeyPoolBody({
 
       {pool.entries === undefined
         ? (
-          <div className={LOADING_STATE}>
+          <div className={cn(LOADING_STATE, 'mt-3')}>
             <Loader variant="spinner" size={18} label={t('keys.loading')} />
             {t('keys.loading')}
           </div>
         )
         : null}
       {pool.entries !== undefined && entries.length === 0
-        ? <div className={EMPTY_STATE}>{needle.length > 0 ? t('keys.noMatch') : t('keys.empty')}</div>
+        ? <div className={cn(EMPTY_STATE, 'mt-3')}>{needle.length > 0 ? t('keys.noMatch') : t('keys.empty')}</div>
         : null}
 
       {entries.length > 0
@@ -1043,14 +1028,14 @@ function KeyPoolBody({
                   <CopyButton resolve={resolveKey(entry.id)} label={t('keys.copy')} size={15} />
                 </div>
                 <div className={KEY_ROW_STATE}>
-                  <span className={cn(BADGE, !entry.disabled && BADGE_SUCCESS)}>
+                  <AnimatedBadge status={entry.disabled ? 'neutral' : 'success'} size="sm">
                     {entry.disabled ? t('common.disabled') : t('common.enabled')}
-                  </span>
+                  </AnimatedBadge>
                   {entry.disabled && entry.disabledReason !== undefined
                     ? <span className={REASON_TAG}>{reasonText(entry.disabledReason, t)}</span>
                     : null}
                   {entry.failures > 0
-                    ? <span className={HINT}>{tf('keys.failures', { n: entry.failures })}</span>
+                    ? <span className="text-2xs leading-[1.5] text-text-muted">{tf('keys.failures', { n: entry.failures })}</span>
                     : null}
                 </div>
                 <div className={KEY_ROW_ACTIONS}>
@@ -1120,56 +1105,58 @@ function KeyPoolBody({
         : null}
 
       {/* R6: recycle bin — every row is an <li>, never a table row. */}
-      <div className={RECYCLE_HEAD}>
-        <h4 className={RECYCLE_TITLE}>{t('keys.recycle')}</h4>
-        <span className={RECYCLE_COUNT}>{String(pool.recycle.length)}</span>
+      <div className="mt-4 border-t border-border/70 pt-4">
+        <div className={RECYCLE_HEAD}>
+          <h4 className={RECYCLE_TITLE}>{t('keys.recycle')}</h4>
+          <span className={RECYCLE_COUNT}>{String(pool.recycle.length)}</span>
+        </div>
+        <p className={RECYCLE_HINT}>{t('keys.recycleHint')}</p>
+        {recycle.length === 0
+          ? <div className={EMPTY_STATE}>{t('keys.recycleEmpty')}</div>
+          : (
+            <ul className={RECYCLE_LIST}>
+              {recycle.map(entry => (
+                <li key={entry.id} className={KEY_ROW}>
+                  <span className={cn(KEY_MASKED, 'shrink-0 grow-0')}>{highlight(entry.masked, needle, MARK)}</span>
+                  <ul className={RECYCLE_META}>
+                    <li>{tf('keys.deletedAt', { date: new Date(entry.deletedAt).toLocaleString() })}</li>
+                    <li>{tf('keys.purgeAt', { date: new Date(entry.purgeAt).toLocaleString() })}</li>
+                  </ul>
+                  <ul className={KEY_ACTIONS}>
+                    <li>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className={KEY_ICON_BUTTON}
+                        onClick={() => { onRestore(entry.id) }}
+                        title={t('keys.restore')}
+                        aria-label={t('keys.restore')}
+                        disabled={pool.pending}
+                      >
+                        <Icon name="restore" size={14} />
+                      </Button>
+                    </li>
+                    <li>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className={cn(KEY_ICON_BUTTON, KEY_DANGER_HOVER)}
+                        onClick={() => { onAskPurge(entry) }}
+                        title={t('keys.purge')}
+                        aria-label={t('keys.purge')}
+                        disabled={pool.pending}
+                      >
+                        <Icon name="trash" size={14} />
+                      </Button>
+                    </li>
+                  </ul>
+                </li>
+              ))}
+            </ul>
+          )}
       </div>
-      <p className={RECYCLE_HINT}>{t('keys.recycleHint')}</p>
-      {recycle.length === 0
-        ? <div className={EMPTY_STATE}>{t('keys.recycleEmpty')}</div>
-        : (
-          <ul className={RECYCLE_LIST}>
-            {recycle.map(entry => (
-              <li key={entry.id} className={KEY_ROW}>
-                <span className={cn(KEY_MASKED, 'shrink-0 grow-0')}>{highlight(entry.masked, needle, MARK)}</span>
-                <ul className={RECYCLE_META}>
-                  <li>{tf('keys.deletedAt', { date: new Date(entry.deletedAt).toLocaleString() })}</li>
-                  <li>{tf('keys.purgeAt', { date: new Date(entry.purgeAt).toLocaleString() })}</li>
-                </ul>
-                <ul className={KEY_ACTIONS}>
-                  <li>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className={KEY_ICON_BUTTON}
-                      onClick={() => { onRestore(entry.id) }}
-                      title={t('keys.restore')}
-                      aria-label={t('keys.restore')}
-                      disabled={pool.pending}
-                    >
-                      <Icon name="restore" size={14} />
-                    </Button>
-                  </li>
-                  <li>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className={cn(KEY_ICON_BUTTON, KEY_DANGER_HOVER)}
-                      onClick={() => { onAskPurge(entry) }}
-                      title={t('keys.purge')}
-                      aria-label={t('keys.purge')}
-                      disabled={pool.pending}
-                    >
-                      <Icon name="trash" size={14} />
-                    </Button>
-                  </li>
-                </ul>
-              </li>
-            ))}
-          </ul>
-        )}
 
-      <div className={NOTE}>
+      <div className={cn(NOTE, 'mt-4')}>
         <Icon name="shield" size={18} className={NOTE_ICON} />
         <span>{t('keys.note')}</span>
       </div>
@@ -1236,15 +1223,14 @@ function KeyPoolBody({
 }
 
 /**
- * Fixed-shape skeleton of the ranking board (Q round).
+ * Fixed-shape skeleton of the ranking board (house-style shapes).
  *
- * It renders the SAME block sequence the real board will have — the filter
- * box, then six tier groups with a typical row shape — using fixed heights
- * that match the real CSS. The first paint already occupies the final
- * layout, so when the data lands there is no jump, only a shimmer→content
- * cross-fade. The shimmer itself is a pure CSS gradient sweep
- * (`@keyframes aek-shimmer` in globals.css, the standard skeleton pattern
- * borrowed from MUI / react-loading-skeleton / HeroUI).
+ * It renders the SAME block sequence the real board will have — the
+ * toolbar card, then tier cards with a typical row shape — using fixed
+ * heights that match the real CSS. The first paint already occupies the
+ * final layout, so when the data lands there is no jump, only a
+ * shimmer→content cross-fade. The shimmer is a pure CSS gradient sweep
+ * (`@keyframes aek-shimmer` in globals.css).
  * @param props.filtersOpen - mirror of the filter box state.
  * @returns the skeleton board.
  */
@@ -1252,31 +1238,25 @@ function RankingSkeleton({ filtersOpen }: { filtersOpen: boolean }): ReactNode {
   // A typical remote board has six tiers; this shape approximates it.
   const shapes = [4, 3, 3, 3, 2, 2]
   return (
-    <div className={BOARD_SKELETON} aria-hidden="true">
-      <div className={RANKING_FILTERS}>
-        <div className={cn(SKEL, SKEL_HEAD)} />
+    <div className="flex flex-col gap-4" aria-hidden="true">
+      <div className="rounded-xl border border-border bg-card p-3.5 shadow-sm">
+        <div className={cn(SKEL, 'h-8 rounded-lg')} />
         {filtersOpen
           ? (
-            <div className={FILTER_BLOCK}>
-              <div className={FILTER_ROW}>
-                <div className={cn(SKEL, SKEL_LABEL)} />
-                <div className={cn(SKEL, SKEL_CHIPS)} />
-              </div>
-              <div className={FILTER_ROW_SECONDARY}>
-                <div className={cn(SKEL, SKEL_LABEL)} />
-                <div className={cn(SKEL, SKEL_CHIPS)} />
-              </div>
+            <div className="mt-3 flex flex-col gap-2">
+              <div className={cn(SKEL, 'h-6 w-44 rounded-md')} />
+              <div className={cn(SKEL, 'h-6 w-64 rounded-md')} />
             </div>
           )
           : null}
       </div>
       {shapes.map((rows, at) => (
-        <section key={at} className={TIER_GROUP}>
-          <div className={cn(SKEL, SKEL_GROUP_HEAD)} />
+        <div key={at} className="rounded-xl border border-border bg-card p-4 shadow-sm">
+          <div className={cn(SKEL, 'mb-3 h-4 w-28 rounded-md')} />
           {Array.from({ length: rows }, (_, row) => (
-            <div key={row} className={cn(SKEL, SKEL_ROW)} />
+            <div key={row} className={cn(SKEL, 'mb-2 h-12 rounded-lg last:mb-0')} />
           ))}
-        </section>
+        </div>
       ))}
     </div>
   )
@@ -1302,8 +1282,8 @@ function reasonText(reason: DisableReason, t: (key: string) => string): string {
  * literal here, and it is rendered as text nodes.
  * @param text - label to render.
  * @param needle - lower-cased search query.
- * @param markClass - hashed CSS Module class for the <mark> (`undefined` is
- *   fine: CSS Modules maps are index signatures under noUncheckedIndexedAccess).
+ * @param markClass - CSS class for the <mark> (`undefined` is fine under
+ *   noUncheckedIndexedAccess).
  * @returns text or highlighted text nodes.
  */
 function highlight(text: string, needle: string, markClass: string | undefined): ReactNode {
