@@ -200,6 +200,8 @@ function Console() {
   // duplicate entry. `urlDrivenRef` is the hand-off flag between the two.
   const panelRef = useRef(panel)
   panelRef.current = panel
+  const setPanelRef = useRef(setPanel)
+  setPanelRef.current = setPanel
   const urlDrivenRef = useRef(false)
   const landed = usePrefLanded()
   // Runs on the landed transition — and re-runs when the host facts land
@@ -230,17 +232,25 @@ function Console() {
     }
   }, [panel, landed])
   // URL → panel (browser back/forward / a typed or pasted path).
+  // Registered EXACTLY ONCE (deps []): `setPanel` (usePref's `update`) gets
+  // a fresh identity on every Console render — its `parse` argument
+  // (`oneOf([...])` above) is a new closure each render — so a `[setPanel]`
+  // dependency tore the listener down and re-added it on every render. Any
+  // popstate that fired inside that remove→add gap was LOST, leaving the
+  // panel (lit row + content) on the old value while the URL moved on: the
+  // back/forward desync. The ref hands the listener the latest `setPanel`
+  // without re-registering.
   useEffect(() => {
     const onPopState = (): void => {
       const parsed = panelFromPath(window.location.pathname, declaredIdsRef.current)
       if (parsed !== undefined && parsed !== panelRef.current) {
         urlDrivenRef.current = true
-        setPanel(parsed)
+        setPanelRef.current(parsed)
       }
     }
     window.addEventListener('popstate', onPopState)
     return () =>{  window.removeEventListener('popstate', onPopState) }
-  }, [setPanel])
+  }, [])
 
   // EE round: keep-alive panel switching — every panel the user has VISITED
   // stays mounted (hidden) instead of B round's 18-frame hold, which
