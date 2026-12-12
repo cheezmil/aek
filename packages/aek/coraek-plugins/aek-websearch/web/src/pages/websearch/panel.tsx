@@ -74,9 +74,23 @@ const CHIP_OFF = 'border-border bg-surface-subtle text-text-muted'
 const REVEAL_ALL_ON = 'border border-accent-border bg-accent-soft text-accent-ink'
 const SKEL = 'aek-skeleton'
 const TIER_GROUP = 'mb-4 last:mb-0'
+/**
+ * One-tier hairline KPI band: a single bordered grid whose 1px gaps read as
+ * dividers (the skill-manager Overview-band pattern minus the second,
+ * nested border). No shadow, quiet. (m01192 round: the old box-in-a-box
+ * `p-3.5 shadow-sm` wrapper looked heavy next to the tier cards.)
+ */
+const KPI_GRID = 'grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border/50 sm:grid-cols-4'
 const RANK_CHIP = 'mr-1.5 text-2xs font-semibold text-primary tabular-nums'
 const UNKNOWN_CHIP = 'shrink-0 grow-0 p-0.5 px-2 border border-border rounded-full bg-surface-subtle text-text-muted text-2xs'
-const PROVIDER_LIST = 'flex flex-col gap-2 m-0 p-0'
+const PROVIDER_LIST = 'flex flex-col gap-0 m-0 p-0'
+/** Flat hairline row inside ONE tier card (no nested card borders, m01192 round). */
+const PROVIDER_ROW = 'flex cursor-pointer items-center gap-3 px-4 py-2.5 transition-colors hover:bg-surface-hover'
+const PROVIDER_ROW_OPEN = 'bg-surface-subtle/50'
+/** The expanded key pool: a quiet tinted section under its row. */
+const POOL_SECTION = 'border-t border-border/70 bg-surface-subtle/40 px-4 py-3'
+/** Flat-list (no-ranking mode) container: one bordered sheet of rows. */
+const FLAT_LIST = 'overflow-hidden rounded-xl border border-border bg-card'
 /** House glyph tile (skill-manager icon language). */
 const PROVIDER_TILE = 'inline-flex size-8 shrink-0 grow-0 items-center justify-center rounded-md bg-accent-soft text-accent-ink'
 const PROVIDER_NAME = 'text-sm font-semibold text-text'
@@ -408,7 +422,7 @@ export function WebSearchPanel({ state, refreshSignal, facts }: WebSearchPanelPr
   /** beUI reduced-motion gate: entrances fall back to an opacity step. */
   const reduce = useReducedMotion() ?? false
 
-  /** Render one provider row as a press-feedback card, with rank/metadata. */
+  /** Render one provider as a flat hairline row inside its tier card. */
   const renderProvider = (provider: ProviderStatus, rank?: number, meta?: ProviderMeta): ReactNode => {
     const open = expanded === provider.kind
     /**
@@ -422,115 +436,109 @@ export function WebSearchPanel({ state, refreshSignal, facts }: WebSearchPanelPr
       toggleExpanded(provider.kind)
     }
     return (
-      <li key={provider.kind} className="list-none">
-        <Card
-          variant="outlined"
-          size="compact"
-          className={cn('gap-0 overflow-hidden p-0', open && 'border-accent-border bg-surface-subtle/40')}
+      <li key={provider.kind} className="list-none border-b border-border/70 last:border-b-0">
+        <div
+          className={cn(PROVIDER_ROW, open && PROVIDER_ROW_OPEN)}
+          onClick={handleRowClick}
         >
-          <div
-            className="flex cursor-pointer items-center gap-3 p-3 pl-4 transition-colors hover:bg-surface-hover"
-            onClick={handleRowClick}
-          >
-            <Switch
-              checked={provider.enabled}
-              ariaLabel={`${t('websearch.col.enabled')} ${provider.kind}`}
-              disabled={pending === provider.kind}
-              onCheckedChange={(next) => { toggle(provider.kind, next) }}
-            />
-            <span className={PROVIDER_TILE}><Icon name="search" size={15} /></span>
-            <div className="grow shrink min-w-0">
-              <div className={PROVIDER_NAME} title={meta?.note}>
-                {/* X round: the ordinal sticks to the provider NAME instead of
-                    floating between the name block and the chip cluster. */}
-                {rank !== undefined
-                  ? <span className={RANK_CHIP}>{tf('websearch.ranking.rank', { n: rank })}</span>
-                  : null}
-                {highlight(provider.kind, needle, MARK)}
-              </div>
-              <div className={PROVIDER_META}>
-                {provider.hasPool ? t('websearch.pool') : t('websearch.noPool')}
-              </div>
+          <Switch
+            checked={provider.enabled}
+            ariaLabel={`${t('websearch.col.enabled')} ${provider.kind}`}
+            disabled={pending === provider.kind}
+            onCheckedChange={(next) => { toggle(provider.kind, next) }}
+          />
+          <span className={PROVIDER_TILE}><Icon name="search" size={15} /></span>
+          <div className="grow shrink min-w-0">
+            <div className={PROVIDER_NAME} title={meta?.note}>
+              {/* X round: the ordinal sticks to the provider NAME instead of
+                  floating between the name block and the chip cluster. */}
+              {rank !== undefined
+                ? <span className={RANK_CHIP}>{tf('websearch.ranking.rank', { n: rank })}</span>
+                : null}
+              {highlight(provider.kind, needle, MARK)}
             </div>
-            {meta?.freeTier === null
-              ? (
-                <span className={UNKNOWN_CHIP} title={meta.note || t('websearch.filter.unknownNote')}>
-                  {t('websearch.filter.unknown')}
-                </span>
-              )
-              : null}
-            <span className={cn(COUNT_CHIP, provider.keyCount === undefined && CHIP_OFF)}>
-              {provider.keyCount === undefined
-                ? (provider.hasPool ? '—' : t('websearch.noPool'))
-                : String(provider.keyCount)}
-            </span>
-            <AnimatedBadge status={provider.enabled ? 'success' : 'neutral'} size="sm">
-              {provider.enabled ? t('common.enabled') : t('common.disabled')}
-            </AnimatedBadge>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7"
-              onClick={() => { toggleExpanded(provider.kind) }}
-              aria-expanded={open}
-              title={t('websearch.manageKeys')}
-              aria-label={t('websearch.manageKeys')}
-            >
-              <motion.span
-                animate={{ rotate: open ? 180 : 0 }}
-                transition={SPRING_SWAP}
-                className="inline-flex"
-              >
-                <Icon name="chevronDown" size={15} />
-              </motion.span>
-            </Button>
+            <div className={PROVIDER_META}>
+              {provider.hasPool ? t('websearch.pool') : t('websearch.noPool')}
+            </div>
           </div>
-          <AnimatePresence initial={false}>
-            {open
-              ? (
-                <motion.div
-                  key="pool"
-                  initial={reduce ? { opacity: 0 } : { opacity: 0, y: -6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, transition: { duration: 0.12, ease: EASE_OUT } }}
-                  transition={{ duration: 0.22, ease: EASE_OUT }}
-                >
-                  <CardContent className="p-4 pt-0">
-                    <KeyPoolBody
-                      pool={pool}
-                      providerKind={provider.kind}
-                      needle={needle}
-                      newKeys={newKeys}
-                      onNewKeys={setNewKeys}
-                      onAdd={submitBatch}
-                      batchCount={batchCount}
-                      editingId={editingId}
-                      onEditStart={(id) => { setEditingId(id) }}
-                      onEditCancel={() => { setEditingId(undefined); setEditValue('') }}
-                      editValue={editValue}
-                      onEditValue={setEditValue}
-                      onEditSave={submitEdit}
-                      revealed={revealed}
-                      allRevealed={allRevealed}
-                      onToggleReveal={toggleReveal}
-                      onToggleRevealAll={toggleRevealAll}
-                      resolveKey={resolveKey}
-                      onAskDelete={(entry) => { setConfirmation({ kind: 'delete', id: entry.id, masked: entry.masked }) }}
-                      onAskPurge={(entry) => { setConfirmation({ kind: 'purge', id: entry.id, masked: entry.masked }) }}
-                      onAskDeleteMany={askDeleteMany}
-                      onSetDisabled={(id, isDisabled) => { pool.setDisabled(id, isDisabled); refresh() }}
-                      onRestore={(recycleId) => { pool.restore(recycleId); refresh() }}
-                      revealError={revealError}
-                      confirmation={confirmation}
-                      onCancel={() => { setConfirmation(undefined) }}
-                      onConfirm={confirmWrite}
-                    />
-                  </CardContent>
-                </motion.div>
-              )
-              : null}
-          </AnimatePresence>
-        </Card>
+          {meta?.freeTier === null
+            ? (
+              <span className={UNKNOWN_CHIP} title={meta.note || t('websearch.filter.unknownNote')}>
+                {t('websearch.filter.unknown')}
+              </span>
+            )
+            : null}
+          <span className={cn(COUNT_CHIP, provider.keyCount === undefined && CHIP_OFF)}>
+            {provider.keyCount === undefined
+              ? (provider.hasPool ? '—' : t('websearch.noPool'))
+              : String(provider.keyCount)}
+          </span>
+          <AnimatedBadge status={provider.enabled ? 'success' : 'neutral'} size="sm">
+            {provider.enabled ? t('common.enabled') : t('common.disabled')}
+          </AnimatedBadge>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7"
+            onClick={() => { toggleExpanded(provider.kind) }}
+            aria-expanded={open}
+            title={t('websearch.manageKeys')}
+            aria-label={t('websearch.manageKeys')}
+          >
+            <motion.span
+              animate={{ rotate: open ? 180 : 0 }}
+              transition={SPRING_SWAP}
+              className="inline-flex"
+            >
+              <Icon name="chevronDown" size={15} />
+            </motion.span>
+          </Button>
+        </div>
+        <AnimatePresence initial={false}>
+          {open
+            ? (
+              <motion.div
+                key="pool"
+                initial={reduce ? { opacity: 0 } : { opacity: 0, y: -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, transition: { duration: 0.12, ease: EASE_OUT } }}
+                transition={{ duration: 0.22, ease: EASE_OUT }}
+              >
+                <div className={POOL_SECTION}>
+                  <KeyPoolBody
+                    pool={pool}
+                    providerKind={provider.kind}
+                    needle={needle}
+                    newKeys={newKeys}
+                    onNewKeys={setNewKeys}
+                    onAdd={submitBatch}
+                    batchCount={batchCount}
+                    editingId={editingId}
+                    onEditStart={(id) => { setEditingId(id) }}
+                    onEditCancel={() => { setEditingId(undefined); setEditValue('') }}
+                    editValue={editValue}
+                    onEditValue={setEditValue}
+                    onEditSave={submitEdit}
+                    revealed={revealed}
+                    allRevealed={allRevealed}
+                    onToggleReveal={toggleReveal}
+                    onToggleRevealAll={toggleRevealAll}
+                    resolveKey={resolveKey}
+                    onAskDelete={(entry) => { setConfirmation({ kind: 'delete', id: entry.id, masked: entry.masked }) }}
+                    onAskPurge={(entry) => { setConfirmation({ kind: 'purge', id: entry.id, masked: entry.masked }) }}
+                    onAskDeleteMany={askDeleteMany}
+                    onSetDisabled={(id, isDisabled) => { pool.setDisabled(id, isDisabled); refresh() }}
+                    onRestore={(recycleId) => { pool.restore(recycleId); refresh() }}
+                    revealError={revealError}
+                    confirmation={confirmation}
+                    onCancel={() => { setConfirmation(undefined) }}
+                    onConfirm={confirmWrite}
+                  />
+                </div>
+              </motion.div>
+            )
+            : null}
+        </AnimatePresence>
       </li>
     )
   }
@@ -565,14 +573,13 @@ export function WebSearchPanel({ state, refreshSignal, facts }: WebSearchPanelPr
         </Button>
       </ViewHeader>
 
-      {/* Quiet KPI band: four hairline cells, one hot number, one status badge. */}
-      <div className="rounded-xl border border-border bg-card p-3.5 shadow-sm">
-        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border/70 bg-border/50 sm:grid-cols-4">
-          <StatCell label={t('websearch.stat.providers')} value={allProviders.length} />
-          <StatCell label={t('websearch.stat.keys')} value={totalKeys} hot={totalKeys > 0} />
-          <StatCell label={t('websearch.stat.enabled')} value={enabledCount} />
-          <StatusCell label={t('websearch.stat.status')} status={statusBadge.status} text={statusBadge.text} />
-        </div>
+      {/* Quiet KPI band: ONE hairline grid, four cells — 1px gaps read as
+          dividers; the second nested border (m01192 round) is gone. */}
+      <div className={KPI_GRID}>
+        <StatCell label={t('websearch.stat.providers')} value={allProviders.length} />
+        <StatCell label={t('websearch.stat.keys')} value={totalKeys} hot={totalKeys > 0} />
+        <StatCell label={t('websearch.stat.enabled')} value={enabledCount} />
+        <StatusCell label={t('websearch.stat.status')} status={statusBadge.status} text={statusBadge.text} />
       </div>
 
       {/* Search + pill-filter toolbar (house: one compact Card, hairline parts). */}
@@ -728,13 +735,13 @@ export function WebSearchPanel({ state, refreshSignal, facts }: WebSearchPanelPr
         : null}
 
       {/* Six remote groups. Original ranks are displayed as-is, so a filter
-          never renumbers the board. Empty groups still show their header.
-          House round: every tier is a beUI Card; surviving rows glide on a
-          filter change via shared layout. */}
+          never renumbers the board. m01192 round: EMPTY tiers are skipped
+          (a 0-家 tier used to render as a dead 62px card); surviving rows
+          are FLAT hairline rows inside ONE tier card, not nested cards. */}
       {status !== undefined && classified
         ? (
           <LayoutGroup id="websearch-board">
-            {groups.map((group, at) => (
+            {groups.filter(group => group.items.length > 0).map((group, at) => (
               <motion.section
                 key={group.id}
                 layout={!reduce}
@@ -748,26 +755,22 @@ export function WebSearchPanel({ state, refreshSignal, facts }: WebSearchPanelPr
                 aria-label={tierLabel(group.label)}
                 className={TIER_GROUP}
               >
-                <Card variant="outlined" size="compact">
-                  <CardHeader>
+                <Card variant="outlined" size="compact" className="gap-0 p-0">
+                  {/* The compact Card root no longer pads the block axis
+                      (p-0), so the header owns its own top padding now. */}
+                  <CardHeader className="pb-2.5 pt-3">
                     <CardTitle as="h3" className="text-xs-plus font-bold text-text">{tierLabel(group.label)}</CardTitle>
                     <CardAction>
                       <span className={COUNT_CHIP}>{tf('websearch.ranking.groupCount', { n: group.items.length })}</span>
                     </CardAction>
                   </CardHeader>
-                  {group.items.length > 0
-                    ? (
-                      <CardContent>
-                        <ul className={PROVIDER_LIST}>
-                          {group.items.map(provider => renderProvider(
-                            provider,
-                            group.ranks[provider.kind],
-                            metaByKind.get(provider.kind),
-                          ))}
-                        </ul>
-                      </CardContent>
-                    )
-                    : null}
+                  <ul className={PROVIDER_LIST}>
+                    {group.items.map(provider => renderProvider(
+                      provider,
+                      group.ranks[provider.kind],
+                      metaByKind.get(provider.kind),
+                    ))}
+                  </ul>
                 </Card>
               </motion.section>
             ))}
@@ -776,11 +779,12 @@ export function WebSearchPanel({ state, refreshSignal, facts }: WebSearchPanelPr
         : null}
 
       {/* Y round: the "不进行任何排行分类" switch — one flat provider list,
-          no tier groups, no rank numbers, no remote metadata chips. */}
+          no tier groups, no rank numbers, no remote metadata chips.
+          m01192: the flat rows now share ONE bordered sheet. */}
       {status !== undefined && noRanking
         ? (
-          <motion.ul
-            className={PROVIDER_LIST}
+          <motion.div
+            className={FLAT_LIST}
             layout={!reduce}
             initial={reduce ? { opacity: 0 } : { opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
@@ -790,8 +794,10 @@ export function WebSearchPanel({ state, refreshSignal, facts }: WebSearchPanelPr
               y: { duration: 0.28, ease: EASE_OUT },
             }}
           >
-            {providers.map(provider => renderProvider(provider))}
-          </motion.ul>
+            <ul className={PROVIDER_LIST}>
+              {providers.map(provider => renderProvider(provider))}
+            </ul>
+          </motion.div>
         )
         : null}
 
@@ -897,7 +903,7 @@ function KeyPoolBody({
   })
 
   return (
-    <div className="rounded-xl border border-border bg-card p-4 shadow-sm">
+    <div className="flex flex-col">
       <header className="flex items-start justify-between gap-3">
         <div>
           <h3 className="mb-0.5 m-0 text-sm font-semibold text-text">{t('keys.title')} · {providerKind}</h3>
