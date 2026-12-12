@@ -96,6 +96,12 @@ export interface TableProps<T> {
   emptyState?: ReactNode;
   /** Override any built-in string. `{row}` and `{column}` fill the per-row and per-column labels. */
   labels?: Partial<TableMessages>;
+  /**
+   * Render the trailing filler column that absorbs leftover table space
+   * (default). Pass `false` when one auto-width column should stretch and
+   * own all the remaining space instead of sharing it with the filler.
+   */
+  filler?: boolean;
   /** Classes merged onto the root element. */
   className?: string;
 }

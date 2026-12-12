@@ -102,6 +102,7 @@ export function Table<T>({
   skeletonRows = 3,
   emptyState,
   labels,
+  filler = true,
   className,
 }: TableProps<T>) {
   const t = useMessages("table", tableMessages, labels);
@@ -292,8 +293,8 @@ export function Table<T>({
                 <col key={column.key} style={width ? { width } : undefined} />
               );
             })}
-            {/* Empty filler owns the leftover space - no gap, content unpinned. */}
-            <col />
+            {/* Filler owns the leftover space - no gap, content unpinned. */}
+            {filler ? <col /> : null}
           </colgroup>
 
           <TableHeader
@@ -335,11 +336,12 @@ export function Table<T>({
                   columns={orderedColumns}
                   selectable={selectable}
                   rowHeight={rowHeight}
+                  filler={filler}
                 />
               ) : (
                 <tr>
                   <td
-                    colSpan={leadColumns + 1}
+                    colSpan={leadColumns + (filler ? 1 : 0)}
                     className="p-10 text-center text-muted-foreground"
                   >
                     {emptyState ?? t("empty")}
@@ -350,7 +352,7 @@ export function Table<T>({
               <>
                 {paddingTop > 0 ? (
                   <tr aria-hidden style={{ height: paddingTop }}>
-                    <td colSpan={leadColumns + 1} />
+                    <td colSpan={leadColumns + (filler ? 1 : 0)} />
                   </tr>
                 ) : null}
                 {virtualItems.map((vItem) => {
@@ -413,13 +415,13 @@ export function Table<T>({
                           )}
                         </td>
                       ))}
-                      <td aria-hidden />
+                      {filler ? <td aria-hidden /> : null}
                     </tr>
                   );
                 })}
                 {paddingBottom > 0 ? (
                   <tr aria-hidden style={{ height: paddingBottom }}>
-                    <td colSpan={leadColumns + 1} />
+                    <td colSpan={leadColumns + (filler ? 1 : 0)} />
                   </tr>
                 ) : null}
                 {loading ? (
@@ -428,6 +430,7 @@ export function Table<T>({
                     columns={orderedColumns}
                     selectable={selectable}
                     rowHeight={rowHeight}
+                    filler={filler}
                   />
                 ) : null}
               </>

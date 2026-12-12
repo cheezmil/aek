@@ -22,7 +22,6 @@ import { ScrollReveal } from '@/components/beui/scroll-reveal'
 import { RefreshButton } from '@/components/beui/refresh-button'
 import { Switch as BeuiSwitch } from '@/components/beui/switch'
 import { Button as BeuiButton } from '@/components/beui/button/base'
-import { StatefulButton } from '@/components/beui/button/stateful'
 import { type DoctorWarning, type DoctorWarningCode, type SkillsOverview } from '../useSkills.ts'
 import { filterSkills } from '../domain/filterSkills.ts'
 import { buildCategoryPills, filterByLink, filterByPills, linkCounts, rowLinked, type LinkFilterKey } from '../domain/categoryPills.ts'
@@ -49,8 +48,8 @@ import { useAgentGroups } from './useAgentGroups.ts'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/beui/card'
-import { Collapsible, CollapsibleContent, CollapsibleIndicator, CollapsibleTrigger } from '@/components/beui/collapsible'
 import { Alert, AlertContent, AlertDescription, AlertIcon, AlertTitle } from '@/components/beui/alert'
+import { MorphingModal } from '@/components/beui/morphing-modal'
 import { Input } from '@/components/ui/input'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
@@ -178,13 +177,13 @@ function StatCell({ label, value, hot = false }: {
 }
 
 /** The hub-status cell: the beUI `AnimatedBadge` (icon + label roll when the
- *  hub state changes) in the value slot. Degraded → the badge is a button
- *  that expands the findings strip in place (shared `open` state). */
-function StatusCell({ label, warnings, open, onToggle }: {
+ *  hub state changes) in the value slot. Degraded → the yellow warning badge
+ *  is a button that opens the warnings modal (m05772: the in-page danger-red
+ *  collapsible strip is gone; findings open a modal instead). */
+function StatusCell({ label, warnings, onOpen }: {
   label: string
   warnings: number
-  open: boolean
-  onToggle: () => void
+  onOpen: () => void
 }) {
   const { t, tf } = useI18n()
   const healthy = warnings === 0
@@ -197,51 +196,14 @@ function StatusCell({ label, warnings, open, onToggle }: {
         ) : (
           <button
             type="button"
-            onClick={onToggle}
-            aria-expanded={open}
+            onClick={onOpen}
             title={t('skills.status.doctorDetails')}
             className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
           >
-            <AnimatedBadge status="danger" size="sm">{tf('skills.stat.value.warnings', { n: warnings })}</AnimatedBadge>
+            <AnimatedBadge status="warning" size="sm">{tf('skills.stat.value.warnings', { n: warnings })}</AnimatedBadge>
           </button>
         )}
       </div>
-    </div>
-  )
-}
-
-/** The hub-health strip (m04424: the doctor findings were a bare red text
- *  line the user could not parse — now a designed danger-wash band: the
- *  trigger names what it is (「库有 N 条告警 · 告警明细」) and the beUI
- *  Collapsible springs the localized rows open in place). */
-function DoctorStrip({ warnings, open, onOpenChange }: {
-  warnings: ReadonlyArray<DoctorWarning | string>
-  open: boolean
-  onOpenChange: (open: boolean) => void
-}) {
-  const { t, tf } = useI18n()
-  return (
-    <div className="overflow-hidden rounded-xl border border-danger-border/60 bg-danger-soft/60">
-      <Collapsible open={open} onOpenChange={onOpenChange}>
-        <CollapsibleTrigger
-          render={(
-            <button
-              type="button"
-              className="flex w-full items-center gap-2 px-3 py-2 text-left text-danger outline-none hover:bg-danger-soft focus-visible:ring-2 focus-visible:ring-danger/40"
-            >
-              <Icon name="alert" size={14} />
-              <span className="shrink-0 whitespace-nowrap text-2xs font-semibold">{tf('skills.stat.degraded', { n: warnings.length })}</span>
-              <span className="shrink-0 whitespace-nowrap text-2xs text-danger/70">{t('skills.status.doctorDetails')}</span>
-              <CollapsibleIndicator className="ml-auto text-danger" />
-            </button>
-          )}
-        />
-        <CollapsibleContent contentClassName="max-h-72 overflow-y-auto px-3 pb-2.5">
-          <ul className="flex flex-col gap-1 pl-4">
-            {warnings.map((w, i) => <DoctorWarningRow key={i} warning={w} />)}
-          </ul>
-        </CollapsibleContent>
-      </Collapsible>
     </div>
   )
 }
@@ -274,7 +236,8 @@ function DoctorWarningRow({ warning }: { warning: DoctorWarning | string }) {
   if (typeof warning === 'string') {
     return (
       <li className="flex items-start gap-1.5">
-        <Icon name="alert" size={12} className="mt-0.5 flex-none text-text-muted" />
+        {/* m05772: doctor findings are warnings, not errors — amber, not grey. */}
+        <Icon name="alert" size={12} className="mt-0.5 flex-none text-warning" />
         <span className="min-w-0 flex-1 break-words text-text-muted">{warning}</span>
       </li>
     )
@@ -290,7 +253,7 @@ function DoctorWarningRow({ warning }: { warning: DoctorWarning | string }) {
       <Icon
         name="alert"
         size={12}
-        className={`mt-0.5 flex-none ${danger ? 'text-danger' : 'text-text-muted'}`}
+        className={`mt-0.5 flex-none ${danger ? 'text-danger' : 'text-warning'}`}
       />
       <span className={`min-w-0 flex-1 break-words ${danger ? 'text-text' : 'text-text-muted'}`}>{label}</span>
       {warning.remediation ? (
@@ -337,12 +300,11 @@ export function LibraryView() {
   /** ⑥ (m00001): the category MANAGEMENT sheet — the home face owns the hub
    *  category vocabulary CRUD (list / rename / delete, host-authoritative). */
   const [catMgr, setCatMgr] = useState(false)
-  /** The hub-health strip's open state: the status badge and the strip's
-   *  trigger share it, so the badge expands the findings in place. */
+  /** m05772: the status band's yellow badge opens the warnings MODAL —
+   *  the in-page collapsible strip (DoctorStrip) is deleted. */
   const [doctorOpen, setDoctorOpen] = useState(false)
-  /** The beUI StatefulButton's phase for the 全部更新 action: idle → loading
-   *  (spinner + 更新中…) → success (check + 完成, back to idle after 1.6s). */
-  const [updatePhase, setUpdatePhase] = useState<'idle' | 'loading' | 'success'>('idle')
+  /** m05772: 全部更新 needs an explicit confirmation step before the write. */
+  const [updateAllOpen, setUpdateAllOpen] = useState(false)
 
   const rows = useMemo(() => buildRows(overview, skills.updatePlan), [overview, skills.updatePlan])
   const agents = useMemo(() => toPickerAgents(overview.agents), [overview.agents])
@@ -388,6 +350,11 @@ export function LibraryView() {
       if (ok) setSelection(exitSelection)
       return ok
     })
+  }
+
+  /** m05772: 全部更新 — the write runs only after the confirmation modal. */
+  const runUpdateAll = (): void => {
+    void runWrite(t('skills.updateAll'), () => skills.update({ skills: updatableNames(rows) }))
   }
 
   /**
@@ -460,21 +427,17 @@ export function LibraryView() {
   const skillsPath = overview.home.replace(/[/\\]+$/, '') + '/skills/'
   const filtersActive = activeCats.size > 0 || linkFilter !== 'all'
 
-  /** The beUI Table's columns (m10597: follow the library's own data-table
-      template — single-line 52px rows; the name cell is the template's
-      `font-medium` cell; the status earns its OWN narrow pill column (the
-      template's StatusBadge pattern, no more badges stacked under the
-      title); the distributed-agent count and the resident tokens follow the
-      template's right-aligned `tabular-nums` MRR column pattern; the
-      icon cluster stays right-pinned in its own column.
+  /** The beUI Table's columns (m10597: the library's own data-table template —
+      single-line 52px rows; the name cell is the template's `font-medium`
+      cell; the distributed-agent count and the resident tokens follow the
+      template's right-aligned `tabular-nums` MRR column pattern; the icon
+      cluster stays right-pinned in its own column.
 
-      m10952: the column SET is responsive to the face width — the fixed
-      columns (checkbox 48 + status 110 + agents 110 + tokens 130 + actions
-      200 = 598px) already exceed the narrow face (the prod shell's 900x700
-      gives 574px), so the fr columns crush to "技…" and the actions run off
-      the box. Below the thresholds columns drop in order: narrow (<760) →
-      [skill, agents, actions]; mid (760–999) → + status + tokens; wide
-      (≥1000) → + description. */
+      m05772: the 描述 and 状态 columns are deleted (the status only ever said
+      「可更新」 — which the 操作 column's update icon already shows), so the
+      set is: narrow (<760) → [skill, agents, actions]; wide (≥760) → + tokens.
+      An updatable skill earns the update icon in its 操作 cluster (RowActions,
+      the `row.hasUpdate` download icon), not a pill of its own. */
   const widthRef = useRef<HTMLDivElement>(null)
   const [faceW, setFaceW] = useState(0)
   useLayoutEffect(() => {
@@ -486,30 +449,15 @@ export function LibraryView() {
     return () => { ro.disconnect() }
   }, [])
   const narrow = faceW > 0 && faceW < 760
-  const mid = faceW > 0 && faceW >= 760 && faceW < 1000
   const columns: TableColumn<RowState>[] = [
     {
       key: 'skill',
       header: t('skills.table.header.skill'),
-      width: '1fr',
+      /* Auto width: with filler off it is the sole auto column, so it owns
+         all leftover space (the '1fr' form was silently dropped by CSSOM —
+         fr is not a legal value for the width property, m06118). */
       cell: row => <SkillRowCell row={row} onOpen={() => { setDetailSkill(row.name) }} />,
     },
-    ...(!narrow && !mid ? [({
-      key: 'description',
-      header: t('skills.table.header.description'),
-      width: '2fr',
-      cell: row => (
-        <span className="block truncate text-xs text-muted-foreground">
-          {row.description !== '' ? row.description : row.name}
-        </span>
-      ),
-    } satisfies TableColumn<RowState>)] : []),
-    ...(!narrow ? [({
-      key: 'status',
-      header: t('skills.table.header.status'),
-      width: '110px',
-      cell: row => <StatusPillCell row={row} />,
-    } satisfies TableColumn<RowState>)] : []),
     {
       key: 'agents',
       header: t('skills.table.header.agents'),
@@ -621,39 +569,25 @@ export function LibraryView() {
               <StatusCell
                 label={t('skills.stat.label.status')}
                 warnings={doctor.warnings.length}
-                open={doctorOpen}
-                onToggle={() => { setDoctorOpen(open => !open) }}
+                onOpen={() => { setDoctorOpen(true) }}
               />
             </div>
 
             {/* Contextual bulk actions + the quiet admin pair, over a hairline. */}
             <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border/70 pt-3">
+              {/* m05772: ghost like every sibling; the write runs only after
+                  the explicit confirmation modal. */}
               {showUpdateStrip(updatableCount) && (
-                <StatefulButton
+                <BeuiButton
                   size="sm"
-                  variant="secondary"
+                  variant="ghost"
                   className="whitespace-nowrap"
-                  state={updatePhase}
-                  icon={<Icon name="refresh" size={14} />}
-                  loadingText={t('skills.updating')}
-                  successText={t('skills.updateDone')}
                   disabled={skills.busy}
-                  onClick={() => {
-                    setUpdatePhase('loading')
-                    void runWrite(t('skills.updateAll'), async () => {
-                      const ok = await skills.update({ skills: updatableNames(rows) })
-                      if (ok) {
-                        setUpdatePhase('success')
-                        window.setTimeout(() => { setUpdatePhase('idle') }, 1600)
-                      } else {
-                        setUpdatePhase('idle')
-                      }
-                      return ok
-                    })
-                  }}
+                  onClick={() => { setUpdateAllOpen(true) }}
                 >
+                  <Icon name="refresh" size={14} />
                   {t('skills.updateAll')}
-                </StatefulButton>
+                </BeuiButton>
               )}
               <Tooltip delayDuration={300}>
                 <TooltipTrigger asChild>
@@ -712,19 +646,13 @@ export function LibraryView() {
               </div>
             </div>
 
-            {/* The hub-health strip (only when the doctor found something). */}
-            {doctor.warnings.length > 0 && (
-              <div className="mt-3">
-                <DoctorStrip warnings={doctor.warnings} open={doctorOpen} onOpenChange={setDoctorOpen} />
-              </div>
-            )}
+            {/* m05772: the in-page hub-health strip is deleted — the findings
+                open the warnings modal from the status band's badge. */}
           </CardContent>
         </Card>
       </ScrollReveal>
 
-      {/* m11963: the doctor strip is merged into the hub card's CardDescription
-          — the page went from 7 stacked strips to 5, reducing the "barcode" effect.
-          m03871 v2: the not-bootstrapped banner is now a beUI Alert (destructive
+      {/* m03871 v2: the not-bootstrapped banner is a beUI Alert (destructive
           variant, rounded-2xl motion surface, animated icon + close button). */}
       {!overview.bootstrapped && (
         <Alert variant="destructive">
@@ -838,6 +766,11 @@ export function LibraryView() {
              library's own data-table look — no more giant empty 80px bar. */
           height={listHeight}
           overscan={16}
+          /* The table owns the full panel width: the single auto skill column
+             stretches to absorb the leftover space instead of sharing it with
+             the trailing filler column (that split is the "dead zone" bug,
+             m06118). */
+          filler={false}
           className="rounded-2xl"
           emptyState={t('skills.empty')}
           labels={{
@@ -916,6 +849,53 @@ export function LibraryView() {
           onClose={() => { setCatMgr(false) }}
         />
       )}
+      {/* m05772: the hub warnings open a MODAL (the in-page DoctorStrip is
+          deleted) — the yellow badge in the status band is its trigger. */}
+      <MorphingModal
+        viewId={doctorOpen ? 'doctor' : null}
+        onClose={() => { setDoctorOpen(false) }}
+        placement="center"
+        ariaLabel={t('skills.status.doctorModalTitle')}
+        className="max-w-lg"
+      >
+        <div className="flex flex-col gap-2">
+          <h2 className="text-sm font-bold text-text">{t('skills.status.doctorModalTitle')}</h2>
+          <ul className="flex max-h-80 flex-col gap-1 overflow-y-auto pr-1">
+            {doctor.warnings.map((w, i) => <DoctorWarningRow key={i} warning={w} />)}
+          </ul>
+        </div>
+      </MorphingModal>
+      {/* m05772: 全部更新 needs an explicit confirmation before the write. */}
+      <MorphingModal
+        viewId={updateAllOpen ? 'update-all' : null}
+        onClose={() => { setUpdateAllOpen(false) }}
+        placement="center"
+        ariaLabel={t('skills.updateAll.confirmTitle')}
+      >
+        <div className="flex flex-col gap-3">
+          <h2 className="text-sm font-bold text-text">{t('skills.updateAll.confirmTitle')}</h2>
+          <p className="text-xs leading-5 text-muted-foreground">
+            {tf('skills.updateAll.confirmBody', { n: updatableCount })}
+          </p>
+          <div className="flex items-center justify-end gap-2">
+            <BeuiButton size="sm" variant="ghost" onClick={() => { setUpdateAllOpen(false) }}>
+              {t('skills.cancel')}
+            </BeuiButton>
+            <BeuiButton
+              size="sm"
+              variant="primary"
+              disabled={skills.busy}
+              onClick={() => {
+                setUpdateAllOpen(false)
+                runUpdateAll()
+              }}
+            >
+              <Icon name="refresh" size={14} />
+              {t('skills.updateAll.confirm')}
+            </BeuiButton>
+          </div>
+        </div>
+      </MorphingModal>
     </div>
   )
 }
@@ -934,37 +914,6 @@ function SkillRowCell({ row, onOpen }: { row: RowState; onOpen: () => void }) {
       {row.title || row.name}
     </button>
   )
-}
-
-/** The status column cell (the template's StatusBadge pattern: one pill,
- *  only the exceptional states earn one). */
-function StatusPillCell({ row }: { row: RowState }) {
-  const { t } = useI18n()
-  if (row.warning !== null) {
-    return (
-      <Tooltip delayDuration={300}>
-        <TooltipTrigger asChild>
-          <span className="rounded-full bg-destructive/10 px-2 py-0.5 font-medium text-2xs text-destructive">
-            {t('skills.status.warning')}
-          </span>
-        </TooltipTrigger>
-        <TooltipContent>{row.warning}</TooltipContent>
-      </Tooltip>
-    )
-  }
-  if (row.hasUpdate) {
-    return (
-      <Tooltip delayDuration={300}>
-        <TooltipTrigger asChild>
-          <span className="rounded-full bg-accent/10 px-2 py-0.5 font-medium text-2xs text-accent-ink">
-            {t('skills.status.updatable')}
-          </span>
-        </TooltipTrigger>
-        <TooltipContent>{t('skills.tooltip.updatableBadge')}</TooltipContent>
-      </Tooltip>
-    )
-  }
-  return null
 }
 
 /** The distributed-agent count column (the template's right-aligned
