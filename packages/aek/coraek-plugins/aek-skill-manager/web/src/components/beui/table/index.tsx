@@ -326,6 +326,7 @@ export function Table<T>({
             onColumnActivate={hasColumnMenu ? activateColumn : undefined}
             onColumnDeactivate={hasColumnMenu ? deactivateColumn : undefined}
             t={t}
+            filler={filler}
           />
 
           <tbody>
