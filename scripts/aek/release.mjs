@@ -53,6 +53,9 @@
  *   - `--yes` executes; `--skip-smoke` weakens the smoke gate
  *   - `--skip-test` weakens the aek-owned behavior-test gate (m01528)
  *     (regressions must turn the gate red; skipping is printed as a warning)
+ *   - main 记账门：发布目标必须可达自 work 树 main（mistake④ 的自动机制，
+ *     m01528 再犯）——release 树 detached 头上的孤儿 commit 会被拒，并给出
+ *     `git merge --ff-only` + 推送的补救；plan 只读时同检（✗ 即预警）
  *   - the release worktree must be tracked-clean before checkout (build
  *     artifacts are untracked and never block)
  *   - aek-* tags are local structural refs: created with plain `git tag`
@@ -167,6 +170,25 @@ function releasePin() {
   } catch {
     return git(['rev-parse', '--short', 'HEAD'], RELEASE_DIR)
   }
+}
+
+/**
+ * main bookkeeping check (mistake④, recurred in the m01528 round): a commit
+ * made on the release 树's DETACHED head is unreachable from the work 树's
+ * main, and cqg's push from that head fails (no branch refspec). If the
+ * released target is not an ancestor of main, the repo bookkeeping is broken:
+ * the next release auto-tags from an orphaned HEAD. Read-only.
+ * @param {string} target tag/ref to resolve @returns {{ok: boolean, branch: string, targetSha: string, mainShort: string}}
+ */
+function mainBookkeeping(target) {
+  let branch = 'main'
+  try { branch = git(['branch', '--show-current'], WORK_DIR) || 'main' } catch { /* detached → default */ }
+  let targetSha = ''
+  try { targetSha = git(['rev-parse', '--verify', '--quiet', `${target}^{commit}`], WORK_DIR) } catch { /* unresolvable */ }
+  const mainShort = targetSha ? git(['rev-parse', '--short', branch], WORK_DIR) : ''
+  const ok = targetSha !== '' &&
+    spawnSync('git', ['merge-base', '--is-ancestor', targetSha, branch], { cwd: WORK_DIR, stdio: 'ignore' }).status === 0
+  return { ok, branch, targetSha, mainShort }
 }
 
 // ── Target resolution ───────────────────────────────────────────────────────
@@ -482,14 +504,20 @@ function plan() {
   lines.push(`  current ${WORK_DIR}（HEAD ${String(head).slice(0, 8)}）`)
   lines.push(`  next    ${RELEASE_DIR}（现钉 ${pin}；tracked ${releaseClean.clean ? '干净' : `不干净 ${String(releaseClean.dirtyLines.length)} 条——冻结树漂移，执行会先拒`}）`)
   lines.push(`  state   ${STATE_FILE} → current=${state.currentTag ?? '（无）'} previous=${state.previousTag ?? '（无）'}`)
+  {
+    const bk = mainBookkeeping(TARGET)
+    lines.push(bk.ok
+      ? `  main  记账 ✓ 发布目标 ${TARGET} 可达自 work 树 ${bk.branch}（@ ${bk.mainShort}）`
+      : `  main  记账 ✗ 发布目标 ${TARGET} 不可达自 work 树 ${bk.branch}（@ ${bk.mainShort || '未解析'}）——执行将拒；先 git -C ${WORK_DIR} merge --ff-only ${TARGET} + push（mistake④：别在 release 树 detached 头上造 commit）`)
+  }
   if (ROLLBACK) {
     lines.push(`  2  next: checkout ${TARGET}（detached）+ 冷树引导 + build:artifacts`)
   } else {
     lines.push(CREATES_TAG ? `  1  current: git tag ${TARGET}` : '  1  current: 使用现有 ref')
     lines.push(`  2  next: checkout ${TARGET}（detached）+ 冷树引导 + build:artifacts`)
   }
-  lines.push(`  3  行为测试门禁：候选树跑 AEK 自有 spec（apps/aek-web + apps/aek-desktop + packages/aek；回归必红、阻断换槽）${SKIP_TEST ? '（已 --skip-test，注意门禁被削弱）' : ''}
-  4  冒烟门禁：候选 web ${SMOKE_PORT} 探针${SKIP_SMOKE ? '（已 --skip-smoke，注意门禁被削弱）' : smokeBusy ? `（${SMOKE_PORT} 当前被占用，执行时会先要求腾空或 --skip-smoke）` : ''}`)
+  lines.push(`  3  行为测试门禁：候选树跑 AEK 自有 spec（apps/aek-web + apps/aek-desktop + packages/aek；回归必红、阻断换槽）${SKIP_TEST ? '（已 --skip-test，注意门禁被削弱）' : ''}`)
+  lines.push(`  4  冒烟门禁：候选 web ${SMOKE_PORT} 探针${SKIP_SMOKE ? '（已 --skip-smoke，注意门禁被削弱）' : smokeBusy ? `（${SMOKE_PORT} 当前被占用，执行时会先要求腾空或 --skip-smoke）` : ''}`)
   lines.push('  5  换 current：service.mjs uninstall all → slots.mjs --stop-all → service.mjs install aek（agent 起 web）→ 等 web 健康（darwin 再加 agent-child 属主门）')
   lines.push(`  6  记录 state（previousTag = 旧 ${state.currentTag ?? '（无）'}）；回滚：node scripts/aek/release.mjs --rollback --yes`)
   // Y round: read-only shell-staleness probe in the plan too (B-round
@@ -539,6 +567,16 @@ try {
   git(['rev-parse', '--verify', '--quiet', `${TARGET}^{commit}`], RELEASE_DIR)
 } catch {
   fail(`目标 ${TARGET} 解析不到 commit（tag 是仓级 ref，两树可见）；current 未动`)
+}
+
+// main 记账门（mistake④ 自动机制）：发布目标必须可达自 work 树 main。
+// 在 release 树 detached 头上造的 commit（cqg acp push 必失败的那类）若放行，
+// 换槽后 main 就落后于在跑的 current，下次自动 tag 落在孤儿 HEAD 上。
+{
+  const bk = mainBookkeeping(TARGET)
+  if (!bk.ok) {
+    fail(`发布目标 ${TARGET}（@ ${bk.targetSha.slice(0, 8) || '未解析'}）不可达自 work 树 ${bk.branch}（@ ${bk.mainShort || '未解析'}）——像是 release 树 detached 头上的孤儿 commit。先 git -C ${WORK_DIR} merge --ff-only ${TARGET} && 推送，再重跑本发布。current 未动`)
+  }
 }
 
 const nextStatus = trackedStatus(RELEASE_DIR)
