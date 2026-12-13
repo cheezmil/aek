@@ -64,6 +64,18 @@ export const PREF_KEYS = {
    * button bypasses the interval and measures immediately.
    */
   memCheckIntervalSec: 'aek-home.memCheckIntervalSec',
+  /**
+   * Tree-extras drill memory (2026-12-13): the last tree-extras row the user
+   * drilled into, per owning panel — a SPA-published row like the skill
+   * manager's agent list. SPA drill state lives in the panel's React
+   * `useState` and DIES on a full refresh, so the host remembers it: a
+   * JSON map string `panelId → { family, rowId }` (a PrefValue string).
+   * Written on every extras-row click, CLEARED on every host rail nav
+   * (the `nav-clear` post resets every SPA's drill at that moment), and
+   * re-armed on boot so a refresh re-drills the row the panel lands on
+   * (extras-bridge's `armExtrasDrillRestore`).
+   */
+  extrasDrill: 'aek-home.extrasDrill',
 } as const
 
 /** One storable setting value (JSON primitive, enforced by the host). */

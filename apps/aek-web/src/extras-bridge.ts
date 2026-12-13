@@ -44,7 +44,12 @@
  * family keys only as opaque strings carried by the messages. The panel
  * ACTIVATION hook (`setExtrasPanelNavigator`) is the one host-state touch
  * point: this module stores the callback, and the host (Home.tsx's
- * Console) wires it to its own panel pref.
+ * Console) wires it to its own panel pref. The drill-persistence hook
+ * (`setExtrasDrillReporter` + `armExtrasDrillRestore`) is its sibling: an
+ * SPA's drill state lives in its own React `useState` and DIES on a host
+ * full refresh (the panel remounts back to its overview), so the host
+ * remembers the last clicked extras row in a pref and re-posts the drill
+ * to the owning SPA once its rows are (re)published.
  *
  * @module @cheezmil/aek-web/src/extras-bridge
  */
@@ -114,6 +119,37 @@ const publishedFamilies = new Map<string, string[]>()
  * then, in which case a row click drills without activating a panel.
  */
 let panelNavigator: ((panelId: string) => void) | undefined
+/**
+ * The host's drill-persistence callback (sibling of the navigator above).
+ * Invoked with (panelId, family, rowId) on every extras-row click; the
+ * host wires it to its own pref write so the drill survives a full
+ * refresh. undefined until wired, in which case clicks drill in-memory
+ * only.
+ */
+let drillReporter: ((panelId: string, family: string, rowId: string) => void) | undefined
+/**
+ * family → the LAST-serialized row groups published for it (the raw SPA
+ * payload, pre-conversion). Only used for the drill-existence check in
+ * `tryDeliverPendingDrill` — a row the SPA hasn't (re)published yet can't
+ * be re-drilled, so the pending restore stays armed.
+ */
+const lastPublished = new Map<string, SerializedExtrasGroup[]>()
+/**
+ * panelId → the drill to re-deliver once the owning SPA (re)publishes its
+ * rows. Armed by the host (`armExtrasDrillRestore`) from its persisted
+ * pref; dropped when the matching drill is posted, when the family is
+ * unpublished, or when a rail nav clears every SPA drill.
+ */
+const pendingDrill = new Map<string, { family: string; rowId: string }>()
+
+function tryDeliverPendingDrill(panelId: string, family: string, groups: SerializedExtrasGroup[]): void {
+  const pending = pendingDrill.get(panelId)
+  if (pending === undefined || pending.family !== family) return
+  const known = groups.some(group => group.rows.some(row => row.id === pending.rowId))
+  if (!known) return
+  postToPanel(panelId, { op: 'drill', family, rowId: pending.rowId })
+  pendingDrill.delete(panelId)
+}
 
 function isKnownIcon(name: string): name is IconName {
   return Object.prototype.hasOwnProperty.call(ICONS, name)
@@ -162,6 +198,7 @@ function publish(panelId: string, family: string, groups: SerializedExtrasGroup[
             // is active, so the drill alone would land in a hidden document
             // and the user sees no reaction.
             panelNavigator?.(panelId)
+            drillReporter?.(panelId, family, row.id)
             postToPanel(panelId, { op: 'drill', family, rowId: row.id })
           },
         })
@@ -170,12 +207,19 @@ function publish(panelId: string, family: string, groups: SerializedExtrasGroup[
   })
   setTreeExtras(family, hostGroups)
   pushFamily(panelId, family)
+  lastPublished.set(family, groups)
+  // A full-refresh restore may be armed for this panel before its SPA
+  // (re)publishes — deliver the remembered drill now that the rows exist.
+  tryDeliverPendingDrill(panelId, family, groups)
 }
 
 /** Clear one family's rows (teardown / explicit unpublish). */
 function unpublish(panelId: string, family: string): void {
   setTreeExtras(family, [])
   forgetFamily(panelId, family)
+  lastPublished.delete(family)
+  const pending = pendingDrill.get(panelId)
+  if (pending !== undefined && pending.family === family) pendingDrill.delete(panelId)
 }
 
 function postToPanel(panelId: string, message: Omit<ExtrasBridgeMessage, 'aek'>): void {
@@ -262,7 +306,12 @@ export function unregisterExtrasIframe(iframe: HTMLIFrameElement): void {
   if (panelId === undefined) return
   elementOwners.delete(iframe)
   if (panelIframes.get(panelId) === iframe) panelIframes.delete(panelId)
-  for (const family of publishedFamilies.get(panelId) ?? []) setTreeExtras(family, [])
+  for (const family of publishedFamilies.get(panelId) ?? []) {
+    setTreeExtras(family, [])
+    lastPublished.delete(family)
+  }
+  const pending = pendingDrill.get(panelId)
+  if (pending !== undefined) pendingDrill.delete(panelId)
   publishedFamilies.delete(panelId)
 }
 
@@ -274,6 +323,10 @@ export function unregisterExtrasIframe(iframe: HTMLIFrameElement): void {
  * the SPA publishes its fresh state on its own mount anyway.
  */
 export function notifyExtrasRailNav(): void {
+  // The rail nav resets EVERY SPA's in-memory drill, so the host's
+  // persisted drill memory (the pending restores) is stale too — drop it
+  // all; the next extras-row click re-arms.
+  pendingDrill.clear()
   for (const iframe of panelIframes.values()) {
     try {
       iframe.contentWindow?.postMessage(
@@ -298,4 +351,36 @@ export function notifyExtrasRailNav(): void {
  */
 export function setExtrasPanelNavigator(navigator: ((panelId: string) => void) | undefined): void {
   panelNavigator = navigator
+}
+
+/**
+ * Register the host's drill-persistence callback (sibling of the
+ * navigator above): invoked with (panelId, family, rowId) on every
+ * extras-row click, so the host can remember the drill in a pref and
+ * survive a full refresh. Pass `undefined` to detach (test teardown).
+ * @param reporter - invoked with (panel, family, rowId) on every row click.
+ */
+export function setExtrasDrillReporter(
+  reporter: ((panelId: string, family: string, rowId: string) => void) | undefined,
+): void {
+  drillReporter = reporter
+}
+
+/**
+ * Arm a post-refresh drill restore for one panel: when the owning SPA
+ * (re)publishes a family containing `rowId`, the host re-posts the
+ * `drill` so the SPA lands back in the row the user was viewing before
+ * the refresh. If that family's rows are already published (the SPA
+ * loaded before the host's pref landed — the boot race), the drill is
+ * delivered immediately. Unknown rows keep the pending state armed: the
+ * SPA may republish with a superset. Idempotent — a re-arm replaces the
+ * previous pending entry for the panel.
+ * @param panelId - the owning panel (the pref key the drill was saved under).
+ * @param family - the published family the row belongs to.
+ * @param rowId - the remembered row id.
+ */
+export function armExtrasDrillRestore(panelId: string, family: string, rowId: string): void {
+  pendingDrill.set(panelId, { family, rowId })
+  const groups = lastPublished.get(family)
+  if (groups !== undefined) tryDeliverPendingDrill(panelId, family, groups)
 }

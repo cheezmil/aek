@@ -644,6 +644,25 @@ export function NavTree({
     // `chainOf` tracks `groups`, re-created per render on purpose.
   }, [active, tree, groups])
 
+  /** An extras row the publishing SPA marks ACTIVE forces its group open
+   * (expand-only, like the active-chain effect above): after a refresh the
+   * host re-drills the remembered row (extras-bridge's pending restore),
+   * and that row must not sit behind a closed folder. Only groups with at
+   * least one active row are touched — a plain overview publish (no active
+   * row) never re-expands a folder the user closed. */
+  useEffect(() => {
+    for (const group of groups) {
+      if (group.key === 'favorites') continue
+      for (const sub of group.subgroups) {
+        for (const extra of sub.extras ?? []) {
+          if (!extra.rows.some(row => row.active === true)) continue
+          const instance = tree.getItemInstance(exGroupId(sub.key, extra.key)) as ItemInstance<NavItemData> | undefined
+          if (instance !== undefined && instance.isFolder() && !instance.isExpanded()) instance.expand()
+        }
+      }
+    }
+  }, [view, tree, groups])
+
   /** While searching, keep every group open so matching entries show. */
   useEffect(() => {
     if (!searchActive) return

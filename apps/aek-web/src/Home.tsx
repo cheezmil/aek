@@ -51,7 +51,7 @@ import {
 } from './plugin-panels.ts'
 import { registerThemeIframe, unregisterThemeIframe } from './art-global-theme.ts'
 import { registerLocaleIframe, unregisterLocaleIframe } from './locale-bridge.ts'
-import { notifyExtrasRailNav, registerExtrasIframe, setExtrasPanelNavigator, unregisterExtrasIframe } from './extras-bridge.ts'
+import { armExtrasDrillRestore, notifyExtrasRailNav, registerExtrasIframe, setExtrasDrillReporter, setExtrasPanelNavigator, unregisterExtrasIframe } from './extras-bridge.ts'
 
 /**
  * All valid panel ids, used to validate a persisted value.
@@ -185,6 +185,19 @@ function Console() {
     PREF_KEYS.panel,
     'runtime',
     raw => parsePanelId(raw, PANEL_IDS, declaredIds, factsPending) as PanelId | undefined,
+  )
+  // 2026-12-13: the tree-extras DRILL memory (extras-bridge.ts). An SPA-
+  // published tree row (the skill manager's agent rows) keeps its drill in
+  // the SPA's own React state, so a full refresh remounts the SPA on its
+  // overview and the user "loses" where they were. The host remembers the
+  // last clicked row per owning panel as a JSON-string map
+  // `panelId → { family, rowId }` and re-arms the bridge on boot
+  // (`armExtrasDrillRestore`); a rail nav (whose `nav-clear` resets every
+  // SPA drill) clears it, below.
+  const [extrasDrill, setExtrasDrill] = usePref<string>(
+    PREF_KEYS.extrasDrill,
+    '',
+    raw => (typeof raw === 'string' ? raw : undefined),
   )
   const { prefs } = useSettings()
   const currentSlot = useCurrentSlot()
@@ -348,11 +361,14 @@ function Console() {
 
   // BL-13 round: every rail row click also notifies the SPA-hosted panels
   // over the extras-bridge so a click that lands on the already-active
-  // panel still clears their panel-local drill.
+  // panel still clears their panel-local drill. 2026-12-13: the same rail
+  // nav drops the persisted drill memory (the SPAs' drills are reset by
+  // the `nav-clear` post, so the remembered rows are stale).
   const handleRailSelect = useCallback((id: PanelId): void => {
     setPanel(id)
+    setExtrasDrill('')
     notifyExtrasRailNav()
-  }, [setPanel])
+  }, [setPanel, setExtrasDrill])
 
   // m11322: an extras tree row (published by a panel SPA) must bring its
   // OWNING panel to the front when clicked — the EE keep-alive keeps
@@ -365,6 +381,53 @@ function Console() {
     setExtrasPanelNavigator((id) => { setPanel(id as PanelId) })
     return () => { setExtrasPanelNavigator(undefined) }
   }, [setPanel])
+
+  // 2026-12-13: persist every extras-row drill into the host pref above
+  // (the functional update keeps the JSON map's read-modify-write
+  // race-free), so a post-refresh SPA remount can be re-drilled.
+  useEffect(() => {
+    setExtrasDrillReporter((panelId, family, rowId) => {
+      setExtrasDrill((current) => {
+        let map: Record<string, unknown> = {}
+        if (current !== '') {
+          try {
+            const parsed: unknown = JSON.parse(current)
+            if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
+              map = parsed as Record<string, unknown>
+            }
+          } catch {
+            // a corrupt value starts fresh — the click just made is the truth
+          }
+        }
+        map[panelId] = { family, rowId }
+        return JSON.stringify(map)
+      })
+    })
+    return () => { setExtrasDrillReporter(undefined) }
+  }, [setExtrasDrill])
+
+  // 2026-12-13: re-arm the remembered drill for the ACTIVE panel once the
+  // pref has landed. The bridge delivers it when the owning SPA (re)
+  // publishes rows containing that row — or immediately if the rows are
+  // already published (the SPA loaded ahead of the host pref). Only the
+  // active panel's entry is armed: a keep-alive, hidden SPA still holds
+  // its own in-memory drill and needs no re-post.
+  useEffect(() => {
+    if (extrasDrill === '') return
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(extrasDrill)
+    } catch {
+      return
+    }
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return
+    const entry = (parsed as Record<string, unknown>)[panel]
+    if (entry === null || typeof entry !== 'object') return
+    const candidate = entry as { family?: unknown; rowId?: unknown }
+    if (typeof candidate.family === 'string' && typeof candidate.rowId === 'string') {
+      armExtrasDrillRestore(panel, candidate.family, candidate.rowId)
+    }
+  }, [panel, extrasDrill])
 
   // Schema-driven CSS: every numeric sidebar setting lands here. The cast is
   // needed because React's CSSProperties type does not enumerate custom
