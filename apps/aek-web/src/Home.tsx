@@ -25,7 +25,8 @@ import { I18nProvider, useI18n } from './i18n.tsx'
 import { useBaseTheme } from './base-theme.ts'
 import { InfoPanels } from './InfoPanels.tsx'
 import { PromptsPanel } from './ConsolePanels.tsx'
-import { oneOf, PREF_KEYS, PrefProvider, useDraftSettings, usePref, usePrefLanded, useSettings } from './preferences.tsx'
+import { PREF_KEYS, PrefProvider, useDraftSettings, usePref, usePrefLanded, useSettings } from './preferences.tsx'
+import { parsePanelId, panelFromPath } from './panel-routing.ts'
 import { startAnimVarsSync } from './anim-vars.ts'
 import { Sidebar } from './Sidebar.tsx'
 import type { PanelId } from './nav-model.ts'
@@ -71,24 +72,6 @@ const PANEL_IDS: readonly PanelId[] = [...NAV_IDS, 'plugins'] as PanelId[]
     outer padding would double the gutters and force the window to
     scroll alongside the panel (the user's 「父容器滚动」report). */
 const PANEL_PAD_OVERRIDES: Partial<Record<PanelId, 'none'>> = { art: 'none' }
-
-/**
- * B round: parse the panel out of the URL PATHNAME (`/websearch` — clean
- * path routing, no `#`). The host web server answers every unknown clean
- * path with the app document (frontend-static SPA fallback), so a pasted
- * or typed URL deep-links straight to the panel.
- * @param pathname - `window.location.pathname`.
- * @param extraIds - plugin-declared panel ids (from the host facts) that
- *   route like static ones; passed live because facts land after boot.
- * @returns the panel id when the path names one, else `undefined`
- * (`'/'` = no panel named; the persisted pref decides).
- */
-function panelFromPath(pathname: string, extraIds?: readonly string[]): PanelId | undefined {
-  const id = pathname.replace(/^\/+/, '').replace(/\/+$/, '')
-  if ((PANEL_IDS as readonly string[]).includes(id)) return id as PanelId
-  if (extraIds !== undefined && extraIds.includes(id)) return id as PanelId
-  return undefined
-}
 
 /** Props kept for API compatibility with earlier aek-home releases. */
 export interface AekHomeProps {
@@ -180,6 +163,13 @@ function Console() {
   // stay tight (only re-run on the landed transition / popstate wiring).
   const declaredIdsRef = useRef(declaredIds)
   declaredIdsRef.current = declaredIds
+  // The first facts read is still in flight: plugin-declared panel ids are
+  // not known YET. While pending, a persisted panel value may not be
+  // rejected just because its declaring plugin is unknown (panel-routing.ts
+  // provisional trust) — and the URL must not be pushed either, lest a
+  // deep link to a declared panel be clobbered before the claim effect can
+  // re-evaluate against the fresh facts.
+  const factsPending = facts.facts === undefined && facts.loading
   // Full-bleed pad: static overrides + every declared panel owns its layout
   // (the plugin SPA scrolls on its own, like the style gallery).
   const padOverrides = useMemo<Partial<Record<PanelId, 'none'>>>(() => {
@@ -187,10 +177,14 @@ function Console() {
     for (const item of declaredPanels) next[item.id as PanelId] = 'none'
     return next
   }, [declaredPanels])
+  // BQ20-4 provisional trust (panel-routing.ts): while the host facts are
+  // still in flight a persisted DECLARED panel value (`websearch`, …) is
+  // re-validated against the facts once they land — rejecting it early is
+  // what made a refresh land on the fallback panel and jump the URL.
   const [panel, setPanel] = usePref<PanelId>(
     PREF_KEYS.panel,
     'runtime',
-    oneOf([...PANEL_IDS, ...declaredIds] as PanelId[]),
+    raw => parsePanelId(raw, PANEL_IDS, declaredIds, factsPending) as PanelId | undefined,
   )
   const { prefs } = useSettings()
   const currentSlot = useCurrentSlot()
@@ -228,7 +222,7 @@ function Console() {
   // re-asserted back to the URL's panel (the "twitching" the user saw).
   useEffect(() => {
     if (!landed) return
-    const parsed = panelFromPath(window.location.pathname, declaredIdsRef.current)
+    const parsed = panelFromPath(window.location.pathname, PANEL_IDS, declaredIdsRef.current)
     if (parsed !== undefined && parsed !== panelRef.current) {
       urlDrivenRef.current = true
       setPanel(parsed)
@@ -242,15 +236,20 @@ function Console() {
       urlDrivenRef.current = false
       return
     }
+    // Facts still in flight: a panel DECLARED by a plugin is not a known id
+    // yet, and pushing now would clobber a deep link to it before the claim
+    // effect above can re-evaluate against the fresh facts. Re-run on the
+    // pending→settled flip settles the URL without a duplicate entry.
+    if (factsPending) return
     const target = `/${panel}`
     if (window.location.pathname !== target) {
       window.history.pushState(null, '', target)
     }
-  }, [panel, landed])
+  }, [panel, landed, factsPending])
   // URL → panel (browser back/forward / a typed or pasted path).
   // Registered EXACTLY ONCE (deps []): `setPanel` (usePref's `update`) gets
   // a fresh identity on every Console render — its `parse` argument
-  // (`oneOf([...])` above) is a new closure each render — so a `[setPanel]`
+  // (`parsePanelId` above) is a new closure each render — so a `[setPanel]`
   // dependency tore the listener down and re-added it on every render. Any
   // popstate that fired inside that remove→add gap was LOST, leaving the
   // panel (lit row + content) on the old value while the URL moved on: the
@@ -258,7 +257,7 @@ function Console() {
   // without re-registering.
   useEffect(() => {
     const onPopState = (): void => {
-      const parsed = panelFromPath(window.location.pathname, declaredIdsRef.current)
+      const parsed = panelFromPath(window.location.pathname, PANEL_IDS, declaredIdsRef.current)
       if (parsed !== undefined && parsed !== panelRef.current) {
         urlDrivenRef.current = true
         setPanelRef.current(parsed)
