@@ -216,3 +216,23 @@
     background-position: -100% 0;
   }
 }
+
+/* The library face's sticky search toolbar (SPA side). The host's
+   index.css declares a same-named rule, but the panel is embedded as a
+   SEPARATE document — the host's styles never cross the iframe boundary.
+   Mirror the host rule: sticky against the SPA's own scroll root (the
+   `p-6` div in App.tsx). The frosted 82% surface + 10px blur stays as the
+   DEFAULT (a boxed card over it looked heavy); a borderless tinted strip
+   opts back into a plain background via `.aek-sticky-panel-search--plain`. */
+.aek-sticky-panel-search {
+  position: sticky;
+  top: 0.75rem;
+  z-index: 3;
+  background: color-mix(in srgb, var(--aek-surface) 82%, transparent);
+  backdrop-filter: blur(10px) saturate(1.2);
+}
+
+.aek-sticky-panel-search--plain {
+  background: var(--aek-surface-subtle);
+  backdrop-filter: none;
+}

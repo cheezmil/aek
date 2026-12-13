@@ -70,6 +70,20 @@ export interface RecycleEntry {
   disabledReason: DisableReason
 }
 
+/** X2: read-side status breakdown of one live pool (see `poolBreakdown`). */
+export interface PoolBreakdown {
+  /** Every live row (recycle excluded). */
+  total: number
+  /** Enabled and out of its transient cooldown right now. */
+  enabled: number
+  /** Parked (disabled) for any reason. */
+  disabled: number
+  /** Parked because the upstream reported out-of-quota (HTTP 402/432). */
+  balance: number
+  /** Parked because the upstream reported the key as invalid / not allowed (HTTP 401/403). */
+  invalid: number
+}
+
 /** The subset of better-sqlite3's statement API used here. */
 interface Statement {
   /** Execute the statement with bound parameters. */
@@ -160,6 +174,15 @@ function reasonOf(raw: unknown): DisableReason {
   return raw === 'manual' || raw === 'balance' || raw === 'invalid' ? raw : 'auto'
 }
 
+/**
+ * @param db - an open pool handle.
+ * @returns id → recorded disable reason, read straight off the `key_flags` side table.
+ */
+function readFlags(db: DatabaseHandle): Map<number, DisableReason> {
+  const rows = db.prepare('SELECT key_id, reason FROM key_flags').all() as FlagRow[]
+  return new Map(rows.map(row => [row.key_id, reasonOf(row.reason)]))
+}
+
 /** CRUD over one provider's encrypted key pool. */
 export class KeyPool {
   /** @param kind - provider kind (adapter name). */
@@ -187,10 +210,9 @@ export class KeyPool {
     }
   }
 
-  /** @returns id → recorded disable reason. */
+  /** @param db - an open pool handle. @returns id → recorded disable reason. */
   private flags(db: DatabaseHandle): Map<number, DisableReason> {
-    const rows = db.prepare('SELECT key_id, reason FROM key_flags').all() as FlagRow[]
-    return new Map(rows.map(row => [row.key_id, reasonOf(row.reason)]))
+    return readFlags(db)
   }
 
   /** @returns masked live rows in insertion order. */
@@ -421,4 +443,118 @@ export class KeyPool {
       return true
     })
   }
+
+  /**
+   * X2 (2026-12-13): the host search runtime's key source. Usable pool keys
+   * are the enabled rows that are not inside a transient cooldown. This is
+   * the ONE method that hands out plaintext; the value is consumed inside a
+   * single search walk (never persisted, logged or sent to the browser).
+   * @returns id + literal for every usable row, in pool order.
+   */
+  poolKeys(): Array<{ id: number; value: string }> {
+    const now = Date.now()
+    return this.transact(store =>
+      store.load()
+        .filter(entry => !entry.disabled && entry.cooldownEnd <= now)
+        .map(entry => ({ id: entry.id, value: entry.key })))
+  }
+
+  /**
+   * X2: host-runtime feedback — a successful attempt clears the transient
+   * failure state, so a healthy key rotates back into service immediately.
+   * (A disabled key is never attempted, so this can never re-enable one
+   * the operator parked.)
+   * @param id - real row id of the key that served the attempt.
+   */
+  reportSuccess(id: number): void {
+    this.transact((store) => {
+      store.enableById(id)
+    })
+  }
+
+  /**
+   * X2: host-runtime feedback — auto-disable a key after a PERMANENT
+   * upstream refusal. The classification mirrors the search CLI: 401/403
+   * record `invalid`; 402/432 record `balance` (out of quota / balance).
+   * @param id - real row id of the failing key.
+   * @param reason - the recorded cause.
+   */
+  autoDisable(id: number, reason: 'balance' | 'invalid'): void {
+    this.transact((_store, db) => {
+      db.prepare('UPDATE keys SET disabled=1 WHERE id=?').run(id)
+      db.prepare('INSERT OR REPLACE INTO key_flags (key_id, reason) VALUES (?, ?)').run(id, reason)
+    })
+  }
+
+  /**
+   * X2: host-runtime feedback — a TRANSIENT failure (5xx, timeout, network)
+   * earns a backoff cooldown instead of a disable: `failures++` and
+   * `cooldown_end` moves forward, while the key stays enabled and rotation
+   * skips it until the cooldown expires.
+   * @param id - real row id of the failing key.
+   */
+  noteTransientFailure(id: number): void {
+    this.transact((_store, db) => {
+      db.prepare('UPDATE keys SET failures = failures + 1 WHERE id=?').run(id)
+      const rows = db.prepare('SELECT failures FROM keys WHERE id=?').all(id) as Array<{ failures: number }>
+      const failures = rows[0]?.failures ?? 1
+      db.prepare('UPDATE keys SET cooldown_end = ? WHERE id=?').run(
+        Date.now() + transientCooldownMs(failures),
+        id,
+      )
+    })
+  }
+}
+
+/**
+ * X2: the transient backoff schedule shared with the search CLI's rotation:
+ * 1 min, 5 min, 25 min, … capped at one hour. The exponent is clamped so
+ * the arithmetic never overflows for a long failure run.
+ * @param failures - failure count AFTER the just-recorded failure.
+ * @returns the cooldown window in milliseconds.
+ */
+export function transientCooldownMs(failures: number): number {
+  const step = Math.max(1, Math.min(failures, 12))
+  return Math.min(60_000 * 5 ** (step - 1), 3_600_000)
+}
+
+/**
+ * X2 (2026-12-13): the READ-side pool breakdown that powers the status
+ * snapshot. It runs on an ALREADY-OPEN `KeyStore` (the pre-warmed shared
+ * handle used by `admin.readStatus`) and re-borrows that store's database
+ * handle — no fresh key-derivation, so the panel's first request stays fast.
+ *
+ * It counts how many live keys are in service / parked, and how many of the
+ * parked keys were auto-caused by the upstream (out-of-quota `balance`,
+ * invalid key `invalid`) as recorded in `key_flags`. When the installed
+ * KeyStore build cannot expose its handle, the reason table is unreadable and
+ * every parked key simply falls back to the `auto` cause — the counts are
+ * still reported.
+ * @param store - a live, already-opened KeyStore (NOT closed by this).
+ * @returns the breakdown for this provider's pool.
+ */
+export function poolBreakdown(store: KeyStore): PoolBreakdown {
+  const now = Date.now()
+  const rows = store.load()
+  let flags: Map<number, DisableReason> | undefined
+  try {
+    flags = readFlags(dbOf(store))
+  } catch {
+    flags = undefined
+  }
+  let enabled = 0
+  let disabled = 0
+  let balance = 0
+  let invalid = 0
+  for (const row of rows) {
+    if (row.disabled) {
+      disabled += 1
+      const reason = (flags?.get(row.id) ?? 'auto')
+      if (reason === 'balance') balance += 1
+      else if (reason === 'invalid') invalid += 1
+    } else if (row.cooldownEnd <= now) {
+      enabled += 1
+    }
+  }
+  return { total: rows.length, enabled, disabled, balance, invalid }
 }

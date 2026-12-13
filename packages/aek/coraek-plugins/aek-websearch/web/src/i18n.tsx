@@ -13,7 +13,7 @@
  *
  * @module @cheezmil/aek-websearch/web/src/i18n
  */
-import { createContext, useContext, useMemo, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { usePref, oneOf } from './preferences.tsx'
 
 /** The two locales the console supports. */
@@ -118,6 +118,7 @@ const ZH: Record<string, string | undefined> = {
   'websearch.ranking.reason.network-error': '网络不可达',
   'websearch.ranking.rank': '{n}',
   'websearch.ranking.groupCount': '{n} 家',
+  'websearch.ranking.tierEmpty': '暂无提供商',
   'websearch.ranking.empty': '没有符合筛选条件的提供商','websearch.back': '返回',
   'websearch.title': 'Web Search',
   'websearch.subtitle': '提供商与密钥池管理',
@@ -133,6 +134,10 @@ const ZH: Record<string, string | undefined> = {
   'websearch.status.flat': '扁平列表',
   'websearch.status.disabled': '已停用',
   'websearch.status.loading': '读取中',
+  'websearch.pool.parked': '停用 {n}',
+  'websearch.pool.parkedTip': '{n} 个密钥被上游自动停用（不可用）',
+  'websearch.pool.attention': '有密钥已不可用',
+  'websearch.pool.attentionDesc': '共 {n} 个密钥被上游自动停用：余额不足 {balance} 个，无效或权限不足 {invalid} 个。它们当前无法用于搜索，确认额度恢复或更换密钥后再重新启用。',
 
 }
 
@@ -232,6 +237,7 @@ const EN: Record<string, string | undefined> = {
   'websearch.ranking.reason.network-error': 'the network was unreachable',
   'websearch.ranking.rank': '{n}',
   'websearch.ranking.groupCount': '{n} providers',
+  'websearch.ranking.tierEmpty': 'No providers',
   'websearch.ranking.empty': 'No providers match these filters','websearch.back': 'Back',
   'websearch.title': 'Web Search',
   'websearch.subtitle': 'Providers & key pools',
@@ -247,6 +253,10 @@ const EN: Record<string, string | undefined> = {
   'websearch.status.flat': 'Flat list',
   'websearch.status.disabled': 'Disabled',
   'websearch.status.loading': 'Loading',
+  'websearch.pool.parked': '{n} parked',
+  'websearch.pool.parkedTip': '{n} key(s) auto-disabled by the upstream (unusable)',
+  'websearch.pool.attention': 'Some keys are unusable',
+  'websearch.pool.attentionDesc': '{n} key(s) auto-disabled by the upstream: {balance} with insufficient balance, {invalid} invalid or lacking permission. They cannot be used for search right now; re-enable them only after the quota is restored or the keys are replaced.',
 
 }
 
@@ -288,7 +298,25 @@ const I18nContext = createContext<I18nValue | undefined>(undefined)
  * @param props.children - the SPA tree.
  */
 export function I18nProvider({ children }: { children: ReactNode }): ReactNode {
-  const [locale] = usePref<Locale>(LOCALE_KEY, 'zh-CN', oneOf(LOCALES))
+  // The mount-time snapshot of the host pref — the SPA's locale source of
+  // record until the host pushes a live switch (below).
+  const [prefLocale] = usePref<Locale>(LOCALE_KEY, 'zh-CN', oneOf(LOCALES))
+  // Host → SPA locale broadcast (apps/aek-web/src/locale-bridge.ts): a
+  // mid-session host language switch posts `aek-host-locale` into every
+  // registered console iframe; the pushed value overrides the mount
+  // snapshot so the panel follows the console language live.
+  const [hostLocale, setHostLocale] = useState<Locale | null>(null)
+  useEffect(() => {
+    const onMessage = (event: MessageEvent): void => {
+      const data = event.data as { type?: unknown; locale?: unknown } | null
+      if (data === null || typeof data !== 'object') return
+      if (data.type !== 'aek-host-locale') return
+      if (data.locale === 'zh-CN' || data.locale === 'en-US') setHostLocale(data.locale)
+    }
+    window.addEventListener('message', onMessage)
+    return () => { window.removeEventListener('message', onMessage) }
+  }, [])
+  const locale = hostLocale ?? prefLocale
   const value = useMemo<I18nValue>(() => {
     const t = (key: string): string => spaceMixed(DICTS[locale][key] ?? ZH[key] ?? key)
     const tf = (key: string, values?: Readonly<Record<string, string | number>>): string =>

@@ -21,6 +21,11 @@
  *   - i18n (2026-12-09): A1 without `aek.i18n` / missing a required locale /
  *     empty resource → i18n gate fails; A1 with zh-CN + en-US declared and
  *     shipped passes; A2 (exclusive) without i18n is exempt
+  *   - localeSync (2026-12-12): a host <-> plugin-SPA language sync must stay
+  *     intact. A plugin SPA that reads the host `aek-home.locale` pref but
+  *     does NOT listen for the host's `aek-host-locale` broadcast is a
+  *     desync and must fail the gate; the host bridge (locale-bridge.ts)
+  *     being absent also fails the gate.
  *
  * Usage: node scripts/aek/rules-selftest.mjs [--json]
  *
@@ -81,6 +86,25 @@ const I18N_RESOURCE = (locale) => JSON.stringify({
 const checks = []
 /** @param {string} name @param {boolean} ok @param {string} detail */
 const record = (name, ok, detail) => checks.push({ name, ok, detail })
+
+/**
+ * Materialize the host-side locale bridge in a throwaway repo so the host
+ * face of the localeSync gate passes; cases then exercise the plugin face.
+ * @param {string} root - the fake repository root.
+ */
+function writeHostBridge(root) {
+  const dir = join(root, 'apps', 'aek-web', 'src')
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, 'locale-bridge.ts'),
+    "const HOST_LOCALE_MSG = 'aek-host-locale'\n"
+    + 'export const registerLocaleIframe = (_iframe) => {}\n'
+    + 'export const unregisterLocaleIframe = (_iframe) => {}\n'
+    + 'export const publishHostLocale = (_locale) => {}\n')
+  writeFileSync(join(dir, 'i18n.tsx'),
+    "import { publishHostLocale } from './locale-bridge.ts'\npublishHostLocale('zh-CN')\n")
+  writeFileSync(join(dir, 'Home.tsx'),
+    "import { registerLocaleIframe } from './locale-bridge.ts'\nregisterLocaleIframe(iframe)\n")
+}
 
 /** Run each case, cleaning up its temp tree. */
 function run() {
@@ -519,6 +543,55 @@ function run() {
         'export function Card() {\n  return <div className="rounded-lg border bg-card p-4">body</div>\n}\n')
       const result = verifyBuildRules({ root, only: 'uiNotices' })
       record('plain bordered card passes uiNotices', result.ok, result.gates[0]?.problems.join(' ') ?? '')
+    } finally { rmSync(root, { recursive: true, force: true }) }
+  }
+
+  // ── localeSync gate (2026-12-12): host ↔ plugin-SPA language sync. ──────
+  // 33. A synced plugin SPA (reads the host pref AND listens for the host
+  //     broadcast) with an intact host bridge passes.
+  {
+    const root = fakeRepo({ distribution: 'A1' })
+    try {
+      writeHostBridge(root)
+      const srcDir = join(root, 'packages', 'aek', 'coraek-plugins', 'fake', 'web', 'src')
+      mkdirSync(srcDir, { recursive: true })
+      writeFileSync(join(srcDir, 'i18n.tsx'),
+        "const LOCALE_KEY = 'aek-home.locale'\n"
+        + "const BROADCAST = 'aek-host-locale'\n"
+        + "window.addEventListener('message', (e) => { if (e.data && e.data.type === BROADCAST) {} })\n")
+      const result = verifyBuildRules({ root, only: 'localeSync' })
+      record('synced plugin passes localeSync', result.ok, result.gates[0]?.problems.join(' ') ?? '')
+    } finally { rmSync(root, { recursive: true, force: true }) }
+  }
+
+  // 34. A plugin SPA that READS the host pref but does NOT listen for the
+  //     broadcast is a desync and must fail.
+  {
+    const root = fakeRepo({ distribution: 'A1' })
+    try {
+      writeHostBridge(root)
+      const srcDir = join(root, 'packages', 'aek', 'coraek-plugins', 'fake', 'web', 'src')
+      mkdirSync(srcDir, { recursive: true })
+      writeFileSync(join(srcDir, 'i18n.tsx'),
+        "const LOCALE_KEY = 'aek-home.locale'\n// no broadcast listener\n")
+      const result = verifyBuildRules({ root, only: 'localeSync' })
+      const problem = result.gates[0]?.problems.join(' ') ?? ''
+      record('unsynced reader fails localeSync', !result.ok && problem.includes('fake'), problem.slice(0, 140))
+    } finally { rmSync(root, { recursive: true, force: true }) }
+  }
+
+  // 35. A missing host bridge (no locale-bridge.ts) fails the gate even when
+  //     the plugin is self-consistent.
+  {
+    const root = fakeRepo({ distribution: 'A1' })
+    try {
+      const srcDir = join(root, 'packages', 'aek', 'coraek-plugins', 'fake', 'web', 'src')
+      mkdirSync(srcDir, { recursive: true })
+      writeFileSync(join(srcDir, 'i18n.tsx'),
+        "const LOCALE_KEY = 'aek-home.locale'\nconst BROADCAST = 'aek-host-locale'\n")
+      const result = verifyBuildRules({ root, only: 'localeSync' })
+      const problem = result.gates[0]?.problems.join(' ') ?? ''
+      record('missing host bridge fails localeSync', !result.ok && problem.includes('locale-bridge.ts'), problem.slice(0, 140))
     } finally { rmSync(root, { recursive: true, force: true }) }
   }
 }

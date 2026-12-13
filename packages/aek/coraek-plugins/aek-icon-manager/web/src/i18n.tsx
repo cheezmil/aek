@@ -12,7 +12,7 @@
  *
  * @module @cheezmil/aek-icon-manager/web/src/i18n
  */
-import { createContext, useContext, useMemo, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { usePref, oneOf } from './preferences.tsx'
 
 /** The two locales the console supports. */
@@ -99,7 +99,25 @@ const I18nContext = createContext<I18nValue | undefined>(undefined)
  * @param props.children - the SPA tree.
  */
 export function I18nProvider({ children }: { children: ReactNode }): ReactNode {
-  const [locale] = usePref<Locale>(LOCALE_KEY, 'zh-CN', oneOf(LOCALES))
+  // The mount-time snapshot of the host pref — the SPA's locale source of
+  // record until the host pushes a live switch (below).
+  const [prefLocale] = usePref<Locale>(LOCALE_KEY, 'zh-CN', oneOf(LOCALES))
+  // Host → SPA locale broadcast (apps/aek-web/src/locale-bridge.ts): a
+  // mid-session host language switch posts `aek-host-locale` into every
+  // registered console iframe; the pushed value overrides the mount
+  // snapshot so the panel follows the console language live.
+  const [hostLocale, setHostLocale] = useState<Locale | null>(null)
+  useEffect(() => {
+    const onMessage = (event: MessageEvent): void => {
+      const data = event.data as { type?: unknown; locale?: unknown } | null
+      if (data === null || typeof data !== 'object') return
+      if (data.type !== 'aek-host-locale') return
+      if (data.locale === 'zh-CN' || data.locale === 'en-US') setHostLocale(data.locale)
+    }
+    window.addEventListener('message', onMessage)
+    return () => { window.removeEventListener('message', onMessage) }
+  }, [])
+  const locale = hostLocale ?? prefLocale
   const value = useMemo<I18nValue>(() => {
     const t = (key: string): string => spaceMixed(DICTS[locale][key] ?? ZH[key] ?? key)
     const tf = (key: string, values?: Readonly<Record<string, string | number>>): string =>

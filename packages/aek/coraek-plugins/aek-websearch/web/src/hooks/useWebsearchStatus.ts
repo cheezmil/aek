@@ -23,6 +23,12 @@ export interface ProviderStatus {
   keyCount?: number | undefined
   /** Whether the provider has a key pool file at all. */
   hasPool: boolean
+  /** X2: how many pool keys are currently parked (any reason). */
+  disabledKeys?: number | undefined
+  /** X2: parked because the upstream reported out-of-quota (HTTP 402/432). */
+  balanceKeys?: number | undefined
+  /** X2: parked because the upstream reported the key invalid / not allowed (HTTP 401/403). */
+  invalidKeys?: number | undefined
 }
 
 /** The status snapshot the host reports. */

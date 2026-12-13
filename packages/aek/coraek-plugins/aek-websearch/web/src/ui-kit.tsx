@@ -276,13 +276,21 @@ export function FilterPill({ label, count, active, onToggle }: FilterPillProps) 
   return (
     <Button
       size="sm"
-      variant={active ? 'secondary' : 'outline'}
+      variant="outline"
       aria-pressed={active}
       onClick={onToggle}
-      className={cn('h-6 px-2.5 gap-1.5 text-2xxs font-normal', !active && 'text-muted-foreground')}
+      className={cn(
+        'h-7 gap-1.5 rounded-full px-3 text-2xs font-medium shadow-none',
+        active
+          ? 'border-accent-border bg-accent-soft text-accent-ink hover:border-accent-border hover:bg-accent-soft'
+          : 'border-border bg-card text-muted-foreground hover:text-foreground hover:bg-surface-hover',
+      )}
     >
+      {active
+        ? <Icon name="check" size={11} className="shrink-0" />
+        : null}
       {label}
-      {count !== undefined && <span className={cn('tabular-nums', !active && 'text-muted-foreground')}>{count}</span>}
+      {count !== undefined && <span className={cn('tabular-nums opacity-80')}>{count}</span>}
     </Button>
   )
 }

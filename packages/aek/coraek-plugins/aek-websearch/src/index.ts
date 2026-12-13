@@ -16,9 +16,9 @@
 import type { Context } from '@cheezmil/coraek/types'
 import type { WebSearchProvider } from '@deepseek-ai/dsh-web'
 import type { AggregatedSearchConfig } from './types.ts'
-import { AggregatedSearchProvider } from './provider.ts'
+import { AggregatedSearchProvider, AGGREGATED_PROVIDER_ID } from './provider.ts'
 import { Config } from './config.ts'
-import { AGGREGATED_PROVIDER_ID } from './provider.ts'
+import { PoolRuntime } from './pool-runtime.ts'
 
 /** Cordis plugin name used by loader diagnostics. */
 export const name = 'web-search-aggregation'
@@ -53,11 +53,20 @@ interface WebSeam {
  */
 export function apply(ctx: Context, config: AggregatedSearchConfig): void {
   const web = (ctx as Context & { web: WebSeam }).web
+  // X2: one shared pool bridge for this host process; the provider's option
+  // shape is structural, so `PoolRuntime` satisfies it directly.
+  const pool = new PoolRuntime()
   web.registerSearchProvider(new AggregatedSearchProvider({
     config: () => config,
     resolveKey: async (ref: string) => {
       const key = ctx.get('credentials')?.get(ref)
       return key?.value
+    },
+    pool: {
+      keysOf: (kind: string) => pool.keysOf(kind),
+      reportOutcome: (kind: string, id: number, outcome: 'success' | 'failure', httpStatus?: number) => {
+        pool.reportOutcome(kind, id, outcome, httpStatus)
+      },
     },
     logger: {
       info: (format: string, ...args: unknown[]) =>

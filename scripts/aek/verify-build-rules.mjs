@@ -38,6 +38,20 @@
  *               plugin `web/src/**` house source (the lint-exempt vendored
  *               `components/beui/**` subtree is skipped) for the in-flow
  *               notice-pill signature; any hit blocks the build.
+ *   - localeSync (2026-12-12) a host ↔ plugin-SPA LANGUAGE sync must stay
+ *               structurally intact: the host console SPA publishes every
+ *               locale change into its registered plugin iframes
+ *               (locale-bridge.ts, the host's twin of the theme bridge), and
+ *               every plugin SPA that reads the host `aek-home.locale` pref
+ *               must also LISTEN for that broadcast — otherwise a language
+ *               switch that does not reach a panel silently desyncs it.
+ *               Host face: locale-bridge.ts + i18n.tsx publisher + Home.tsx
+ *               iframe registration. Plugin face: any plugin `web/src`/
+ *               `src/web` SPA source containing the `'aek-home.locale'`
+ *               literal must contain the host's OWN broadcast literal
+ *               (extracted from locale-bridge.ts, so the two sides cannot
+ *               drift apart); a desync blocks the build (pair with the
+ *               localeSync rules-selftest for the negative case).
  *   - navLabels (m05137) the primary-rail ENTRY-label iron rule is intact:
  *               home entries show exactly 首页 / Home, settings entries exactly
  *               设置 / Settings (never a family-name duplicate), and every tree
@@ -335,6 +349,121 @@ export function checkI18nGate(root = repoRoot()) {
 }
 
 /**
+ * localeSync gate (2026-12-12 user ruling): host ↔ plugin language sync must
+ * stay structurally intact — a language switch that does not reach a plugin
+ * panel is a regression, and it must fail the build/CI instead of surfacing
+ * as a desynced panel.
+ *
+ * The mechanism it pins (host `apps/aek-web/src` + the four official plugin
+ * SPAs):
+ *   host side:
+ *     - locale-bridge.ts owns the `aek-host-locale` message literal and the
+ *       iframe registry (registerLocaleIframe / unregisterLocaleIframe /
+ *       publishHostLocale);
+ *     - the host I18nProvider publishes every locale change (publishHostLocale);
+ *     - Home.tsx registers every console SPA iframe (registerLocaleIframe).
+ *   plugin side:
+ *     - ANY package whose SPA source reads the host `aek-home.locale` pref
+ *       must also LISTEN for the broadcast — its source contains the very
+ *       same `aek-host-locale` literal the host publishes (extracted from
+ *       locale-bridge.ts, so the two sides can never drift apart).
+ *
+ * Both SPA layouts are covered: `web/src` (websearch / skill-manager /
+ * icon-manager / quick-prompt / prompt-manager / translate) and `src/web`
+ * (ui-gallery). The vendored `beui` subtree is house-exempt like uiNotices.
+ *
+ * @param {string} [root] - repository root.
+ * @returns {{ ok: boolean, problems: string[], readers: number, missing: number }} result.
+ */
+export function checkLocaleSync(root = repoRoot()) {
+  const problems = []
+  const read = rel => {
+    const p = join(root, rel)
+    return existsSync(p) ? readFileSync(p, 'utf8') : null
+  }
+
+  // ── host face: the bridge, its publisher, and the iframe registration ──
+  const bridge = read('apps/aek-web/src/locale-bridge.ts')
+  const BRIDGE_REL = 'apps/aek-web/src/locale-bridge.ts'
+  if (bridge === null) {
+    problems.push(`${BRIDGE_REL} 不存在（宿主语言同步桥缺失——宿主切语言无法到达插件 SPA）`)
+  } else {
+    for (const marker of [
+      "const HOST_LOCALE_MSG = 'aek-host-locale'",
+      'export const registerLocaleIframe',
+      'export const unregisterLocaleIframe',
+      'export const publishHostLocale',
+    ]) {
+      if (!bridge.includes(marker)) problems.push(`locale-bridge.ts 缺失契约 ${marker}`)
+    }
+  }
+
+  const hostI18n = read('apps/aek-web/src/i18n.tsx')
+  if (hostI18n === null) {
+    problems.push('apps/aek-web/src/i18n.tsx 不存在（宿主 I18nProvider 是语言切换的源）')
+  } else if (!hostI18n.includes('publishHostLocale(')) {
+    problems.push('i18n.tsx 未调用 publishHostLocale( — 宿主语言切换没有广播给插件 iframe')
+  }
+
+  const hostHome = read('apps/aek-web/src/Home.tsx')
+  if (hostHome === null) {
+    problems.push('apps/aek-web/src/Home.tsx 不存在（宿主控制台壳缺失）')
+  } else if (!hostHome.includes('registerLocaleIframe(')) {
+    problems.push('Home.tsx 未调用 registerLocaleIframe( — 插件 SPA iframe 没有注册进语言广播')
+  }
+
+  // The broadcast literal the host publishes — extracted from the bridge so
+  // the plugin face is checked against the host's OWN literal (drift fails).
+  // Fallback = the canonical literal when the bridge is broken/absent.
+  const hostLiteral = (bridge ?? '').match(/HOST_LOCALE_MSG\s*=\s*'([^']+)'/)
+  const canonical = hostLiteral !== null ? hostLiteral[1] : 'aek-host-locale'
+
+  // ── plugin face: every SPA that READS the host locale pref must LISTEN ──
+  let readers = 0
+  let missing = 0
+
+  function walk(dirPath, onFile) {
+    if (!existsSync(dirPath)) return
+    for (const entry of readdirSync(dirPath)) {
+      const abs = join(dirPath, entry)
+      if (statSync(abs).isDirectory()) {
+        // The vendored beUI subtree stays lint-exempt and is not house code.
+        if (entry === 'beui') continue
+        walk(abs, onFile)
+      } else if (/\.(tsx|jsx|ts|js|mjs)$/.test(entry)) {
+        onFile(abs)
+      }
+    }
+  }
+
+  for (const dir of pluginDirs(root)) {
+    // Both SPA layouts: web/src (most plugins) and src/web (ui-gallery).
+    const spaRoots = [join(root, dir, 'web', 'src'), join(root, dir, 'src', 'web')]
+    let readsHostLocale = false
+    let listensForBroadcast = false
+    for (const spaRoot of spaRoots) {
+      walk(spaRoot, abs => {
+        const source = readFileSync(abs, 'utf8')
+        if (source.includes("'aek-home.locale'")) readsHostLocale = true
+        if (source.includes(`'${canonical}'`)) listensForBroadcast = true
+      })
+    }
+    if (!readsHostLocale) continue
+    readers += 1
+    if (!listensForBroadcast) {
+      missing += 1
+      problems.push(
+        `${dir} 的 SPA 读了宿主语言偏好 'aek-home.locale' 却没有监听宿主广播 '${canonical}'`
+        + ' — 宿主切换语言不会实时到达这个面板，'
+        + ' 请在该插件的 I18nProvider 加 message 监听（参照 aek-websearch/web/src/i18n.tsx）。',
+      )
+    }
+  }
+
+  return { ok: problems.length === 0, problems, readers, missing }
+}
+
+/**
  * m04192③ (2026-12-10 user ruling): the host console app (`apps/aek-web`)
  * must NOT contain any plugin-specific frontend or backend code. Every
  * coraek plugin's console UI lives in the plugin's OWN `web/` SPA
@@ -508,7 +637,7 @@ export function checkPluginLeak(root = repoRoot()) {
 export function verifyBuildRules(options = {}) {
   const root = options.root ?? repoRoot()
   const requested = options.only === undefined
-    ? ['classes', 'signing', 'publish', 'external', 'hosts', 'uiStyle', 'uiNotices', 'navLabels', 'i18n', 'pluginLeak']
+    ? ['classes', 'signing', 'publish', 'external', 'hosts', 'uiStyle', 'uiNotices', 'localeSync', 'navLabels', 'i18n', 'pluginLeak']
     : [options.only]
   /** @type {{ name: string, ok: boolean, problems: string[] }[]} */
   const gates = []
@@ -546,6 +675,10 @@ export function verifyBuildRules(options = {}) {
   if (requested.includes('uiNotices')) {
     const result = checkUiNotices(root)
     gates.push({ name: 'uiNotices', ok: result.ok, problems: result.problems })
+  }
+  if (requested.includes('localeSync')) {
+    const result = checkLocaleSync(root)
+    gates.push({ name: 'localeSync', ok: result.ok, problems: result.problems })
   }
   if (requested.includes('navLabels')) {
     const result = checkNavLabels(root)
@@ -612,6 +745,15 @@ export function assertBuildRules(options = {}) {
       lines.push('    · 禁止渲染一个带 border/rounded/px/py/mb 的内联文档流通知条（那种「已分发 1 项技能 ✕」式提示）。')
       lines.push('  修复：把命中处改成悬浮 toast（如各插件 web 已 vendored 的 beUI AnimatedToastStack，position=fixed + portal）。')
       lines.push('  单独复查（只读）：node scripts/aek/verify-build-rules.mjs --only uiNotices')
+    }
+    if (gate.name === 'localeSync') {
+      lines.push('', '  宿主 ↔ 插件 SPA 语言同步必须保持完好（2026-12-12 用户裁定）：')
+      lines.push('    · 宿主 I18nProvider 每次语言切换都要经 apps/aek-web/src/locale-bridge.ts')
+      lines.push('      publishHostLocale( 广播进所有已注册的插件 iframe（registerLocaleIframe）；')
+      lines.push('    · 任何读了宿主语言偏好 aek-home.locale 的插件 SPA，必须同时监听该广播')
+      lines.push('      （监听宿主发布的那个消息字面量），宿主切语言时面板实时跟随。')
+      lines.push('  修复：在插件的 I18nProvider 加 window message 监听（参照 aek-websearch/web/src/i18n.tsx）。')
+      lines.push('  单独复查（只读）：node scripts/aek/verify-build-rules.mjs --only localeSync')
     }
     if (gate.name === 'navLabels') {
       lines.push('', '  一级侧边栏条目标签铁律（m05137）：')

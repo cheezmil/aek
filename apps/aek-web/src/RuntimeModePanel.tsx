@@ -265,6 +265,12 @@ export function RuntimeModePanel({ refreshSignal }: { refreshSignal: number }) {
   }, [refreshSignal, state.refresh, facts.refresh])
   const current = state.status?.current.slot
   const health = state.health
+  // 2026-12-12 user ruling: the three host-persisted settings below (S7
+  // auto-release / S9 auto-close-next / BB source-map build flag) live in the
+  // SERVING slot's <AEK_HOME> — and only the current slot's files matter to
+  // the release chain. So on the Next slot's console they render greyed out,
+  // each carrying a "current-only" lock hint.
+  const currentOnly = current === 'next'
 
   const endpointFor = (slot: Slot): SlotEndpoint | undefined => facts.facts?.endpoints.find(item => item.slot === slot)
 
@@ -570,27 +576,41 @@ export function RuntimeModePanel({ refreshSignal }: { refreshSignal: number }) {
           ? null
           : (
             <div className="flex flex-col gap-1.5 mt-4 p-5 border border-border rounded-sm bg-surface-subtle">
-              <div className="flex items-start justify-between gap-3">
-                <Label className="grow basis-auto text-xs-plus leading-normal text-text">{t('runtime.aiRelease.title')}</Label>
-                {/* HH round: the standard shadcn (Radix) Switch via the
-                    ui-kit ToggleSwitch. */}
-                <ToggleSwitch
-                  checked={aiRelease.allowed === true}
-                  locked={aiRelease.busy || aiRelease.allowed === undefined}
-                  onChange={(next) => { void aiRelease.setAllowed(next) }}
-                  label={t('runtime.aiRelease.title')}
-                />
+              {/* 2026-12-12 user ruling: on the Next slot the setting
+                  content is greyed out (dimmed + desaturated, the switch is
+                  locked above); only the lock hint below stays full
+                  contrast so it is always legible. */}
+              <div className={cn('flex flex-col gap-1.5', currentOnly && 'opacity-50 saturate-0')}>
+                <div className="flex items-start justify-between gap-3">
+                  <Label className="grow basis-auto text-xs-plus leading-normal text-text">{t('runtime.aiRelease.title')}</Label>
+                  {/* HH round: the standard shadcn (Radix) Switch via the
+                      ui-kit ToggleSwitch. */}
+                  <ToggleSwitch
+                    checked={aiRelease.allowed === true}
+                    locked={currentOnly || aiRelease.busy || aiRelease.allowed === undefined}
+                    onChange={(next) => { void aiRelease.setAllowed(next) }}
+                    label={t('runtime.aiRelease.title')}
+                  />
+                </div>
+                <p className="m-0 text-xs leading-160 text-text-muted">{t('runtime.aiRelease.desc')}</p>
+                {/* BB round: the ON state renders NO text — the switch itself
+                    shows the state, and "on" is the expected default, so a
+                    "已开启" label next to it is noise (user ruling). Only the
+                    OFF state gets a callout (it is the abnormal one). */}
+                {aiRelease.allowed === undefined
+                  ? <span className="text-xs text-text-secondary">{t('common.loading')}</span>
+                  : aiRelease.allowed
+                    ? null
+                    : <span className="text-xs text-text-secondary">{t('runtime.aiRelease.off')}</span>}
               </div>
-              <p className="m-0 text-xs leading-160 text-text-muted">{t('runtime.aiRelease.desc')}</p>
-              {/* BB round: the ON state renders NO text — the switch itself
-                  shows the state, and "on" is the expected default, so a
-                  "已开启" label next to it is noise (user ruling). Only the
-                  OFF state gets a callout (it is the abnormal one). */}
-              {aiRelease.allowed === undefined
-                ? <span className="text-xs text-text-secondary">{t('common.loading')}</span>
-                : aiRelease.allowed
-                  ? null
-                  : <span className="text-xs text-text-secondary">{t('runtime.aiRelease.off')}</span>}
+              {currentOnly
+                ? (
+                  <div className="mt-2 flex items-center gap-1.5 border-t border-accent-border pt-2 text-xs leading-normal text-accent-ink">
+                    <Icon name="lock" size={12} className="flex-none" />
+                    {t('runtime.currentOnlyHint')}
+                  </div>
+                )
+                : null}
             </div>
           )}
 
@@ -604,20 +624,30 @@ export function RuntimeModePanel({ refreshSignal }: { refreshSignal: number }) {
           ? null
           : (
             <div className="flex flex-col gap-1.5 mt-4 p-5 border border-border rounded-sm bg-surface-subtle">
-              <div className="flex items-start justify-between gap-3">
-                <Label className="grow basis-auto text-xs-plus leading-normal text-text">{t('runtime.autoCloseNext.title')}</Label>
-                <ToggleSwitch
-                  checked={aiRelease.autoCloseNext}
-                  locked={aiRelease.busy}
-                  onChange={(next) => { void aiRelease.setAutoCloseNext(next) }}
-                  label={t('runtime.autoCloseNext.title')}
-                />
+              <div className={cn('flex flex-col gap-1.5', currentOnly && 'opacity-50 saturate-0')}>
+                <div className="flex items-start justify-between gap-3">
+                  <Label className="grow basis-auto text-xs-plus leading-normal text-text">{t('runtime.autoCloseNext.title')}</Label>
+                  <ToggleSwitch
+                    checked={aiRelease.autoCloseNext}
+                    locked={currentOnly || aiRelease.busy}
+                    onChange={(next) => { void aiRelease.setAutoCloseNext(next) }}
+                    label={t('runtime.autoCloseNext.title')}
+                  />
+                </div>
+                <p className="m-0 text-xs leading-160 text-text-muted">{t('runtime.autoCloseNext.desc')}</p>
+                {/* Same BB-round convention: ON (the expected default) renders
+                    no text; only the OFF state gets a callout. */}
+                {!aiRelease.autoCloseNext
+                  ? <span className="text-xs text-text-secondary">{t('runtime.autoCloseNext.off')}</span>
+                  : null}
               </div>
-              <p className="m-0 text-xs leading-160 text-text-muted">{t('runtime.autoCloseNext.desc')}</p>
-              {/* Same BB-round convention: ON (the expected default) renders
-                  no text; only the OFF state gets a callout. */}
-              {!aiRelease.autoCloseNext
-                ? <span className="text-xs text-text-secondary">{t('runtime.autoCloseNext.off')}</span>
+              {currentOnly
+                ? (
+                  <div className="mt-2 flex items-center gap-1.5 border-t border-accent-border pt-2 text-xs leading-normal text-accent-ink">
+                    <Icon name="lock" size={12} className="flex-none" />
+                    {t('runtime.currentOnlyHint')}
+                  </div>
+                )
                 : null}
             </div>
           )}
@@ -633,17 +663,27 @@ export function RuntimeModePanel({ refreshSignal }: { refreshSignal: number }) {
           ? null
           : (
             <div className="flex flex-col gap-1.5 mt-4 p-5 border border-border rounded-sm bg-surface-subtle">
-              <div className="flex items-start justify-between gap-3">
-                <Label className="grow basis-auto text-xs-plus leading-normal text-text">{t('runtime.buildFlags.title')}</Label>
-                <ToggleSwitch
-                  checked={buildFlags.sourcemap === true}
-                  locked={buildFlags.busy || buildFlags.sourcemap === undefined}
-                  onChange={(next) => { void buildFlags.setSourcemap(next) }}
-                  label={t('runtime.buildFlags.title')}
-                />
+              <div className={cn('flex flex-col gap-1.5', currentOnly && 'opacity-50 saturate-0')}>
+                <div className="flex items-start justify-between gap-3">
+                  <Label className="grow basis-auto text-xs-plus leading-normal text-text">{t('runtime.buildFlags.title')}</Label>
+                  <ToggleSwitch
+                    checked={buildFlags.sourcemap === true}
+                    locked={currentOnly || buildFlags.busy || buildFlags.sourcemap === undefined}
+                    onChange={(next) => { void buildFlags.setSourcemap(next) }}
+                    label={t('runtime.buildFlags.title')}
+                  />
+                </div>
+                <p className="m-0 text-xs leading-160 text-text-muted">{t('runtime.buildFlags.desc')}</p>
+                <div className="mt-4 text-text-secondary text-xs leading-160">{t('runtime.buildFlags.effective')}</div>
               </div>
-              <p className="m-0 text-xs leading-160 text-text-muted">{t('runtime.buildFlags.desc')}</p>
-              <div className="mt-4 text-text-secondary text-xs leading-160">{t('runtime.buildFlags.effective')}</div>
+              {currentOnly
+                ? (
+                  <div className="mt-2 flex items-center gap-1.5 border-t border-accent-border pt-2 text-xs leading-normal text-accent-ink">
+                    <Icon name="lock" size={12} className="flex-none" />
+                    {t('runtime.currentOnlyHint')}
+                  </div>
+                )
+                : null}
             </div>
           )}
       </div>

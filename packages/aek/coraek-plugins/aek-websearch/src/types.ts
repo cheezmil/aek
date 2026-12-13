@@ -30,9 +30,11 @@ export interface QueueEntry {
    * The entry's API keys are NOT named here: every kind reads exactly one
    * fixed credential, `DEFAULT_KEY_REF[kind]` (e.g. `TAVILY_API_KEY`), whose
    * value holds all of the provider's keys joined by `,` (a single key is
-   * stored bare, no separator). Unset/empty means: anonymous access for
-   * `anysearch`, unusable for the key-required kinds (the entry fails its
-   * attempts and the queue moves on).
+   * stored bare, no separator). Since X2 the kind's ENCRYPTED KEY POOL
+   * (managed in the console's Web Search panel) feeds the same entry first,
+   * deduped against the credential's literals. Unset/empty credential means:
+   * anonymous access for `anysearch`, unusable for the key-required kinds
+   * (the entry fails its attempts and the queue moves on).
    */
   baseURL?: string
 }
@@ -56,7 +58,8 @@ export interface AttemptFailure {
   kind: SearchProviderKind
   /**
    * Credential reference used — the kind's fixed name, with a `#N` suffix
-   * (1-based) when the pool holds several keys — or `'anonymous'` when none.
+   * (1-based) when the pool holds several keys — or `pool#<id>` for a key
+   * drawn from the provider's encrypted key pool, or `'anonymous'` when none.
    */
   keyRef: string
   /** Human-readable failure reason, already free of secret material. */

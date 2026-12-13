@@ -8,9 +8,10 @@
  *
  * @module @cheezmil/aek-web/src/i18n
  */
-import { createContext, useContext } from 'react'
+import { createContext, useContext, useEffect } from 'react'
 import type { ReactNode } from 'react'
 import { oneOf, PREF_KEYS, usePref } from './preferences.tsx'
+import { publishHostLocale } from './locale-bridge.ts'
 
 /** Supported display languages. */
 export const LOCALES = ['zh-CN', 'en-US'] as const
@@ -267,6 +268,7 @@ const ZH: Record<string, string | undefined> = {
   'runtime.buildFlags.title': '构建产物附带 source map（方便 build 后调试）',
   'runtime.buildFlags.desc': '正向：dist 附带 .map，DevTools 的堆栈与源码面板可直接映射回 TS 源，build 后定位问题更方便。负向：dist 体积与构建时间增大（.map 与 JS 同量级）',
   'runtime.buildFlags.effective': '下次构建 / 发布时生效（保存在 <AEK_HOME>/build-flags.json，构建脚本自动读取）。',
+  'runtime.currentOnlyHint': '此为 AEK current 专属设置，本控制台（Next 槽）无法设置——请在 AEK current 控制台设置。',
   'runtime.half.start': '启动{label}',
   'runtime.half.stop': '结束{label}',
   'runtime.half.restart': '重启{label}',
@@ -702,6 +704,7 @@ const EN: Record<string, string> = {
   'runtime.buildFlags.title': 'Build with source maps (easier post-build debugging)',
   'runtime.buildFlags.desc': 'Positive: the dist ships with .map files, so DevTools stack traces and the source panel map straight back to the original TS. Negative: a larger dist (the maps ≈ the JS size) and a slightly slower build.',
   'runtime.buildFlags.effective': 'Takes effect on the NEXT build / release (stored in <AEK_HOME>/build-flags.json, read automatically by the build scripts).',
+  'runtime.currentOnlyHint': 'This is an AEK current-only setting and cannot be set in this console (the Next slot) — set it in the AEK current console.',
   'runtime.half.start': 'Start {label}',
   'runtime.half.stop': 'Stop {label}',
   'runtime.half.restart': 'Restart {label}',
@@ -953,6 +956,12 @@ const I18nContext = createContext<I18nValue | undefined>(undefined)
  */
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [locale, setStored] = usePref<Locale>(PREF_KEYS.locale, 'zh-CN', oneOf(LOCALES))
+  // Host → SPA locale broadcast (locale-bridge.ts): a language switch
+  // persists the pref and re-renders the sidebar, but the already-mounted
+  // plugin SPAs seeded their own locale copy once at mount and would keep
+  // speaking the stale language. Publish on every locale change (the
+  // first run seeds iframes registered after the host booted).
+  useEffect(() => { publishHostLocale(locale) }, [locale])
   // A round: every visible string leaves through these two funnels with
   // CJK↔Latin boundaries spaced (spaceMixed). `tf` re-runs it AFTER
   // interpolation — the spacing can only be known once the `{name}` value is

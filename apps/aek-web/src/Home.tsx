@@ -49,6 +49,7 @@ import {
   panelLabelOf,
 } from './plugin-panels.ts'
 import { registerThemeIframe, unregisterThemeIframe } from './art-global-theme.ts'
+import { registerLocaleIframe, unregisterLocaleIframe } from './locale-bridge.ts'
 import { notifyExtrasRailNav, registerExtrasIframe, setExtrasPanelNavigator, unregisterExtrasIframe } from './extras-bridge.ts'
 
 /**
@@ -98,8 +99,10 @@ export interface AekHomeProps {
 /**
  * BQ21-4: a plugin-console iframe. Follow-style panels (`aek.uiStyle: "follow"`)
  * register their iframe with the host theme engine so the live `--aek-*` vars
- * are pushed into the SPA as the host re-skins; custom-style panels render a
- * plain iframe and keep their own look. Registration is the ONLY difference.
+ * are pushed into the SPA as the host re-skins; custom-style panels keep their
+ * own look (no theme pushes). EVERY panel registers for the host → SPA
+ * locale broadcast (locale-bridge.ts) — language is not a style matter, so a
+ * custom panel still follows the console language on a host switch.
  */
 function FollowStyleIframe({
   className,
@@ -124,6 +127,19 @@ function FollowStyleIframe({
       unregisterThemeIframe(iframe)
     }
   }, [follow])
+  // Locale broadcast (locale-bridge.ts): style-AGNOSTIC, unlike the theme
+  // bridge above — a `custom` panel may still speak the console language,
+  // so EVERY console iframe registers and receives host language switches
+  // (the SPAs seed their locale copy once at mount; without this a
+  // mid-session host switch would leave the panel in the stale language).
+  useEffect(() => {
+    const iframe = ref.current
+    if (iframe === null) return
+    registerLocaleIframe(iframe)
+    return () => {
+      unregisterLocaleIframe(iframe)
+    }
+  }, [])
   // m04192③: the extras-bridge (./extras-bridge.ts) works for EVERY
   // declared SPA panel regardless of theme style — the SPA publishes tree
   // extras (the 各个 agent group) over postMessage and the host NavTree
@@ -447,11 +463,16 @@ function Console() {
     // live theme sync survive navigating away from the panel).
     if (renderId === 'art') {
       const { t } = useI18n()
+      // BQ10 era: the gallery renders through the shared console-iframe
+      // wrapper with `follow={false}` (custom style — no theme pushes, no
+      // extras) but STILL registers for the host → SPA locale broadcast,
+      // so the gallery speaks the console language on a host switch.
       return (
-        <iframe
+        <FollowStyleIframe
           className="h-full w-full border-0 bg-background"
           src="/ui/ui-gallery/"
           title={t('panel.art')}
+          follow={false}
         />
       )
     }

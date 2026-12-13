@@ -67,8 +67,8 @@ import { PROVIDER_KINDS } from './defaults.ts'
 import { registerInventory } from './inventory.ts'
 import { registerPluginConsole } from './plugin-console.ts'
 import { registerRanking } from './ranking.ts'
-import { KeyPool } from './key-pool.ts'
-import type { RecycleEntry } from './key-pool.ts'
+import { KeyPool, poolBreakdown } from './key-pool.ts'
+import type { RecycleEntry, PoolBreakdown } from './key-pool.ts'
 import { readPrefs, registerPreferences } from './preferences.ts'
 import { registerWebStorage } from './web-storage.ts'
 import { registerReleaseState } from './release-state.ts'
@@ -168,6 +168,12 @@ export interface ProviderStatus {
   keyCount?: number | undefined
   /** Whether the pool file exists at all. */
   hasPool: boolean
+  /** X2: how many pool keys are currently parked (any reason). */
+  disabledKeys?: number | undefined
+  /** X2: parked because the upstream reported out-of-quota (HTTP 402/432). */
+  balanceKeys?: number | undefined
+  /** X2: parked because the upstream reported the key invalid / not allowed (HTTP 401/403). */
+  invalidKeys?: number | undefined
 }
 
 /** The status snapshot the management page renders. */
@@ -306,16 +312,18 @@ function storeOf(kind: string): KeyStore | undefined {
 }
 
 /**
- * Count the keys in one provider's encrypted pool. The pool is opened
- * read-only in spirit: this only reads the row count, never the literals.
+ * X2: read one provider's live pool breakdown from the pre-warmed shared
+ * handle. Called only for providers whose pool file exists (`hasPool`). The
+ * breakdown reports counts and the parked reasons only — no literal ever
+ * leaves the host.
  * @param kind - the provider kind.
- * @returns the key count, or `undefined` when the pool cannot be opened.
+ * @returns the breakdown, or `undefined` when the pool cannot be opened.
  */
-function countKeys(kind: string): number | undefined {
+function poolBreakdownOf(kind: string): PoolBreakdown | undefined {
   const store = storeOf(kind)
   if (store === undefined) return undefined
   try {
-    return store.count()
+    return poolBreakdown(store)
   } catch {
     return undefined
   }
@@ -330,11 +338,22 @@ export function readStatus(): WebsearchStatus {
   const flags = readEnabledFlags()
   const providers: ProviderStatus[] = PROVIDER_KINDS.map((kind) => {
     const poolPath = strictAekHomePath('websearch', `${kind}.db`)
+    const hasPool = existsSync(poolPath)
+    const breakdown = hasPool ? poolBreakdownOf(kind) : undefined
+    /** X2: the parked-key facts, present only when the pool was readable. */
+    const parked = breakdown === undefined
+      ? {}
+      : {
+        disabledKeys: breakdown.disabled,
+        balanceKeys: breakdown.balance,
+        invalidKeys: breakdown.invalid,
+      }
     return {
       kind,
       enabled: flags.get(kind) === true,
-      keyCount: countKeys(kind),
-      hasPool: existsSync(poolPath),
+      keyCount: breakdown?.total,
+      hasPool,
+      ...parked,
     }
   })
   return {

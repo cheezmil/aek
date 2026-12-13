@@ -1,11 +1,16 @@
 /**
  * `AggregatedSearchProvider`: one `WebSearchProvider` whose backend is a
  * prioritized queue of upstream entries. Per request it walks enabled entries
- * in configured order; within an entry it walks the keys parsed from the
- * kind's single credential (a `,`-joined pool) starting at a rotating cursor;
- * the first attempt that returns wins and every failure is recorded, so an
- * all-failed call can report each attempt. Caller cancellation stops the walk
- * immediately; the per-attempt timeout bounds one hung upstream.
+ * in configured order; within an entry it first walks the provider's encrypted
+ * KEY POOL (usable rows: enabled, outside a transient cooldown) and then the
+ * keys parsed from the kind's single credential (a `,`-joined pool, deduped
+ * against the pool's literals); the first attempt that returns wins and every
+ * failure is recorded, so an all-failed call can report each attempt. Pool
+ * outcomes feed back into the pool (401/403 → auto-disable `invalid`,
+ * 402/432 → auto-disable `balance`, anything else → backoff cooldown), so an
+ * out-of-quota key gets parked instead of being retried forever. Caller
+ * cancellation stops the walk immediately; the per-attempt timeout bounds one
+ * hung upstream.
  *
  * @module aek-websearch/provider
  */
@@ -26,6 +31,12 @@ interface ResolvedKey {
   ref: string
   /** The secret literal; never logged and never put in an {@link AttemptFailure}. */
   value: string | undefined
+  /**
+   * X2: set when this key came from the provider's encrypted KEY POOL (not
+   * the credential); its real row id, so the attempt's outcome can be fed
+   * back into the pool (auto-disable / cooldown / success reset).
+   */
+  poolId?: number
 }
 
 /** The minimal logger face the provider needs (cordis loggers satisfy it). */
@@ -42,6 +53,17 @@ export interface AggregatedSearchProviderOptions {
   config: () => AggregatedSearchConfig
   /** Resolve one credential reference; `undefined` when no layer supplies it. */
   resolveKey: (ref: string) => Promise<string | undefined>
+  /**
+   * X2: optional bridge to the provider's encrypted KEY POOL. Absent means
+   * credential-only rotation (the pre-X2 behaviour). When present, the pool's
+   * usable keys are attempted first and every outcome is fed back.
+   */
+  pool?: {
+    /** Usable pool keys for one provider kind (enabled, not cooling down). */
+    keysOf: (kind: string) => Array<{ id: number; value: string }>
+    /** Feed one attempt's outcome back into the pool (never throws). */
+    reportOutcome: (kind: string, id: number, outcome: 'success' | 'failure', httpStatus?: number) => void
+  }
   /** Logger for attempt outcomes; secrets never reach it. */
   logger: ProviderLogger
 }
@@ -92,21 +114,29 @@ export class AggregatedSearchProvider implements WebSearchProvider {
     for (let position = 0; position < entries.length; position++) {
       const entry = entries[position] as QueueEntry
       const adapter = ADAPTERS[entry.kind]
-      const keys = await this.resolveKeys(entry, position, failures)
-      const attempts = keys.length > 0
-        ? keys
-        // An entry whose credential resolves to nothing (`resolveKeys`
-        // already recorded that) still gets one anonymous attempt when the
-        // upstream allows it, mirroring AnySearch semantics.
-        : adapter.anonymousOk ? [{ ref: 'anonymous', value: undefined }] : []
+      // X2: usable pool keys first (rotation + auto-disable semantics), then
+      // the credential's keys (deduped against the pool's literals).
+      const poolKeys = this.options.pool?.keysOf(entry.kind) ?? []
+      const poolLiterals = new Set(poolKeys.map(key => key.value))
+      const credentialKeys = await this.resolveCredentialKeys(entry, position, failures, poolLiterals)
+      const attempts: ResolvedKey[] = [
+        ...poolKeys.map(key => ({ ref: `pool#${key.id}`, value: key.value, poolId: key.id })),
+        ...credentialKeys,
+      ]
       if (attempts.length === 0) {
-        failures.push({
-          position,
-          kind: entry.kind,
-          keyRef: 'none',
-          reason: 'no usable API key (credential empty or unresolved, and the API requires a key)',
-        })
-        continue
+        if (adapter.anonymousOk) {
+          // An entry with no keys still gets one anonymous attempt when the
+          // upstream allows it, mirroring AnySearch semantics.
+          attempts.push({ ref: 'anonymous', value: undefined })
+        } else {
+          failures.push({
+            position,
+            kind: entry.kind,
+            keyRef: 'none',
+            reason: 'no usable API key (pool empty or all keys parked, credential empty or unresolved, and the API requires a key)',
+          })
+          continue
+        }
       }
       const ordered = rotation(attempts, this.cursorOf(entry))
       for (const key of ordered) {
@@ -114,12 +144,23 @@ export class AggregatedSearchProvider implements WebSearchProvider {
         const outcome = await this.attempt(entry, position, key, adapter, request, signal, attemptTimeoutMs)
         if (outcome === undefined) throw callerAborted()
         if (outcome.ok) {
+          if (key.poolId !== undefined) {
+            this.options.pool?.reportOutcome(entry.kind, key.poolId, 'success')
+          }
           this.advanceCursor(entry, ordered.length)
           this.options.logger.info(
             'aggregated search: query served by %s via %s (position %d)',
             entry.kind, key.ref, position + 1,
           )
           return outcome.result
+        }
+        if (key.poolId !== undefined) {
+          this.options.pool?.reportOutcome(
+            entry.kind,
+            key.poolId,
+            'failure',
+            httpStatusOf(outcome.failure.reason),
+          )
         }
         failures.push(outcome.failure)
       }
@@ -132,12 +173,20 @@ export class AggregatedSearchProvider implements WebSearchProvider {
   }
 
   /**
-   * Resolve an entry's key pool: read the kind's single fixed credential and
-   * split its `,`-joined value into key literals. A missing/empty credential
-   * records one failure (visibility for the all-failed summary; the entry
-   * may still proceed anonymously when the adapter allows it).
+   * Resolve an entry's CREDENTIAL key pool: read the kind's single fixed
+   * credential and split its `,`-joined value into key literals. A
+   * missing/empty credential is not recorded here — the caller records the
+   * all-out failure only when the credential AND the pool both resolve to
+   * nothing (the entry may still proceed anonymously when the adapter
+   * allows it). Literals the encrypted pool already carries are dropped:
+   * they are attempted through the pool row instead.
    */
-  private async resolveKeys(entry: QueueEntry, position: number, failures: AttemptFailure[]): Promise<ResolvedKey[]> {
+  private async resolveCredentialKeys(
+    entry: QueueEntry,
+    position: number,
+    failures: AttemptFailure[],
+    poolLiterals: ReadonlySet<string>,
+  ): Promise<ResolvedKey[]> {
     const ref = DEFAULT_KEY_REF[entry.kind]
     let value: string | undefined
     try {
@@ -151,16 +200,10 @@ export class AggregatedSearchProvider implements WebSearchProvider {
       })
       return []
     }
-    const literals = value === undefined ? [] : parseApiKeys(value)
+    const literals = (value === undefined ? [] : parseApiKeys(value))
+      .filter(literal => !poolLiterals.has(literal))
     if (literals.length === 0) {
-      this.options.logger.info('aggregated search: credential %s resolved to nothing', ref)
-      failures.push({
-        position,
-        kind: entry.kind,
-        keyRef: ref,
-        reason: 'credential resolved to nothing',
-      })
-      return []
+      this.options.logger.info('aggregated search: credential %s resolved to nothing usable', ref)
     }
     return literals.map((literal, index) => ({ ref: keyRefLabel(ref, index, literals.length), value: literal }))
   }
@@ -246,6 +289,19 @@ function signatureOf(entry: QueueEntry): string {
 /** One failure as the summary renders it. */
 function describeFailure(failure: AttemptFailure): string {
   return `[${String(failure.position + 1)}] ${failure.kind}/${failure.keyRef}: ${failure.reason}`
+}
+
+/**
+ * X2: recover the upstream HTTP status embedded in a failed attempt's reason.
+ * The shared `jsonRequest` puts it in the WebError message as `HTTP <n>`;
+ * timeouts and network failures carry no status, so they classify as
+ * transient (backoff) on the pool side.
+ * @param reason - the failure reason text (already secret-free).
+ * @returns the HTTP status, or `undefined` when the attempt never reached one.
+ */
+function httpStatusOf(reason: string): number | undefined {
+  const match = /\bHTTP (\d{3})\b/.exec(reason)
+  return match === null ? undefined : Number(match[1])
 }
 
 /** The `WEB_ABORTED` error for caller cancellation. */

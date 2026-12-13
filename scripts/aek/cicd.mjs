@@ -56,7 +56,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync }
 import { dirname, join, relative, resolve } from 'node:path'
 import process from 'node:process'
 import { checkPluginI18n, publishablePlugins, readPluginMeta } from '../../packages/aek/base/coraek/plugin-meta.mjs'
-import { checkPluginLeak } from './verify-build-rules.mjs'
+import { checkPluginLeak, checkLocaleSync } from './verify-build-rules.mjs'
 
 // ── repo discovery (no hardcoded layout) ─────────────────────────────────
 function findRepoRoot(start) {
@@ -287,6 +287,22 @@ const stages = {
     console.log(`  pluginLeak OK — ${result.scanned} host files scanned, 0 plugin leaks`)
   },
 
+  // Whole-tree host+plugin structural check (not plugin-scoped): the host
+  // console SPA must publish every locale change into its registered plugin
+  // iframes, and every plugin SPA that reads the host locale pref must listen
+  // for that broadcast. A language switch that silently desyncs a panel is a
+  // regression that must fail the pipeline, not surface as a stale panel.
+  localeSync() {
+    const label = 'localeSync (host ↔ plugin-SPA language sync: bridge + publisher + iframe registration + every SPA reader listens for the broadcast)'
+    console.log(`\n── stage: ${label} ──`)
+    const result = checkLocaleSync(REPO_ROOT)
+    for (const problem of result.problems) console.log(`  ✗ ${problem}`)
+    if (!result.ok) {
+      throw new Error(`localeSync gate failed: ${result.problems.length} problem(s) — 宿主切语言必须实时到达每个插件面板；读了 aek-home.locale 的 SPA 必须监听宿主广播`)
+    }
+    console.log(`  localeSync OK — ${result.readers} host-locale reader plugin SPA(s) all listen for the broadcast`)
+  },
+
   build() {
     console.log(`\n── stage: build (${SCOPE.scoped ? 'closure' : 'all'} in topological order) ──`)
     const targets = SCOPE.order.filter((npm) => {
@@ -447,7 +463,7 @@ SCOPE = { closure, scoped: tops.length > 0, tops, order: topoOrder(closure) }
 
 const requested = stageTokens.length > 0
   ? stageTokens
-  : (tops.length > 0 ? ['i18n', 'build', 'test', 'test-dev'] : ['install', 'i18n', 'pluginLeak', 'build', 'test-dev', 'test-npm'])
+  : (tops.length > 0 ? ['i18n', 'build', 'test', 'test-dev'] : ['install', 'i18n', 'pluginLeak', 'localeSync', 'build', 'test-dev', 'test-npm'])
 
 console.log(`cicd (local, no git) — root: ${REPO_ROOT}`)
 console.log(`  scope: ${tops.length > 0 ? tops.join(', ') + '  (' + [...closure].length + ' packages in closure)' : 'all plugins'}`)

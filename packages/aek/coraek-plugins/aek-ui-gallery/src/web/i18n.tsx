@@ -8,7 +8,7 @@
  * keep resolving. The active locale is read from the host's `aek-home.locale`
  * pref via the same-origin `/api/aek/preferences` endpoint (preferences shim).
  */
-import { createContext, useContext, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { ART_I18N, type ArtLocale } from './art-i18n.ts'
 import { oneOf, PREF_KEYS, usePref } from './preferences.tsx'
 
@@ -50,7 +50,25 @@ const I18nContext = createContext<I18nValue | undefined>(undefined)
  * @returns the provider.
  */
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [locale, setStored] = usePref<Locale>(PREF_KEYS.locale, 'zh-CN', oneOf(LOCALES))
+  // The mount-time snapshot of the host pref — the SPA's locale source of
+  // record until the host pushes a live switch (below).
+  const [prefLocale, setStored] = usePref<Locale>(PREF_KEYS.locale, 'zh-CN', oneOf(LOCALES))
+  // Host → SPA locale broadcast (apps/aek-web/src/locale-bridge.ts): a
+  // mid-session host language switch posts `aek-host-locale` into every
+  // registered console iframe; the pushed value overrides the mount
+  // snapshot so the panel follows the console language live.
+  const [hostLocale, setHostLocale] = useState<Locale | null>(null)
+  useEffect(() => {
+    const onMessage = (event: MessageEvent): void => {
+      const data = event.data as { type?: unknown; locale?: unknown } | null
+      if (data === null || typeof data !== 'object') return
+      if (data.type !== 'aek-host-locale') return
+      if (data.locale === 'zh-CN' || data.locale === 'en-US') setHostLocale(data.locale)
+    }
+    window.addEventListener('message', onMessage)
+    return () => { window.removeEventListener('message', onMessage) }
+  }, [])
+  const locale = hostLocale ?? prefLocale
   const t = (key: string): string => spaceMixed(ART_I18N[locale][key] ?? ART_I18N['zh-CN'][key] ?? key)
   const tf = (key: string, values?: Readonly<Record<string, string | number>>): string =>
     spaceMixed(t(key).replace(/\{(\w+)\}/gu, (match, name: string) =>
