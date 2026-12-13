@@ -50,7 +50,9 @@
  *
  * SAFETY
  *   - no arguments = plan only (read-only, zero side effects)
- *   - `--yes` executes; `--skip-smoke` weakens the gate (printed as a warning)
+ *   - `--yes` executes; `--skip-smoke` weakens the smoke gate
+ *   - `--skip-test` weakens the aek-owned behavior-test gate (m01528)
+ *     (regressions must turn the gate red; skipping is printed as a warning)
  *   - the release worktree must be tracked-clean before checkout (build
  *     artifacts are untracked and never block)
  *   - aek-* tags are local structural refs: created with plain `git tag`
@@ -80,6 +82,7 @@ const value = (name) => {
 const YES = flag('yes')
 const JSON_OUT = flag('json')
 const SKIP_SMOKE = flag('skip-smoke')
+const SKIP_TEST = flag('skip-test')
 const ROLLBACK = flag('rollback')
 const ROLLBACK_REF = value('rollback') // `--rollback <tag>` (explicit target)
 const TAG_ARG = value('tag')
@@ -286,6 +289,25 @@ function bootstrap(root) {
   if (!pnpmRun(root, ['run', 'build:artifacts'])) fail('release 树构建失败；current 未动')
 }
 
+/**
+ * The aek-owned behavior-test gate (m01528: a regression to the fixed bug
+ * must NOT pass the ship gate). Runs ONLY the AEK-owned spec surface —
+ * `apps/aek-web`, `apps/aek-desktop`, `packages/aek/**` — NOT the 1670
+ * inherited dsh governance specs (AGENTS.md §3: those are 不用管). The
+ * positional filters narrow `vitest run` to that subset in the release 树
+ * (post-bootstrap, node_modules ready). A red gate fails the release BEFORE
+ * the swap — the candidate is never promoted to current.
+ * @param {string} root @returns {boolean} gate passed
+ */
+function runAekTestGate(root) {
+  const filters = ['apps/aek-web', 'apps/aek-desktop', 'packages/aek']
+  console.log(`[release] → pnpm exec vitest run ${filters.join(' ')}（AEK 自有行为测试门禁；dsh 治理 spec 不在内）`)
+  const result = spawnSync('pnpm', ['exec', 'vitest', 'run', ...filters], {
+    cwd: root, stdio: 'inherit', timeout: 600_000,
+  })
+  return result.status === 0
+}
+
 /** @param {string} root @returns {Promise<boolean>} start candidate web, probe /, kill. */
 async function smokeWeb(root) {
   const bin = join(root, 'packages', 'aek', 'base', 'coraek', 'bin', 'aek.mjs')
@@ -466,9 +488,10 @@ function plan() {
     lines.push(CREATES_TAG ? `  1  current: git tag ${TARGET}` : '  1  current: 使用现有 ref')
     lines.push(`  2  next: checkout ${TARGET}（detached）+ 冷树引导 + build:artifacts`)
   }
-  lines.push(`  3  冒烟门禁：候选 web ${SMOKE_PORT} 探针${SKIP_SMOKE ? '（已 --skip-smoke，注意门禁被削弱）' : smokeBusy ? `（${SMOKE_PORT} 当前被占用，执行时会先要求腾空或 --skip-smoke）` : ''}`)
-  lines.push('  4  换 current：service.mjs uninstall all → slots.mjs --stop-all → service.mjs install aek（agent 起 web）→ 等 web 健康（darwin 再加 agent-child 属主门）')
-  lines.push(`  5  记录 state（previousTag = 旧 ${state.currentTag ?? '（无）'}）；回滚：node scripts/aek/release.mjs --rollback --yes`)
+  lines.push(`  3  行为测试门禁：候选树跑 AEK 自有 spec（apps/aek-web + apps/aek-desktop + packages/aek；回归必红、阻断换槽）${SKIP_TEST ? '（已 --skip-test，注意门禁被削弱）' : ''}
+  4  冒烟门禁：候选 web ${SMOKE_PORT} 探针${SKIP_SMOKE ? '（已 --skip-smoke，注意门禁被削弱）' : smokeBusy ? `（${SMOKE_PORT} 当前被占用，执行时会先要求腾空或 --skip-smoke）` : ''}`)
+  lines.push('  5  换 current：service.mjs uninstall all → slots.mjs --stop-all → service.mjs install aek（agent 起 web）→ 等 web 健康（darwin 再加 agent-child 属主门）')
+  lines.push(`  6  记录 state（previousTag = 旧 ${state.currentTag ?? '（无）'}）；回滚：node scripts/aek/release.mjs --rollback --yes`)
   // Y round: read-only shell-staleness probe in the plan too (B-round
   // near-miss: release ships the web plane; the packaged shell asar is a
   // separate desktop.mjs concern and must at least be WARNED about).
@@ -489,6 +512,7 @@ if (JSON_OUT) {
     releasePin: releasePin(),
     state,
     skipSmoke: SKIP_SMOKE,
+    skipTest: SKIP_TEST,
   }, null, 2))
   process.exit(0)
 }
@@ -535,6 +559,17 @@ for (const s of Object.keys(SLOTS)) {
   if (pruneDistApp(s, RELEASE_DIR)) {
     console.log(`[release] release 树 dist 里的 ${s} .app 副本已清理（全 arch）`)
   }
+}
+
+// The aek-owned behavior-test gate: a regression to a fixed bug (e.g. the
+// m00586 sidebar-refresh memory bug) must turn this red and block the swap.
+// Runs before the 90s smoke so a red test fails fast without burning the probe.
+if (SKIP_TEST) {
+  console.warn('[release] 行为测试门禁被 --skip-test 跳过（门禁已削弱，请知悉）')
+} else if (!runAekTestGate(RELEASE_DIR)) {
+  fail('AEK 行为测试门禁未通过：候选树的 apps/aek-web + apps/aek-desktop + packages/aek spec 有红（current 未动；修复后重发，或 --skip-test 自担风险）')
+} else {
+  console.log('[release] 行为测试门禁通过：AEK 自有 spec 全绿')
 }
 
 if (SKIP_SMOKE) {
