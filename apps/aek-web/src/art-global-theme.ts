@@ -26,8 +26,11 @@ export interface HostThemeSpec {
   p: string[]
   radius?: string
   dark?: boolean
-  /** `sans` | `mono` | `serif` | `hand`. */
+  /** `sans` | `mono` | `serif` | `hand` | `pixel`. */
   font?: string
+  /** The texture-skin mode (one of stage.css's 43). Drives the host's
+   *  background-texture + radius signature via `data-aek-mode` on `<html>`. */
+  mode?: string
   /** optional [ok, bad, warn] semantic colors. */
   status?: string[]
 }
@@ -140,6 +143,7 @@ const ALL_KEYS: ReadonlyArray<string> = [
   '--aek-border', '--aek-border-strong',
   '--aek-text', '--aek-text-secondary', '--aek-text-muted', '--aek-text-inverse',
   '--aek-accent', '--aek-accent-hover', '--aek-accent-soft', '--aek-accent-border', '--aek-accent-ink',
+  '--aek-accent-2',
   '--aek-success', '--aek-success-soft', '--aek-success-border',
   '--aek-danger', '--aek-danger-soft', '--aek-danger-border',
 ]
@@ -147,6 +151,7 @@ const ALL_KEYS: ReadonlyArray<string> = [
 /** Derive the FULL aek source-token set from a spec's 5 core slots. */
 const deriveTokens = (spec: HostThemeSpec): Record<string, string> => {
   const [bg, surface, text, muted, accent = '#888888'] = ensureContrast(spec.p)
+  const accent2 = spec.p[5] && spec.p[5] !== spec.p[4] ? spec.p[5] : accent
   const dark = !!spec.dark
   const aLum = lum(accent)
   const ok = spec.status?.[0] ?? (dark ? '#34d399' : '#16a34a')
@@ -157,6 +162,7 @@ const deriveTokens = (spec: HostThemeSpec): Record<string, string> => {
     '--aek-text': text,
     '--aek-text-muted': muted,
     '--aek-accent': accent,
+    '--aek-accent-2': accent2,
     '--aek-surface-subtle': mix(bg, surface, 0.5),
     '--aek-surface-hover': mix(surface, text, dark ? 0.06 : 0.045),
     '--aek-border': mix(bg, text, dark ? 0.15 : 0.13),
@@ -180,6 +186,7 @@ const FONT_STACKS: Record<string, string> = {
   mono: 'ui-monospace, SFMono-Regular, Menlo, monospace',
   serif: 'Georgia, Cambria, "Times New Roman", serif',
   hand: '"Comic Sans MS", "Segoe Script", cursive',
+  pixel: '"DotGothic16", "Silkscreen", ui-monospace, monospace',
 }
 
 let skinAnimEnabled = false
@@ -305,6 +312,14 @@ export const applyGlobalTheme = (spec: HostThemeSpec | null): void => {
   for (const k of ALL_KEYS) el.style.removeProperty(k)
   el.style.removeProperty('--aek-radius')
   el.style.removeProperty('--font-sans')
+  // M round: the texture-skin mode. A non-base spec with a mode pins the
+  // host's per-mode background texture / radius signature via this attr;
+  // null or a base spec clears it (index.css's clean default returns).
+  if (spec && !isAekBaseSpec(spec) && spec.mode) {
+    el.setAttribute('data-aek-mode', spec.mode)
+  } else {
+    el.removeAttribute('data-aek-mode')
+  }
   if (spec && !isAekBaseSpec(spec)) {
     const t = deriveTokens(spec)
     for (const [k, v] of Object.entries(t)) if (v) el.style.setProperty(k, v)

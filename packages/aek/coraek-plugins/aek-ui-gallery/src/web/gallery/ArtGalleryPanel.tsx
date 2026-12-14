@@ -39,6 +39,7 @@ import {
   writeFavGroups,
   galleryItems,
   ALL_STYLE_KINDS,
+  AEC_BASE_KIND,
   readToneOverrides,
   writeToneOverride,
   effectiveToneOf,
@@ -53,7 +54,6 @@ import {
 } from './spec.ts'
 import {
   globalThemeId,
-  resetGlobalTheme,
   saveGlobalTheme,
 } from './global-client.ts'
 import { GallerySwitcher } from './GallerySwitcher.tsx'
@@ -87,7 +87,7 @@ export function ArtGalleryPanel({
   /** N round (m03493 ⑤): the SPA's top-level 风格 page is retired — the shadcn
       grid is the SPA's main view directly, so the panel no longer reports an
       "open shadcn" action; only the selected spec (for live re-skin) is kept. */
-  onSpecChange?: (spec: { p: string[]; radius: string; dark: boolean } | null) => void
+  onSpecChange?: (spec: { p: string[]; radius: string; dark: boolean; mode: string; font: string } | null) => void
   /** BQ11 (m00951): the SPA shell's TopBar row element — the switcher pill
       portals into it (no floating layer); absent = floating fallback. */
   actionsSlot?: HTMLElement | null
@@ -191,7 +191,6 @@ export function ArtGalleryPanel({
   // BQ13 (m01855): the immersive / exit-immersive mode is retired — the panel
   // chrome (the sidebar that now carries the retired TopBar) is always shown.
   const [toast, setToast] = useState<{ msg: string; key: number } | null>(null)
-  const [globalId, setGlobalId] = useState<string | null>(() => globalThemeId())
   const toastTimer = useRef<number>(0)
 
   // BQ4 round (m00001): the gallery is now cross-family — every pool (收藏 /
@@ -294,19 +293,9 @@ export function ArtGalleryPanel({
     markTone(id, effectiveToneOf(item, toneOverrides) === 'light' ? 'dark' : 'light')
   }
 
-  /** BP round: apply this spec to the whole webui, or reset when active. */
-  const onGlobal = (): void => {
-    if (!curItem) return
-    if (globalId === curItem.id) {
-      resetGlobalTheme()
-      setGlobalId(null)
-      notify(t('art.globalReset'))
-    } else {
-      saveGlobalTheme(curItem.spec)
-      setGlobalId(curItem.id)
-      notify(t('art.globalApplied'))
-    }
-  }
+  // The global 应用/恢复 button is retired: the auto-apply effect below applies
+  // every selection to the whole webui by default, so no explicit toggle state
+  // is tracked here anymore. Reset happens by picking the base style.
 
   // BQ4 round: pools are cross-family, so the current item resolves across
   // the whole universe (a remembered / global-skin id may be a skill).
@@ -323,16 +312,21 @@ export function ArtGalleryPanel({
     if (mountRef.current) { mountRef.current = false; return }
     if (!curItem) return
     saveGlobalTheme(curItem.spec)
-    setGlobalId(curItem.id)
   }, [curItem])
 
   /** BQ10: report the selected spec up to the SPA shell. The shadcn demo grid
    *  is now a SIBLING top-level tab in the SAME document (no iframe), so the
-   *  shell applies it directly via theme-bridge; this effect is the channel. */
+   *  shell applies it directly via theme-bridge; this effect is the channel.
+   *  M round: the texture `mode` / `font` fields only ride along for
+   *  non-base items — the two AEK base specs are the host CSS-base no-op
+   *  (index.css :root/.dark drives the palette), so they must not pin a
+   *  texture or a font override on the document. */
   useEffect(() => {
-    onSpecChange?.(curItem
+    if (!curItem) { onSpecChange?.(null); return }
+    const isBase = curItem.kindId === AEC_BASE_KIND.id
+    onSpecChange?.(isBase
       ? { p: curItem.spec.p, radius: curItem.spec.radius, dark: curItem.spec.dark }
-      : null)
+      : { p: curItem.spec.p, radius: curItem.spec.radius, dark: curItem.spec.dark, mode: curItem.spec.mode, font: curItem.spec.font })
   }, [curItem, onSpecChange])
 
   const toggleFav = (id: string): void => {
@@ -516,7 +510,13 @@ export function ArtGalleryPanel({
   })
 
   return (
-    <div className="relative flex h-full min-h-0 flex-col">
+    <div
+      className={
+        chromeOnly
+          ? 'relative flex min-h-0 flex-none flex-col'
+          : 'relative flex h-full min-h-0 flex-col'
+      }
+    >
       {toast ? (
         <div
           key={toast.key}
@@ -582,8 +582,6 @@ export function ArtGalleryPanel({
         onPrev={() => { stepCur(-1) }}
         onNext={() => { stepCur(1) }}
         onSelect={(id) => { setCurId(id) }}
-        onGlobal={onGlobal}
-        globalActive={globalId === curId}
         viewSel={viewSel}
         onSelectView={selectViewSel}
         toneOf={(id) => {

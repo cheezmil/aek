@@ -67,6 +67,19 @@
   --aek-accent-soft: #fff2e8;
   --aek-accent-border: #fed7aa;
   --aek-accent-ink: #9a3412;
+  /* M round: the 6th palette slot (accent2) — the second accent that the
+     art-gallery texture gradients blend with. Defaults to the primary accent
+     so a palette without a distinct second accent still reads as one hue. */
+  --aek-accent-2: var(--aek-accent);
+  /* M round: the active art-gallery mode's background texture (a CSS
+     `background-image` value, `none` by default = the clean look). The
+     `body::before` fixed layer below paints it; each `[data-aek-mode]`
+     block overrides `--aek-fx` so switching a style visibly re-textures
+     the whole console, not just its colors. */
+  --aek-fx: none;
+  --aek-fx-c: transparent;
+  --aek-fx-repeat: repeat;
+  --aek-fx-size: auto;
 
   /* status — destructive aligned to the shadcnspace demo red */
   --aek-success: #16a34a;
@@ -421,12 +434,95 @@ html.aek-in-shell {
     /* AEK base type: 14px/1.6 (the old `.app` rule, now global). */
     font: 14px/1.6 var(--font-sans);
     -webkit-font-smoothing: antialiased;
+    /* M round: the active art-gallery mode's background texture. `--aek-fx`
+       defaults to `none` (clean look); a `[data-aek-mode]` block below
+       overrides it so switching a style re-textures the console. The image
+       is painted on `.aek-app-shell` (the full-height console container),
+       NOT on `body` — the shell's opaque `bg-background` would hide a
+       body-level image; on the shell it sits above its own background-color
+       and below the content. */
   }
+}
+
+/* ── M round: art-gallery mode textures (host-level, per data-aek-mode) ───
+   The SPA stage (aek-ui-gallery stage.css) textures its own `[data-mode]`
+   cards. The HOST console carries the same signature on `.aek-app-shell`'s
+   background via `--aek-fx` (+ `--aek-fx-repeat` / `--aek-fx-size`), so a
+   style chosen in the art gallery re-textures the whole console, not just
+   its color. Only the texture layer is ported here — the card slot rules
+   live in the gallery SPA. Each block sets `--aek-fx` from the shared
+   accent tokens (`--aek-accent` / `--aek-accent-2`), which
+   `applyGlobalTheme` writes inline on `<html>`, so the texture follows the
+   palette. Default (no `data-aek-mode`, or a mode without a texture) keeps
+   `--aek-fx: none` = the clean look. */
+html[data-aek-mode="glass"],
+html[data-aek-mode="vapor"] {
+  --aek-fx:
+    radial-gradient(120% 90% at 12% 0%, color-mix(in srgb, var(--aek-accent) 26%, transparent), transparent 60%),
+    radial-gradient(100% 80% at 92% 12%, color-mix(in srgb, var(--aek-accent-2) 24%, transparent), transparent 62%);
+  --aek-fx-repeat: no-repeat;
+  --aek-fx-size: cover;
+}
+html[data-aek-mode="cyber"],
+html[data-aek-mode="vibrant"],
+html[data-aek-mode="defi"] {
+  --aek-fx:
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--aek-accent) 9%, transparent) 0 1px, transparent 1px 26px),
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--aek-accent) 9%, transparent) 0 1px, transparent 1px 26px);
+}
+html[data-aek-mode="memphis"] {
+  --aek-fx:
+    radial-gradient(circle at 12% 18%, color-mix(in srgb, var(--aek-accent) 30%, transparent) 0 14px, transparent 15px),
+    radial-gradient(circle at 88% 78%, color-mix(in srgb, var(--aek-accent-2) 30%, transparent) 0 18px, transparent 19px);
+  --aek-fx-repeat: no-repeat;
+  --aek-fx-size: cover;
+}
+html[data-aek-mode="terminal"] {
+  --aek-fx: repeating-linear-gradient(0deg, color-mix(in srgb, var(--aek-text) 7%, transparent) 0 1px, transparent 1px 3px);
+}
+html[data-aek-mode="pixel"] {
+  --aek-fx: repeating-linear-gradient(0deg, color-mix(in srgb, var(--aek-text) 8%, transparent) 0 2px, transparent 2px 4px);
+}
+html[data-aek-mode="film"] {
+  --aek-fx: radial-gradient(circle at 22% 12%, rgb(255 255 255 / .05) 0 2px, transparent 3px);
+}
+html[data-aek-mode="mesh"],
+html[data-aek-mode="aurora"] {
+  --aek-fx:
+    radial-gradient(90% 70% at 8% 4%, color-mix(in srgb, var(--aek-accent) 42%, transparent), transparent 58%),
+    radial-gradient(80% 70% at 96% 22%, color-mix(in srgb, var(--aek-accent-2) 40%, transparent), transparent 60%),
+    radial-gradient(90% 80% at 42% 104%, color-mix(in srgb, var(--aek-accent) 28%, transparent), transparent 62%);
+  --aek-fx-repeat: no-repeat;
+  --aek-fx-size: cover;
+}
+html[data-aek-mode="bauhaus"] {
+  --aek-fx: linear-gradient(135deg, color-mix(in srgb, var(--aek-accent) 16%, transparent) 0 33%, transparent 33% 66%,
+    color-mix(in srgb, var(--aek-accent-2) 16%, transparent) 66%);
+  --aek-fx-repeat: no-repeat;
+  --aek-fx-size: cover;
+}
+html[data-aek-mode="hud"],
+html[data-aek-mode="cinema"] {
+  --aek-fx:
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--aek-accent) 8%, transparent) 0 1px, transparent 1px 4px),
+    linear-gradient(90deg, color-mix(in srgb, var(--aek-accent) 14%, transparent) 0 1px, transparent 1px 64px);
 }
 
 /* Named component helpers for one-off layouts that arbitrary grid-template
    values cannot express on the theme (@shadcn/lint no-arbitrary-values). */
 @layer components {
+  /* M round: the art-gallery mode texture layer. The shell div
+     (Home.tsx `aek-app-shell`) owns the full-height console background via
+     its `bg-background` utility (an opaque COLOR). Painting the mode's
+     texture image ON that same element — above the color, below the
+     content — is what makes a selected style visibly re-texture the console
+     (painting it on `body` instead is invisible, the shell would cover it).
+     `--aek-fx` is `none` by default, so no mode = zero visual change. */
+  .aek-app-shell {
+    background-image: var(--aek-fx);
+    background-repeat: var(--aek-fx-repeat, repeat);
+    background-size: var(--aek-fx-size, auto);
+  }
   /* BZ round: the custom desktop title bar (ShellTitleBar.tsx). The bar is a
      window-MOVE grip: `-webkit-app-region: drag` on the bar itself, `no-drag`
      on the control buttons (Chromium honors `app-region` inside the Electron

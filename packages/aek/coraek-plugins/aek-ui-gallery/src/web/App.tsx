@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils'
 import { components as sideItems } from './ported/config/registry/components/sidebar-data'
 import { demosByCategory, type DemoEntry } from './ported/generated/demos'
 import { ArtGalleryPanel } from './gallery/ArtGalleryPanel'
-import { applyAekTheme, type AekThemeSpec } from './theme-bridge'
+import { applyAekTheme, clearAekTheme, type AekThemeSpec } from './theme-bridge'
 import { hostStorageReady } from './host-storage.ts'
 
 // Lazy demo module map — keys match DemoEntry.key ('./ported/components/...').
@@ -171,7 +171,7 @@ function ShadcnGrid() {
   const cols = q ? 2 : (activeItem?.columns ?? 2)
 
   return (
-    <div className="flex h-full bg-background text-foreground">
+    <div className="flex min-h-0 flex-1 bg-background text-foreground">
       <aside className="flex w-60 flex-none flex-col border-r">
         {/* BQ13 (m01855): the shadcn/ui title block (icon + 组件画廊 + 类/组件
             stat) is retired — the aside now opens straight on the search box. */}
@@ -272,8 +272,10 @@ export default function App() {
   }, [])
 
   // Re-skin the whole SPA (including the demo grid) on every style selection.
+  // null (no selection / pre-hydration) resets to the host's CSS-base look.
   useEffect(() => {
     if (spec) applyAekTheme(spec)
+    else clearAekTheme()
   }, [spec])
 
   // BQ11 (m00951) + N round (m03493 ④⑤): the gallery switcher pill + dropdowns
@@ -289,7 +291,7 @@ export default function App() {
         <div ref={topBarRef} className="flex flex-none items-center gap-2 border-b bg-card px-4 py-2">
           <div className="min-w-0 flex-1" />
         </div>
-        <div className="relative min-h-0 flex-1">
+        <div className="relative flex min-h-0 flex-1 flex-col">
           {storageReady ? (
             <>
               {/* chrome-only: no visible stage — it owns the style state / the
@@ -304,7 +306,7 @@ export default function App() {
               <ShadcnGrid />
             </>
           ) : (
-            <div className="flex h-full items-center justify-center text-muted-foreground">
+            <div className="flex min-h-0 flex-1 items-center justify-center text-muted-foreground">
               <Loader2 size={18} className="animate-spin" />
             </div>
           )}

@@ -47,9 +47,6 @@ export interface GallerySwitcherProps {
   toneOf: (id: string) => Tone
   onToggleToneMark: (id: string) => void
   /** N round (m03493 ⑤): the shadcn entry button is retired with its prop. */
-  /** BO round ⑦: apply the current spec to the whole webui, or reset. */
-  onGlobal: () => void
-  globalActive: boolean
   /** BO round ⑪: the groupable-favorites CRUD surface. */
   groups: FavGroup[]
   onAddGroup: (name: string) => void
@@ -88,52 +85,75 @@ export function GallerySwitcher(p: GallerySwitcherProps): JSX.Element {
     })
   }
 
+  // M round: the list is grouped by category so the ~400 items are scannable —
+  // skills bucket by their source repo, styles by their family. Names only
+  // (no descriptions, no mode text); each row keeps its 3 palette dots + tone
+  // mark so the colors stay visible at a glance.
+  const catOf = (x: GalleryItem): string =>
+    x.kind === 'skill' ? (x.repoName ?? '') : (x.kindName ?? '')
+  const groups: { key: string; items: GalleryItem[] }[] = []
+  {
+    const m = new Map<string, GalleryItem[]>()
+    for (const x of list) {
+      const k = catOf(x)
+      const arr = m.get(k)
+      if (arr) arr.push(x)
+      else m.set(k, [x])
+    }
+    groups.push(...[...m.entries()].map(([key, items]) => ({ key, items })))
+  }
+
   const listPanel = open === 'list' ? (
     <div className="border-border bg-popover text-foreground flex w-78 max-h-95 flex-col overflow-hidden rounded-lg border shadow-xl">
       <div className="border-b p-2">
         <Input autoFocus type="text" value={q} onChange={(e) => { setQ(e.target.value) }} placeholder={t('art.switcherSearch')} />
       </div>
       <div className="max-h-75 overflow-auto p-1.5">
-        {list.map((x) => {
-          const on = x.id === p.curId
-          const mark = p.toneOf(x.id)
-          return (
-            <div
-              key={x.id}
-              className={cn(
-                'flex items-center gap-1 rounded-sm px-2 py-1.5 text-xs transition-colors',
-                on ? 'bg-primary text-primary-foreground' : 'hover:bg-muted',
-              )}
-            >
-              <button
-                type="button"
-                onClick={() => { p.onSelect(x.id); setOpen(false) }}
-                className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 bg-transparent"
-              >
-                <span className="flex shrink-0 gap-0.5">
-                  {[x.spec.p[0], x.spec.p[4], x.spec.p[5]].map((c, i) => (
-                    <span key={i} className="size-2 rounded-xs" style={{ background: c }} />
-                  ))}
-                </span>
-                <span className="min-w-0 flex-1 truncate">{x.spec.name}</span>
-                <span className={cn('shrink-0 text-2xxs', on ? 'opacity-85' : 'text-muted-foreground')}>
-                  {x.desc || x.spec.mode || ''}
-                </span>
-              </button>
-              {/* BP round ⑦: the click-mark — flip this item's light/dark
-                      tone when the automatic classification is wrong. */}
-              <button
-                type="button"
-                onClick={() => { p.onToggleToneMark(x.id) }}
-                title={t('art.toneMark')}
-                aria-label={t('art.toneMark')}
-                className="flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-xs text-muted-foreground hover:bg-background/60 hover:text-foreground"
-              >
-                <Icon name={mark === 'light' ? 'sun' : 'moon'} size={12} />
-              </button>
+        {groups.map(g => (
+          <div key={g.key} className="mb-1.5">
+            <div className="text-muted-foreground px-2 pb-0.5 pt-1.5 text-2xxs font-bold uppercase tracking-wide">
+              {g.key || t('art.switcherOther')}
+              <span className="ml-1 font-normal tabular-nums opacity-70">{g.items.length}</span>
             </div>
-          )
-        })}
+            {g.items.map((x) => {
+              const on = x.id === p.curId
+              const mark = p.toneOf(x.id)
+              return (
+                <div
+                  key={x.id}
+                  className={cn(
+                    'flex items-center gap-1 rounded-sm px-2 py-1.5 text-xs transition-colors',
+                    on ? 'bg-primary text-primary-foreground' : 'hover:bg-muted',
+                  )}
+                >
+                  <button
+                    type="button"
+                    onClick={() => { p.onSelect(x.id); setOpen(false) }}
+                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 bg-transparent"
+                  >
+                    <span className="flex shrink-0 gap-0.5">
+                      {[x.spec.p[0], x.spec.p[4], x.spec.p[5]].map((c, i) => (
+                        <span key={i} className="size-2 rounded-xs" style={{ background: c }} />
+                      ))}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate">{x.spec.name}</span>
+                  </button>
+                  {/* BP round ⑦: the click-mark — flip this item's light/dark
+                          tone when the automatic classification is wrong. */}
+                  <button
+                    type="button"
+                    onClick={() => { p.onToggleToneMark(x.id) }}
+                    title={t('art.toneMark')}
+                    aria-label={t('art.toneMark')}
+                    className="flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-xs text-muted-foreground hover:bg-background/60 hover:text-foreground"
+                  >
+                    <Icon name={mark === 'light' ? 'sun' : 'moon'} size={12} />
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+        ))}
       </div>
     </div>
   ) : null
@@ -386,22 +406,10 @@ export function GallerySwitcher(p: GallerySwitcherProps): JSX.Element {
           </TooltipTrigger>
           <TooltipContent>{open === 'groups' ? t('art.switcherListClose') : t('art.favGroups')}</TooltipContent>
         </Tooltip>
-        {/* BO round ⑦: 恢复默认外观 / 应用到整个 WebUI moved from the Stage
-              header into this floating container (the user's requested spot). */}
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={p.onGlobal}
-              aria-label={p.globalActive ? t('art.globalReset') : t('art.globalApply')}
-              className={cn(p.globalActive && 'bg-muted')}
-            >
-              <Icon name={p.globalActive ? 'restore' : 'sparkles'} size={13} />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{p.globalActive ? t('art.globalReset') : t('art.globalApply')}</TooltipContent>
-        </Tooltip>
+        {/* The global 应用/恢复 button is retired: selecting ANY item applies it
+              to the whole webui by default (the panel's auto-apply effect), so
+              the explicit button was redundant — reset happens by picking the
+              base style. */}
         {/* BQ11 (m00951): the 重置筛选 button is retired — the pill itself now
                lives in the shell TopBar. BQ13 (m01855): the 沉浸 / 退出沉浸
                buttons are retired too — the panel chrome (sidebar) is always

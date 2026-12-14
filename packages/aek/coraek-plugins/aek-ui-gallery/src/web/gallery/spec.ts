@@ -208,12 +208,19 @@ export const ensureContrast = (p: string[]): string[] => {
   ]
 }
 
-/** Derive the 6-slot [bg,surface,text,muted,accent,accent2] palette. */
-export const paletteOf = (st: { mode: string; colors: string[] }): string[] => {
+/** Derive the 6-slot [bg,surface,text,muted,accent,accent2] palette.
+ *  M round: an optional `accentSeed` (the entry's origin color, e.g. the kind's
+ *  repo color) differentiates styles that would otherwise collapse to the
+ *  same MODE_BASE accent — empty-`colors` entries and low-saturation entries
+ *  seed their accent from it instead of a shared mode default. */
+export const paletteOf = (st: { mode: string; colors: string[]; accentSeed?: string }): string[] => {
   const base: Record<string, string> = MODE_BASE[st.mode] ?? MODE_BASE.saas ?? {}
+  const seed = /^#[0-9A-Fa-f]{6}$/.test(st.accentSeed ?? '') ? (st.accentSeed as string) : ''
   const c = st.colors.filter(x => /^#[0-9A-Fa-f]{6}$/.test(x))
   if (!c.length) {
-    return ensureContrast([base.bg, base.surface, base.text, base.muted, base.accent, base.accent2])
+    const accent = seed || base.accent
+    const accent2 = seed ? mix(seed, base.accent2 ?? accent, 0.5) : base.accent2
+    return ensureContrast([base.bg, base.surface, base.text, base.muted, accent, accent2])
   }
   const byL = c.slice().sort((a, b) => lum(a) - lum(b))
   const dark = byL[0]
@@ -223,8 +230,8 @@ export const paletteOf = (st: { mode: string; colors: string[] }): string[] => {
   const text = isDark ? bright : dark
   const rest = c.filter(x => x !== bg && x !== text)
   const byS = rest.slice().sort((a, b) => sat(b) - sat(a))
-  const accent = byS.length ? byS[0] : base.accent
-  const accent2 = byS.length > 1 ? byS[1] : (byS.length ? byS[0] : base.accent2)
+  const accent = byS.length ? byS[0] : (seed || base.accent)
+  const accent2 = byS.length > 1 ? byS[1] : (byS.length ? byS[0] : (seed ? mix(seed, base.accent2 ?? accent, 0.5) : base.accent2))
   const surface = isDark ? mix(bg, text, 0.10) : mix(bg, text, 0.06)
   const muted = mix(text, bg, 0.45)
   // BH round: guarantee a readable bg/text pair (surface / muted re-derived
@@ -234,7 +241,7 @@ export const paletteOf = (st: { mode: string; colors: string[] }): string[] => {
 
 /** A scanned style entry → one comparable spec (palette derived, P16). */
 export const styleSpecOf = (e: ArtStyleEntry): StageSpec => {
-  const p = paletteOf({ mode: e.mode || 'saas', colors: e.colors })
+  const p = paletteOf({ mode: e.mode || 'saas', colors: e.colors, accentSeed: e.srcColor })
   return {
     id: e.id,
     kind: 'theme',
