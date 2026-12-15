@@ -28,6 +28,7 @@ import { registerRuntimeApi } from './runtime-api.ts'
 import { registerAiReleaseApi } from './ai-release-api.ts'
 import { AuxWindowRegistryService, registerAuxWindowsApi } from './aux-windows-api.ts'
 import { registerBuildFlagsApi } from './build-flags-api.ts'
+import { registerDevAutoReloadApi } from './dev-auto-reload-api.ts'
 import { registerIconSetsApi } from './icon-sets-api.ts'
 import { registerShellCdpApi } from './shell-cdp-api.ts'
 
@@ -71,6 +72,7 @@ export function apply(ctx: Context): void {
   registerRuntimeApi(ctx, { supervisor })
   registerAiReleaseApi(ctx)
   registerBuildFlagsApi(ctx)
+  registerDevAutoReloadApi(ctx)
   registerIconSetsApi(ctx)
   registerShellCdpApi(ctx)
   // The aux-window registry is created unconditionally (it needs no seam), so

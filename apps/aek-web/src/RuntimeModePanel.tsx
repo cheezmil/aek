@@ -34,6 +34,7 @@ import type { Half, HalfAction, InFlightInstance } from './useInstances.ts'
 import { useInstances } from './useInstances.ts'
 import { useAiRelease } from './useAiRelease.ts'
 import { useBuildFlags } from './useBuildFlags.ts'
+import { useDevAutoReload } from './useDevAutoReload.ts'
 import { useShellCdp } from './useShellCdp.ts'
 import type { SlotShellCdp } from './useShellCdp.ts'
 
@@ -250,6 +251,9 @@ export function RuntimeModePanel({ refreshSignal }: { refreshSignal: number }) {
   // BB round: the build-flag switch (source maps) — same host-persisted,
   // script-readable pattern as the auto-release switch above.
   const buildFlags = useBuildFlags(refreshSignal)
+  // Dev-web auto-reload switch: reload the dev shell when a dev-web build lands
+  // (next-slot, dev-loop only; the dev loop + dev shell read the same fact).
+  const devAutoReload = useDevAutoReload(refreshSignal)
   // m11254: the per-slot custom shell CDP port — same host-persisted,
   // 404-hides-itself pattern as the auto-release switch above.
   const cdp = useShellCdp(refreshSignal)
@@ -271,6 +275,9 @@ export function RuntimeModePanel({ refreshSignal }: { refreshSignal: number }) {
   // the release chain. So on the Next slot's console they render greyed out,
   // each carrying a "current-only" lock hint.
   const currentOnly = current === 'next'
+  // The dev-web auto-reload switch is a NEXT-slot (dev-loop) fact: it is fully
+  // functional on the Next console and locked (next-only hint) on current.
+  const nextOnly = current === 'aek'
 
   const endpointFor = (slot: Slot): SlotEndpoint | undefined => facts.facts?.endpoints.find(item => item.slot === slot)
 
@@ -681,6 +688,46 @@ export function RuntimeModePanel({ refreshSignal }: { refreshSignal: number }) {
                   <div className="mt-2 flex items-center gap-1.5 border-t border-accent-border pt-2 text-xs leading-normal text-accent-ink">
                     <Icon name="lock" size={12} className="flex-none" />
                     {t('runtime.currentOnlyHint')}
+                  </div>
+                )
+                : null}
+            </div>
+          )}
+
+        {/* dev-web auto-reload: reload the running dev shell when a dev-web
+            build lands. NEXT-slot (dev-loop) fact, so it is locked with a
+            next-only hint on the current console and fully live on Next.
+            Hides itself on older hosts (no route → 404 → unsupported). The
+            switch is ON by default (a dev shell SHOULD follow a finished dev
+            build); only the OFF state gets a callout. */}
+        {devAutoReload.unsupported
+          ? null
+          : (
+            <div className="flex flex-col gap-1.5 mt-4 p-5 border border-border rounded-sm bg-surface-subtle">
+              <div className={cn('flex flex-col gap-1.5', nextOnly && 'opacity-50 saturate-0')}>
+                <div className="flex items-start justify-between gap-3">
+                  <Label className="grow basis-auto text-xs-plus leading-normal text-text">{t('runtime.devAutoReload.title')}</Label>
+                  <ToggleSwitch
+                    checked={devAutoReload.autoReload === true}
+                    locked={nextOnly || devAutoReload.busy || devAutoReload.autoReload === undefined}
+                    onChange={(next) => { void devAutoReload.setAutoReload(next) }}
+                    label={t('runtime.devAutoReload.title')}
+                  />
+                </div>
+                <p className="m-0 text-xs leading-160 text-text-muted">{t('runtime.devAutoReload.desc')}</p>
+                {/* Same BB-round convention: ON (the expected default) renders
+                    no text; only the OFF state gets a callout. */}
+                {devAutoReload.autoReload === undefined
+                  ? <span className="text-xs text-text-secondary">{t('common.loading')}</span>
+                  : devAutoReload.autoReload
+                    ? null
+                    : <span className="text-xs text-text-secondary">{t('runtime.devAutoReload.off')}</span>}
+              </div>
+              {nextOnly
+                ? (
+                  <div className="mt-2 flex items-center gap-1.5 border-t border-accent-border pt-2 text-xs leading-normal text-accent-ink">
+                    <Icon name="lock" size={12} className="flex-none" />
+                    {t('runtime.nextOnlyHint')}
                   </div>
                 )
                 : null}

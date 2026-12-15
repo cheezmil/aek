@@ -49,6 +49,20 @@ export const resetGlobalTheme = (): void => {
 }
 
 /**
+ * m02094: post the selected entry's TONE up to the host so the host chrome and
+ * the SPA stage flip together. The host's single base-appearance writer
+ * (`setBaseAppearance` in apps/aek-web) handles `aek-set-base-theme`. Every
+ * entry pick (base or texture) carries its `spec.dark`, so the host
+ * `aek-home.baseTheme` always equals the selected skin's tone — the console
+ * can never read half-dark / half-light. No-op when the SPA is the top
+ * document (no embedding host to talk to).
+ */
+export const postHostBaseTheme = (dark: boolean): void => {
+  if (window.parent === window) return
+  window.parent.postMessage({ type: 'aek-set-base-theme', theme: dark ? 'dark' : 'light' }, window.location.origin)
+}
+
+/**
  * The persisted spec id (null when the default look is active).
  *
  * Legacy note (pre-BQ10): the host engine persisted a BARE spec id string under

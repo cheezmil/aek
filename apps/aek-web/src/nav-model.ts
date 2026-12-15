@@ -54,6 +54,7 @@ export type PanelId = 'runtime' | 'plugins' | 'prompts'
   // SettingsShell group, the R2 anchor mechanism stays for skills).
   | 'settingsSidebarFirst' | 'settingsNavigation'
   | 'settingsGeneral' | 'settingsAccess' | 'settingsPermissions' | 'settingsDefaults' | 'settingsMotion'
+  | 'settingsHotkeys'
   | 'settings' | 'about'
 
 /** The two drawer groups the user asked for (plus the pinned bucket). */
@@ -174,6 +175,9 @@ export const NAV: readonly NavEntry[] = [
   { id: 'settingsSidebarFirst', labelKey: 'settings.group.sidebarFirst', icon: NAV_ICONS.settings, group: 'other', subOf: 'settings', anchor: 'sidebarFirst', keywords: ['sidebar', '侧栏'] },
   { id: 'settingsNavigation', labelKey: 'settings.group.navigation', icon: NAV_ICONS.settings, group: 'other', subOf: 'settings', anchor: 'navigation', keywords: ['navigation', '导航'] },
   { id: 'settingsGeneral', labelKey: 'settings.group.general', icon: NAV_ICONS.settings, group: 'other', subOf: 'settings', anchor: 'general', keywords: ['general', '通用'] },
+  // 2026-12-15: the dedicated 快捷键 section of 基础设置 — every rebindable
+  // hotkey (the main-window pop-up + the left-rail show/hide) lives under it.
+  { id: 'settingsHotkeys', labelKey: 'settings.group.hotkeys', icon: NAV_ICONS.settings, group: 'other', subOf: 'settings', anchor: 'hotkeys', keywords: ['hotkey', 'shortcut', '快捷键', '快捷键设置'] },
   // 2026-11-19: the MOTION section of 基础设置 (the app-wide front-end
   // motion kill switch, `aek-home.disableMotion`).
   // BN round (m06297 ②): the former settingsAnimation panel is gone — its

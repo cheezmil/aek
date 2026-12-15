@@ -52,8 +52,11 @@ const FONT_STACKS: Record<string, string> = {
   pixel: '"DotGothic16", "Silkscreen", ui-monospace, monospace',
 }
 
-/** Inline the spec's token overrides on `<html>` (wins over :root/.dark). */
+/** Inline the spec's token overrides on `<html>` (wins over :root/.dark).
+ *  Pinning a spec also turns OFF host-appearance following — the dark class
+ *  belongs to the spec (the user's explicit skin choice) from now on. */
 export function applyAekTheme(spec: AekThemeSpec): void {
+  followingHost = false
   const root = document.documentElement
   if (!Array.isArray(spec.p) || spec.p.length < 6) return
   const [bg, surface, text, muted, accent, accent2] = spec.p
@@ -118,12 +121,94 @@ export function applyAekTheme(spec: AekThemeSpec): void {
 /** Undo a prior {@link applyAekTheme}: clear every inline token it can set,
  *  plus `data-aek-mode` and `--font-sans` — the host's CSS-base palette
  *  (:root / .dark in index.css) comes back into view. The dark class is
- *  left alone: it is owned by the host's ThemeProvider, not this bridge. */
+ *  left alone here: it is owned by the host-appearance follow channel
+ *  below (follow mode) or the pinned spec (applyAekTheme). */
 export function clearAekTheme(): void {
   const root = document.documentElement
   for (const k of THEME_KEYS) root.style.removeProperty(k)
   root.style.removeProperty('--font-sans')
   root.removeAttribute('data-aek-mode')
+}
+
+/**
+ * Host base-appearance channel (m01651; host side: apps/aek-web/src/
+ * appearance-bridge.ts). The host posts `{ type: 'aek-host-appearance',
+ * dark }` on iframe register, on iframe load, and on every base flip
+ * (footer cycle / settings page / auto-mode live OS switch). While the SPA
+ * is in FOLLOW mode (no texture skin pinned — spec null or an AEK base
+ * entry) the SPA's own `.dark` class tracks that value, so the stage never
+ * goes half-dark / half-light against the chrome. A pinned texture spec
+ * turns following OFF: the dark class then belongs to the spec.
+ *
+ * The listener is installed at module scope (initAekThemeBridge below is
+ * dead — no caller — so relying on it would leave the SPA with no live
+ * message handling at all). The SPA's own next-themes ThemeProvider
+ * (defaultTheme light) re-stamps the class on mount, so every apply is
+ * re-asserted one animation frame later.
+ */
+let hostDark: boolean | null = null
+let followingHost = true
+// m02094: the SPA's next-themes ThemeProvider (defaultTheme light, sonner)
+// re-stamps `<html>.dark` on mount / effect and FIGHTS the follow channel, so
+// the stage would land half-dark / half-light randomly. This flag marks "we
+// are writing the class right now" so the mirror observer below ignores our
+// own toggles and only re-asserts when SOMEONE ELSE (next-themes) overrides.
+let applyingHost = false
+
+/** Re-assert the host-mirrored `.dark` class (guarded so the mirror observer
+ *  does not react to our own writes). */
+function applyHostAppearance(): void {
+  if (hostDark === null || !followingHost) return
+  const dark = hostDark
+  const root = document.documentElement
+  applyingHost = true
+  root.classList.toggle('dark', dark)
+  requestAnimationFrame(() => {
+    root.classList.toggle('dark', dark)
+    applyingHost = false
+  })
+}
+
+/** Switch the SPA between host-follow and spec-pinned dark-class ownership.
+ *  Called by App.tsx's spec effect: texture spec → false; null / base spec
+ *  → true. */
+export function setAekThemeFollowingHost(on: boolean): void {
+  followingHost = on
+  applyHostAppearance()
+}
+
+/** The host's current base appearance as last broadcast (null = not
+ *  received yet — pre-hydration the SPA stays on its ThemeProvider default
+ *  until the host's register/load push arrives). */
+export function getHostAppearance(): boolean | null {
+  return hostDark
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('message', (e: MessageEvent) => {
+    if (e.origin !== window.location.origin) return
+    const d = e.data as { type?: unknown; dark?: unknown } | null
+    if (!d || d.type !== 'aek-host-appearance') return
+    hostDark = !!d.dark
+    applyHostAppearance()
+  })
+
+  // m02094: HARD MIRROR. In host-follow mode the stage's `.dark` must ALWAYS
+  // equal the host's last broadcast — no second owner (next-themes) may win
+  // the race. A MutationObserver on `<html>.class` detects any override and
+  // re-asserts the host value in the SAME frame, so chrome + stage can never
+  // read half-dark / half-light. When a texture spec pins the class
+  // (followingHost === false) the observer stays inert and the pin holds.
+  const mirror = new MutationObserver(() => {
+    if (applyingHost || !followingHost || hostDark === null) return
+    const root = document.documentElement
+    if (root.classList.contains('dark') !== hostDark) {
+      applyingHost = true
+      root.classList.toggle('dark', hostDark)
+      applyingHost = false
+    }
+  })
+  mirror.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
 }
 
 /** Listen for the parent's theme messages (same-origin only). */

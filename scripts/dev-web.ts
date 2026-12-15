@@ -60,7 +60,7 @@
  * `watch` through API-level inline config (tsdown workspace mode fills inline
  * keys under each package's file config, and no package config defines it).
  */
-import { existsSync, globSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, globSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -74,6 +74,7 @@ import {
 } from './client-build-environment.ts'
 import { pnpmInvocation } from './pnpm-invocation.ts'
 import { buildFlagsEnv } from './aek/build-flags.mjs'
+import { devAutoReloadForSlot, writeDevReloadStampForSlot } from './aek/dev-auto-reload.mjs'
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url))
 
@@ -568,6 +569,41 @@ async function runBuild(): Promise<number | null> {
   return result.exitCode ?? null
 }
 
+/**
+ * Record a fresh build stamp for the `next` slot whenever the console dist's
+ * entry file advances, so the running dev shell reloads the window when a
+ * dev-web build lands. The host is a plain static server: it keeps serving the
+ * URL while the running renderer still holds the previous in-memory bundle, so
+ * without this the shell stays stale until somebody reloads it by hand. The
+ * poller is no-op while the slot's auto-reload switch is off, and stops
+ * reporting once shutdown is requested.
+ *
+ * @param shutdownRequested - true once the loop is tearing down.
+ * @returns a stop function for the poller timer.
+ */
+function startDevReloadStampPoller(shutdownRequested: () => boolean): () => void {
+  const distEntry = join(repoRoot, 'apps', 'aek-web', 'dist', 'index.html')
+  let lastMtime = 0
+  try {
+    lastMtime = statSync(distEntry).mtimeMs
+  } catch {
+    lastMtime = 0 // no dist yet; the first build that lands bumps the stamp
+  }
+  const timer = setInterval(() => {
+    if (shutdownRequested()) return
+    let mtime = 0
+    try {
+      mtime = statSync(distEntry).mtimeMs
+    } catch {
+      return // nothing built yet
+    }
+    if (mtime === lastMtime) return
+    lastMtime = mtime
+    if (devAutoReloadForSlot('next').autoReload) writeDevReloadStampForSlot('next')
+  }, 1000)
+  return () => { clearInterval(timer) }
+}
+
 const invokedPath = process.argv[1]
 const isMain = invokedPath !== undefined && import.meta.url === pathToFileURL(resolve(invokedPath)).href
 if (isMain && process.env[WATCH_CHILD_ENV] === '1') {
@@ -600,6 +636,9 @@ if (isMain && process.env[WATCH_CHILD_ENV] === '1') {
     console.error(`dev-web: ${stage} exited (code ${String(code)}); stopping the other stages`)
     requestShutdown(1, 'SIGTERM')
   })
+  // The dev-shell build-stamp poller (a 1s interval) is started only when
+  // serving the `next` slot; stopping it is a no-op when it was never started.
+  let stopStampPoller: (() => void) | undefined
   // Persistent listeners, not `once`: the tsdown watchers bundle signal-exit,
   // which re-raises a signal whenever it finds no other listener left and would
   // terminate this process in the middle of the teardown below.
@@ -691,6 +730,10 @@ if (isMain && process.env[WATCH_CHILD_ENV] === '1') {
           if (slot !== undefined) {
             void manageDevShell({ slot: 'next', webPort: slot.webPort, cdpPort: slot.cdpPort, noShell: options.noShell })
           }
+          // Record a build stamp so the running dev shell reloads the window
+          // when a dev-web build lands (the host is a plain static server and
+          // does not push a rebuild signal to an open renderer).
+          stopStampPoller = startDevReloadStampPoller(shutdownRequested)
         }
       }
       console.log(
@@ -711,6 +754,7 @@ if (isMain && process.env[WATCH_CHILD_ENV] === '1') {
   }
 
   const exitCode = await shutdown.promise
+  stopStampPoller?.()
   await supervisor.stop({ signal: requested.signal, graceMs: STOP_GRACE_MS })
   rmSync(readyFile, { force: true })
   process.exit(exitCode)

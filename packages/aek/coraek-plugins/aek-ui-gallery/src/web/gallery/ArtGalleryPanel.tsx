@@ -55,7 +55,9 @@ import {
 import {
   globalThemeId,
   saveGlobalTheme,
+  postHostBaseTheme,
 } from './global-client.ts'
+import { type AekThemeSpec } from '../theme-bridge.ts'
 import { GallerySwitcher } from './GallerySwitcher.tsx'
 import { Stage, type StageCounts } from './Stage.tsx'
 import { Input } from '@/components/ui/input'
@@ -87,7 +89,7 @@ export function ArtGalleryPanel({
   /** N round (m03493 ⑤): the SPA's top-level 风格 page is retired — the shadcn
       grid is the SPA's main view directly, so the panel no longer reports an
       "open shadcn" action; only the selected spec (for live re-skin) is kept. */
-  onSpecChange?: (spec: { p: string[]; radius: string; dark: boolean; mode: string; font: string } | null) => void
+  onSpecChange?: (spec: AekThemeSpec | null) => void
   /** BQ11 (m00951): the SPA shell's TopBar row element — the switcher pill
       portals into it (no floating layer); absent = floating fallback. */
   actionsSlot?: HTMLElement | null
@@ -312,6 +314,9 @@ export function ArtGalleryPanel({
     if (mountRef.current) { mountRef.current = false; return }
     if (!curItem) return
     saveGlobalTheme(curItem.spec)
+    // m02094: also move the host's base appearance to this entry's tone via
+    // the shared writer, so chrome + stage flip together (never half/half).
+    postHostBaseTheme(!!curItem.spec.dark)
   }, [curItem])
 
   /** BQ10: report the selected spec up to the SPA shell. The shadcn demo grid

@@ -49,6 +49,7 @@ import {
   SETTINGS_SCHEMA,
 } from './settings-schema.ts'
 import type { SettingField } from './settings-schema.ts'
+import { HotkeyRecorder } from './hotkey-recorder.tsx'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -320,6 +321,17 @@ function SettingControl({ field, value, onChange }: {
             <option key={option.value} value={option.value}>{t(option.labelKey)}</option>
           ))}
         </select>
+        {hint}
+      </>
+    )
+  }
+  if (field.kind === 'hotkey') {
+    // 2026-12-15: click-to-capture recorder (the user rejected a typed text
+    // box for hotkeys) — press the combination on the physical keyboard.
+    return (
+      <>
+        <div className="mb-2 flex min-h-5 items-center justify-between gap-3"><span className={SETTING_TOGGLE_LABEL}>{label}</span></div>
+        <HotkeyRecorder label={label} value={String(value)} onChange={onChange} />
         {hint}
       </>
     )
@@ -680,6 +692,7 @@ function useOutsideClosePref(): boolean {
 type SettingsGroup =
   | 'sidebarFirst' | 'navigation'
   | 'general' | 'motion' | 'test'
+  | 'hotkeys'
   | 'access' | 'permissions' | 'defaults'
 
 /** BQ14-3: which groups each settings nav route renders (shared engine).
@@ -691,12 +704,13 @@ type SettingsGroup =
  *  `data-nav-anchor` markers in this file), not by which groups render. The
  *  sub-route keys below are retained only so a direct sub-route dispatch still
  *  resolves to the full page; in practice the dedupe always lands on 'settings'. */
-const ALL_SETTINGS_GROUPS: readonly SettingsGroup[] = ['sidebarFirst', 'navigation', 'general', 'motion', 'test', 'access', 'permissions', 'defaults']
+const ALL_SETTINGS_GROUPS: readonly SettingsGroup[] = ['sidebarFirst', 'navigation', 'general', 'hotkeys', 'motion', 'test', 'access', 'permissions', 'defaults']
 const SETTINGS_PAGE_GROUPS: Record<string, readonly SettingsGroup[] | undefined> = {
   settings: ALL_SETTINGS_GROUPS,
   settingsSidebarFirst: ALL_SETTINGS_GROUPS,
   settingsNavigation: ALL_SETTINGS_GROUPS,
   settingsGeneral: ALL_SETTINGS_GROUPS,
+  settingsHotkeys: ALL_SETTINGS_GROUPS,
   settingsMotion: ALL_SETTINGS_GROUPS,
   settingsAccess: ALL_SETTINGS_GROUPS,
   settingsPermissions: ALL_SETTINGS_GROUPS,
@@ -721,6 +735,7 @@ function fieldGroupKey(field: SettingField): SettingsGroup | null {
     case 'sidebar': return 'sidebarFirst'
     case 'navigation': return 'navigation'
     case 'general': return 'general'
+    case 'hotkeys': return 'hotkeys'
     case 'motion': return 'motion'
     case 'test': return 'test'
     default: return null
@@ -836,6 +851,10 @@ function SettingsShell({ groups, refreshSignal }: {
   const firstRailRows = visible.filter(f => fieldGroupKey(f) === 'sidebarFirst')
   const navigationRows = visible.filter(f => fieldGroupKey(f) === 'navigation')
   const generalRows = visible.filter(f => fieldGroupKey(f) === 'general')
+  // 2026-12-15: the dedicated 快捷键 section — every hotkey the user can
+  // rebind (the main-window pop-up `shellHotkey` and the left-rail show/hide
+  // `sidebarToggleHotkey`) lives under one title.
+  const hotkeysRows = visible.filter(f => fieldGroupKey(f) === 'hotkeys')
   // 2026-11-19: the MOTION group — AEK's own app-wide kill switch for front-end
   // motion (the OS "reduce motion" setting is deliberately ignored, see the
   // section hint) PLUS the fine-grained animation-duration tuners.
@@ -908,6 +927,17 @@ function SettingsShell({ groups, refreshSignal }: {
               <h3 className="relative mt-8 first:mt-0 mb-4 pl-3 text-base font-bold tracking-normal text-text before:content-[''] before:absolute before:left-0 before:top-0.75 before:w-1 before:h-4 before:rounded-3xs before:bg-primary">{t('settings.group.general')}</h3>
               <ul className="m-0 flex flex-col gap-1.5 list-none p-0">
                 {generalRows.map(fieldRow)}
+              </ul>
+            </section>
+          )
+          : null}
+        {hotkeysRows.length > 0
+          ? (
+            <section className="mb-8 last:mb-0" data-nav-anchor="hotkeys">
+              <h3 className="relative mt-8 first:mt-0 mb-4 pl-3 text-base font-bold tracking-normal text-text before:content-[''] before:absolute before:left-0 before:top-0.75 before:w-1 before:h-4 before:rounded-3xs before:bg-primary">{t('settings.group.hotkeys')}</h3>
+              <p className={HINT}>{t('settings.group.hotkeysHint')}</p>
+              <ul className="m-0 flex flex-col gap-1.5 list-none p-0">
+                {hotkeysRows.map(fieldRow)}
               </ul>
             </section>
           )

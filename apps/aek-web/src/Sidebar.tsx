@@ -61,7 +61,7 @@ import type { ConsolePanel } from './useConsoleFacts.ts'
 import { parseBoolean, PREF_KEYS, usePrefLanded, usePref, useSettings } from './preferences.tsx'
 import { ROW_ACTIONS_HIDE_GRACE_MS } from './RowActionsFloat.tsx'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { parseBaseTheme } from './base-theme.ts'
+import { parseBaseTheme, setBaseAppearance } from './base-theme.ts'
 import type { BaseTheme } from './base-theme.ts'
 import { cn } from '@/lib/utils'
 import { RAIL_SEARCH_INPUT as NAV_SEARCH_INPUT, RAIL_SEARCH_ICON as NAV_SEARCH_ICON, RAIL_SEARCH_WRAP as NAV_SEARCH_WRAP } from './rail-searchbox.ts'
@@ -236,6 +236,13 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
   const { t, locale, setLocale } = useI18n()
   const { prefs, set } = useSettings()
   const [collapsed, setCollapsed] = usePref<boolean>(PREF_KEYS.collapsed, false, parseBoolean)
+  // 2026-12-15: the FULL hide (toggled by the 基础设置 hotkey
+  // `aek-home.sidebarToggleHotkey`, wired in Home.tsx's Console). Unlike
+  // `collapsed` (the logo-click stow keeps the compact rail visible) the
+  // rail is taken out of the flex layout entirely; the component stays
+  // MOUNTED (display:none) so the tree's expand / search / hover state
+  // survives the hide → show cycle.
+  const [sidebarHidden] = usePref<boolean>(PREF_KEYS.sidebarHidden, false, parseBoolean)
   const [hoverExpand] = usePref<boolean>(PREF_KEYS.hoverExpand, true, parseBoolean)
   const [logoToggle] = usePref<boolean>(PREF_KEYS.logoToggle, true, parseBoolean)
   // BN round (m06297 ④): the footer's base-appearance quick-toggle. It owns the
@@ -243,15 +250,18 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
   // group 'general'); Home's useBaseTheme() applies it to <html> on change, so
   // writing the value here re-themes the whole webui live. The button cycles
   // light → dark → auto → light.
-  const [baseTheme, setBaseTheme] = usePref<BaseTheme>('aek-home.baseTheme', 'light', parseBaseTheme)
+  // m02094: the footer cycle button now routes through the ONE shared
+  // base-appearance writer (`setBaseAppearance`) that the settings select and
+  // the style gallery's entry picks also converge on — `<html>.dark` has a
+  // single imperative write point, so the console can never read half-dark /
+  // half-light. The footer still READS `aek-home.baseTheme` for its icon.
+  const [baseTheme] = usePref<BaseTheme>('aek-home.baseTheme', 'light', parseBaseTheme)
   const NEXT_BASE_THEME: Record<BaseTheme, BaseTheme> = { light: 'dark', dark: 'auto', auto: 'light' }
-  /** @returns cycles the base appearance to its next state. */
+  /** @returns cycles the base appearance to its next state via the shared writer. */
   const cycleBaseTheme = (): void => {
-    setBaseTheme(current => NEXT_BASE_THEME[current])
-    // This round: the settings-page and footer paths both write the same
-    // `aek-home.baseTheme` pref; Home's useBaseTheme() now clears a pinned
-    // gallery skin on change (a pinned spec's 21 inlined --aek-* tokens mask
-    // `.dark`), so no clear is needed here — see base-theme.ts.
+    // Manual flip: also clear a pinned gallery skin (its 21 inlined tokens
+    // mask `.dark`), so the light/dark change is actually visible.
+    setBaseAppearance(NEXT_BASE_THEME[baseTheme], { clearTexture: true })
   }
   // BP round ⑧: the footer tooltip names ONLY what the click triggers —
   // the next state in the cycle, never an enumeration of all options.
@@ -872,14 +882,18 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
         resized !== undefined && 'aek-no-transition',
         !navActionsFade && 'aek-nav-no-fade',
       )}
-      style={compact
-        ? undefined
-        : ({
-          '--aek-sidebar-width': `${String(railWidth)}px`,
-          // While searching, the inline width beats the `max-[640px]:` media
-          // variant, so the rail grows even in a narrow (non-collapsed) window.
-          ...(searchOpen ? { width: `${String(railWidth)}px`, flexBasis: `${String(railWidth)}px` } : {}),
-        } as CSSProperties)}
+      style={sidebarHidden
+        // 2026-12-15: full hide = out of the flex row entirely; the content
+        // column owns the width the rail used to take.
+        ? { display: 'none' }
+        : compact
+          ? undefined
+          : ({
+            '--aek-sidebar-width': `${String(railWidth)}px`,
+            // While searching, the inline width beats the `max-[640px]:` media
+            // variant, so the rail grows even in a narrow (non-collapsed) window.
+            ...(searchOpen ? { width: `${String(railWidth)}px`, flexBasis: `${String(railWidth)}px` } : {}),
+          } as CSSProperties)}
       onMouseEnter={handlePointerEnter}
       onMouseLeave={handlePointerLeave}
     >

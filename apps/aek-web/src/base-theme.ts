@@ -8,9 +8,10 @@
  *
  * @module @cheezmil/aek-web/src/base-theme
  */
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 
-import { usePref } from './preferences.tsx'
+import { usePref, PREFS_API } from './preferences.tsx'
+import { pushHostAppearance } from './appearance-bridge.ts'
 import { clearGlobalThemeOverride } from './art-global-theme.ts'
 
 export type BaseTheme = 'light' | 'dark' | 'auto'
@@ -22,6 +23,12 @@ export function parseBaseTheme(raw: unknown): BaseTheme | undefined {
 
 function setDark(on: boolean): void {
   document.documentElement.classList.toggle('dark', on)
+  // BQ21-4 sibling (m01651): a custom-style SPA that renders the host's base
+  // look (the style gallery's AEK base entries) tracks this flip through the
+  // appearance-bridge broadcast, so the console never goes half-dark /
+  // half-light. setDark is the single write point for the host's `.dark`
+  // class (footer cycle, settings-page toggle, auto-mode live OS switch).
+  pushHostAppearance()
 }
 
 /** Apply a base theme to the document; returns a cleanup function. */
@@ -47,18 +54,47 @@ export function applyBaseTheme(theme: BaseTheme): () => void {
  */
 export function useBaseTheme(): void {
   const [theme] = usePref<BaseTheme>('aek-home.baseTheme', 'light', parseBaseTheme)
-  // N round (m03493 ③) + this round: the SAME `aek-home.baseTheme` value is
-  // also written by the settings page's base-appearance control, not just the
-  // primary-sidebar footer cycle. A pinned gallery skin inlines 21 `--aek-*`
-  // source tokens on `<html>` that mask `.dark`, so a light/dark flip looks
-  // like nothing happened until the override is cleared. The footer cycle
-  // already clears it; mirror that here so the settings-page path clears too.
-  const prevRef = useRef<BaseTheme>(theme)
+  // m02094: this hook is now a PURE tone applier — it no longer clears a
+  // pinned texture. Token ownership moved entirely to `aek-art-global-theme`
+  // (the gallery's `applyGlobalTheme` pins/clears the 21 `--aek-*` tokens on
+  // base-spec vs texture-spec selection). Previously a baseTheme change wiped
+  // the override here, so the style gallery's tone sync (which also moves
+  // `aek-home.baseTheme`) would instantly delete the skin it had just pinned.
   useEffect(() => {
-    if (prevRef.current !== theme) {
-      prevRef.current = theme
-      clearGlobalThemeOverride()
-    }
     return applyBaseTheme(theme)
   }, [theme])
+}
+
+/**
+ * THE single shared base-appearance writer (m02094 user ask — "切换那个函数
+ * 固定用同一个"): every light/dark switch in the console converges here. The
+ * footer sun/moon cycle button, the settings select (via `usePref` → this
+ * module's apply), and the style gallery's base/texture entry picks (via the
+ * `aek-set-base-theme` message handled in `main.tsx`) all end in this ONE
+ * function, so `<html>.dark` has exactly one imperative writer and the
+ * chrome + the stage can never read as half-dark / half-light.
+ *
+ * It persists `aek-home.baseTheme`, applies the tone to `<html>.dark`
+ * (`setDark` is the class write point and also pushes the appearance
+ * broadcast to registered SPAs), and dispatches `aek-pref-external` so the
+ * host's React pref map (the footer icon + the settings select) picks up a
+ * value written from outside React (the gallery iframe). `auto` pins the
+ * current OS scheme at this instant.
+ *
+ * `clearTexture` (manual appearance flips only): a pinned gallery skin inlines
+ * 21 `--aek-*` tokens on `<html>` that mask `.dark`, so a manual light/dark
+ * flip looks like nothing happened until the override is cleared. The footer
+ * cycle passes `true`; the style gallery's tone sync (which just set the skin)
+ * leaves it unset so its own pin survives.
+ */
+export function setBaseAppearance(theme: BaseTheme, opts?: { clearTexture?: boolean }): void {
+  if (opts?.clearTexture) clearGlobalThemeOverride()
+  void fetch(PREFS_API, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ key: 'aek-home.baseTheme', value: theme }),
+  }).catch(() => { /* host unreachable: the local apply below still lands */ })
+  if (theme === 'auto') setDark(window.matchMedia('(prefers-color-scheme: dark)').matches)
+  else setDark(theme === 'dark')
+  window.dispatchEvent(new CustomEvent('aek-pref-external', { detail: { key: 'aek-home.baseTheme', value: theme } }))
 }

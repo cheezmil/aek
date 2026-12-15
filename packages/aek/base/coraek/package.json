@@ -94,6 +94,10 @@
       "types": "./build-flags.d.mts",
       "default": "./build-flags.mjs"
     },
+    "./dev-auto-reload": {
+      "types": "./dev-auto-reload.d.mts",
+      "default": "./dev-auto-reload.mjs"
+    },
     "./icon-sets": {
       "types": "./icon-sets.d.mts",
       "default": "./icon-sets.mjs"
@@ -178,6 +182,8 @@
     "shell-cdp.d.mts",
     "build-flags.mjs",
     "build-flags.d.mts",
+    "dev-auto-reload.mjs",
+    "dev-auto-reload.d.mts",
     "icon-sets.mjs",
     "icon-sets.d.mts",
     "web-storage.mjs",

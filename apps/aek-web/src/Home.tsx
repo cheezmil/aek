@@ -25,7 +25,9 @@ import { I18nProvider, useI18n } from './i18n.tsx'
 import { useBaseTheme } from './base-theme.ts'
 import { InfoPanels } from './InfoPanels.tsx'
 import { PromptsPanel } from './ConsolePanels.tsx'
-import { PREF_KEYS, PrefProvider, useDraftSettings, usePref, usePrefLanded, useSettings } from './preferences.tsx'
+import { PREF_KEYS, PrefProvider, parseBoolean, useDraftSettings, usePref, usePrefLanded, useSettings } from './preferences.tsx'
+import { hotkeyMatches, parseHotkeyBinding } from '@cheezmil/hotkeys'
+import { sidebarToggleHotkeyDefault } from './settings-schema.ts'
 import { parsePanelId, panelFromPath } from './panel-routing.ts'
 import { startAnimVarsSync } from './anim-vars.ts'
 import { Sidebar } from './Sidebar.tsx'
@@ -51,6 +53,7 @@ import {
 } from './plugin-panels.ts'
 import { registerThemeIframe, unregisterThemeIframe } from './art-global-theme.ts'
 import { registerLocaleIframe, unregisterLocaleIframe } from './locale-bridge.ts'
+import { registerAppearanceIframe, unregisterAppearanceIframe } from './appearance-bridge.ts'
 import { armExtrasDrillRestore, notifyExtrasRailNav, registerExtrasIframe, setExtrasDrillReporter, setExtrasPanelNavigator, unregisterExtrasIframe } from './extras-bridge.ts'
 
 /**
@@ -121,6 +124,18 @@ function FollowStyleIframe({
     registerLocaleIframe(iframe)
     return () => {
       unregisterLocaleIframe(iframe)
+    }
+  }, [])
+  // Appearance broadcast (appearance-bridge.ts): style-AGNOSTIC like the
+  // locale bridge — a `custom` panel that renders the host's BASE look
+  // (the style gallery's AEK base entries) must still follow the host's
+  // light/dark flip, or the console goes half-dark / half-light (m01651).
+  useEffect(() => {
+    const iframe = ref.current
+    if (iframe === null) return
+    registerAppearanceIframe(iframe)
+    return () => {
+      unregisterAppearanceIframe(iframe)
     }
   }, [])
   // m04192③: the extras-bridge (./extras-bridge.ts) works for EVERY
@@ -201,6 +216,28 @@ function Console() {
   )
   const { prefs } = useSettings()
   const currentSlot = useCurrentSlot()
+
+  // 2026-12-15: the sidebar show / hide HOTKEY (基础设置 → 导航
+  // `aek-home.sidebarToggleHotkey`; platform default Command+Option+S on
+  // macOS, Ctrl+Alt+S elsewhere — the stored "Command" token is read as
+  // Ctrl on the other OS). Pressing it flips `aek-home.sidebarHidden`, a
+  // FULL hide of the left rail (out of layout entirely) — NOT the logo-
+  // click collapse stow (`aek-home.collapsed`, the compact rail). The value
+  // is read from the PERSISTED map like every schema row: it applies after
+  // the settings commit re-fetches; empty / unparseable = hotkey off.
+  const [, setSidebarHidden] = usePref<boolean>(PREF_KEYS.sidebarHidden, false, parseBoolean)
+  useEffect(() => {
+    const rawHotkey = prefs[PREF_KEYS.sidebarToggleHotkey]
+    const binding = parseHotkeyBinding(typeof rawHotkey === 'string' ? rawHotkey : sidebarToggleHotkeyDefault())
+    if (binding === undefined) return
+    const onKey = (event: KeyboardEvent): void => {
+      if (!hotkeyMatches(binding, event)) return
+      event.preventDefault()
+      setSidebarHidden(current => !current)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => { window.removeEventListener('keydown', onKey) }
+  }, [prefs, setSidebarHidden])
 
   // BL-13 round (m06737): a host rail row click that lands on the ACTIVE
   // panel is a same-value no-op for the pref above. SPA-hosted panels

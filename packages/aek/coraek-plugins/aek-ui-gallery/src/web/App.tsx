@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils'
 import { components as sideItems } from './ported/config/registry/components/sidebar-data'
 import { demosByCategory, type DemoEntry } from './ported/generated/demos'
 import { ArtGalleryPanel } from './gallery/ArtGalleryPanel'
-import { applyAekTheme, clearAekTheme, type AekThemeSpec } from './theme-bridge'
+import { applyAekTheme, clearAekTheme, setAekThemeFollowingHost, type AekThemeSpec } from './theme-bridge'
 import { hostStorageReady } from './host-storage.ts'
 
 // Lazy demo module map — keys match DemoEntry.key ('./ported/components/...').
@@ -272,10 +272,21 @@ export default function App() {
   }, [])
 
   // Re-skin the whole SPA (including the demo grid) on every style selection.
-  // null (no selection / pre-hydration) resets to the host's CSS-base look.
+  // m01651: a spec WITHOUT a texture mode is the base family (the two AEK
+  // base entries, emitted by ArtGalleryPanel with p/radius/dark only) — on
+  // the host it is a CSS-base no-op, so the SPA must NOT pin its own dark
+  // class either: clear the skin and let the dark class FOLLOW the host's
+  // base appearance (aek-host-appearance broadcast, theme-bridge.ts). A
+  // texture spec (mode present) pins the user's explicit skin, dark class
+  // included.
   useEffect(() => {
-    if (spec) applyAekTheme(spec)
-    else clearAekTheme()
+    if (spec && spec.mode) {
+      applyAekTheme(spec)
+      setAekThemeFollowingHost(false)
+    } else {
+      clearAekTheme()
+      setAekThemeFollowingHost(true)
+    }
   }, [spec])
 
   // BQ11 (m00951) + N round (m03493 ④⑤): the gallery switcher pill + dropdowns

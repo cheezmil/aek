@@ -1,0 +1,30 @@
+{
+  "name": "@cheezmil/hotkeys",
+  "version": "0.1.0",
+  "description": "Pure, zero-dependency keyboard-shortcut standard: capture, parse, match, and render user-defined hotkey bindings as Electron accelerators. Browser- and Node-safe, usable by the aek-web console, the Electron shell, and any coraek plugin.",
+  "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
+  "main": "./hotkeys.mjs",
+  "types": "./hotkeys.d.mts",
+  "exports": {
+    ".": {
+      "types": "./hotkeys.d.mts",
+      "default": "./hotkeys.mjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "hotkeys.mjs",
+    "hotkeys.d.mts"
+  ],
+  "scripts": {
+    "test": "vitest run"
+  },
+  "license": "Apache-2.0",
+  "aek": {
+    "distribution": "A1",
+    "bucket": "base"
+  }
+}

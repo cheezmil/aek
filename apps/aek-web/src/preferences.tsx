@@ -33,6 +33,18 @@ export const PREF_KEYS = {
   logoToggle: 'aek-home.logoToggle',
   locale: 'aek-home.locale',
   /**
+   * 2026-12-15: FULL hide of the left rail (toggled by the user hotkey
+   * `aek-home.sidebarToggleHotkey`, 基础设置 → 导航). A real hide — the rail
+   * is out of layout entirely — NOT the logo-click collapse stow (`collapsed`
+   * above, which keeps the compact rail visible).
+   */
+  sidebarHidden: 'aek-home.sidebarHidden',
+  /**
+   * 2026-12-15: the accelerator string (Electron grammar) that toggles
+   * `sidebarHidden`; platform default Command+Option+S / Ctrl+Alt+S.
+   */
+  sidebarToggleHotkey: 'aek-home.sidebarToggleHotkey',
+  /**
    * Y round: per-plugin memory of the last visited third-level board.
    * Stored as `parent:child,parent:child` panel ids; clicking a
    * second-level row re-opens the remembered board instead of the
@@ -219,6 +231,22 @@ export function PrefProvider({ children }: { children: ReactNode }) {
       .then((data) => { if (!cancelled) setAccessView(data) })
       .catch(() => { /* no host yet: the section stays inert */ })
     return () => { cancelled = true }
+  }, [])
+
+  // m02094: sync a pref written from OUTSIDE React (the style-gallery iframe
+  // posting `aek-set-base-theme` → host `setBaseAppearance` → this event).
+  // Without it the footer sun/moon icon + the settings select would keep
+  // showing the pre-gallery value even though `<html>.dark` already moved.
+  useEffect(() => {
+    const onExternal = (event: Event) => {
+      const detail = (event as CustomEvent).detail as { key?: string; value?: PrefValue } | null
+      if (!detail || typeof detail.key !== 'string' || detail.value === undefined) return
+      const key = detail.key
+      const value = detail.value
+      setPrefs(prev => ({ ...(prev ?? {}), [key]: value }))
+    }
+    window.addEventListener('aek-pref-external', onExternal)
+    return () => { window.removeEventListener('aek-pref-external', onExternal) }
   }, [])
 
   const set = useCallback((key: string, next: PrefValue | ((current: unknown) => PrefValue)) => {

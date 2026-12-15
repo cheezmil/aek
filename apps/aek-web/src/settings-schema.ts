@@ -16,9 +16,29 @@
  * @module @cheezmil/aek-home/src/client/settings-schema
  */
 import type { PrefValue } from './preferences.tsx'
+import {
+  detectHotkeyPlatform,
+  hotkeyToAccelerator,
+} from '@cheezmil/hotkeys'
+
+/**
+ * The platform default for the sidebar show / hide hotkey:
+ * `Command+Option+S` on macOS, `Ctrl+Alt+S` everywhere else. The written
+ * "Command" token is read as Ctrl on the other OS (command=ctrl), so the
+ * stored value travels with the data root but the interpretation follows
+ * the machine it runs on.
+ * @returns the accelerator string for this platform.
+ */
+export function sidebarToggleHotkeyDefault(): string {
+  const platform = detectHotkeyPlatform()
+  return hotkeyToAccelerator(
+    { meta: platform === 'mac', ctrl: platform !== 'mac', alt: true, shift: false, key: 's' },
+    platform,
+  )
+}
 
 /** The four control shapes the generated settings page knows how to render. */
-export type SettingKind = 'toggle' | 'range' | 'text' | 'select'
+export type SettingKind = 'toggle' | 'range' | 'text' | 'select' | 'hotkey'
 
 /** One select option. */
 export interface SettingOption {
@@ -38,7 +58,7 @@ export interface SettingField {
   // m04192③: the plugin settings groups (skills / icons) moved out with
   // their panels into the owning package SPAs (manifest-declared `aek.panels`)
   // — no host-side setting field may carry a plugin group id any more.
-  group: 'sidebar' | 'navigation' | 'general' | 'motion' | 'test' | 'prompts'
+  group: 'sidebar' | 'navigation' | 'general' | 'motion' | 'test' | 'prompts' | 'hotkeys'
   /** i18n key of the visible label. */
   labelKey: string
   /** i18n key of the hint under the control. */
@@ -138,6 +158,19 @@ export const SETTINGS_SCHEMA: readonly SettingField[] = [
   {
     key: 'aek-home.drawerExpanded', kind: 'toggle', group: 'navigation',
     labelKey: 'settings.drawerExpanded', hintKey: 'settings.drawerExpandedHint', default: true,
+  },
+  {
+    // 2026-12-15: the sidebar FULL show/hide hotkey — pressing it hides /
+    // restores the whole left rail (`aek-home.sidebarHidden`), a real hide
+    // that is NOT the logo-click collapse stow (`aek-home.collapsed`).
+    // kind 'hotkey' = the click-to-capture recorder (HotkeyRecorder), NOT a
+    // typed text box; the STORED value is still an accelerator string that
+    // the shell's window keydown listener parses (hotkey-match.ts).
+    // Platform default: Command+Option+S on macOS, Ctrl+Alt+S elsewhere
+    // (empty = disabled).
+    key: 'aek-home.sidebarToggleHotkey', kind: 'hotkey', group: 'hotkeys',
+    labelKey: 'settings.sidebarToggleHotkey', hintKey: 'settings.sidebarToggleHotkeyHint',
+    default: sidebarToggleHotkeyDefault(),
   },
   {
     // Y round: the sidebar's floating refresh/pin action box fades in and out
@@ -279,11 +312,11 @@ export const SETTINGS_SCHEMA: readonly SettingField[] = [
   },
   {
     // BQ32-4: global shortcut that pops up the AEK main (electron) window.
-    // Free-text accelerator (e.g. `Cmd+Shift+E` on macOS, `Ctrl+Shift+E` on
-    // Windows/Linux — Electron `globalShortcut` grammar). Persisted to the
-    // slot preferences file; the shell polls it every 30s and (re)registers
-    // the global shortcut live. Empty = disabled.
-    key: 'aek-home.shellHotkey', kind: 'text', group: 'general',
+    // kind 'hotkey' = the click-to-capture recorder (HotkeyRecorder), NOT a
+    // typed text box. Persisted to the slot preferences file; the shell
+    // polls it every 30s and (re)registers the global shortcut live.
+    // Empty = disabled.
+    key: 'aek-home.shellHotkey', kind: 'hotkey', group: 'hotkeys',
     labelKey: 'settings.shellHotkey', hintKey: 'settings.shellHotkeyHint',
     default: '',
   },

@@ -15,8 +15,11 @@ import type { ReactNode } from 'react'
 import { hostStorageReady } from './host-storage.ts'
 import { createRoot } from 'react-dom/client'
 import { AekHome } from './Home.tsx'
+import { DevAutoReloadWatcher } from './useDevAutoReload.ts'
 import { TooltipProvider } from './components/ui/tooltip'
 import { bootGlobalTheme } from './art-global-theme.ts'
+import { setBaseAppearance } from './base-theme.ts'
+import type { BaseTheme } from './base-theme.ts'
 import './index.css'
 
 /**
@@ -99,9 +102,22 @@ async function boot(): Promise<void> {
   // BP round: re-apply the persisted whole-webui skin before first paint.
   await hostStorageReady
   bootGlobalTheme()
+  // m02094: the style-gallery iframe picks a base/texture entry and posts its
+  // tone up as `aek-set-base-theme`; route it through the ONE shared base
+  // appearance writer so the host chrome + the SPA stage move together.
+  window.addEventListener('message', (event: MessageEvent) => {
+    if (event.origin !== window.location.origin) return
+    const message = event.data as { type?: string; theme?: string } | null
+    if (message?.type !== 'aek-set-base-theme') return
+    const theme = message.theme as BaseTheme | undefined
+    if (theme === 'light' || theme === 'dark' || theme === 'auto') setBaseAppearance(theme)
+  })
   createRoot(el).render(
     <TooltipProvider>
       <RootErrorBoundary>
+        {/* Reloads the window when a dev-web build lands (the 运行实例
+            auto-reload switch); headless, renders nothing. */}
+        <DevAutoReloadWatcher />
         <AekHome />
       </RootErrorBoundary>
     </TooltipProvider>,
