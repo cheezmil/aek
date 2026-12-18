@@ -224,6 +224,12 @@ let lastAppliedId: string | null = null
  * variables (`--background`, `--primary`, …); the host ties those to its
  * `--aek-*` tokens, so whatever skin is active (default light/dark or a
  * custom art-gallery spec) the SPA wants the host's RESOLVED shadcn values.
+ * The SPA body itself reads the `--aek-*` source tokens (`bg-surface` →
+ * `var(--aek-surface)`, …) and its own `dark:` utilities / `.dark` token
+ * table — so the payload also carries the host's RESOLVED `--aek-*` set
+ * (which differs from the SPA's static tables only under a pinned
+ * art-gallery skin) plus the host's live `.dark` flag, which the SPA
+ * mirrors onto its own `<html>` so its `dark:` utilities fire.
  * On every theme change the host reads those resolved values off its own
  * <html> and posts them into the iframes it registered as follow-style.
  * `custom` plugins are never registered, so their look stays theirs.
@@ -254,21 +260,29 @@ const FOLLOW_PANEL_VARS: ReadonlyArray<string> = [
   '--radius',
 ]
 
-/** Read the host's current resolved values for the follow-panel var set. */
+/** Read the host's current resolved values for the follow-panel var set.
+ *  Shadcn alias set PLUS the `--aek-*` source tokens: a follow SPA's own
+ *  utility classes (`bg-surface`, …) read the source tokens directly, and a
+ *  pinned art-gallery skin inlines different source-token values on the
+ *  host <html>, so the SPA must get the host's RESOLVED set, not just its
+ *  static `:root` / `.dark` mirror. */
 const hostThemeVars = (): Record<string, string> => {
   const cs = getComputedStyle(document.documentElement)
   const out: Record<string, string> = {}
-  for (const name of FOLLOW_PANEL_VARS) {
+  for (const name of [...FOLLOW_PANEL_VARS, ...ALL_KEYS]) {
     const value = cs.getPropertyValue(name).trim()
     if (value !== '') out[name] = value
   }
   return out
 }
 
+/** The host's live `.dark` state (the SPA mirrors it onto its own <html>). */
+const hostThemeDark = (): boolean => document.documentElement.classList.contains('dark')
+
 /** Post the live theme vars into every registered follow-style iframe. */
 export const pushHostThemeToIframes = (): void => {
   if (themeIframes.size === 0) return
-  const payload = { type: HOST_THEME_MSG, vars: hostThemeVars() }
+  const payload = { type: HOST_THEME_MSG, vars: hostThemeVars(), dark: hostThemeDark() }
   for (const iframe of themeIframes) {
     try {
       iframe.contentWindow?.postMessage(payload, '*')

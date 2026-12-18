@@ -12,7 +12,7 @@ import { useEffect } from 'react'
 
 import { usePref, PREFS_API } from './preferences.tsx'
 import { pushHostAppearance } from './appearance-bridge.ts'
-import { clearGlobalThemeOverride } from './art-global-theme.ts'
+import { clearGlobalThemeOverride, pushHostThemeToIframes } from './art-global-theme.ts'
 
 export type BaseTheme = 'light' | 'dark' | 'auto'
 
@@ -26,9 +26,18 @@ function setDark(on: boolean): void {
   // BQ21-4 sibling (m01651): a custom-style SPA that renders the host's base
   // look (the style gallery's AEK base entries) tracks this flip through the
   // appearance-bridge broadcast, so the console never goes half-dark /
-  // half-light. setDark is the single write point for the host's `.dark`
-  // class (footer cycle, settings-page toggle, auto-mode live OS switch).
+  // half-light.
   pushHostAppearance()
+  // BQ21-4 follow-style twin: the resolved shadcn vars (index.css §2 maps
+  // them onto the `--aek-*` tables, so a `.dark` flip moves them too) must be
+  // re-pushed to every registered follow-style panel iframe, or the host
+  // chrome repaints while a live /ui/* panel (websearch, quick-prompt, …)
+  // keeps its old skin — the half-dark / half-light state the footer
+  // light/dark flip used to leave behind. setDark is the single write point
+  // for the host's `.dark` class (footer cycle, settings select, auto-mode
+  // OS switch, the gallery's `aek-set-base-theme`), so this is the single
+  // follow-style re-skin point too.
+  pushHostThemeToIframes()
 }
 
 /** Apply a base theme to the document; returns a cleanup function. */
