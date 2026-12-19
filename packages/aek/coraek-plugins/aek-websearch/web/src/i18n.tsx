@@ -136,8 +136,6 @@ const ZH: Record<string, string | undefined> = {
   'websearch.status.loading': '读取中',
   'websearch.pool.parked': '停用 {n}',
   'websearch.pool.parkedTip': '{n} 个密钥被上游自动停用（不可用）',
-  'websearch.pool.attention': '有密钥已不可用',
-  'websearch.pool.attentionDesc': '共 {n} 个密钥被上游自动停用：余额不足 {balance} 个，无效或权限不足 {invalid} 个。它们当前无法用于搜索，确认额度恢复或更换密钥后再重新启用。',
 
 }
 
@@ -255,8 +253,6 @@ const EN: Record<string, string | undefined> = {
   'websearch.status.loading': 'Loading',
   'websearch.pool.parked': '{n} parked',
   'websearch.pool.parkedTip': '{n} key(s) auto-disabled by the upstream (unusable)',
-  'websearch.pool.attention': 'Some keys are unusable',
-  'websearch.pool.attentionDesc': '{n} key(s) auto-disabled by the upstream: {balance} with insufficient balance, {invalid} invalid or lacking permission. They cannot be used for search right now; re-enable them only after the quota is restored or the keys are replaced.',
 
 }
 

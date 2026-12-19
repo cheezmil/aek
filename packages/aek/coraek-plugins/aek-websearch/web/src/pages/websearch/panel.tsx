@@ -47,7 +47,7 @@ import { cn } from '@/lib/utils'
 import { Button } from '@/components/beui/button'
 import { StatefulButton } from '@/components/beui/stateful-button'
 import { Switch } from '@/components/beui/switch'
-import { Alert, AlertContent, AlertDescription, AlertIcon, AlertTitle } from '@/components/beui/alert'
+import { Alert, AlertContent, AlertDescription, AlertIcon } from '@/components/beui/alert'
 import { Loader } from '@/components/beui/loader'
 import { Card, CardContent } from '@/components/beui/card'
 import { Input } from '@/components/ui/input'
@@ -291,14 +291,6 @@ export function WebSearchPanel({ state, refreshSignal, facts }: WebSearchPanelPr
   const allProviders = status?.providers ?? []
   const totalKeys = allProviders.reduce((total, provider) => total + (provider.keyCount ?? 0), 0)
   const enabledCount = allProviders.filter(provider => provider.enabled).length
-  /**
-   * X2: keys auto-parked by the upstream (out-of-quota `balance`, invalid
-   * `invalid`), summed across every provider — these are the "dead but never
-   * told" keys the attention banner calls out. Manual parks never count here.
-   */
-  const balanceKeys = allProviders.reduce((total, provider) => total + (provider.balanceKeys ?? 0), 0)
-  const invalidKeys = allProviders.reduce((total, provider) => total + (provider.invalidKeys ?? 0), 0)
-  const parkedKeys = balanceKeys + invalidKeys
   const statusBadge = panelStatus(state, ranking, noRanking, !noRanking && ranking.snapshot !== undefined, t)
 
   /**
@@ -614,24 +606,6 @@ export function WebSearchPanel({ state, refreshSignal, facts }: WebSearchPanelPr
           </div>
         </CardContent>
       </Card>
-
-      {/* X2: the out-of-quota prompt — whenever any pool key was auto-parked
-          by the upstream (402/432 balance, 401/403 invalid) it is called out
-          here so a dead key is never silent. Persists while the condition
-          holds; it clears the moment the operator re-enables / replaces them. */}
-      {parkedKeys > 0
-        ? (
-          <Alert variant="warning">
-            <AlertIcon />
-            <AlertContent>
-              <AlertTitle>{t('websearch.pool.attention')}</AlertTitle>
-              <AlertDescription>
-                {tf('websearch.pool.attentionDesc', { n: parkedKeys, balance: balanceKeys, invalid: invalidKeys })}
-              </AlertDescription>
-            </AlertContent>
-          </Alert>
-        )
-        : null}
 
       {/* Search + pill-filter toolbar: quiet frosted chrome (NOT a boxed
           card) — a shadcn `Input` with a leading search icon and a live
