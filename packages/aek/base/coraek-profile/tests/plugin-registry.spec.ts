@@ -65,6 +65,7 @@ describe('coraek-profile plugin registry (cordis.patch.yml)', () => {
       'aek-icon-manager',
       'aek-quick-prompt',
       'aek-translate',
+      'aekpuh',
     ])
   })
 
