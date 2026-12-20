@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import host, { TranslateHttpError, type LlmConfigDoc } from '@/api/host-api'
 import { app, useAppStore, type LlmSourceLang, type LlmTargetLang, type LlmTranslateHistoryItem } from '@/store'
 import { cn } from '@/lib/utils'
+import { useI18n } from '@/i18n'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
@@ -173,7 +174,21 @@ const formatTime = (timestamp: number): string => {
   return `${yyyy}-${mm}-${dd} ${hh}:${mi}`
 }
 
-const resolveModelList = (data: LlmConfigDoc): LlmConfig[] => {
+// i18n key map for the case-variant labels (module-level, CJK-free).
+const CASE_LABEL_KEYS: Record<string, string> = {
+  camelCase: 'translate.case.camel',
+  pascalCase: 'translate.case.pascal',
+  snakeCase: 'translate.case.snake',
+  paramCase: 'translate.case.param',
+  headerCase: 'translate.case.header',
+  noCase: 'translate.case.noCase',
+  capitalCase: 'translate.case.capitalCase',
+  dotCase: 'translate.case.dotCase',
+  pathCase: 'translate.case.pathCase',
+  constantCase: 'translate.case.constantCase',
+}
+
+const resolveModelList = (data: LlmConfigDoc, fallbackName?: (index: number) => string): LlmConfig[] => {
   const rootBaseUrl = data?.baseUrl
   const rootApiKey = data?.apiKey ?? ''
 
@@ -181,7 +196,7 @@ const resolveModelList = (data: LlmConfigDoc): LlmConfig[] => {
     return data.models
       .map((item, index) => ({
         id: item.id || item.name || `model-${index}`,
-        name: item.name || item.model || `模型 ${index + 1}`,
+        name: item.name || item.model || (fallbackName ? fallbackName(index + 1) : `model-${index + 1}`),
         vendor: item.vendor,
         disableThinking: item.disableThinking,
         baseUrl: item.baseUrl || rootBaseUrl,
@@ -214,6 +229,7 @@ const resolveModelList = (data: LlmConfigDoc): LlmConfig[] => {
 
 export default function TranslatePage() {
   const s = useAppStore()
+  const { t, tf } = useI18n()
   const [llmModelList, setLlmModelList] = useState<LlmConfig[]>([])
   const [loading, setLoading] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
@@ -246,19 +262,20 @@ export default function TranslatePage() {
     const dot = lowerWords.join('.')
     const path = lowerWords.join('/')
     const constant = lowerWords.join('_').toUpperCase()
-    return [
-      { key: 'camelCase', label: 'camelCase（驼峰小）', value: camel },
-      { key: 'pascalCase', label: 'pascalCase（驼峰大）', value: pascal },
-      { key: 'snakeCase', label: 'snakeCase（下划线）', value: snake },
-      { key: 'paramCase', label: 'paramCase（中划线小）', value: param },
-      { key: 'headerCase', label: 'headerCase（中划线大）', value: header },
-      { key: 'noCase', label: 'noCase（分词小）', value: noCase },
-      { key: 'capitalCase', label: 'capitalCase（分词大）', value: capital },
-      { key: 'dotCase', label: 'dotCase（对象属性）', value: dot },
-      { key: 'pathCase', label: 'pathCase（文件路径）', value: path },
-      { key: 'constantCase', label: 'constantCase（常量）', value: constant },
-    ]
-  }, [s.llmTranslateTranslatedText])
+    return ([
+      { key: 'camelCase', value: camel },
+      { key: 'pascalCase', value: pascal },
+      { key: 'snakeCase', value: snake },
+      { key: 'paramCase', value: param },
+      { key: 'headerCase', value: header },
+      { key: 'noCase', value: noCase },
+      { key: 'capitalCase', value: capital },
+      { key: 'dotCase', value: dot },
+      { key: 'pathCase', value: path },
+      { key: 'constantCase', value: constant },
+    ])
+      .map(item => ({ ...item, label: t(CASE_LABEL_KEYS[item.key] ?? item.key) }))
+  }, [s.llmTranslateTranslatedText, t])
 
   const pickModel = useCallback(
     (id: string): LlmConfig | null => llmModelList.find(item => item.id === id) ?? llmModelList[0] ?? null,
@@ -272,19 +289,19 @@ export default function TranslatePage() {
     } catch (error) {
       console.error('[LLM Translate] Failed to load llm-config:', error)
       llmConfigRef.current = null
-      showToast('读取 LLM 配置失败（/llm-config），请检查宿主配置。')
+      showToast(t('translate.toast.llmLoadFailed'))
       return
     }
     if (!data || (!data.baseUrl && !Array.isArray(data.models))) {
       llmConfigRef.current = null
-      showToast('LLM 配置缺少 baseUrl/apiKey/model 字段，请在宿主侧填写 config-llm.yml。')
+      showToast(t('translate.toast.llmMissingFields'))
       return
     }
-    const list = resolveModelList(data)
+    const list = resolveModelList(data, n => tf('translate.modelFallback', { index: n }))
     setLlmModelList(list)
     if (!list.length) {
       llmConfigRef.current = null
-      showToast('LLM 配置缺少有效的模型条目。')
+      showToast(t('translate.toast.llmNoModels'))
       return
     }
     const current = app.getState().llmTranslateModelId
@@ -299,7 +316,7 @@ export default function TranslatePage() {
       }
     }
     if (chosen.maxLocalInputTokens) localInputLimitRef.current = chosen.maxLocalInputTokens
-  }, [showToast])
+  }, [showToast, t, tf])
 
   const loadHistoryFromConfig = useCallback(async () => {
     try {
@@ -379,18 +396,18 @@ export default function TranslatePage() {
   const copyText = useCallback(
     async (text: string) => {
       if (!text) {
-        showToast('当前没有可复制的内容。')
+        showToast(t('translate.toast.nothingToCopy'))
         return
       }
       try {
         await host.copyToClipboard(text)
-        showToast('已复制到剪贴板')
+        showToast(t('translate.toast.copied'))
       } catch (error) {
         console.error('[LLM Translate] Failed to copy:', error)
-        showToast('复制失败，请手动复制。')
+        showToast(t('translate.toast.copyFailed'))
       }
     },
-    [showToast],
+    [showToast, t],
   )
 
   const abortTranslation = useCallback(() => {
@@ -398,9 +415,9 @@ export default function TranslatePage() {
       abortRef.current.abort()
       abortRef.current = null
       setLoading(false)
-      showToast('翻译已中断')
+      showToast(t('translate.toast.interrupted'))
     }
-  }, [showToast])
+  }, [showToast, t])
 
   const setShowPhonetic = useCallback(
     (checked: boolean) => app.set({ llmTranslateShowPhoneticSection: checked }),
@@ -414,12 +431,12 @@ export default function TranslatePage() {
   const translate = useCallback(async () => {
     const llmConfig = llmConfigRef.current
     if (!llmConfig) {
-      showToast('LLM 配置未加载，无法翻译。')
+      showToast(t('translate.toast.llmNotLoaded'))
       return
     }
     const st = app.getState()
     if (!st.llmTranslateSourceText.trim()) {
-      showToast('请输入要翻译的内容。')
+      showToast(t('translate.toast.emptySource'))
       return
     }
     setLoading(true)
@@ -463,18 +480,18 @@ export default function TranslatePage() {
       await saveHistoryToConfig()
     } catch (error: unknown) {
       if (error instanceof DOMException && error.name === 'AbortError') {
-        showToast('翻译已取消')
+        showToast(t('translate.toast.cancelled'))
       } else if (error instanceof TranslateHttpError) {
-        showToast(`翻译失败：${error.message}`)
+        showToast(tf('translate.toast.failed', { message: error.message }))
       } else {
         console.error('[LLM Translate] Request failed:', error)
-        showToast(`翻译失败：${error instanceof Error ? error.message : String(error)}`)
+        showToast(tf('translate.toast.failed', { message: error instanceof Error ? error.message : String(error) }))
       }
     } finally {
       setLoading(false)
       abortRef.current = null
     }
-  }, [saveHistoryToConfig, showToast])
+  }, [saveHistoryToConfig, showToast, t, tf])
 
   // on mount: load history then the llm model list
   useEffect(() => {
@@ -563,13 +580,13 @@ export default function TranslatePage() {
         </div>
       )}
       <div className="flex items-center justify-between">
-        <h2 className="text-base font-semibold">翻译</h2>
+        <h2 className="text-base font-semibold">{t('page.translate')}</h2>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="xs" onClick={() => void loadLlmConfig()}>
-            重新加载配置
+            {t('translate.reloadConfig')}
           </Button>
           {!llmConfigRef.current && (
-            <span className="text-xs text-muted-foreground">未加载到 config-llm.yml（仅本机文件，不会提交到 Git）</span>
+            <span className="text-xs text-muted-foreground">{t('translate.noLlmConfig')}</span>
           )}
         </div>
       </div>
@@ -581,7 +598,7 @@ export default function TranslatePage() {
           disabled={!llmModelList.length}
         >
           <SelectTrigger className="w-full max-w-72">
-            <SelectValue placeholder={llmModelList.length === 0 ? '请选择要使用的模型' : undefined} />
+            <SelectValue placeholder={llmModelList.length === 0 ? t('translate.modelPlaceholder') : undefined} />
           </SelectTrigger>
           <SelectContent>
             {llmModelList.map(item => (
@@ -602,10 +619,10 @@ export default function TranslatePage() {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="auto">自动检测</SelectItem>
-            <SelectItem value="Chinese">中文</SelectItem>
-            <SelectItem value="English">英文</SelectItem>
-            <SelectItem value="Japanese">日文</SelectItem>
+            <SelectItem value="auto">{t('translate.lang.auto')}</SelectItem>
+            <SelectItem value="Chinese">{t('translate.lang.zh')}</SelectItem>
+            <SelectItem value="English">{t('translate.lang.en')}</SelectItem>
+            <SelectItem value="Japanese">{t('translate.lang.ja')}</SelectItem>
           </SelectContent>
         </Select>
         <span className="text-xs text-muted-foreground">→</span>
@@ -617,33 +634,33 @@ export default function TranslatePage() {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="Chinese">中文</SelectItem>
-            <SelectItem value="English">英文</SelectItem>
-            <SelectItem value="Japanese">日文</SelectItem>
+            <SelectItem value="Chinese">{t('translate.lang.zh')}</SelectItem>
+            <SelectItem value="English">{t('translate.lang.en')}</SelectItem>
+            <SelectItem value="Japanese">{t('translate.lang.ja')}</SelectItem>
           </SelectContent>
         </Select>
-        <Button variant="outline" size="xs" onClick={setAutoToEnglish}>自动→英</Button>
-        <Button variant="outline" size="xs" onClick={setAutoToChinese}>自动→中</Button>
+        <Button variant="outline" size="xs" onClick={setAutoToEnglish}>{t('translate.autoToEn')}</Button>
+        <Button variant="outline" size="xs" onClick={setAutoToChinese}>{t('translate.autoToZh')}</Button>
         <div className="ml-auto flex flex-wrap items-center gap-3">
           <Button size="sm" disabled={loading} onClick={() => void translate()}>
-            {loading ? '翻译中…' : '翻译'}
+            {loading ? t('translate.translating') : t('panel.translate')}
           </Button>
           <Button variant="outline" size="sm" disabled={!loading} onClick={abortTranslation}>
-            中断
+            {t('translate.abort')}
           </Button>
           <Label className="flex cursor-pointer items-center gap-1.5 text-xs">
             <Checkbox
               checked={s.llmTranslateShowPhoneticSection}
               onCheckedChange={v => setShowPhonetic(v === true)}
             />
-            显示音标
+            {t('translate.showPhonetic')}
           </Label>
           <Label className="flex cursor-pointer items-center gap-1.5 text-xs">
             <Checkbox
               checked={s.llmTranslateShowHistorySection}
               onCheckedChange={v => setShowHistory(v === true)}
             />
-            显示历史
+            {t('translate.showHistory')}
           </Label>
         </div>
       </div>
@@ -651,29 +668,29 @@ export default function TranslatePage() {
       <div className="flex min-h-0 flex-1 flex-col gap-3">
         <div className="grid min-h-[200px] flex-1 grid-cols-2 gap-3">
           <div className="flex flex-col overflow-hidden rounded-lg border bg-card">
-            <div className="border-b px-3 py-1.5 text-xs font-medium">原文</div>
+            <div className="border-b px-3 py-1.5 text-xs font-medium">{t('translate.source')}</div>
             <Textarea
               ref={sourceInputRef}
               className="flex-1 resize-none rounded-none border-0 focus-visible:ring-0"
               value={s.llmTranslateSourceText}
               spellCheck={false}
-              placeholder="在这里输入需要翻译的内容（Enter 翻译，Shift+Enter 换行）"
+              placeholder={t('translate.sourcePlaceholder')}
               onChange={e => app.set({ llmTranslateSourceText: e.target.value })}
               onKeyDown={handleSourceKeydown}
             />
           </div>
           <div className="flex flex-col overflow-hidden rounded-lg border bg-card">
             <div className="flex items-center justify-between border-b px-3 py-1.5 text-xs font-medium">
-              <span>译文</span>
+              <span>{t('translate.target')}</span>
               <Button variant="ghost" size="xs" disabled={!s.llmTranslateTranslatedText} onClick={() => void copyText(s.llmTranslateTranslatedText)}>
-                复制
+                {t('common.copy')}
               </Button>
             </div>
             <Textarea
               className="flex-1 resize-none rounded-none border-0 focus-visible:ring-0"
               value={s.llmTranslateTranslatedText}
               spellCheck={false}
-              placeholder="翻译结果将显示在这里"
+              placeholder={t('translate.targetPlaceholder')}
               onChange={e => app.set({ llmTranslateTranslatedText: e.target.value })}
             />
           </div>
@@ -681,7 +698,7 @@ export default function TranslatePage() {
 
         <div className="grid grid-cols-[1fr_auto] items-start gap-3">
           <div className="rounded-lg border bg-card">
-            <div className="border-b px-3 py-1.5 text-xs font-medium">格式转换（基于译文，本地生成）</div>
+            <div className="border-b px-3 py-1.5 text-xs font-medium">{t('translate.caseSection')}</div>
             <div className="p-3">
               {caseVariants.length ? (
                 <div className="grid grid-cols-2 gap-2">
@@ -690,7 +707,7 @@ export default function TranslatePage() {
                       <div className="flex items-center justify-between">
                         <div className="text-xs font-medium">{item.label}</div>
                         <Button variant="ghost" size="xs" disabled={!item.value} onClick={() => void copyText(item.value)}>
-                          复制
+                          {t('common.copy')}
                         </Button>
                       </div>
                       <div className="whitespace-pre-wrap break-all text-xs text-muted-foreground">{item.value}</div>
@@ -698,7 +715,7 @@ export default function TranslatePage() {
                   ))}
                 </div>
               ) : (
-                <div className="text-xs text-muted-foreground">译文为空时不生成格式转换</div>
+                <div className="text-xs text-muted-foreground">{t('translate.noCaseVariants')}</div>
               )}
             </div>
           </div>
@@ -708,9 +725,9 @@ export default function TranslatePage() {
               {s.llmTranslateShowPhoneticSection && (
                 <div className="rounded-lg border bg-card">
                   <div className="flex items-center justify-between border-b px-3 py-1.5 text-xs font-medium">
-                    <span>音标</span>
+                    <span>{t('translate.phonetic')}</span>
                     <Button variant="ghost" size="xs" onClick={togglePhonetic}>
-                      {s.llmTranslateIsPhoneticCollapsed ? '展开' : '折叠'}
+                      {s.llmTranslateIsPhoneticCollapsed ? t('common.expand') : t('common.collapse')}
                     </Button>
                   </div>
                   {!s.llmTranslateIsPhoneticCollapsed && (
@@ -719,7 +736,7 @@ export default function TranslatePage() {
                         className="resize-none rounded-md border bg-background"
                         value={s.llmTranslatePhoneticText}
                         spellCheck={false}
-                        placeholder="单独显示发音（IPA、拼音等）"
+                        placeholder={t('translate.phoneticPlaceholder')}
                         onChange={e => app.set({ llmTranslatePhoneticText: e.target.value })}
                       />
                     </div>
@@ -730,9 +747,9 @@ export default function TranslatePage() {
               {s.llmTranslateShowHistorySection && (
                 <div className="rounded-lg border bg-card">
                   <div className="flex items-center justify-between border-b px-3 py-1.5 text-xs font-medium">
-                    <span>翻译历史（新 → 旧）</span>
+                    <span>{t('translate.historyTitle')}</span>
                     <Button variant="ghost" size="xs" onClick={toggleHistory}>
-                      {s.llmTranslateIsHistoryCollapsed ? '展开' : '折叠'}
+                      {s.llmTranslateIsHistoryCollapsed ? t('common.expand') : t('common.collapse')}
                     </Button>
                   </div>
                   {!s.llmTranslateIsHistoryCollapsed && (
@@ -751,7 +768,7 @@ export default function TranslatePage() {
                           ))}
                         </div>
                       ) : (
-                        <div className="p-1 text-xs text-muted-foreground">当前还没有翻译历史</div>
+                        <div className="p-1 text-xs text-muted-foreground">{t('translate.noHistory')}</div>
                       )}
                     </div>
                   )}

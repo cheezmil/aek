@@ -32,85 +32,85 @@ export interface ArtStyleKind {
 export const ART_STYLE_KINDS: ArtStyleKind[] = [
   {
     id: 'uix',
-    name: 'UI 风格',
+    name: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     color: '#6366F1',
     count: 88,
   },
   {
     id: 'logo',
-    name: 'Logo 风格',
+    name: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     color: '#8B5CF6',
     count: 55,
   },
   {
     id: 'cip',
-    name: '品牌 CIP',
+    name: 'art.kind.cip',
     src: 'ui-ux-pro-max / design',
     color: '#EC4899',
     count: 20,
   },
   {
     id: 'icon',
-    name: '图标风格',
+    name: 'art.kind.icon',
     src: 'ui-ux-pro-max / design',
     color: '#F59E0B',
     count: 15,
   },
   {
     id: 'palette',
-    name: '配色主题',
+    name: 'art.kind.palette',
     src: 'anthropics / theme-factory',
     color: '#22C55E',
     count: 10,
   },
   {
     id: 'h-theme',
-    name: 'Hallmark 主题',
+    name: 'art.kind.h-theme',
     src: 'hallmark',
     color: '#0EA5E9',
     count: 5,
   },
   {
     id: 'genre',
-    name: '页面体裁',
+    name: 'art.kind.genre',
     src: 'hallmark',
     color: '#14B8A6',
     count: 4,
   },
   {
     id: 'macro',
-    name: '页面宏观结构',
+    name: 'art.kind.macro',
     src: 'hallmark',
     color: '#A855F7',
     count: 21,
   },
   {
     id: 'comp',
-    name: '组件变体',
+    name: 'art.kind.comp',
     src: 'hallmark',
     color: '#F43F5E',
     count: 50,
   },
   {
     id: 'cmd',
-    name: '视觉处理命令',
+    name: 'art.kind.cmd',
     src: 'impeccable',
     color: '#EAB308',
     count: 39,
   },
   {
     id: 'sdd',
-    name: '设计域',
+    name: 'art.kind.sdd',
     src: 'superdesign',
     color: '#3B82F6',
     count: 9,
   },
   {
     id: 'iskill',
-    name: 'skill 内嵌 UI',
-    src: '各 SKILL.md 正文',
+    name: 'art.kind.iskill',
+    src: 'art.src.iskill',
     color: '#10B981',
     count: 30,
   },
@@ -120,7 +120,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'palette:arctic-frost',
     kindId: 'palette',
-    kind: '配色主题',
+    kind: 'art.kind.palette',
     src: 'anthropics / theme-factory',
     srcColor: '#22C55E',
     name: 'arctic-frost',
@@ -139,7 +139,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'palette:botanical-garden',
     kindId: 'palette',
-    kind: '配色主题',
+    kind: 'art.kind.palette',
     src: 'anthropics / theme-factory',
     srcColor: '#22C55E',
     name: 'botanical-garden',
@@ -158,7 +158,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'palette:desert-rose',
     kindId: 'palette',
-    kind: '配色主题',
+    kind: 'art.kind.palette',
     src: 'anthropics / theme-factory',
     srcColor: '#22C55E',
     name: 'desert-rose',
@@ -177,7 +177,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'palette:forest-canopy',
     kindId: 'palette',
-    kind: '配色主题',
+    kind: 'art.kind.palette',
     src: 'anthropics / theme-factory',
     srcColor: '#22C55E',
     name: 'forest-canopy',
@@ -196,7 +196,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'palette:golden-hour',
     kindId: 'palette',
-    kind: '配色主题',
+    kind: 'art.kind.palette',
     src: 'anthropics / theme-factory',
     srcColor: '#22C55E',
     name: 'golden-hour',
@@ -215,7 +215,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'palette:midnight-galaxy',
     kindId: 'palette',
-    kind: '配色主题',
+    kind: 'art.kind.palette',
     src: 'anthropics / theme-factory',
     srcColor: '#22C55E',
     name: 'midnight-galaxy',
@@ -234,7 +234,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'palette:modern-minimalist',
     kindId: 'palette',
-    kind: '配色主题',
+    kind: 'art.kind.palette',
     src: 'anthropics / theme-factory',
     srcColor: '#22C55E',
     name: 'modern-minimalist',
@@ -253,7 +253,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'palette:ocean-depths',
     kindId: 'palette',
-    kind: '配色主题',
+    kind: 'art.kind.palette',
     src: 'anthropics / theme-factory',
     srcColor: '#22C55E',
     name: 'ocean-depths',
@@ -272,7 +272,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'palette:sunset-boulevard',
     kindId: 'palette',
-    kind: '配色主题',
+    kind: 'art.kind.palette',
     src: 'anthropics / theme-factory',
     srcColor: '#22C55E',
     name: 'sunset-boulevard',
@@ -291,7 +291,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'palette:tech-innovation',
     kindId: 'palette',
-    kind: '配色主题',
+    kind: 'art.kind.palette',
     src: 'anthropics / theme-factory',
     srcColor: '#22C55E',
     name: 'tech-innovation',
@@ -310,7 +310,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cip:Art Deco',
     kindId: 'cip',
-    kind: '品牌 CIP',
+    kind: 'art.kind.cip',
     src: 'ui-ux-pro-max / design',
     srcColor: '#EC4899',
     name: 'Art Deco',
@@ -330,7 +330,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cip:Bold Dynamic',
     kindId: 'cip',
-    kind: '品牌 CIP',
+    kind: 'art.kind.cip',
     src: 'ui-ux-pro-max / design',
     srcColor: '#EC4899',
     name: 'Bold Dynamic',
@@ -350,7 +350,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cip:Classic Traditional',
     kindId: 'cip',
-    kind: '品牌 CIP',
+    kind: 'art.kind.cip',
     src: 'ui-ux-pro-max / design',
     srcColor: '#EC4899',
     name: 'Classic Traditional',
@@ -370,7 +370,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cip:Corporate Minimal',
     kindId: 'cip',
-    kind: '品牌 CIP',
+    kind: 'art.kind.cip',
     src: 'ui-ux-pro-max / design',
     srcColor: '#EC4899',
     name: 'Corporate Minimal',
@@ -390,7 +390,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cip:Dark Premium',
     kindId: 'cip',
-    kind: '品牌 CIP',
+    kind: 'art.kind.cip',
     src: 'ui-ux-pro-max / design',
     srcColor: '#EC4899',
     name: 'Dark Premium',
@@ -410,7 +410,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cip:Fresh Modern',
     kindId: 'cip',
-    kind: '品牌 CIP',
+    kind: 'art.kind.cip',
     src: 'ui-ux-pro-max / design',
     srcColor: '#EC4899',
     name: 'Fresh Modern',
@@ -430,7 +430,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cip:Geometric Modern',
     kindId: 'cip',
-    kind: '品牌 CIP',
+    kind: 'art.kind.cip',
     src: 'ui-ux-pro-max / design',
     srcColor: '#EC4899',
     name: 'Geometric Modern',
@@ -450,7 +450,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cip:Gradient Modern',
     kindId: 'cip',
-    kind: '品牌 CIP',
+    kind: 'art.kind.cip',
     src: 'ui-ux-pro-max / design',
     srcColor: '#EC4899',
     name: 'Gradient Modern',
@@ -470,7 +470,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cip:Industrial Raw',
     kindId: 'cip',
-    kind: '品牌 CIP',
+    kind: 'art.kind.cip',
     src: 'ui-ux-pro-max / design',
     srcColor: '#EC4899',
     name: 'Industrial Raw',
@@ -490,7 +490,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cip:Luxury Premium',
     kindId: 'cip',
-    kind: '品牌 CIP',
+    kind: 'art.kind.cip',
     src: 'ui-ux-pro-max / design',
     srcColor: '#EC4899',
     name: 'Luxury Premium',
@@ -510,7 +510,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cip:Memphis Bold',
     kindId: 'cip',
-    kind: '品牌 CIP',
+    kind: 'art.kind.cip',
     src: 'ui-ux-pro-max / design',
     srcColor: '#EC4899',
     name: 'Memphis Bold',
@@ -530,7 +530,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cip:Modern Tech',
     kindId: 'cip',
-    kind: '品牌 CIP',
+    kind: 'art.kind.cip',
     src: 'ui-ux-pro-max / design',
     srcColor: '#EC4899',
     name: 'Modern Tech',
@@ -550,7 +550,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cip:Monochrome Elegant',
     kindId: 'cip',
-    kind: '品牌 CIP',
+    kind: 'art.kind.cip',
     src: 'ui-ux-pro-max / design',
     srcColor: '#EC4899',
     name: 'Monochrome Elegant',
@@ -570,7 +570,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cip:Nature Biophilic',
     kindId: 'cip',
-    kind: '品牌 CIP',
+    kind: 'art.kind.cip',
     src: 'ui-ux-pro-max / design',
     srcColor: '#EC4899',
     name: 'Nature Biophilic',
@@ -590,7 +590,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cip:Playful Colorful',
     kindId: 'cip',
-    kind: '品牌 CIP',
+    kind: 'art.kind.cip',
     src: 'ui-ux-pro-max / design',
     srcColor: '#EC4899',
     name: 'Playful Colorful',
@@ -610,7 +610,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cip:Retro Vintage',
     kindId: 'cip',
-    kind: '品牌 CIP',
+    kind: 'art.kind.cip',
     src: 'ui-ux-pro-max / design',
     srcColor: '#EC4899',
     name: 'Retro Vintage',
@@ -630,7 +630,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cip:Scandinavian Minimal',
     kindId: 'cip',
-    kind: '品牌 CIP',
+    kind: 'art.kind.cip',
     src: 'ui-ux-pro-max / design',
     srcColor: '#EC4899',
     name: 'Scandinavian Minimal',
@@ -650,7 +650,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cip:Soft Elegant',
     kindId: 'cip',
-    kind: '品牌 CIP',
+    kind: 'art.kind.cip',
     src: 'ui-ux-pro-max / design',
     srcColor: '#EC4899',
     name: 'Soft Elegant',
@@ -670,7 +670,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cip:Swiss Minimal',
     kindId: 'cip',
-    kind: '品牌 CIP',
+    kind: 'art.kind.cip',
     src: 'ui-ux-pro-max / design',
     srcColor: '#EC4899',
     name: 'Swiss Minimal',
@@ -690,7 +690,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cip:Warm Organic',
     kindId: 'cip',
-    kind: '品牌 CIP',
+    kind: 'art.kind.cip',
     src: 'ui-ux-pro-max / design',
     srcColor: '#EC4899',
     name: 'Warm Organic',
@@ -710,7 +710,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'sdd:ASSET_GENERATION',
     kindId: 'sdd',
-    kind: '设计域',
+    kind: 'art.kind.sdd',
     src: 'superdesign',
     srcColor: '#3B82F6',
     name: 'ASSET_GENERATION',
@@ -724,7 +724,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'sdd:COMPONENTS',
     kindId: 'sdd',
-    kind: '设计域',
+    kind: 'art.kind.sdd',
     src: 'superdesign',
     srcColor: '#3B82F6',
     name: 'COMPONENTS',
@@ -738,7 +738,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'sdd:design-with-your-model',
     kindId: 'sdd',
-    kind: '设计域',
+    kind: 'art.kind.sdd',
     src: 'superdesign',
     srcColor: '#3B82F6',
     name: 'design-with-your-model',
@@ -752,7 +752,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'sdd:GRAPHIC',
     kindId: 'sdd',
-    kind: '设计域',
+    kind: 'art.kind.sdd',
     src: 'superdesign',
     srcColor: '#3B82F6',
     name: 'GRAPHIC',
@@ -766,7 +766,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'sdd:INIT',
     kindId: 'sdd',
-    kind: '设计域',
+    kind: 'art.kind.sdd',
     src: 'superdesign',
     srcColor: '#3B82F6',
     name: 'INIT',
@@ -780,7 +780,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'sdd:PRESENTATION',
     kindId: 'sdd',
-    kind: '设计域',
+    kind: 'art.kind.sdd',
     src: 'superdesign',
     srcColor: '#3B82F6',
     name: 'PRESENTATION',
@@ -794,7 +794,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'sdd:RESUME',
     kindId: 'sdd',
-    kind: '设计域',
+    kind: 'art.kind.sdd',
     src: 'superdesign',
     srcColor: '#3B82F6',
     name: 'RESUME',
@@ -808,7 +808,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'sdd:SUPERDESIGN',
     kindId: 'sdd',
-    kind: '设计域',
+    kind: 'art.kind.sdd',
     src: 'superdesign',
     srcColor: '#3B82F6',
     name: 'SUPERDESIGN',
@@ -822,7 +822,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'sdd:WEBSITE',
     kindId: 'sdd',
-    kind: '设计域',
+    kind: 'art.kind.sdd',
     src: 'superdesign',
     srcColor: '#3B82F6',
     name: 'WEBSITE',
@@ -836,7 +836,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cmd:adapt',
     kindId: 'cmd',
-    kind: '视觉处理命令',
+    kind: 'art.kind.cmd',
     src: 'impeccable',
     srcColor: '#EAB308',
     name: 'adapt',
@@ -850,7 +850,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cmd:android',
     kindId: 'cmd',
-    kind: '视觉处理命令',
+    kind: 'art.kind.cmd',
     src: 'impeccable',
     srcColor: '#EAB308',
     name: 'android',
@@ -864,7 +864,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cmd:animate',
     kindId: 'cmd',
-    kind: '视觉处理命令',
+    kind: 'art.kind.cmd',
     src: 'impeccable',
     srcColor: '#EAB308',
     name: 'animate',
@@ -878,7 +878,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cmd:audit',
     kindId: 'cmd',
-    kind: '视觉处理命令',
+    kind: 'art.kind.cmd',
     src: 'impeccable',
     srcColor: '#EAB308',
     name: 'audit',
@@ -892,7 +892,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cmd:bolder',
     kindId: 'cmd',
-    kind: '视觉处理命令',
+    kind: 'art.kind.cmd',
     src: 'impeccable',
     srcColor: '#EAB308',
     name: 'bolder',
@@ -906,7 +906,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cmd:clarify',
     kindId: 'cmd',
-    kind: '视觉处理命令',
+    kind: 'art.kind.cmd',
     src: 'impeccable',
     srcColor: '#EAB308',
     name: 'clarify',
@@ -920,7 +920,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cmd:colorize',
     kindId: 'cmd',
-    kind: '视觉处理命令',
+    kind: 'art.kind.cmd',
     src: 'impeccable',
     srcColor: '#EAB308',
     name: 'colorize',
@@ -934,7 +934,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cmd:component-review',
     kindId: 'cmd',
-    kind: '视觉处理命令',
+    kind: 'art.kind.cmd',
     src: 'impeccable',
     srcColor: '#EAB308',
     name: 'component-review',
@@ -948,7 +948,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cmd:craft',
     kindId: 'cmd',
-    kind: '视觉处理命令',
+    kind: 'art.kind.cmd',
     src: 'impeccable',
     srcColor: '#EAB308',
     name: 'craft',
@@ -962,7 +962,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cmd:craft-floor',
     kindId: 'cmd',
-    kind: '视觉处理命令',
+    kind: 'art.kind.cmd',
     src: 'impeccable',
     srcColor: '#EAB308',
     name: 'craft-floor',
@@ -976,7 +976,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cmd:critique',
     kindId: 'cmd',
-    kind: '视觉处理命令',
+    kind: 'art.kind.cmd',
     src: 'impeccable',
     srcColor: '#EAB308',
     name: 'critique',
@@ -990,7 +990,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cmd:delight',
     kindId: 'cmd',
-    kind: '视觉处理命令',
+    kind: 'art.kind.cmd',
     src: 'impeccable',
     srcColor: '#EAB308',
     name: 'delight',
@@ -1004,7 +1004,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cmd:distill',
     kindId: 'cmd',
-    kind: '视觉处理命令',
+    kind: 'art.kind.cmd',
     src: 'impeccable',
     srcColor: '#EAB308',
     name: 'distill',
@@ -1018,7 +1018,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cmd:doctor',
     kindId: 'cmd',
-    kind: '视觉处理命令',
+    kind: 'art.kind.cmd',
     src: 'impeccable',
     srcColor: '#EAB308',
     name: 'doctor',
@@ -1032,7 +1032,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cmd:document',
     kindId: 'cmd',
-    kind: '视觉处理命令',
+    kind: 'art.kind.cmd',
     src: 'impeccable',
     srcColor: '#EAB308',
     name: 'document',
@@ -1049,7 +1049,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cmd:extract',
     kindId: 'cmd',
-    kind: '视觉处理命令',
+    kind: 'art.kind.cmd',
     src: 'impeccable',
     srcColor: '#EAB308',
     name: 'extract',
@@ -1063,7 +1063,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cmd:generate',
     kindId: 'cmd',
-    kind: '视觉处理命令',
+    kind: 'art.kind.cmd',
     src: 'impeccable',
     srcColor: '#EAB308',
     name: 'generate',
@@ -1077,7 +1077,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cmd:harden',
     kindId: 'cmd',
-    kind: '视觉处理命令',
+    kind: 'art.kind.cmd',
     src: 'impeccable',
     srcColor: '#EAB308',
     name: 'harden',
@@ -1091,7 +1091,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cmd:hooks',
     kindId: 'cmd',
-    kind: '视觉处理命令',
+    kind: 'art.kind.cmd',
     src: 'impeccable',
     srcColor: '#EAB308',
     name: 'hooks',
@@ -1105,7 +1105,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cmd:init',
     kindId: 'cmd',
-    kind: '视觉处理命令',
+    kind: 'art.kind.cmd',
     src: 'impeccable',
     srcColor: '#EAB308',
     name: 'init',
@@ -1119,7 +1119,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cmd:ios',
     kindId: 'cmd',
-    kind: '视觉处理命令',
+    kind: 'art.kind.cmd',
     src: 'impeccable',
     srcColor: '#EAB308',
     name: 'ios',
@@ -1133,7 +1133,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cmd:layout',
     kindId: 'cmd',
-    kind: '视觉处理命令',
+    kind: 'art.kind.cmd',
     src: 'impeccable',
     srcColor: '#EAB308',
     name: 'layout',
@@ -1147,7 +1147,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cmd:live',
     kindId: 'cmd',
-    kind: '视觉处理命令',
+    kind: 'art.kind.cmd',
     src: 'impeccable',
     srcColor: '#EAB308',
     name: 'live',
@@ -1161,7 +1161,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cmd:live-setup',
     kindId: 'cmd',
-    kind: '视觉处理命令',
+    kind: 'art.kind.cmd',
     src: 'impeccable',
     srcColor: '#EAB308',
     name: 'live-setup',
@@ -1175,7 +1175,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cmd:mode-operate',
     kindId: 'cmd',
-    kind: '视觉处理命令',
+    kind: 'art.kind.cmd',
     src: 'impeccable',
     srcColor: '#EAB308',
     name: 'mode-operate',
@@ -1189,7 +1189,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cmd:mode-persuade',
     kindId: 'cmd',
-    kind: '视觉处理命令',
+    kind: 'art.kind.cmd',
     src: 'impeccable',
     srcColor: '#EAB308',
     name: 'mode-persuade',
@@ -1203,7 +1203,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cmd:mode-read',
     kindId: 'cmd',
-    kind: '视觉处理命令',
+    kind: 'art.kind.cmd',
     src: 'impeccable',
     srcColor: '#EAB308',
     name: 'mode-read',
@@ -1217,7 +1217,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cmd:new-work',
     kindId: 'cmd',
-    kind: '视觉处理命令',
+    kind: 'art.kind.cmd',
     src: 'impeccable',
     srcColor: '#EAB308',
     name: 'new-work',
@@ -1231,7 +1231,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cmd:onboard',
     kindId: 'cmd',
-    kind: '视觉处理命令',
+    kind: 'art.kind.cmd',
     src: 'impeccable',
     srcColor: '#EAB308',
     name: 'onboard',
@@ -1245,7 +1245,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cmd:operate',
     kindId: 'cmd',
-    kind: '视觉处理命令',
+    kind: 'art.kind.cmd',
     src: 'impeccable',
     srcColor: '#EAB308',
     name: 'operate',
@@ -1259,7 +1259,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cmd:optimize',
     kindId: 'cmd',
-    kind: '视觉处理命令',
+    kind: 'art.kind.cmd',
     src: 'impeccable',
     srcColor: '#EAB308',
     name: 'optimize',
@@ -1273,7 +1273,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cmd:overdrive',
     kindId: 'cmd',
-    kind: '视觉处理命令',
+    kind: 'art.kind.cmd',
     src: 'impeccable',
     srcColor: '#EAB308',
     name: 'overdrive',
@@ -1287,7 +1287,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cmd:polish',
     kindId: 'cmd',
-    kind: '视觉处理命令',
+    kind: 'art.kind.cmd',
     src: 'impeccable',
     srcColor: '#EAB308',
     name: 'polish',
@@ -1301,7 +1301,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cmd:quieter',
     kindId: 'cmd',
-    kind: '视觉处理命令',
+    kind: 'art.kind.cmd',
     src: 'impeccable',
     srcColor: '#EAB308',
     name: 'quieter',
@@ -1315,7 +1315,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cmd:region-map',
     kindId: 'cmd',
-    kind: '视觉处理命令',
+    kind: 'art.kind.cmd',
     src: 'impeccable',
     srcColor: '#EAB308',
     name: 'region-map',
@@ -1329,7 +1329,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cmd:routing',
     kindId: 'cmd',
-    kind: '视觉处理命令',
+    kind: 'art.kind.cmd',
     src: 'impeccable',
     srcColor: '#EAB308',
     name: 'routing',
@@ -1343,7 +1343,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cmd:shape',
     kindId: 'cmd',
-    kind: '视觉处理命令',
+    kind: 'art.kind.cmd',
     src: 'impeccable',
     srcColor: '#EAB308',
     name: 'shape',
@@ -1357,7 +1357,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cmd:typeset',
     kindId: 'cmd',
-    kind: '视觉处理命令',
+    kind: 'art.kind.cmd',
     src: 'impeccable',
     srcColor: '#EAB308',
     name: 'typeset',
@@ -1371,7 +1371,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'cmd:visualize',
     kindId: 'cmd',
-    kind: '视觉处理命令',
+    kind: 'art.kind.cmd',
     src: 'impeccable',
     srcColor: '#EAB308',
     name: 'visualize',
@@ -1385,7 +1385,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'icon:Animated-ready',
     kindId: 'icon',
-    kind: '图标风格',
+    kind: 'art.kind.icon',
     src: 'ui-ux-pro-max / design',
     srcColor: '#F59E0B',
     name: 'Animated-ready',
@@ -1399,7 +1399,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'icon:Bold',
     kindId: 'icon',
-    kind: '图标风格',
+    kind: 'art.kind.icon',
     src: 'ui-ux-pro-max / design',
     srcColor: '#F59E0B',
     name: 'Bold',
@@ -1413,7 +1413,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'icon:Duotone',
     kindId: 'icon',
-    kind: '图标风格',
+    kind: 'art.kind.icon',
     src: 'ui-ux-pro-max / design',
     srcColor: '#F59E0B',
     name: 'Duotone',
@@ -1427,7 +1427,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'icon:Filled',
     kindId: 'icon',
-    kind: '图标风格',
+    kind: 'art.kind.icon',
     src: 'ui-ux-pro-max / design',
     srcColor: '#F59E0B',
     name: 'Filled',
@@ -1441,7 +1441,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'icon:Flat',
     kindId: 'icon',
-    kind: '图标风格',
+    kind: 'art.kind.icon',
     src: 'ui-ux-pro-max / design',
     srcColor: '#F59E0B',
     name: 'Flat',
@@ -1455,7 +1455,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'icon:Glassmorphism',
     kindId: 'icon',
-    kind: '图标风格',
+    kind: 'art.kind.icon',
     src: 'ui-ux-pro-max / design',
     srcColor: '#F59E0B',
     name: 'Glassmorphism',
@@ -1469,7 +1469,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'icon:Glyph',
     kindId: 'icon',
-    kind: '图标风格',
+    kind: 'art.kind.icon',
     src: 'ui-ux-pro-max / design',
     srcColor: '#F59E0B',
     name: 'Glyph',
@@ -1483,7 +1483,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'icon:Gradient',
     kindId: 'icon',
-    kind: '图标风格',
+    kind: 'art.kind.icon',
     src: 'ui-ux-pro-max / design',
     srcColor: '#F59E0B',
     name: 'Gradient',
@@ -1497,7 +1497,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'icon:Hand-drawn',
     kindId: 'icon',
-    kind: '图标风格',
+    kind: 'art.kind.icon',
     src: 'ui-ux-pro-max / design',
     srcColor: '#F59E0B',
     name: 'Hand-drawn',
@@ -1511,7 +1511,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'icon:Isometric',
     kindId: 'icon',
-    kind: '图标风格',
+    kind: 'art.kind.icon',
     src: 'ui-ux-pro-max / design',
     srcColor: '#F59E0B',
     name: 'Isometric',
@@ -1525,7 +1525,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'icon:Outlined',
     kindId: 'icon',
-    kind: '图标风格',
+    kind: 'art.kind.icon',
     src: 'ui-ux-pro-max / design',
     srcColor: '#F59E0B',
     name: 'Outlined',
@@ -1539,7 +1539,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'icon:Pixel',
     kindId: 'icon',
-    kind: '图标风格',
+    kind: 'art.kind.icon',
     src: 'ui-ux-pro-max / design',
     srcColor: '#F59E0B',
     name: 'Pixel',
@@ -1553,7 +1553,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'icon:Rounded',
     kindId: 'icon',
-    kind: '图标风格',
+    kind: 'art.kind.icon',
     src: 'ui-ux-pro-max / design',
     srcColor: '#F59E0B',
     name: 'Rounded',
@@ -1567,7 +1567,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'icon:Sharp',
     kindId: 'icon',
-    kind: '图标风格',
+    kind: 'art.kind.icon',
     src: 'ui-ux-pro-max / design',
     srcColor: '#F59E0B',
     name: 'Sharp',
@@ -1581,7 +1581,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'icon:Thin',
     kindId: 'icon',
-    kind: '图标风格',
+    kind: 'art.kind.icon',
     src: 'ui-ux-pro-max / design',
     srcColor: '#F59E0B',
     name: 'Thin',
@@ -1595,7 +1595,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'macro:bento grid',
     kindId: 'macro',
-    kind: '页面宏观结构',
+    kind: 'art.kind.macro',
     src: 'hallmark',
     srcColor: '#A855F7',
     name: 'bento grid',
@@ -1609,7 +1609,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'macro:catalogue',
     kindId: 'macro',
-    kind: '页面宏观结构',
+    kind: 'art.kind.macro',
     src: 'hallmark',
     srcColor: '#A855F7',
     name: 'catalogue',
@@ -1623,7 +1623,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'macro:component playground',
     kindId: 'macro',
-    kind: '页面宏观结构',
+    kind: 'art.kind.macro',
     src: 'hallmark',
     srcColor: '#A855F7',
     name: 'component playground',
@@ -1637,7 +1637,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'macro:conversational faq',
     kindId: 'macro',
-    kind: '页面宏观结构',
+    kind: 'art.kind.macro',
     src: 'hallmark',
     srcColor: '#A855F7',
     name: 'conversational faq',
@@ -1651,7 +1651,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'macro:ecosystem index',
     kindId: 'macro',
-    kind: '页面宏观结构',
+    kind: 'art.kind.macro',
     src: 'hallmark',
     srcColor: '#A855F7',
     name: 'ecosystem index',
@@ -1665,7 +1665,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'macro:feature stack',
     kindId: 'macro',
-    kind: '页面宏观结构',
+    kind: 'art.kind.macro',
     src: 'hallmark',
     srcColor: '#A855F7',
     name: 'feature stack',
@@ -1679,7 +1679,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'macro:index first',
     kindId: 'macro',
-    kind: '页面宏观结构',
+    kind: 'art.kind.macro',
     src: 'hallmark',
     srcColor: '#A855F7',
     name: 'index first',
@@ -1693,7 +1693,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'macro:letter',
     kindId: 'macro',
-    kind: '页面宏观结构',
+    kind: 'art.kind.macro',
     src: 'hallmark',
     srcColor: '#A855F7',
     name: 'letter',
@@ -1707,7 +1707,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'macro:long document',
     kindId: 'macro',
-    kind: '页面宏观结构',
+    kind: 'art.kind.macro',
     src: 'hallmark',
     srcColor: '#A855F7',
     name: 'long document',
@@ -1721,7 +1721,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'macro:manifesto',
     kindId: 'macro',
-    kind: '页面宏观结构',
+    kind: 'art.kind.macro',
     src: 'hallmark',
     srcColor: '#A855F7',
     name: 'manifesto',
@@ -1735,7 +1735,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'macro:map diagram',
     kindId: 'macro',
-    kind: '页面宏观结构',
+    kind: 'art.kind.macro',
     src: 'hallmark',
     srcColor: '#A855F7',
     name: 'map diagram',
@@ -1749,7 +1749,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'macro:marquee hero',
     kindId: 'macro',
-    kind: '页面宏观结构',
+    kind: 'art.kind.macro',
     src: 'hallmark',
     srcColor: '#A855F7',
     name: 'marquee hero',
@@ -1763,7 +1763,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'macro:narrative workflow',
     kindId: 'macro',
-    kind: '页面宏观结构',
+    kind: 'art.kind.macro',
     src: 'hallmark',
     srcColor: '#A855F7',
     name: 'narrative workflow',
@@ -1777,7 +1777,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'macro:photographic',
     kindId: 'macro',
-    kind: '页面宏观结构',
+    kind: 'art.kind.macro',
     src: 'hallmark',
     srcColor: '#A855F7',
     name: 'photographic',
@@ -1791,7 +1791,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'macro:portfolio grid',
     kindId: 'macro',
-    kind: '页面宏观结构',
+    kind: 'art.kind.macro',
     src: 'hallmark',
     srcColor: '#A855F7',
     name: 'portfolio grid',
@@ -1805,7 +1805,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'macro:quote led',
     kindId: 'macro',
-    kind: '页面宏观结构',
+    kind: 'art.kind.macro',
     src: 'hallmark',
     srcColor: '#A855F7',
     name: 'quote led',
@@ -1819,7 +1819,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'macro:specimen',
     kindId: 'macro',
-    kind: '页面宏观结构',
+    kind: 'art.kind.macro',
     src: 'hallmark',
     srcColor: '#A855F7',
     name: 'specimen',
@@ -1833,7 +1833,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'macro:split studio',
     kindId: 'macro',
-    kind: '页面宏观结构',
+    kind: 'art.kind.macro',
     src: 'hallmark',
     srcColor: '#A855F7',
     name: 'split studio',
@@ -1847,7 +1847,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'macro:stat led',
     kindId: 'macro',
-    kind: '页面宏观结构',
+    kind: 'art.kind.macro',
     src: 'hallmark',
     srcColor: '#A855F7',
     name: 'stat led',
@@ -1861,7 +1861,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'macro:type specimen',
     kindId: 'macro',
-    kind: '页面宏观结构',
+    kind: 'art.kind.macro',
     src: 'hallmark',
     srcColor: '#A855F7',
     name: 'type specimen',
@@ -1875,7 +1875,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'macro:workbench',
     kindId: 'macro',
-    kind: '页面宏观结构',
+    kind: 'art.kind.macro',
     src: 'hallmark',
     srcColor: '#A855F7',
     name: 'workbench',
@@ -1889,7 +1889,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'genre:atmospheric',
     kindId: 'genre',
-    kind: '页面体裁',
+    kind: 'art.kind.genre',
     src: 'hallmark',
     srcColor: '#14B8A6',
     name: 'atmospheric',
@@ -1903,7 +1903,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'genre:editorial',
     kindId: 'genre',
-    kind: '页面体裁',
+    kind: 'art.kind.genre',
     src: 'hallmark',
     srcColor: '#14B8A6',
     name: 'editorial',
@@ -1917,7 +1917,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'genre:modern minimal',
     kindId: 'genre',
-    kind: '页面体裁',
+    kind: 'art.kind.genre',
     src: 'hallmark',
     srcColor: '#14B8A6',
     name: 'modern minimal',
@@ -1933,7 +1933,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'genre:playful',
     kindId: 'genre',
-    kind: '页面体裁',
+    kind: 'art.kind.genre',
     src: 'hallmark',
     srcColor: '#14B8A6',
     name: 'playful',
@@ -1947,7 +1947,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:c1 outlined chip',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 'c1 outlined chip',
@@ -1961,7 +1961,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:c2 inline form as cta',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 'c2 inline form as cta',
@@ -1975,7 +1975,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:c3 typographic link',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 'c3 typographic link',
@@ -1989,7 +1989,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:c4 sticky bottom bar',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 'c4 sticky bottom bar',
@@ -2003,7 +2003,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:f1 bento grid',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 'f1 bento grid',
@@ -2017,7 +2017,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:f2 sticky scroll stack',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 'f2 sticky scroll stack',
@@ -2031,7 +2031,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:f3 tabular spec sheet',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 'f3 tabular spec sheet',
@@ -2045,7 +2045,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:f4 step sequence',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 'f4 step sequence',
@@ -2059,7 +2059,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:f5 annotated screenshot',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 'f5 annotated screenshot',
@@ -2073,7 +2073,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:f6 product card grid',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 'f6 product card grid',
@@ -2087,7 +2087,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:ft1 mast headed',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 'ft1 mast headed',
@@ -2101,7 +2101,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:ft2 inline rule single line',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 'ft2 inline rule single line',
@@ -2115,7 +2115,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:ft3 index style category list',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 'ft3 index style category list',
@@ -2129,7 +2129,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:ft4 dense typographic',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 'ft4 dense typographic',
@@ -2143,7 +2143,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:ft5 statement',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 'ft5 statement',
@@ -2157,7 +2157,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:ft6 letter close',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 'ft6 letter close',
@@ -2171,7 +2171,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:ft7 newsletter first',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 'ft7 newsletter first',
@@ -2185,7 +2185,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:ft8 marquee scroll',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 'ft8 marquee scroll',
@@ -2199,7 +2199,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:h1 marquee',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 'h1 marquee',
@@ -2213,7 +2213,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:h2 split diptych',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 'h2 split diptych',
@@ -2227,7 +2227,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:h3 quote led',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 'h3 quote led',
@@ -2241,7 +2241,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:h4 stat led',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 'h4 stat led',
@@ -2255,7 +2255,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:h5 letter hero',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 'h5 letter hero',
@@ -2269,7 +2269,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:h6 photographic fold',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 'h6 photographic fold',
@@ -2283,7 +2283,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:h7 demo video clipped by viewport edge',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 'h7 demo video clipped by viewport edge',
@@ -2297,7 +2297,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:h8 mockup split browser framed',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 'h8 mockup split browser framed',
@@ -2311,7 +2311,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:h9 custom illustration centerpiece',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 'h9 custom illustration centerpiece',
@@ -2325,7 +2325,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:n1 wordmark 2 links',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 'n1 wordmark 2 links',
@@ -2339,7 +2339,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:n10 floating on scroll morph',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 'n10 floating on scroll morph',
@@ -2353,7 +2353,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:n11 mega menu',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 'n11 mega menu',
@@ -2367,7 +2367,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:n12 banner retract',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 'n12 banner retract',
@@ -2381,7 +2381,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:n13 inline cmdk pill',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 'n13 inline cmdk pill',
@@ -2395,7 +2395,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:n1b saas three section',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 'n1b saas three section',
@@ -2409,7 +2409,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:n2 floating chip',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 'n2 floating chip',
@@ -2423,7 +2423,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:n3 side rail',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 'n3 side rail',
@@ -2437,7 +2437,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:n4 hidden behind k',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 'n4 hidden behind k',
@@ -2451,7 +2451,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:n5 floating pill',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 'n5 floating pill',
@@ -2465,7 +2465,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:n6 newspaper masthead',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 'n6 newspaper masthead',
@@ -2479,7 +2479,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:n7 brutal slab',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 'n7 brutal slab',
@@ -2493,7 +2493,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:n8 terminal command',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 'n8 terminal command',
@@ -2507,7 +2507,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:n9 edge aligned minimal',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 'n9 edge aligned minimal',
@@ -2521,7 +2521,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:s1 left margin numbered',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 's1 left margin numbered',
@@ -2535,7 +2535,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:s2 hanging',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 's2 hanging',
@@ -2549,7 +2549,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:s3 sticky pinned',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 's3 sticky pinned',
@@ -2563,7 +2563,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:s4 inline no break',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 's4 inline no break',
@@ -2577,7 +2577,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:s5 bottom anchored',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 's5 bottom anchored',
@@ -2591,7 +2591,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:t1 pull quote with marginalia',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 't1 pull quote with marginalia',
@@ -2605,7 +2605,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:t2 logo wall hairline',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 't2 logo wall hairline',
@@ -2619,7 +2619,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:t3 single huge quote',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 't3 single huge quote',
@@ -2633,7 +2633,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'comp:t4 numbered stat strip',
     kindId: 'comp',
-    kind: '组件变体',
+    kind: 'art.kind.comp',
     src: 'hallmark',
     srcColor: '#F43F5E',
     name: 't4 numbered stat strip',
@@ -2647,7 +2647,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'h-theme:carnival',
     kindId: 'h-theme',
-    kind: 'Hallmark 主题',
+    kind: 'art.kind.h-theme',
     src: 'hallmark',
     srcColor: '#0EA5E9',
     name: 'carnival',
@@ -2661,7 +2661,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'h-theme:cobalt',
     kindId: 'h-theme',
-    kind: 'Hallmark 主题',
+    kind: 'art.kind.h-theme',
     src: 'hallmark',
     srcColor: '#0EA5E9',
     name: 'cobalt',
@@ -2675,7 +2675,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'h-theme:grid',
     kindId: 'h-theme',
-    kind: 'Hallmark 主题',
+    kind: 'art.kind.h-theme',
     src: 'hallmark',
     srcColor: '#0EA5E9',
     name: 'grid',
@@ -2691,7 +2691,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'h-theme:hum',
     kindId: 'h-theme',
-    kind: 'Hallmark 主题',
+    kind: 'art.kind.h-theme',
     src: 'hallmark',
     srcColor: '#0EA5E9',
     name: 'hum',
@@ -2705,7 +2705,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'h-theme:lumen',
     kindId: 'h-theme',
-    kind: 'Hallmark 主题',
+    kind: 'art.kind.h-theme',
     src: 'hallmark',
     srcColor: '#0EA5E9',
     name: 'lumen',
@@ -2719,7 +2719,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:3D/Isometric',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: '3D/Isometric',
@@ -2733,7 +2733,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Abstract Mark',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Abstract Mark',
@@ -2747,7 +2747,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Art Deco',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Art Deco',
@@ -2765,7 +2765,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Asymmetrical',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Asymmetrical',
@@ -2779,7 +2779,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Bauhaus',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Bauhaus',
@@ -2798,7 +2798,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Brutalist',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Brutalist',
@@ -2817,7 +2817,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Calligraphic',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Calligraphic',
@@ -2833,7 +2833,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Circular',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Circular',
@@ -2847,7 +2847,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Combination Mark',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Combination Mark',
@@ -2861,7 +2861,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Corporate/Professional',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Corporate/Professional',
@@ -2879,7 +2879,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Crest/Heraldic',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Crest/Heraldic',
@@ -2897,7 +2897,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Duotone',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Duotone',
@@ -2911,7 +2911,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Dynamic Mark',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Dynamic Mark',
@@ -2925,7 +2925,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Eco/Sustainable',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Eco/Sustainable',
@@ -2943,7 +2943,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Education',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Education',
@@ -2961,7 +2961,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Emblem',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Emblem',
@@ -2979,7 +2979,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Flat Design',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Flat Design',
@@ -2993,7 +2993,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Food/Restaurant',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Food/Restaurant',
@@ -3011,7 +3011,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Geometric',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Geometric',
@@ -3025,7 +3025,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Gradient',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Gradient',
@@ -3039,7 +3039,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Grunge',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Grunge',
@@ -3053,7 +3053,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Hand-Drawn',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Hand-Drawn',
@@ -3067,7 +3067,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Healthcare/Medical',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Healthcare/Medical',
@@ -3085,7 +3085,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Hexagonal',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Hexagonal',
@@ -3099,7 +3099,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Legal/Financial',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Legal/Financial',
@@ -3117,7 +3117,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Letterform',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Letterform',
@@ -3131,7 +3131,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Lettermark',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Lettermark',
@@ -3145,7 +3145,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Line Art',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Line Art',
@@ -3161,7 +3161,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Luxury/Premium',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Luxury/Premium',
@@ -3179,7 +3179,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Mascot',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Mascot',
@@ -3193,7 +3193,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Mascot Modern',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Mascot Modern',
@@ -3207,7 +3207,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Minimalist',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Minimalist',
@@ -3225,7 +3225,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Monogram Luxury',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Monogram Luxury',
@@ -3243,7 +3243,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Monoline',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Monoline',
@@ -3257,7 +3257,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Motion-Ready',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Motion-Ready',
@@ -3271,7 +3271,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Music/Entertainment',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Music/Entertainment',
@@ -3289,7 +3289,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Negative Space',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Negative Space',
@@ -3303,7 +3303,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Neon/Glow',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Neon/Glow',
@@ -3321,7 +3321,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Organic/Natural',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Organic/Natural',
@@ -3339,7 +3339,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Outline/Stroke',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Outline/Stroke',
@@ -3353,7 +3353,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Pictorial Mark',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Pictorial Mark',
@@ -3367,7 +3367,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Pixel Art',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Pixel Art',
@@ -3381,7 +3381,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Playful/Fun',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Playful/Fun',
@@ -3395,7 +3395,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Real Estate',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Real Estate',
@@ -3413,7 +3413,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Responsive/Adaptive',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Responsive/Adaptive',
@@ -3427,7 +3427,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Split/Fragmented',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Split/Fragmented',
@@ -3441,7 +3441,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Stamp/Seal',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Stamp/Seal',
@@ -3459,7 +3459,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Swiss/International',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Swiss/International',
@@ -3476,7 +3476,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Symmetrical',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Symmetrical',
@@ -3490,7 +3490,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Tech/Digital',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Tech/Digital',
@@ -3508,7 +3508,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Vintage Badge',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Vintage Badge',
@@ -3526,7 +3526,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Vintage/Retro',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Vintage/Retro',
@@ -3544,7 +3544,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Watercolor',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Watercolor',
@@ -3558,7 +3558,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Wordmark',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Wordmark',
@@ -3572,7 +3572,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'logo:Wordmark Script',
     kindId: 'logo',
-    kind: 'Logo 风格',
+    kind: 'art.kind.logo',
     src: 'ui-ux-pro-max / design',
     srcColor: '#8B5CF6',
     name: 'Wordmark Script',
@@ -3588,7 +3588,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'iskill:canvas-design:Analog Meditation',
     kindId: 'iskill',
-    kind: 'skill 内嵌 UI',
+    kind: 'art.kind.iskill',
     src: 'canvas-design',
     srcColor: '#6366F1',
     name: 'Analog Meditation',
@@ -3602,7 +3602,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'iskill:Anthropic Frontend Design',
     kindId: 'iskill',
-    kind: 'skill 内嵌 UI',
+    kind: 'art.kind.iskill',
     src: 'frontend-design',
     srcColor: '#6366F1',
     name: 'Anthropic Frontend Design',
@@ -3616,7 +3616,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'iskill:Apple Design · Fluid Interfaces',
     kindId: 'iskill',
-    kind: 'skill 内嵌 UI',
+    kind: 'art.kind.iskill',
     src: 'apple-design',
     srcColor: '#6366F1',
     name: 'Apple Design · Fluid Interfaces',
@@ -3630,7 +3630,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'iskill:Awwwards Image Art Direction',
     kindId: 'iskill',
-    kind: 'skill 内嵌 UI',
+    kind: 'art.kind.iskill',
     src: 'imagegen-frontend-web',
     srcColor: '#6366F1',
     name: 'Awwwards Image Art Direction',
@@ -3644,7 +3644,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'iskill:Brandkit Style DNA',
     kindId: 'iskill',
-    kind: 'skill 内嵌 UI',
+    kind: 'art.kind.iskill',
     src: 'brandkit',
     srcColor: '#6366F1',
     name: 'Brandkit Style DNA',
@@ -3658,7 +3658,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'iskill:canvas-design:Chromatic Language',
     kindId: 'iskill',
-    kind: 'skill 内嵌 UI',
+    kind: 'art.kind.iskill',
     src: 'canvas-design',
     srcColor: '#6366F1',
     name: 'Chromatic Language',
@@ -3672,7 +3672,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'iskill:canvas-design:Concrete Poetry',
     kindId: 'iskill',
-    kind: 'skill 内嵌 UI',
+    kind: 'art.kind.iskill',
     src: 'canvas-design',
     srcColor: '#6366F1',
     name: 'Concrete Poetry',
@@ -3686,7 +3686,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'iskill:Design Engineering Taste',
     kindId: 'iskill',
-    kind: 'skill 内嵌 UI',
+    kind: 'art.kind.iskill',
     src: 'emil-design-eng',
     srcColor: '#6366F1',
     name: 'Design Engineering Taste',
@@ -3700,7 +3700,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'iskill:high-end-visual-design:Editorial Luxury (Lifestyle / Real Estate / Agency)',
     kindId: 'iskill',
-    kind: 'skill 内嵌 UI',
+    kind: 'art.kind.iskill',
     src: 'high-end-visual-design',
     srcColor: '#6366F1',
     name: 'Editorial Luxury (Lifestyle / Real Estate / Agency)',
@@ -3716,7 +3716,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'iskill:high-end-visual-design:Ethereal Glass (SaaS / AI / Tech)',
     kindId: 'iskill',
-    kind: 'skill 内嵌 UI',
+    kind: 'art.kind.iskill',
     src: 'high-end-visual-design',
     srcColor: '#6366F1',
     name: 'Ethereal Glass (SaaS / AI / Tech)',
@@ -3733,7 +3733,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'iskill:algorithmic-art:Field Dynamics',
     kindId: 'iskill',
-    kind: 'skill 内嵌 UI',
+    kind: 'art.kind.iskill',
     src: 'algorithmic-art',
     srcColor: '#6366F1',
     name: 'Field Dynamics',
@@ -3747,7 +3747,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'iskill:canvas-design:Geometric Silence',
     kindId: 'iskill',
-    kind: 'skill 内嵌 UI',
+    kind: 'art.kind.iskill',
     src: 'canvas-design',
     srcColor: '#6366F1',
     name: 'Geometric Silence',
@@ -3761,7 +3761,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'iskill:Image-First Design-to-Code',
     kindId: 'iskill',
-    kind: 'skill 内嵌 UI',
+    kind: 'art.kind.iskill',
     src: 'image-to-code',
     srcColor: '#6366F1',
     name: 'Image-First Design-to-Code',
@@ -3775,7 +3775,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'iskill:Industrial Brutalism & Tactical Telemetry',
     kindId: 'iskill',
-    kind: 'skill 内嵌 UI',
+    kind: 'art.kind.iskill',
     src: 'industrial-brutalist-ui',
     srcColor: '#6366F1',
     name: 'Industrial Brutalism & Tactical Telemetry',
@@ -3789,7 +3789,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'iskill:canvas-design:Organic Systems',
     kindId: 'iskill',
-    kind: 'skill 内嵌 UI',
+    kind: 'art.kind.iskill',
     src: 'canvas-design',
     srcColor: '#6366F1',
     name: 'Organic Systems',
@@ -3803,7 +3803,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'iskill:algorithmic-art:Organic Turbulence',
     kindId: 'iskill',
-    kind: 'skill 内嵌 UI',
+    kind: 'art.kind.iskill',
     src: 'algorithmic-art',
     srcColor: '#6366F1',
     name: 'Organic Turbulence',
@@ -3817,7 +3817,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'iskill:Premium Utilitarian Minimalism',
     kindId: 'iskill',
-    kind: 'skill 内嵌 UI',
+    kind: 'art.kind.iskill',
     src: 'minimalist-ui',
     srcColor: '#6366F1',
     name: 'Premium Utilitarian Minimalism',
@@ -3831,7 +3831,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'iskill:algorithmic-art:Quantum Harmonics',
     kindId: 'iskill',
-    kind: 'skill 内嵌 UI',
+    kind: 'art.kind.iskill',
     src: 'algorithmic-art',
     srcColor: '#6366F1',
     name: 'Quantum Harmonics',
@@ -3845,7 +3845,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'iskill:algorithmic-art:Recursive Whispers',
     kindId: 'iskill',
-    kind: 'skill 内嵌 UI',
+    kind: 'art.kind.iskill',
     src: 'algorithmic-art',
     srcColor: '#6366F1',
     name: 'Recursive Whispers',
@@ -3859,7 +3859,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'iskill:high-end-visual-design:Soft Structuralism (Consumer / Health / Portfolio)',
     kindId: 'iskill',
-    kind: 'skill 内嵌 UI',
+    kind: 'art.kind.iskill',
     src: 'high-end-visual-design',
     srcColor: '#6366F1',
     name: 'Soft Structuralism (Consumer / Health / Portfolio)',
@@ -3873,7 +3873,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'iskill:Stitch Semantic Design System',
     kindId: 'iskill',
-    kind: 'skill 内嵌 UI',
+    kind: 'art.kind.iskill',
     src: 'stitch-design-taste',
     srcColor: '#6366F1',
     name: 'Stitch Semantic Design System',
@@ -3887,7 +3887,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'iskill:algorithmic-art:Stochastic Crystallization',
     kindId: 'iskill',
-    kind: 'skill 内嵌 UI',
+    kind: 'art.kind.iskill',
     src: 'algorithmic-art',
     srcColor: '#6366F1',
     name: 'Stochastic Crystallization',
@@ -3901,7 +3901,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'iskill:high-end-visual-design:The Asymmetrical Bento',
     kindId: 'iskill',
-    kind: 'skill 内嵌 UI',
+    kind: 'art.kind.iskill',
     src: 'high-end-visual-design',
     srcColor: '#6366F1',
     name: 'The Asymmetrical Bento',
@@ -3915,7 +3915,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'iskill:design-taste-frontend-v1:The Command Input',
     kindId: 'iskill',
-    kind: 'skill 内嵌 UI',
+    kind: 'art.kind.iskill',
     src: 'design-taste-frontend-v1',
     srcColor: '#6366F1',
     name: 'The Command Input',
@@ -3929,7 +3929,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'iskill:design-taste-frontend-v1:The Contextual UI (Focus Mode)',
     kindId: 'iskill',
-    kind: 'skill 内嵌 UI',
+    kind: 'art.kind.iskill',
     src: 'design-taste-frontend-v1',
     srcColor: '#6366F1',
     name: 'The Contextual UI (Focus Mode)',
@@ -3943,7 +3943,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'iskill:high-end-visual-design:The Editorial Split',
     kindId: 'iskill',
-    kind: 'skill 内嵌 UI',
+    kind: 'art.kind.iskill',
     src: 'high-end-visual-design',
     srcColor: '#6366F1',
     name: 'The Editorial Split',
@@ -3957,7 +3957,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'iskill:design-taste-frontend-v1:The Intelligent List',
     kindId: 'iskill',
-    kind: 'skill 内嵌 UI',
+    kind: 'art.kind.iskill',
     src: 'design-taste-frontend-v1',
     srcColor: '#6366F1',
     name: 'The Intelligent List',
@@ -3971,7 +3971,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'iskill:design-taste-frontend-v1:The Live Status',
     kindId: 'iskill',
-    kind: 'skill 内嵌 UI',
+    kind: 'art.kind.iskill',
     src: 'design-taste-frontend-v1',
     srcColor: '#6366F1',
     name: 'The Live Status',
@@ -3985,7 +3985,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'iskill:design-taste-frontend-v1:The Wide Data Stream',
     kindId: 'iskill',
-    kind: 'skill 内嵌 UI',
+    kind: 'art.kind.iskill',
     src: 'design-taste-frontend-v1',
     srcColor: '#6366F1',
     name: 'The Wide Data Stream',
@@ -3999,7 +3999,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'iskill:high-end-visual-design:The Z-Axis Cascade',
     kindId: 'iskill',
-    kind: 'skill 内嵌 UI',
+    kind: 'art.kind.iskill',
     src: 'high-end-visual-design',
     srcColor: '#6366F1',
     name: 'The Z-Axis Cascade',
@@ -4013,7 +4013,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:3D & Hyperrealism',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: '3D & Hyperrealism',
@@ -4033,7 +4033,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:3D Product Preview',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: '3D Product Preview',
@@ -4052,7 +4052,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Academia (Scholarly Mobile)',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Academia (Scholarly Mobile)',
@@ -4072,7 +4072,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Accessible & Ethical',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Accessible & Ethical',
@@ -4086,7 +4086,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Adobe Spectrum',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Adobe Spectrum',
@@ -4100,7 +4100,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:AI-Native UI',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'AI-Native UI',
@@ -4120,7 +4120,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Anti-Polish / Raw Aesthetic',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Anti-Polish / Raw Aesthetic',
@@ -4139,7 +4139,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Aurora UI',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Aurora UI',
@@ -4155,12 +4155,12 @@ export const ART_STYLES: ArtStyleEntry[] = [
     blur: null,
   },
   {
-    id: 'uix:Bauhaus (包豪斯)',
+    id: 'uix:bauhaus',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
-    name: 'Bauhaus (包豪斯)',
+    name: 'art.style.name.bauhaus',
     desc: 'Mobile-first apps needing high personality, onboarding flows, branding-forward product sc…',
     colors: [
       '#D02020',
@@ -4177,7 +4177,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Bento Box Grid',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Bento Box Grid',
@@ -4195,7 +4195,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Bento Grids (Legacy)',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Bento Grids (Legacy)',
@@ -4213,7 +4213,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Biomimetic / Organic 2.0',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Biomimetic / Organic 2.0',
@@ -4233,7 +4233,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Bitcoin DeFi (Mobile)',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Bitcoin DeFi (Mobile)',
@@ -4253,7 +4253,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Bold Typography (Mobile Poster)',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Bold Typography (Mobile Poster)',
@@ -4273,7 +4273,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Brutalism',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Brutalism',
@@ -4293,7 +4293,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Chromatic Aberration / RGB Split',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Chromatic Aberration / RGB Split',
@@ -4312,7 +4312,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Claymorphism',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Claymorphism',
@@ -4331,7 +4331,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Claymorphism (Mobile)',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Claymorphism (Mobile)',
@@ -4351,7 +4351,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Comparative Analysis Dashboard',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Comparative Analysis Dashboard',
@@ -4369,7 +4369,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Conversion-Optimized',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Conversion-Optimized',
@@ -4386,7 +4386,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Cyberpunk Mobile HUD',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Cyberpunk Mobile HUD',
@@ -4406,7 +4406,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Cyberpunk UI',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Cyberpunk UI',
@@ -4425,7 +4425,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Dark Mode (OLED)',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Dark Mode (OLED)',
@@ -4445,7 +4445,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Data-Dense Dashboard',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Data-Dense Dashboard',
@@ -4465,7 +4465,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Dimensional Layering',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Dimensional Layering',
@@ -4483,7 +4483,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Drill-Down Analytics',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Drill-Down Analytics',
@@ -4497,7 +4497,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:E-Ink / Paper',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'E-Ink / Paper',
@@ -4517,7 +4517,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Editorial Grid / Magazine',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Editorial Grid / Magazine',
@@ -4534,7 +4534,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Enterprise SaaS (Mobile)',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Enterprise SaaS (Mobile)',
@@ -4554,7 +4554,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Exaggerated Minimalism',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Exaggerated Minimalism',
@@ -4571,7 +4571,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Executive Dashboard',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Executive Dashboard',
@@ -4589,7 +4589,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Feature-Rich Showcase',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Feature-Rich Showcase',
@@ -4603,7 +4603,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Financial Dashboard',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Financial Dashboard',
@@ -4622,7 +4622,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Flat Design',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Flat Design',
@@ -4636,7 +4636,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Flat Design Mobile (Touch-First)',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Flat Design Mobile (Touch-First)',
@@ -4656,7 +4656,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Fluent 2',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Fluent 2',
@@ -4670,7 +4670,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Gen Z Chaos / Maximalism',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Gen Z Chaos / Maximalism',
@@ -4689,7 +4689,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Glassmorphism',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Glassmorphism',
@@ -4708,7 +4708,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Gradient Mesh / Aurora Evolved',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Gradient Mesh / Aurora Evolved',
@@ -4728,7 +4728,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Heat Map & Heatmap Style',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Heat Map & Heatmap Style',
@@ -4746,7 +4746,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Hero-Centric Design',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Hero-Centric Design',
@@ -4760,7 +4760,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:HUD / Sci-Fi FUI',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'HUD / Sci-Fi FUI',
@@ -4779,7 +4779,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Inclusive Design',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Inclusive Design',
@@ -4793,7 +4793,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Interactive Cursor Design',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Interactive Cursor Design',
@@ -4807,7 +4807,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Interactive Product Demo',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Interactive Product Demo',
@@ -4821,7 +4821,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Kinetic Brutalism (Mobile)',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Kinetic Brutalism (Mobile)',
@@ -4841,7 +4841,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Kinetic Typography',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Kinetic Typography',
@@ -4855,7 +4855,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Liquid Glass',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Liquid Glass',
@@ -4869,7 +4869,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Material 3 Expressive (Mobile)',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Material 3 Expressive (Mobile)',
@@ -4889,7 +4889,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Memphis Design',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Memphis Design',
@@ -4908,7 +4908,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Micro-interactions',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Micro-interactions',
@@ -4926,7 +4926,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Minimal & Direct',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Minimal & Direct',
@@ -4943,7 +4943,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Minimalism & Swiss Style',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Minimalism & Swiss Style',
@@ -4963,7 +4963,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Minimalist Monochrome',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Minimalist Monochrome',
@@ -4983,7 +4983,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Modern Dark (Cinema Mobile)',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Modern Dark (Cinema Mobile)',
@@ -5003,7 +5003,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Motion-Driven',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Motion-Driven',
@@ -5020,7 +5020,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Nature Distilled',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Nature Distilled',
@@ -5040,7 +5040,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Neo Brutalism (Mobile)',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Neo Brutalism (Mobile)',
@@ -5060,7 +5060,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Neubrutalism',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Neubrutalism',
@@ -5080,7 +5080,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Neumorphism',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Neumorphism',
@@ -5099,7 +5099,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Neumorphism (Mobile)',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Neumorphism (Mobile)',
@@ -5119,7 +5119,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Organic Biophilic',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Organic Biophilic',
@@ -5138,7 +5138,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Parallax Storytelling',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Parallax Storytelling',
@@ -5152,7 +5152,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Pixel Art',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Pixel Art',
@@ -5168,7 +5168,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Predictive Analytics',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Predictive Analytics',
@@ -5186,7 +5186,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Real-Time Monitoring',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Real-Time Monitoring',
@@ -5205,7 +5205,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Retro-Futurism',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Retro-Futurism',
@@ -5225,7 +5225,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:SaaS Mobile (High-Tech Boutique)',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'SaaS Mobile (High-Tech Boutique)',
@@ -5245,7 +5245,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Sales Intelligence Dashboard',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Sales Intelligence Dashboard',
@@ -5264,7 +5264,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Shopify Polaris',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Shopify Polaris',
@@ -5278,7 +5278,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Sketch Hand-Drawn (Mobile)',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Sketch Hand-Drawn (Mobile)',
@@ -5298,7 +5298,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Skeuomorphism',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Skeuomorphism',
@@ -5312,7 +5312,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Social Proof-Focused',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Social Proof-Focused',
@@ -5329,7 +5329,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Soft UI Evolution',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Soft UI Evolution',
@@ -5347,7 +5347,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Spatial UI (VisionOS)',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Spatial UI (VisionOS)',
@@ -5363,7 +5363,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Spectrum 2',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Spectrum 2',
@@ -5377,7 +5377,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Storytelling-Driven',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Storytelling-Driven',
@@ -5391,7 +5391,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Swiss Modernism 2.0',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Swiss Modernism 2.0',
@@ -5409,7 +5409,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Tactile Digital / Deformable UI',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Tactile Digital / Deformable UI',
@@ -5427,7 +5427,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Terminal CLI (Mobile)',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Terminal CLI (Mobile)',
@@ -5447,7 +5447,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Trust & Authority',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Trust & Authority',
@@ -5465,7 +5465,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:User Behavior Analytics',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'User Behavior Analytics',
@@ -5481,7 +5481,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Vaporwave',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Vaporwave',
@@ -5500,7 +5500,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Vibrant & Block-based',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Vibrant & Block-based',
@@ -5520,7 +5520,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Vintage Analog / Retro Film',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Vintage Analog / Retro Film',
@@ -5539,7 +5539,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Voice-First Multimodal',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Voice-First Multimodal',
@@ -5558,7 +5558,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Y2K Aesthetic',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Y2K Aesthetic',
@@ -5577,7 +5577,7 @@ export const ART_STYLES: ArtStyleEntry[] = [
   {
     id: 'uix:Zero Interface',
     kindId: 'uix',
-    kind: 'UI 风格',
+    kind: 'art.kind.uix',
     src: 'ui-ux-pro-max',
     srcColor: '#6366F1',
     name: 'Zero Interface',

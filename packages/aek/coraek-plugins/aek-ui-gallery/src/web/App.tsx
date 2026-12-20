@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils'
 import { components as sideItems } from './ported/config/registry/components/sidebar-data'
 import { demosByCategory, type DemoEntry } from './ported/generated/demos'
 import { ArtGalleryPanel } from './gallery/ArtGalleryPanel'
+import { useI18n } from './i18n.tsx'
 import { applyAekTheme, clearAekTheme, setAekThemeFollowingHost, type AekThemeSpec } from './theme-bridge'
 import { hostStorageReady } from './host-storage.ts'
 
@@ -21,7 +22,7 @@ type SideItem = (typeof sideItems)[number]
  * whole gallery. Records the offending demo key on window.__badCards so a
  * CDP probe can enumerate what failed and why.
  */
-class CardBoundary extends ReactComponent<{ label: string; children: ReactNode }> {
+class CardBoundary extends ReactComponent<{ label: string; failedText: string; children: ReactNode }> {
   state = { failed: false }
   static getDerivedStateFromError() {
     return { failed: true }
@@ -33,14 +34,17 @@ class CardBoundary extends ReactComponent<{ label: string; children: ReactNode }
   }
   render() {
     if (this.state.failed) {
-      return <div className="text-xs text-muted-foreground">该组件无法在独立画廊中渲染</div>
+      // i18nUsage round: the class boundary cannot call hooks — the parent
+      // (inside I18nProvider) resolves the `art.app.cardFailed` key and passes
+      // the localized text down.
+      return <div className="text-xs text-muted-foreground">{this.props.failedText}</div>
     }
     return this.props.children
   }
 }
 
 /** Top-level diagnostic boundary: records mount crashes on window.__appCrash. */
-class AppBoundary extends ReactComponent<{ children: ReactNode }> {
+class AppBoundary extends ReactComponent<{ crashText: string; children: ReactNode }> {
   state = { failed: false }
   static getDerivedStateFromError() {
     return { failed: true }
@@ -51,13 +55,17 @@ class AppBoundary extends ReactComponent<{ children: ReactNode }> {
   }
   render() {
     if (this.state.failed) {
-      return <div className="p-10 text-sm text-destructive">画廊渲染失败，详见 window.__appCrash</div>
+      // i18nUsage round: the class boundary cannot call hooks — the parent
+      // (inside I18nProvider) resolves the `art.app.crash` key and passes the
+      // localized text down.
+      return <div className="p-10 text-sm text-destructive">{this.props.crashText}</div>
     }
     return this.props.children
   }
 }
 
 function DemoCard({ d }: { d: DemoEntry }) {
+  const { t } = useI18n()
   const [Comp, setComp] = useState<React.ComponentType | null>(null)
   const [failed, setFailed] = useState(false)
   const [showCode, setShowCode] = useState(false)
@@ -118,7 +126,7 @@ function DemoCard({ d }: { d: DemoEntry }) {
         </div>
         <button
           className="shrink-0 rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted"
-          title={showCode ? '查看组件' : '查看源码'}
+          title={showCode ? t('art.app.viewComp') : t('art.app.viewSrc')}
           onClick={() => setShowCode(v => !v)}
         >
           {showCode ? <Eye size={14} /> : <Code size={14} />}
@@ -130,7 +138,7 @@ function DemoCard({ d }: { d: DemoEntry }) {
             {src || '…'}
           </pre>
         ) : failed ? (
-          <div className="text-xs text-muted-foreground">该组件无法在独立画廊中渲染</div>
+          <div className="text-xs text-muted-foreground">{t('art.app.cardFailed')}</div>
         ) : Comp ? (
           <Comp />
         ) : (
@@ -143,6 +151,7 @@ function DemoCard({ d }: { d: DemoEntry }) {
 
 /** BQ4-4: the ported shadcnspace demo grid (530 components, 64 categories). */
 function ShadcnGrid() {
+  const { t, tf } = useI18n()
   const [active, setActive] = useState<string>(sideItems[0]?.blockName ?? '')
   const [query, setQuery] = useState('')
   const side: SideItem[] = sideItems
@@ -183,7 +192,7 @@ function ShadcnGrid() {
             <input
               value={query}
               onChange={e => setQuery(e.target.value)}
-              placeholder="搜索 530 个组件…"
+              placeholder={t('art.app.searchPh')}
               className="w-full rounded-lg border bg-background py-1.5 pl-8 pr-2 text-xs outline-none focus:ring-1 focus:ring-primary"
             />
           </div>
@@ -219,7 +228,7 @@ function ShadcnGrid() {
         <div className="sticky top-0 z-10 flex items-center justify-between border-b bg-background/90 px-5 py-3 backdrop-blur">
           <div className="min-w-0">
             <h1 className="truncate text-base font-bold">
-              {q ? `搜索 “${query.trim()}” — ${results.length} 个结果` : activeItem?.title ?? active}
+              {q ? tf('art.app.results', { q: query.trim(), n: results.length }) : activeItem?.title ?? active}
             </h1>
             {!q && activeItem?.description ? (
               <p className="mt-0.5 truncate text-xs text-muted-foreground">{activeItem.description}</p>
@@ -228,12 +237,12 @@ function ShadcnGrid() {
         </div>
         <div className="grid gap-4 p-5" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
           {results.map(d => (
-            <CardBoundary key={d.key} label={d.key}>
+            <CardBoundary key={d.key} label={d.key} failedText={t('art.app.cardFailed')}>
               <DemoCard d={d} />
             </CardBoundary>
           ))}
           {results.length === 0 ? (
-            <div className="col-span-full py-16 text-center text-sm text-muted-foreground">没有匹配的组件</div>
+            <div className="col-span-full py-16 text-center text-sm text-muted-foreground">{t('art.app.noMatch')}</div>
           ) : null}
         </div>
       </main>
@@ -250,6 +259,9 @@ function ShadcnGrid() {
  * global-client.ts postMessage and repaints itself (art-global-theme.ts).
  */
 export default function App() {
+  // i18nUsage round: resolve the boundary's localized crash text here —
+  // App renders inside I18nProvider (main.tsx), so the hook is available.
+  const { t } = useI18n()
   // N round (m03493 ⑤): the SPA shows the shadcn/ui demo grid as its main view
   // directly — the separate 「风格」 page + its top pill are retired. The art
   // panel stays mounted (chrome-only: its state / global-apply effects + the
@@ -297,7 +309,7 @@ export default function App() {
   const topBarRef = useRef<HTMLDivElement>(null)
 
   return (
-    <AppBoundary>
+    <AppBoundary crashText={t('art.app.crash')}>
       <div className="flex h-screen flex-col bg-background text-foreground">
         <div ref={topBarRef} className="flex flex-none items-center gap-2 border-b bg-card px-4 py-2">
           <div className="min-w-0 flex-1" />

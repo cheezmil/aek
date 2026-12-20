@@ -106,3 +106,12 @@ export {
   registerAuxWindowsApi,
 } from './aux-windows-api.ts'
 export type { AuxWindowDeclaration } from './aux-windows-api.ts'
+
+// i18n resource serving (hot-reload): a plugin registers a per-plugin route
+// that serves its translation catalog at runtime instead of baking it into the
+// bundle, so an edited copy is picked up on the next fetch with no rebuild.
+// The route is owned by the CALLING plugin (it knows its own prefix/seed), so
+// this is re-exported — a plugin's `web-ui.ts` calls it — not invoked from the
+// coraek `apply()` above.
+export { registerI18nResources } from './i18n-resources-api.ts'
+export type { I18nResourcesOptions } from './i18n-resources-api.ts'

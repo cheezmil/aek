@@ -25,8 +25,9 @@
  */
 
 import type { Context } from '@deepseek-ai/cordis'
+import { registerI18nResources } from '@cheezmil/coraek'
 import { registerQuickPromptApi } from './routes.js'
-import { registerQuickPromptWebUi } from './web-ui.js'
+import { registerQuickPromptWebUi, i18nSeedRootOf, QUICK_PROMPT_WEB_UI_PATH } from './web-ui.js'
 import { declareQuickPromptAuxWindow } from './aux-window.js'
 import { QuickPromptService } from './service.js'
 
@@ -56,6 +57,13 @@ export function apply(ctx: Context, config: Record<string, never> = {}): void {
   service.ensureSeeded()
   registerQuickPromptApi(ctx, service)
   registerQuickPromptWebUi(ctx)
+  // Hot-reload i18n: serve this plugin's locale catalogs at runtime (data-root
+  // first, shipped seed fallback) so an edited copy needs no frontend rebuild.
+  registerI18nResources(ctx, {
+    spaPrefix: QUICK_PROMPT_WEB_UI_PATH,
+    pluginId: 'quick-prompt',
+    seedDir: i18nSeedRootOf(),
+  })
   // BQ19-6: declare the desktop aux-window ("aekqg") on the host registry;
   // the shell materializes it (global hotkey + floating window + aekAux
   // bridge). No-op without coraek's registry; never fatal to boot.
@@ -84,6 +92,7 @@ export {
   registerQuickPromptWebUi,
   QUICK_PROMPT_WEB_UI_PATH,
   distRootOf,
+  i18nSeedRootOf,
 } from './web-ui.js'
 export {
   declareQuickPromptAuxWindow,

@@ -32,19 +32,22 @@ import {
 import { KeyCapture } from '@/components/key-capture'
 // BQ24: 快捷键规范化（react-hotkeys-hook 框架格式）/ hotkey normalization (framework format)
 import { normalizeHotkey, parseHotkey } from '@/lib/keymatch'
+import { useI18n } from '@/i18n'
 
 // BQ22-1：Base UI Select 冷启动（弹窗未展开过）时 SelectValue 无法解析受控 value
 // 对应的 item 文本，会回落显示原始 value（如 `__last__` 被 w-56 截成 "last_"）。
-// 修法：给 SelectValue 传函数 child，按 value 查中文 label 兜底，选中态恒显 label。
-const DEFAULT_PAGE_LABELS: Record<string, string> = {
-  '__last__': '上次打开的最后一个页面',
-  '/': '主页',
-  '/settings': '设置',
-  '/llm-translate': '翻译',
+// 修法：给 SelectValue 传函数 child，按 value 查 i18n label 兜底，选中态恒显 label。
+// The maps hold i18n KEYS; resolution happens in the component via t() — the
+// i18n gate allows copy literals only inside the i18n module / JSON resources.
+const DEFAULT_PAGE_LABEL_KEYS: Record<string, string> = {
+  '__last__': 'page.last',
+  '/': 'page.home',
+  '/settings': 'page.settings',
+  '/llm-translate': 'page.translate',
 }
-const MONACO_THEME_LABELS: Record<string, string> = {
-  light: 'Light (modern)',
-  dark: 'Dark',
+const MONACO_THEME_LABEL_KEYS: Record<string, string> = {
+  light: 'theme.light',
+  dark: 'theme.dark',
 }
 
 const normalizeCodexClipboardSpaceCount = (value: unknown): number => {
@@ -177,6 +180,7 @@ function NumberField({
 
 export default function SettingsPage() {
   const s = useAppStore()
+  const { t, tf } = useI18n()
 
   // 宿主事实（数据目录 / home / platform）+ 宿主路径展示风格（aek-home.pathStyle，缺省 abbreviated）
   const [meta, setMeta] = useState<QuickPromptMeta | null>(null)
@@ -365,7 +369,7 @@ export default function SettingsPage() {
   }
 
   const openDevTools = () => {
-    console.log('[aek-quick-prompt] openDevTools 在 webui 形态下不可用 / unavailable in webui mode')
+    console.log(t('settings.devToolsLog'))
   }
 
 
@@ -374,38 +378,38 @@ export default function SettingsPage() {
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto max-w-3xl p-6 pb-12 text-foreground">
-        <h2 className="mb-5 text-lg font-semibold text-foreground">快捷提示词设置</h2>
+        <h2 className="mb-5 text-lg font-semibold text-foreground">{t('panel.quickPromptSettings')}</h2>
 
         {/* 快捷键（BQ24：置顶 + 全部可自定义 + 按键捕获 + 恢复默认；react-hotkeys-hook 框架格式） */}
         <Section
-          title="快捷键"
-          hint="所有快捷键都可自定义：点按下方按键框后按下组合键即可捕获（Esc 取消）。被改过的项会出现「恢复默认」。"
+          title={t('settings.section.hotkeys')}
+          hint={t('settings.hint.hotkeys')}
         >
-          <Field label="快捷提示词 · 全局快捷键" hint="显示 / 隐藏快捷提示词窗口（系统全局热键，必须含修饰键）。">
+          <Field label={t('settings.globalHotkey')} hint={t('settings.hint.globalHotkey')}>
             <KeyCapture value={s.shortcut} onChange={setShortcut} requireModifier defaultValue={DEFAULT_HOTKEYS.shortcut} />
           </Field>
-          <Field label="编辑器 · 提交" hint="在最新的文件顶部添加提示词并复制到剪贴板。">
+          <Field label={t('settings.editorSubmit')} hint={t('settings.hint.editorSubmit')}>
             <KeyCapture value={s.editorSubmitKey} onChange={v => set('editorSubmitKey', v)} defaultValue={DEFAULT_HOTKEYS.editorSubmitKey} />
           </Field>
-          <Field label="编辑器 · 新建文件" hint="创建新文件并添加提示词。">
+          <Field label={t('settings.editorNewFile')} hint={t('settings.hint.editorNewFile')}>
             <KeyCapture value={s.editorNewFileKey} onChange={v => set('editorNewFileKey', v)} defaultValue={DEFAULT_HOTKEYS.editorNewFileKey} />
           </Field>
-          <Field label="编辑器 · 换行" hint="在输入框中换行。">
+          <Field label={t('settings.editorLinebreak')} hint={t('settings.hint.editorLinebreak')}>
             <KeyCapture value={s.editorLinebreakKey} onChange={v => set('editorLinebreakKey', v)} defaultValue={DEFAULT_HOTKEYS.editorLinebreakKey} />
           </Field>
-          <Field label="编辑器 · 组合复制" hint="组合预设和当前内容到剪贴板（不带预设正文）。">
+          <Field label={t('settings.editorCopy')} hint={t('settings.hint.editorCopy')}>
             <KeyCapture value={s.editorCopyKey} onChange={v => set('editorCopyKey', v)} defaultValue={DEFAULT_HOTKEYS.editorCopyKey} />
           </Field>
-          <Field label="编辑器 · 保存" hint="保存当前输入内容，以便之后加载。">
+          <Field label={t('settings.editorSave')} hint={t('settings.hint.editorSave')}>
             <KeyCapture value={s.editorSaveKey} onChange={v => set('editorSaveKey', v)} defaultValue={DEFAULT_HOTKEYS.editorSaveKey} />
           </Field>
         </Section>
 
         {/* 存储 */}
-        <Section title="存储" hint="提示词、历史与配置都保存在数据目录里（宿主按当前槽位解析）。">
+        <Section title={t('settings.section.storage')} hint={t('settings.hint.storage')}>
           <Field
-            label="数据目录"
-            hint="提示词、历史与配置都存在这个目录里，无需在此填写。"
+            label={t('settings.dataDir')}
+            hint={t('settings.hint.dataDir')}
           >
             {meta?.dataRoot ? (
               <div className="flex flex-wrap items-center gap-2">
@@ -416,28 +420,28 @@ export default function SettingsPage() {
                   {dataRootDisplay}
                 </code>
                 <Button variant="outline" size="sm" onClick={() => void copyDataRoot()}>
-                  {copiedDataRoot ? '已复制' : '复制'}
+                  {copiedDataRoot ? t('settings.copied') : t('common.copy')}
                 </Button>
               </div>
             ) : (
-              <span className="text-xs text-muted-foreground">加载中…</span>
+              <span className="text-xs text-muted-foreground">{t('settings.loading')}</span>
             )}
           </Field>
           <ToggleRow
-            label="固定目录模式"
-            hint="开启后，所有提示词记录合并写入数据目录内的单一 all.md（不再散落成多条历史文件）。"
+            label={t('settings.fixedDirMode')}
+            hint={t('settings.hint.fixedDirMode')}
             checked={s.fixedPromptDirEnabled}
             onCheckedChange={v => set('fixedPromptDirEnabled', v)}
           />
           {s.fixedPromptDirEnabled && (
             <Field
-              label="记录子目录（相对数据目录）"
-              hint="留空 = 直接存 数据目录/all.md；填例如 records 即 数据目录/records/all.md。"
+              label={t('settings.recordsSubdir')}
+              hint={t('settings.hint.recordsSubdir')}
             >
               <Input
                 className="w-full max-w-md"
                 value={s.fixedPromptDirPath ?? ''}
-                placeholder="留空 = 数据目录本身"
+                placeholder={t('settings.recordsSubdirPlaceholder')}
                 onChange={e => set('fixedPromptDirPath', e.target.value)}
                 onBlur={() => void saveConfig()}
               />
@@ -446,7 +450,7 @@ export default function SettingsPage() {
           {/* BQ27-4: "显示文件夹名称" and "Auto Extract Folder Path" removed —
               the folder-input UI was dropped in BQ25-3, so these toggles had no
               visible effect (stale settings). */}
-          <Field label="历史列表每次加载数量" hint="每次加载的列表项数量，越大越占内存。">
+          <Field label={t('settings.historyPageSize')} hint={t('settings.hint.historyPageSize')}>
             <NumberField
               value={s.quickPromptHistoryPageSize}
               min={10}
@@ -459,39 +463,39 @@ export default function SettingsPage() {
         </Section>
 
         {/* 窗口 */}
-        <Section title="窗口">
-          <Field label="显示窗口默认页面">
+        <Section title={t('settings.section.window')}>
+          <Field label={t('settings.defaultPage')}>
             <Select value={s.defaultPageOnShow} onValueChange={value => set('defaultPageOnShow', String(value ?? s.defaultPageOnShow))}>
               <SelectTrigger className="w-56">
-                <SelectValue>{value => DEFAULT_PAGE_LABELS[String(value ?? '')] ?? String(value ?? '—')}</SelectValue>
+                <SelectValue>{value => t(DEFAULT_PAGE_LABEL_KEYS[String(value ?? '')] ?? String(value ?? '—'))}</SelectValue>
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="__last__">上次打开的最后一个页面</SelectItem>
-                <SelectItem value="/llm-translate">翻译</SelectItem>
-                <SelectItem value="/">主页</SelectItem>
-                <SelectItem value="/settings">设置</SelectItem>
+                <SelectItem value="__last__">{t('page.last')}</SelectItem>
+                <SelectItem value="/llm-translate">{t('page.translate')}</SelectItem>
+                <SelectItem value="/">{t('page.home')}</SelectItem>
+                <SelectItem value="/settings">{t('page.settings')}</SelectItem>
               </SelectContent>
             </Select>
           </Field>
-          <ToggleRow label="Always on Top" checked={s.isAlwaysOnTop} onCheckedChange={v => set('isAlwaysOnTop', v)} />
-          <ToggleRow label="显示标题栏文字" checked={s.showTitleText} onCheckedChange={v => set('showTitleText', v)} />
-          <Field label="侧边菜单栏显示方式">
+          <ToggleRow label={t('settings.alwaysOnTop')} checked={s.isAlwaysOnTop} onCheckedChange={v => set('isAlwaysOnTop', v)} />
+          <ToggleRow label={t('settings.titleText')} checked={s.showTitleText} onCheckedChange={v => set('showTitleText', v)} />
+          <Field label={t('settings.sidebarMode')}>
             <RadioGroup value={s.sidebarHoverModeEnabled ? 'hover' : 'click'} onValueChange={value => set('sidebarHoverModeEnabled', value === 'hover')}>
               <div className="flex flex-col gap-2">
                 <Label className="flex cursor-pointer items-center gap-2 text-sm">
                   <RadioGroupItem value="click" />
-                  点击切换
+                  {t('settings.sidebarClick')}
                 </Label>
                 <Label className="flex cursor-pointer items-center gap-2 text-sm">
                   <RadioGroupItem value="hover" />
-                  悬停自动显示
+                  {t('settings.sidebarHover')}
                 </Label>
               </div>
             </RadioGroup>
           </Field>
           {s.sidebarHoverModeEnabled && (
             <>
-              <Field label="指针离开后延迟隐藏（毫秒）" hint="将指针移到标题栏侧边栏图标上即自动展开。">
+              <Field label={t('settings.sidebarHideDelay')} hint={t('settings.hint.sidebarHideDelay')}>
                 <NumberField
                   value={s.sidebarHideDelayMs}
                   min={300}
@@ -502,13 +506,13 @@ export default function SettingsPage() {
                 />
               </Field>
               <ToggleRow
-                label="点击图标跳转后立即隐藏"
+                label={t('settings.sidebarHideOnClick')}
                 checked={s.sidebarHideOnClick}
                 onCheckedChange={v => set('sidebarHideOnClick', v)}
               />
             </>
           )}
-          <Field label="快速窗口尺寸预设（宽 x 高）">
+          <Field label={t('settings.quickResize')}>
             <div className="flex flex-wrap items-center gap-2">
               <NumberField
                 value={s.quickResizeWidth}
@@ -527,7 +531,7 @@ export default function SettingsPage() {
               />
             </div>
           </Field>
-          <Field label="软件字体大小（px）">
+          <Field label={t('settings.fontSize')}>
             <NumberField
               value={s.appFontSizePx}
               min={10}
@@ -538,37 +542,37 @@ export default function SettingsPage() {
           </Field>
           <div className="px-3">
             <Button variant="outline" size="sm" className="w-fit" onClick={openDevTools}>
-              Open DevTools
+              {t('settings.openDevTools')}
             </Button>
           </div>
         </Section>
 
         {/* 编辑器 */}
-        <Section title="编辑器">
-          <Field label="main-prompt 编辑器主题">
+        <Section title={t('settings.section.editor')}>
+          <Field label={t('settings.editorTheme')}>
             <Select
               value={s.quickPromptMonacoTheme}
               onValueChange={value => set('quickPromptMonacoTheme', String(value ?? 'light') === 'dark' ? 'dark' : 'light')}
             >
               <SelectTrigger className="w-40">
-                <SelectValue>{value => MONACO_THEME_LABELS[String(value ?? 'light')] ?? String(value ?? '—')}</SelectValue>
+                <SelectValue>{value => t(MONACO_THEME_LABEL_KEYS[String(value ?? 'light')] ?? String(value ?? '—'))}</SelectValue>
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="light">Light (modern)</SelectItem>
-                <SelectItem value="dark">Dark</SelectItem>
+                <SelectItem value="light">{t('theme.light')}</SelectItem>
+                <SelectItem value="dark">{t('theme.dark')}</SelectItem>
               </SelectContent>
             </Select>
           </Field>
-          <ToggleRow label="main-prompt 显示行号" checked={s.quickPromptMonacoShowLineNumbers} onCheckedChange={v => set('quickPromptMonacoShowLineNumbers', v)} />
-          <ToggleRow label="main-prompt 纯文本复制" checked={s.quickPromptPlainTextCopyEnabled} onCheckedChange={v => set('quickPromptPlainTextCopyEnabled', v)} />
-          <ToggleRow label="显示 main-prompt 自动保存提示" checked={s.showMainPromptAutoSaveNotification} onCheckedChange={v => set('showMainPromptAutoSaveNotification', v)} />
+          <ToggleRow label={t('settings.showLineNumbers')} checked={s.quickPromptMonacoShowLineNumbers} onCheckedChange={v => set('quickPromptMonacoShowLineNumbers', v)} />
+          <ToggleRow label={t('settings.plainTextCopy')} checked={s.quickPromptPlainTextCopyEnabled} onCheckedChange={v => set('quickPromptPlainTextCopyEnabled', v)} />
+          <ToggleRow label={t('settings.autoSaveNotification')} checked={s.showMainPromptAutoSaveNotification} onCheckedChange={v => set('showMainPromptAutoSaveNotification', v)} />
           <ToggleRow
-            label="交换 Enter 和 Ctrl+Enter 行为"
-            hint="开启后 Enter 仅复制 main-prompt，Ctrl+Enter 含预设提交。"
+            label={t('settings.swapEnter')}
+            hint={t('settings.hint.swapEnter')}
             checked={s.quickPromptEnterCtrlEnterSwap}
             onCheckedChange={v => set('quickPromptEnterCtrlEnterSwap', v)}
           />
-          <Field label="预设提示词文本框高度（px）">
+          <Field label={t('settings.presetHeight')}>
             <NumberField
               value={s.quickPromptPresetPromptHeight}
               min={40}
@@ -577,7 +581,7 @@ export default function SettingsPage() {
               onCommit={n => set('quickPromptPresetPromptHeight', n)}
             />
           </Field>
-          <Field label="预设数字按钮行最大高度（px）">
+          <Field label={t('settings.presetRowHeight')}>
             <NumberField
               value={s.quickPromptPresetButtonsRowHeight}
               min={20}
@@ -589,7 +593,7 @@ export default function SettingsPage() {
           {([2, 3, 4, 5, 6] as const).map(n => (
             <ToggleRow
               key={n}
-              label={`启用预设提示词${n}`}
+              label={tf('settings.enablePreset', { index: n })}
               checked={s[`isPreset${n}PromptEnabled`] ?? false}
               onCheckedChange={(v) => {
                 app.set({ [`isPreset${n}PromptEnabled`]: v } as Partial<AppState>)
@@ -600,15 +604,15 @@ export default function SettingsPage() {
         </Section>
 
         {/* 剪贴板兼容 */}
-        <Section title="剪贴板兼容">
+        <Section title={t('settings.section.clipboard')}>
           <ToggleRow
-            label="将剪贴板文本兼容 codex"
+            label={t('settings.codexCompat')}
             checked={s.codexClipboardCompatEnabled}
             onCheckedChange={v => set('codexClipboardCompatEnabled', v)}
           />
           {s.codexClipboardCompatEnabled && (
             <>
-              <Field label="行尾追加内容">
+              <Field label={t('settings.lineSuffix')}>
                 <RadioGroup
                   value={s.codexClipboardCompatLineSuffixMode}
                   onValueChange={value => set('codexClipboardCompatLineSuffixMode', value === 'backslash_n' ? 'backslash_n' : 'space')}
@@ -620,13 +624,13 @@ export default function SettingsPage() {
                     </Label>
                     <Label className="flex cursor-pointer items-center gap-2 text-sm">
                       <RadioGroupItem value="space" />
-                      空格
+                      {t('settings.spaceSuffix')}
                     </Label>
                   </div>
                 </RadioGroup>
               </Field>
               {s.codexClipboardCompatLineSuffixMode === 'space' && (
-                <Field label="空格数量">
+                <Field label={t('settings.spaceCount')}>
                   <NumberField
                     value={s.codexClipboardCompatSpaceCount}
                     min={1}
@@ -638,7 +642,7 @@ export default function SettingsPage() {
                 </Field>
               )}
               <ToggleRow
-                label="将中文单、双引号全部替换成英文单、双引号"
+                label={t('settings.cnQuotes')}
                 checked={s.codexClipboardCompatReplaceCnQuotesEnabled}
                 onCheckedChange={v => set('codexClipboardCompatReplaceCnQuotesEnabled', v)}
               />

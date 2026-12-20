@@ -29,6 +29,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { useI18n } from '@/i18n'
 
 const promptsDir = 'prompts'
 const presetFilesDir = 'pages/quick-prompt-in-any-program/md'
@@ -160,7 +161,6 @@ const PRESET_KEYS: Record<number, Omit<PresetGroupConfig, 'group' | 'label' | 'f
   },
 }
 
-const presetLabel = (n: number) => `预设提示词${n}`
 const presetFiles = (n: number) => (n === 1 ? presetFilesDir : presetDir(n))
 
 interface PresetGroupViewProps {
@@ -172,10 +172,12 @@ interface PresetGroupViewProps {
 }
 
 function PresetGroupView({ n, monacoModule, s, order, onMove }: PresetGroupViewProps) {
+  const { tf } = useI18n()
+  const presetLabelN = tf('quick.presetLabel', { index: n })
   const keys = PRESET_KEYS[n]
   const handle = usePresetGroup({
     group: n,
-    label: presetLabel(n),
+    label: presetLabelN,
     filesDir: presetFiles(n),
     ...keys,
     getMonacoModule: () => monacoModule,
@@ -224,24 +226,24 @@ function PresetGroupView({ n, monacoModule, s, order, onMove }: PresetGroupViewP
               if (next && monacoModule) handle.mount()
             }}
           />
-          启用{presetLabel(n)}
+          {tf('quick.enablePreset', { label: presetLabelN })}
         </Label>
-        <Button variant="outline" size="xs" title={`新增预设${n}`} onClick={() => void handle.addPreset()}>
+        <Button variant="outline" size="xs" title={tf('quick.addPreset', { index: n })} onClick={() => void handle.addPreset()}>
           +
         </Button>
         <Button
           variant="outline"
           size="xs"
-          title={`删除预设${n}（最后一个）`}
+          title={tf('quick.removePreset', { index: n })}
           disabled={handle.count <= 0}
           onClick={() => void handle.removePreset()}
         >
           −
         </Button>
-        <Button variant="outline" size="xs" title={`上移${presetLabel(n)}`} disabled={!canMoveUp} onClick={() => onMove(n, -1)}>
+        <Button variant="outline" size="xs" title={tf('quick.movePresetUp', { label: presetLabelN })} disabled={!canMoveUp} onClick={() => onMove(n, -1)}>
           ↑
         </Button>
-        <Button variant="outline" size="xs" title={`下移${presetLabel(n)}`} disabled={!canMoveDown} onClick={() => onMove(n, 1)}>
+        <Button variant="outline" size="xs" title={tf('quick.movePresetDown', { label: presetLabelN })} disabled={!canMoveDown} onClick={() => onMove(n, 1)}>
           ↓
         </Button>
       </div>
@@ -300,7 +302,7 @@ function PresetGroupView({ n, monacoModule, s, order, onMove }: PresetGroupViewP
                 className="cursor-pointer rounded-sm px-2.5 py-1.5 text-xs text-destructive hover:bg-muted"
                 onClick={() => void handle.confirmDeletePreset()}
               >
-                删除预设{n} {contextMenu.index}
+                {tf('quick.deletePreset', { group: n, index: contextMenu.index })}
               </div>
             </div>
           )}
@@ -312,6 +314,7 @@ function PresetGroupView({ n, monacoModule, s, order, onMove }: PresetGroupViewP
 
 export default function QuickPromptPage() {
   const s = useAppStore()
+  const { t, tf } = useI18n()
   const monacoModuleRef = useRef<MonacoModule | null>(null)
   const [, forceRender] = useState(0)
   const monacoContainerRef = useRef<HTMLDivElement | null>(null)
@@ -856,12 +859,12 @@ export default function QuickPromptPage() {
       hasUnsavedChanges.current = false
       if (showNotification && st.showMainPromptAutoSaveNotification) {
         // small notification via console (element-plus notifications removed)
-        log.log('[quick-prompt] 提示词已自动保存')
+        log.log(t('quick.autosavedLog'))
       }
     } catch (error) {
       log.error('Failed to save main prompt:', error)
     }
-  }, [])
+  }, [t])
 
   const loadMainPrompt = useCallback(async () => {
     try {
@@ -991,7 +994,7 @@ export default function QuickPromptPage() {
                 aria-hidden
               />
               <Input
-                aria-label="搜索已加载的列表（输入即过滤）"
+                aria-label={t('quick.historySearchAria')}
                 className="h-6 pl-7 text-xs"
                 value={historySearchKeyword}
                 onChange={e => setHistorySearchKeyword(e.target.value)}
@@ -1029,11 +1032,11 @@ export default function QuickPromptPage() {
                     className="cursor-pointer px-2.5 py-1.5 text-xs text-primary hover:bg-muted"
                     onClick={loadMoreItems}
                   >
-                    加载更多... ({historyLoadedCount}/{historyTotalCount})
+                    {tf('quick.loadMore', { loaded: historyLoadedCount, total: historyTotalCount })}
                   </div>
                 )}
                 {!hasMoreHistory && historyTotalCount > 0 && (
-                  <div className="px-2.5 py-1.5 text-[11px] text-muted-foreground">{historyTotalCount} 条记录</div>
+                  <div className="px-2.5 py-1.5 text-[11px] text-muted-foreground">{tf('quick.records', { count: historyTotalCount })}</div>
                 )}
               </div>
             </div>
@@ -1112,8 +1115,8 @@ export default function QuickPromptPage() {
                 </TooltipTrigger>
                 <TooltipContent>
                   {swap
-                    ? `复制：把「当前内容」复制到剪贴板（不带预设正文；快捷键 ${submitKeyLabel}）`
-                    : `提交：保存记录，并把「已启用预设 + 当前内容」复制到剪贴板（快捷键 ${submitKeyLabel}）`}
+                    ? tf('quick.tooltipCopyPlain', { hotkey: submitKeyLabel })
+                    : tf('quick.tooltipSubmit', { hotkey: submitKeyLabel })}
                 </TooltipContent>
               </Tooltip>
               <Tooltip>
@@ -1129,8 +1132,8 @@ export default function QuickPromptPage() {
                 </TooltipTrigger>
                 <TooltipContent>
                   {swap
-                    ? `提交：保存记录，并把「已启用预设 + 当前内容」复制到剪贴板（快捷键 ${copyKeyLabel}）`
-                    : `复制：保存记录，并只把「当前内容」复制到剪贴板（不带预设正文；快捷键 ${copyKeyLabel}）`}
+                    ? tf('quick.tooltipSubmit', { hotkey: copyKeyLabel })
+                    : tf('quick.tooltipCopy', { hotkey: copyKeyLabel })}
                 </TooltipContent>
               </Tooltip>
               <Tooltip>
@@ -1145,7 +1148,7 @@ export default function QuickPromptPage() {
                     ⇧⏎
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent>换行：在光标处插入一个换行（快捷键 {linebreakKeyLabel}）</TooltipContent>
+                <TooltipContent>{tf('quick.tooltipLinebreak', { hotkey: linebreakKeyLabel })}</TooltipContent>
               </Tooltip>
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -1159,7 +1162,7 @@ export default function QuickPromptPage() {
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>
-                  加载临时保存的 main-prompt：把 prompts/main-prompt.md 的内容读回编辑器
+                  {t('quick.tooltipLoad')}
                 </TooltipContent>
               </Tooltip>
             </div>

@@ -19,6 +19,7 @@ import {
   normalizeHotkey,
   parseHotkey,
 } from '@/lib/keymatch'
+import { useI18n } from '../i18n'
 
 interface KeyCaptureProps {
   /** 当前快捷键值（react-hotkeys-hook 格式，如 "alt+shift+g"）。 */
@@ -34,6 +35,7 @@ interface KeyCaptureProps {
 }
 
 export function KeyCapture({ value, onChange, defaultValue, requireModifier = false, placeholder }: KeyCaptureProps) {
+  const { t, tf } = useI18n()
   const [capturing, setCapturing] = useState(false)
   const [hint, setHint] = useState('')
   const [keys, { start, stop, isRecording }] = useRecordHotkeys(false, ['escape'])
@@ -54,7 +56,7 @@ export function KeyCapture({ value, onChange, defaultValue, requireModifier = fa
       if (isModifierKey(code) || isModifierKey(e.key)) return
       const primary = mapCode(code)
       if (!primary) {
-        setHint('无效的键')
+        setHint(t('key.invalidKey'))
         stop()
         setCapturing(false)
         return
@@ -62,7 +64,7 @@ export function KeyCapture({ value, onChange, defaultValue, requireModifier = fa
       const acc = assembleHotkey(keys, primary)
       const parsed = parseHotkey(acc)
       if (requireModifier && (parsed === null || parsed.modifiers.size === 0)) {
-        setHint('需含 Ctrl / Alt / ⌘ / Shift 之一')
+        setHint(t('key.needsModifier'))
         stop()
         setCapturing(false)
         return
@@ -74,7 +76,7 @@ export function KeyCapture({ value, onChange, defaultValue, requireModifier = fa
     }
     document.addEventListener('keydown', onDown, true)
     return () => document.removeEventListener('keydown', onDown, true)
-  }, [capturing, keys, onChange, requireModifier, stop])
+  }, [capturing, keys, onChange, requireModifier, stop, t])
 
   // 框架 isRecording 与本地 capturing 状态同步（框架 stop() 后回落）。
   useEffect(() => {
@@ -92,8 +94,8 @@ export function KeyCapture({ value, onChange, defaultValue, requireModifier = fa
         type="text"
         readOnly
         value={capturing ? '' : display}
-        placeholder={capturing ? (hint || '按下组合键（Esc 取消）…') : placeholder ?? '点击后按下组合键'}
-        aria-label="快捷键"
+        placeholder={capturing ? (hint || t('key.capturing')) : placeholder ?? t('key.clickToCapture')}
+        aria-label={t('key.label')}
         onClick={() => {
           setHint('')
           setCapturing(true)
@@ -101,15 +103,15 @@ export function KeyCapture({ value, onChange, defaultValue, requireModifier = fa
         }}
         className="h-9 w-56 cursor-pointer rounded-md border border-input bg-muted/40 px-3 font-mono text-sm text-foreground outline-none focus:ring-1 focus:ring-primary"
       />
-      {capturing && <span className="text-xs text-primary">{hint || '按下组合键（Esc 取消）…'}</span>}
+      {capturing && <span className="text-xs text-primary">{hint || t('key.capturing')}</span>}
       {!capturing && isModified && (
         <button
           type="button"
           onClick={() => onChange(normalizedDefault)}
           className="cursor-pointer text-xs text-muted-foreground underline hover:text-foreground"
-          title={`恢复默认：${formatHotkeyDisplay(normalizedDefault, isMacOS())}`}
+          title={tf('key.resetTitle', { display: formatHotkeyDisplay(normalizedDefault, isMacOS()) })}
         >
-          恢复默认
+          {t('key.resetDefault')}
         </button>
       )}
     </div>

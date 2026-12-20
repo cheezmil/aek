@@ -27,7 +27,8 @@ import { readFile } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { extname, join, normalize, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { Context } from '@deepseek-ai/cordis'
+import type { Context } from '@cheezmil/coraek'
+import { registerI18nResources } from '@cheezmil/coraek'
 
 /** The package `name` (cordis plugin id) — the insert row in coraek-profile. */
 export const name = 'aek-ui-gallery'
@@ -68,6 +69,17 @@ function webServerOf(ctx: Context): WebServerSeam {
 function distRootOf(): string {
   const here = fileURLToPath(import.meta.url)
   return resolve(here, '..', '..', 'dist')
+}
+
+/**
+ * Locate the package-local `i18n/` seed root (the shipped locale catalogs
+ * `i18n/<locale>.json`, the files the i18n build gate audits). This file
+ * ships as `<pkg>/lib/index.mjs` — two levels up is the package root.
+ * Serves as the hot-copy fallback of the i18n resource route below.
+ */
+function i18nSeedRootOf(): string {
+  const here = fileURLToPath(import.meta.url)
+  return resolve(here, '..', '..', 'i18n')
 }
 
 const HTML_MIME = 'text/html; charset=utf-8'
@@ -146,6 +158,15 @@ export function apply(ctx: Context): void {
   const server = webServerOf(ctx)
   const distRoot = distRootOf()
   const prefix = UI_GALLERY_PATH
+  // i18n hot-update round (m02764): serve this plugin's locale catalogs at
+  // runtime (`<prefix>/i18n/<locale>.json` — data-root hot copy first,
+  // shipped seed fallback) so the SPA's runtime-fetched i18n needs no
+  // frontend rebuild when the copy is edited.
+  registerI18nResources(ctx, {
+    spaPrefix: prefix,
+    pluginId: 'ui-gallery',
+    seedDir: i18nSeedRootOf(),
+  })
   ctx.effect(() => server.register({
     kind: 'prefix',
     path: prefix,

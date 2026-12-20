@@ -73,6 +73,17 @@ export function distRootOf(): string {
 }
 
 /**
+ * Locate the package-local SHIPPED i18n seed directory (`<pkg>/i18n/`): the
+ * gate-audited locale resources the host's i18n resource route falls back to
+ * when the slot's hot copy is absent. Two levels up from the compiled entry
+ * is the package root — nothing hardcoded.
+ */
+export function i18nSeedRootOf(): string {
+  const here = fileURLToPath(import.meta.url)
+  return resolve(here, '..', '..', 'i18n')
+}
+
+/**
  * Serve one request whose `req.url` is already stripped to the
  * prefix-relative path (bare `/` = the SPA document).
  */

@@ -98,11 +98,15 @@ export function ArtGalleryPanel({
       switcher but does NOT render the stage + search main content. */
   chromeOnly?: boolean
 }): JSX.Element {
-  const { t } = useI18n()
+  const { t, catalogVersion } = useI18n()
   // BQ10: the skin-switch glide (`aek-home.skinAnim`) is now gated host-side —
   // the host's slim art-global-theme engine reads that pref itself; the panel
   // no longer syncs it (it can't reach the host DOM from the SPA).
-  const { styles, skills } = useMemo(() => galleryItems(), [])
+  // i18n hot-update round (m02764): `galleryItems()` resolves i18n keys through
+  // the runtime catalog (spec.ts `artT`), so re-resolve whenever the fetched
+  // catalog changes (hot-swap); the provider's ready gate guarantees the
+  // catalog is populated before this memo's first run.
+  const { styles, skills } = useMemo(() => galleryItems(), [catalogVersion])
   // N round (m03493 ⑦): the style/compare tab is retired (the compare grid is
   // gone; ⑤ makes the SPA show the shadcn grid as its main view) — the pool is
   // driven by the chip view (viewSel) + the host rail.

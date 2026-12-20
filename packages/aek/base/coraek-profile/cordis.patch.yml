@@ -124,3 +124,11 @@
     # A1.
     - id: aek-translate
       name: '@cheezmil/aek-translate'
+
+    # aekpuh: the global port-usage ledger — `ctx.aekpuh` service,
+    # `/api/aek/aekpuh` REST routes, and the `/ui/aekpuh` SPA panel (端口占用 /
+    # 端口占用设置). Data lives under the active slot (`<slotHome>/aekpuh/`), so the
+    # next-slot host writes the next slot's ledger. Injects only `webServer`,
+    # so it mounts wherever a web server exists and is a no-op headless. A1.
+    - id: aekpuh
+      name: '@cheezmil/aekpuh'

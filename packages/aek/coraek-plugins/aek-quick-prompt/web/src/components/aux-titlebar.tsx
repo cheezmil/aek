@@ -24,6 +24,7 @@ import { cn } from '@/lib/utils'
 import { aekAux } from '@/types/host'
 import host from '@/api/host-api'
 import { app, useAppStore } from '@/store'
+import { useI18n } from '../i18n'
 
 interface AuxMeta {
   platform: string
@@ -37,6 +38,7 @@ interface AuxMeta {
  */
 export function AuxTitleBar() {
   const s = useAppStore()
+  const { t, tf } = useI18n()
   const aux = aekAux()
   const [meta, setMeta] = useState<AuxMeta | undefined>(undefined)
 
@@ -90,8 +92,8 @@ export function AuxTitleBar() {
       <button
         type="button"
         className="aek-aux-titlebar-ctrl aek-aux-titlebar-btn"
-        title={s.quickPromptHistoryPanelVisible ? '隐藏侧边栏' : '显示侧边栏'}
-        aria-label="显示或隐藏侧边栏"
+        title={t(s.quickPromptHistoryPanelVisible ? 'aux.hideSidebar' : 'aux.showSidebar')}
+        aria-label={t('aux.toggleSidebar')}
         onClick={toggleHistoryPanel}
       >
         <PanelLeft className="size-3.5" aria-hidden />
@@ -99,8 +101,8 @@ export function AuxTitleBar() {
       <button
         type="button"
         className="aek-aux-titlebar-ctrl aek-aux-titlebar-btn"
-        title={`应用快速窗口尺寸预设（${s.quickResizeWidth}×${s.quickResizeHeight}）`}
-        aria-label="应用快速窗口尺寸预设"
+        title={tf('aux.resizeTitle', { w: String(s.quickResizeWidth), h: String(s.quickResizeHeight) })}
+        aria-label={t('aux.resizeApply')}
         onClick={applyQuickResizePreset}
       >
         <Maximize2 className="size-3.5" aria-hidden />
@@ -116,8 +118,8 @@ export function AuxTitleBar() {
       <button
         type="button"
         className="aek-aux-titlebar-ctrl aek-aux-titlebar-btn"
-        title="最小化"
-        aria-label="最小化"
+        title={t('aux.minimize')}
+        aria-label={t('aux.minimize')}
         onClick={() => control('minimize')}
       >
         <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
@@ -127,8 +129,8 @@ export function AuxTitleBar() {
       <button
         type="button"
         className="aek-aux-titlebar-ctrl aek-aux-titlebar-btn aek-aux-titlebar-hide"
-        title="隐藏"
-        aria-label="隐藏"
+        title={t('aux.hide')}
+        aria-label={t('aux.hide')}
         onClick={() => control('hide')}
       >
         <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
@@ -157,7 +159,7 @@ export function AuxTitleBar() {
           darwin && 'sr-only',
         )}
       >
-        {s.showTitleText ? '快捷提示词' : ''}
+        {s.showTitleText ? t('panel.quickPrompt') : ''}
       </span>
       {/* Fill the remaining width; the bar is a pure window-move grip. */}
       <span className="flex-1" />

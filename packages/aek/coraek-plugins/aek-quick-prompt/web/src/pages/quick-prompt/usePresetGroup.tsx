@@ -15,6 +15,7 @@ import type { MonacoModule } from './monaco-env'
 import host from '@/api/host-api'
 import log from '@/utils/loglevel'
 import { app, type AppState } from '@/store'
+import { useI18n } from '@/i18n'
 
 export interface PresetGroupConfig {
   /** Group number, 1..6 (used for logging + dynamic store/config keys). / 组号（用于日志与动态键名） */
@@ -46,6 +47,7 @@ export interface PresetGroupConfig {
  * Create a self-contained preset group. / 创建一个自包含的预设组。
  */
 export function usePresetGroup(opts: PresetGroupConfig) {
+  const { tf } = useI18n()
   const s = app.getState()
   // Template-bound reactive values (read from the external store each render).
   // 模板绑定的响应式值（每次渲染从外部 store 读取）
@@ -219,10 +221,10 @@ export function usePresetGroup(opts: PresetGroupConfig) {
   const confirmDeletePreset = useCallback(async () => {
     const idx = contextMenu.index
     closePresetContextMenu()
-    const ok = window.confirm(`确定删除${opts.label} ${idx}？删除后其后的预设会自动前移补位，且无法撤销。`)
+    const ok = window.confirm(tf('preset.confirmDelete', { label: opts.label, index: idx }))
     if (!ok) return // user cancelled / 用户取消
     await deletePresetAt(idx)
-  }, [contextMenu.index, opts.label, closePresetContextMenu, deletePresetAt])
+  }, [contextMenu.index, opts.label, closePresetContextMenu, deletePresetAt, tf])
 
   // Toggle favorite state for a preset number and persist. / 切换某预设的收藏状态并持久化。
   const toggleFavorite = useCallback(

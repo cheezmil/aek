@@ -11,9 +11,11 @@ import host, { type QuickPromptMeta } from '@/api/host-api'
 import { useAppStore, DEFAULT_HOTKEYS } from '@/store'
 import { formatHotkeyDisplay, isMacOS } from '@/lib/keymatch'
 import { formatDisplayPath, parsePathStyle } from '@/lib/paths'
+import { useI18n } from '@/i18n'
 
 export default function HomePage() {
   const s = useAppStore()
+  const { t } = useI18n()
   const [meta, setMeta] = useState<QuickPromptMeta | null>(null)
   const [pathStyle, setPathStyle] = useState<'abbreviated' | 'full'>('abbreviated')
 
@@ -55,14 +57,14 @@ export default function HomePage() {
               <Keyboard className="h-5 w-5 text-foreground" />
             </div>
             <div>
-              <h2 className="text-base font-semibold text-foreground">快捷提示词</h2>
-              <p className="text-xs text-muted-foreground">编辑在弹出的窗口里进行</p>
+              <h2 className="text-base font-semibold text-foreground">{t('panel.quickPrompt')}</h2>
+              <p className="text-xs text-muted-foreground">{t('home.subtitle')}</p>
             </div>
           </div>
 
           <div className="flex flex-col gap-2">
             <p className="text-sm text-foreground">
-              按下面这个全局快捷键弹出快捷提示词窗口，在里面编辑 / 复制提示词：
+              {t('home.hint')}
             </p>
             <div className="flex items-center gap-2">
               <kbd className="rounded-md border border-border bg-muted px-3 py-1.5 font-mono text-sm font-semibold text-foreground">
@@ -70,14 +72,13 @@ export default function HomePage() {
               </kbd>
             </div>
             <p className="text-xs text-muted-foreground">
-              窗口弹出后的编辑、预设、复制等全部功能都在那个窗口里；本页（console 首页）
-              不再内嵌编辑器。修改快捷键 / 打开设置请走侧边栏「快捷提示词设置」。
+              {t('home.note')}
             </p>
           </div>
 
           {dataRoot && (
             <div className="flex flex-col gap-1 border-t border-border pt-3">
-              <span className="text-xs font-medium text-muted-foreground">数据目录</span>
+              <span className="text-xs font-medium text-muted-foreground">{t('home.dataDir')}</span>
               <span
                 className="break-all font-mono text-xs text-foreground"
                 title={dataRoot}

@@ -6,6 +6,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
 import { startHostThemeSync } from './lib/host-theme'
+import { I18nProvider } from './i18n'
 import './globals.css'
 
 // BQ21-4: this SPA declares aek.uiStyle "follow" — adopt the webui host's live
@@ -23,7 +24,9 @@ void hostStorageReady.then(() => {
   if (container) {
     createRoot(container).render(
       <StrictMode>
-        <App />
+        <I18nProvider>
+          <App />
+        </I18nProvider>
       </StrictMode>,
     )
   }
