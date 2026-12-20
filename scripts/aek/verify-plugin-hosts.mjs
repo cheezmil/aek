@@ -208,10 +208,17 @@ const SENSITIVE_PATTERNS = [
   },
 ]
 
-/** Recursively walk files under dir, skipping node_modules / .git / dist. */
+/**
+ * Recursively walk files under dir, skipping node_modules / .git / dist and
+ * tsc incremental build info (`*.tsbuildinfo`). The tsbuildinfo files are
+ * gitignored local build artifacts that inherently embed the machine's
+ * absolute paths; scanning them would trip `user-home-path` after every
+ * incremental compile (root `.gitignore` already excludes them from git).
+ */
 function walkFiles(dir, out = []) {
   for (const entry of readdirSync(dir)) {
     if (entry === 'node_modules' || entry === '.git' || entry === 'dist') continue
+    if (entry.endsWith('.tsbuildinfo')) continue
     const abs = join(dir, entry)
     const st = statSync(abs)
     if (st.isDirectory()) walkFiles(abs, out)
