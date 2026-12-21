@@ -124,6 +124,29 @@ process.on('unhandledRejection', (reason: unknown) => {
   log.error('unhandled rejection in main', reason instanceof Error ? reason : new Error(String(reason)))
 })
 
+/**
+ * Graceful termination on host/launcher signals.
+ *
+ * The desktop is usually spawned as a CHILD of whatever launched it (an agent
+ * session inside the DSH host, a terminal, a launcher script). When that
+ * launching tree dies — the DSH host restarts, a terminal closes, the agent
+ * session is torn down — the attached shell receives SIGHUP / SIGTERM / SIGINT.
+ * With no handler the Electron main process dies SILENTLY: the `before-quit`
+ * (slot-lock release) and `will-quit` (aux-window / hotkey dispose) hooks never
+ * run, the slot lock is left stale, and the aux windows + global shortcuts leak.
+ *
+ * Route every one of them through a clean `app.quit()` so both hooks fire and
+ * the exit is logged. The unref'd safety timer force-exits if a hung renderer
+ * or a second signal keeps the clean path from completing in time.
+ */
+for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) {
+  process.on(sig, () => {
+    log.info(`${sig} received — quitting cleanly`, { pid: process.pid })
+    app.quit()
+    setTimeout(() => process.exit(0), 3000).unref()
+  })
+}
+
 // Ports come from the environment when the launcher started us (dev flow), then
 // from the slot baked into the packaged app, and finally from the slot table.
 const WEB_PORT = Number(process.env.AEK_WEB_PORT ?? packaged?.webPort ?? SLOT_CFG.webPort)

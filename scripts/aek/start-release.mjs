@@ -12,7 +12,7 @@
  * Usage: node scripts/aek/start-release.mjs [aek|next]
  */
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, openSync, mkdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
@@ -34,6 +34,7 @@ import {
   SLOTS,
   slotConfig,
 } from './shared-logic.mjs'
+import { writeSlotLock } from '../../packages/aek/base/coraek/slot-lock.mjs'
 
 /**
  * BQ11 round: terminate EVERY shell main that belongs to this slot BEFORE we
@@ -146,8 +147,20 @@ attachCleanup(web)
     AEK_WEB_PORT: String(cfg.webPort),
     AEK_CDP_PORT: String(cfg.cdpPort),
   })
-  console.log(`[start] launching prod ${cfg.productName} from ${bin} (direct spawn, sanitized env)`)
-  const app = spawn(bin, [], { env, stdio: 'inherit' })
-
-  app.on('close', code => { web.kill(); process.exit(code ?? 0) })
+  console.log(`[start] launching prod ${cfg.productName} from ${bin} (detached, own process group; sanitized env)`)
+  // Detach the desktop shell into its own process group with log-file stdio, so
+  // it OUTLIVES this launcher (and the agent/DSH session tree that launched us).
+  // The "restart the DSH host and the whole AEK desktop disappears" bug: an
+  // attached shell (stdio 'inherit', same process group) dies with the launching
+  // tree when the host restarts. Detached + unref'd, it keeps running and its
+  // reconnect watcher reloads the UI as soon as the backend is back. Same
+  // detached-pipe lesson as start-dev --detach (复盘 §169/§170): never leave the
+  // child's stdout/stderr on pipes the parent will close.
+  const log = join(slotHome(slot), 'logs', 'shell.log')
+  mkdirSync(dirname(log), { recursive: true })
+  const fd = openSync(log, 'a')
+  const app = spawn(bin, [], { env, stdio: ['ignore', fd, fd], detached: true })
+  app.unref()
+  writeSlotLock(slot, { shellPid: app.pid })
+  console.log(`[start] ${cfg.productName} shell detached (pid ${app.pid}, CDP http://127.0.0.1:${cfg.cdpPort}, log ${log}) — the desktop survives this launcher / host dying`)
 })()
