@@ -125,9 +125,6 @@ export interface AppState {
   // Delay before hiding the hover sidebar after the pointer leaves.
   // 指针离开后自动隐藏侧边栏的延迟（毫秒）
   sidebarHideDelayMs: number
-  // In hover mode, hide the sidebar immediately after clicking a menu item.
-  // 悬停模式下，点击某个侧边栏图标跳转后立即隐藏
-  sidebarHideOnClick: boolean
   // Transient visibility while hovering in hover mode. / 悬停模式下的临时可见状态
   sidebarHoverOpen: boolean
   // Swap Enter and Ctrl+Enter behaviors / 交换 Enter 和 Ctrl+Enter 行为
@@ -257,7 +254,6 @@ const initialState: AppState = {
   sidebarVisible: true,
   sidebarHoverModeEnabled: false,
   sidebarHideDelayMs: 2000,
-  sidebarHideOnClick: true,
   sidebarHoverOpen: false,
   quickPromptEnterCtrlEnterSwap: false,
   activePresetIndex: 0,
@@ -595,9 +591,6 @@ export const actions = {
         }
         if (typeof config.sidebarHideDelayMs === 'number' && Number.isFinite(config.sidebarHideDelayMs)) {
           patch.sidebarHideDelayMs = Math.max(300, Math.min(10000, Math.floor(config.sidebarHideDelayMs)))
-        }
-        if (typeof config.sidebarHideOnClick === 'boolean') {
-          patch.sidebarHideOnClick = config.sidebarHideOnClick
         }
         // Active preset index (unlimited upper bound) / 当前激活的预设索引（数量不限）
         if (typeof config.activePresetIndex === 'number' && config.activePresetIndex >= 0) {

@@ -323,13 +323,13 @@ export default function QuickPromptPage() {
   const suppressStateToModelSync = useRef(false)
 
   // history panel
-  const [historyHoverOpen, setHistoryHoverOpen] = useState(false)
-  const historyHoverHideTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [historySearchKeyword, setHistorySearchKeyword] = useState('')
   const [selectedHistoryIndex, setSelectedHistoryIndex] = useState(-1)
   const [selectedHistoryItemId, setSelectedHistoryItemId] = useState<number | null>(null)
   const [selectedHistoryItem, setSelectedHistoryItem] = useState('')
   const [showHistoryItemEditor, setShowHistoryItemEditor] = useState(false)
+  // 分隔条拖拽中（BQ27-3 升级：拖拽时高亮 accent、静止透明，对齐组件库 resizer 写法）
+  const [historyResizing, setHistoryResizing] = useState(false)
   const historyListContainerRef = useRef<HTMLDivElement | null>(null)
 
   // BQ25-3: the "输入文件夹绝对路径 / 仅显示文件夹名称" UI was removed; keep
@@ -344,8 +344,6 @@ export default function QuickPromptPage() {
   const autoSaveTimer = useRef<ReturnType<typeof setInterval> | null>(null)
 
   const isHistoryVisible = s.quickPromptHistoryPanelVisible
-  const historyFloating = !isHistoryVisible && historyHoverOpen
-  const historyPanelShown = isHistoryVisible || historyHoverOpen
   const swap = s.quickPromptEnterCtrlEnterSwap
   // BQ24: 工具条按钮显示按平台格式化（mac ⌘⌥⇧⌃ 符号 / win Ctrl+Alt+Shift）
   const isMacEnv = isMacOS()
@@ -469,40 +467,9 @@ export default function QuickPromptPage() {
     setHistorySelectionByIndex(0)
   }, [filteredHistoryItems])
 
-  // ---- history hover helpers ----
-  const historyHoverCancelHide = () => {
-    if (historyHoverHideTimer.current) {
-      clearTimeout(historyHoverHideTimer.current)
-      historyHoverHideTimer.current = null
-    }
-  }
-  const historyHoverShow = () => {
-    historyHoverCancelHide()
-    setHistoryHoverOpen(true)
-  }
-  const historyHoverScheduleHide = () => {
-    if (isHistoryVisible) return
-    historyHoverCancelHide()
-    historyHoverHideTimer.current = setTimeout(() => {
-      setHistoryHoverOpen(false)
-      historyHoverHideTimer.current = null
-    }, s.sidebarHideDelayMs)
-  }
-  const hideFloatingHistoryIfOnClick = () => {
-    if (historyFloating && s.sidebarHideOnClick) {
-      historyHoverCancelHide()
-      setHistoryHoverOpen(false)
-    }
-  }
-  useEffect(() => {
-    if (isHistoryVisible) {
-      historyHoverCancelHide()
-      setHistoryHoverOpen(false)
-    }
-  }, [isHistoryVisible])
-  useEffect(() => {
-    return () => historyHoverCancelHide()
-  }, [])
+  // ---- history hover helpers (removed 2026-12-21) ----
+  // 左边缘指针悬停自动弹出历史浮层的整条链路已按用户要求移除：
+  // 指针放到左边不再自动显示历史面板；历史面板只能由标题栏图标开关（dock/undock）控制。
 
   // ---- prompt dir history load ----
   const loadPromptHistoryFromPromptsDir = useCallback(async () => {
@@ -565,7 +532,6 @@ export default function QuickPromptPage() {
     async (text: string, index: number) => {
       setHistorySelectionByIndex(index)
       await copyHistoryItem(text)
-      hideFloatingHistoryIfOnClick()
     },
     [setHistorySelectionByIndex, copyHistoryItem],
   )
@@ -635,67 +601,76 @@ export default function QuickPromptPage() {
       const contentToSave = st.newContent
       const isMainEmpty = !contentToSave.trim()
 
-      if (!isMainEmpty) {
-        if (st.fixedPromptDirEnabled) {
-          const now = new Date()
-          const pad2 = (n: number) => String(n).padStart(2, '0')
-          const ts = `${now.getFullYear()}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}_${pad2(now.getHours())}${pad2(now.getMinutes())}${pad2(now.getSeconds())}`
-          const block = `\n---${ts}_head---\n${contentToSave}\n---${ts}_end---`
-          const allMdPath = fixedDirAllMdPath(st.fixedPromptDirPath)
-          const existing = (await host.readFile(allMdPath)) || ''
-          await host.writeFile(allMdPath, existing + block)
-          fixedPromptEntriesRef.current = [{ ts, content: contentToSave }, ...fixedPromptEntriesRef.current]
-          await loadPromptHistoryFromPromptsDir()
-        } else {
-          const formattedContent = `\`\`\`plaintext\n${contentToSave}\n\`\`\``
-          const shouldCreateNewFile = mode === 'newfile'
-          if (shouldCreateNewFile) {
-            const nextFilename = await host.getNextFilename(promptsDir)
-            if (nextFilename) await host.writeFile(nextFilename, formattedContent)
-          } else {
-            const latestFilename = await host.getLatestFilename(promptsDir)
-            if (latestFilename) {
-              const existingContent = (await host.readFile(latestFilename)) || ''
-              const newFileContent = formattedContent + (existingContent ? `\n${existingContent}` : '')
-              await host.writeFile(latestFilename, newFileContent)
-            }
-          }
-          await loadPromptHistoryFromPromptsDir()
-        }
-      }
-
-      // Build combined text. / 组合文本（copy 模式不带预设正文）
       let combinedText = ''
-      const parts: string[] = []
-      if (mode !== 'copy') {
-        if (st.isPresetPromptEnabled && st.presetPrompt) parts.push(st.presetPrompt)
-        if (st.isPreset2PromptEnabled && st.preset2Prompt) parts.push(st.preset2Prompt)
-        if (st.isPreset3PromptEnabled && st.preset3Prompt) parts.push(st.preset3Prompt)
-        if (st.isPreset4PromptEnabled && st.preset4Prompt) parts.push(st.preset4Prompt)
-        if (st.isPreset5PromptEnabled && st.preset5Prompt) parts.push(st.preset5Prompt)
-        if (st.isPreset6PromptEnabled && st.preset6Prompt) parts.push(st.preset6Prompt)
-      }
-      parts.push(st.newContent)
-      combinedText = parts.join('\n')
-
-      if (st.codexClipboardCompatEnabled) {
-        if (st.codexClipboardCompatReplaceCnQuotesEnabled) {
-          combinedText = replaceChineseQuotesWithEnglishQuotes(combinedText)
+      try {
+        if (!isMainEmpty) {
+          if (st.fixedPromptDirEnabled) {
+            const now = new Date()
+            const pad2 = (n: number) => String(n).padStart(2, '0')
+            const ts = `${now.getFullYear()}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}_${pad2(now.getHours())}${pad2(now.getMinutes())}${pad2(now.getSeconds())}`
+            const block = `\n---${ts}_head---\n${contentToSave}\n---${ts}_end---`
+            const allMdPath = fixedDirAllMdPath(st.fixedPromptDirPath)
+            const existing = (await host.readFile(allMdPath)) || ''
+            await host.writeFile(allMdPath, existing + block)
+            fixedPromptEntriesRef.current = [{ ts, content: contentToSave }, ...fixedPromptEntriesRef.current]
+            await loadPromptHistoryFromPromptsDir()
+          } else {
+            const formattedContent = `\`\`\`plaintext\n${contentToSave}\n\`\`\``
+            const shouldCreateNewFile = mode === 'newfile'
+            if (shouldCreateNewFile) {
+              const nextFilename = await host.getNextFilename(promptsDir)
+              if (nextFilename) await host.writeFile(nextFilename, formattedContent)
+            } else {
+              const latestFilename = await host.getLatestFilename(promptsDir)
+              if (latestFilename) {
+                const existingContent = (await host.readFile(latestFilename)) || ''
+                const newFileContent = formattedContent + (existingContent ? `\n${existingContent}` : '')
+                await host.writeFile(latestFilename, newFileContent)
+              }
+            }
+            await loadPromptHistoryFromPromptsDir()
+          }
         }
-        const lineSuffixMode = st.codexClipboardCompatLineSuffixMode
-        const spaceCount = st.codexClipboardCompatSpaceCount
-        combinedText = makeClipboardTextCodexCompatible(combinedText, lineSuffixMode, spaceCount)
+
+        // Build combined text. / 组合文本（copy 模式不带预设正文）
+        const parts: string[] = []
+        if (mode !== 'copy') {
+          if (st.isPresetPromptEnabled && st.presetPrompt) parts.push(st.presetPrompt)
+          if (st.isPreset2PromptEnabled && st.preset2Prompt) parts.push(st.preset2Prompt)
+          if (st.isPreset3PromptEnabled && st.preset3Prompt) parts.push(st.preset3Prompt)
+          if (st.isPreset4PromptEnabled && st.preset4Prompt) parts.push(st.preset4Prompt)
+          if (st.isPreset5PromptEnabled && st.preset5Prompt) parts.push(st.preset5Prompt)
+          if (st.isPreset6PromptEnabled && st.preset6Prompt) parts.push(st.preset6Prompt)
+        }
+        parts.push(st.newContent)
+        combinedText = parts.join('\n')
+
+        if (st.codexClipboardCompatEnabled) {
+          if (st.codexClipboardCompatReplaceCnQuotesEnabled) {
+            combinedText = replaceChineseQuotesWithEnglishQuotes(combinedText)
+          }
+          const lineSuffixMode = st.codexClipboardCompatLineSuffixMode
+          const spaceCount = st.codexClipboardCompatSpaceCount
+          combinedText = makeClipboardTextCodexCompatible(combinedText, lineSuffixMode, spaceCount)
+        }
+
+        app.set({ newContent: '' })
+      } catch (error) {
+        // 保存 / 组合任一环节失败，不能连累「隐藏窗口」。
+        log.error('[quick-prompt] handleEnter save/combine failed:', error)
       }
 
-      app.set({ newContent: '' })
-      if (!combinedText.trim()) {
-        await host.hideWindow()
-        return
+      // 无论中间 I/O 是否失败，提交 / 复制按钮都保证隐藏窗口（用户 2026-12-21：
+      // 点了按钮窗口不消失）。非空才写剪贴板；写剪贴板失败也不连累 hide。
+      if (combinedText.trim()) {
+        try {
+          await host.copyToClipboard(combinedText, { plainTextOnly: st.quickPromptPlainTextCopyEnabled })
+        } catch (error) {
+          log.error('[quick-prompt] copy to clipboard failed:', error)
+        }
+        await host.ensureAccessibilityForPaste().catch(() => true)
+        host.armTriggerClick('enter-hide')
       }
-
-      await host.copyToClipboard(combinedText, { plainTextOnly: st.quickPromptPlainTextCopyEnabled })
-      await host.ensureAccessibilityForPaste().catch(() => true)
-      host.armTriggerClick('enter-hide')
       await host.hideWindow()
     },
     [loadPromptHistoryFromPromptsDir],
@@ -933,18 +908,12 @@ export default function QuickPromptPage() {
     const seen = new Set<number>()
     const valid = base.filter((v): v is number => typeof v === 'number').filter(v => v >= 1 && v <= 6 && !seen.has(v) && seen.add(v))
     for (const n of [1, 2, 3, 4, 5, 6]) if (!seen.has(n)) valid.push(n)
-    // BQ27-1: only show groups that are enabled (matches old aekqp behavior).
-    // The isPresetXPromptEnabled flag is the gate; the count is just how many
-    // preset slots exist WITHIN an enabled group, not whether the group shows.
-    const presetEnabled: Record<number, boolean> = {
-      1: s.isPresetPromptEnabled, 2: s.isPreset2PromptEnabled, 3: s.isPreset3PromptEnabled,
-      4: s.isPreset4PromptEnabled, 5: s.isPreset5PromptEnabled, 6: s.isPreset6PromptEnabled,
-    }
-    return valid.filter(n => Boolean(presetEnabled[n]))
-  }, [
-    s.presetGroupOrder, s.isPresetPromptEnabled, s.isPreset2PromptEnabled,
-    s.isPreset3PromptEnabled, s.isPreset4PromptEnabled, s.isPreset5PromptEnabled, s.isPreset6PromptEnabled,
-  ])
+    // 始终渲染全部 6 组（用户 2026-12-21 报修：某预设组「启用」关掉后，整组从窗口
+    // 彻底消失、无法再重新打开 —— 这是 bug）。组的开关改由 PresetGroupView 内部
+    // 那个 enable checkbox 负责：关掉只是折叠该组的 monaco 编辑器 + 数字按钮行，
+    // 组本身（含开关 与 +/−/↑/↓ 按钮）始终可见，可随时在窗口里再次打开。
+    return valid
+  }, [s.presetGroupOrder])
 
   // Move a preset group up/down in the display order and persist.
   // 上移/下移某个预设组并持久化
@@ -971,13 +940,8 @@ export default function QuickPromptPage() {
       className="relative flex h-full w-full flex-row overflow-hidden bg-background text-foreground text-[var(--app-font-size,14px)]"
     >
       <div
-        className={cn(
-          'flex h-full shrink-0 flex-col gap-2 bg-card p-2',
-          historyFloating && 'absolute z-30 shadow-lg',
-        )}
-        style={{ width: s.quickPromptHistoryPanelWidth, display: historyPanelShown ? undefined : 'none' }}
-        onMouseEnter={historyHoverCancelHide}
-        onMouseLeave={historyHoverScheduleHide}
+        className="flex h-full shrink-0 flex-col gap-2 bg-card p-2"
+        style={{ width: s.quickPromptHistoryPanelWidth, display: isHistoryVisible ? undefined : 'none' }}
       >
         {showHistoryItemEditor ? (
           <div className="flex flex-col gap-2">
@@ -1046,7 +1010,15 @@ export default function QuickPromptPage() {
 
       {isHistoryVisible && (
         <div
-          className="h-full w-1 shrink-0 cursor-col-resize bg-border/50 transition-colors hover:bg-primary/40"
+          role="separator"
+          aria-orientation="vertical"
+          tabIndex={-1}
+          className={cn(
+            // 组件库 resizer 写法（对齐 beUI 表格列宽拖手 / aek-web Sidebar：静止透明、
+            // 仅 hover/拖拽时才显色，w-1.5 更易抓，touch-none 防移动端手势打架）。
+            'relative h-full w-1.5 shrink-0 cursor-col-resize touch-none bg-transparent transition-colors',
+            historyResizing ? 'bg-accent' : 'hover:bg-muted/60',
+          )}
           onPointerDown={(e) => {
             // BQ27-3: pointer events + setPointerCapture fix the "stuck to
             // mouse" bug (old mousedown/mousemove/mouseup on documentElement
@@ -1054,6 +1026,7 @@ export default function QuickPromptPage() {
             e.currentTarget.setPointerCapture(e.pointerId)
             ;(e.currentTarget as HTMLElement).dataset.dragStartX = String(e.clientX)
             ;(e.currentTarget as HTMLElement).dataset.dragStartWidth = String(app.getState().quickPromptHistoryPanelWidth)
+            setHistoryResizing(true)
           }}
           onPointerMove={(e) => {
             const el = e.currentTarget as HTMLElement
@@ -1069,6 +1042,7 @@ export default function QuickPromptPage() {
             delete el.dataset.dragStartX
             delete el.dataset.dragStartWidth
             el.releasePointerCapture(e.pointerId)
+            setHistoryResizing(false)
             void saveConfig()
           }}
           onPointerCancel={(e) => {
@@ -1078,11 +1052,12 @@ export default function QuickPromptPage() {
               delete el.dataset.dragStartWidth
               el.releasePointerCapture(e.pointerId)
             }
+            setHistoryResizing(false)
           }}
         />
       )}
 
-      <main className={cn('flex min-w-0 flex-1 flex-col gap-2 overflow-hidden p-5', isHistoryVisible && 'border-l border-border')}>
+      <main className={cn('flex min-w-0 flex-1 flex-col gap-2 overflow-y-auto p-5')}>
         <div className="flex flex-col gap-2">
           {/* BQ25-3: folder-path input / list removed (no longer surfaced). */}
 
@@ -1177,14 +1152,6 @@ export default function QuickPromptPage() {
           />
         </div>
       </main>
-
-      {!isHistoryVisible && (
-        <div
-          className="absolute inset-y-0 left-0 z-20 w-2 hover:bg-muted-foreground/15"
-          onMouseEnter={historyHoverShow}
-          onMouseLeave={historyHoverScheduleHide}
-        />
-      )}
     </div>
   )
 }

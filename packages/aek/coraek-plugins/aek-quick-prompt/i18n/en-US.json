@@ -75,7 +75,6 @@
   "settings.sidebarHover": "Show on hover",
   "settings.sidebarHideDelay": "Delay before hiding after pointer leaves (ms)",
   "settings.hint.sidebarHideDelay": "Move the pointer onto the sidebar icon in the title bar to expand it automatically.",
-  "settings.sidebarHideOnClick": "Hide immediately after clicking an icon to jump",
   "settings.quickResize": "Quick window size preset (width × height)",
   "settings.fontSize": "App font size (px)",
   "settings.openDevTools": "Open DevTools",

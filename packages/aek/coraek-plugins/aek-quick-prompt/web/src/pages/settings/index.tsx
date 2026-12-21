@@ -333,7 +333,6 @@ export default function SettingsPage() {
     config.sidebarVisible = st.sidebarVisible
     config.sidebarHoverModeEnabled = st.sidebarHoverModeEnabled
     config.sidebarHideDelayMs = st.sidebarHideDelayMs
-    config.sidebarHideOnClick = st.sidebarHideOnClick
     config.autoExtractFolderPath = st.autoExtractFolderPath
     config.showFolderNameOnly = st.showFolderNameOnly
     config.quickResizePreset = { width: st.quickResizeWidth, height: st.quickResizeHeight }
@@ -494,23 +493,16 @@ export default function SettingsPage() {
             </RadioGroup>
           </Field>
           {s.sidebarHoverModeEnabled && (
-            <>
-              <Field label={t('settings.sidebarHideDelay')} hint={t('settings.hint.sidebarHideDelay')}>
-                <NumberField
-                  value={s.sidebarHideDelayMs}
-                  min={300}
-                  max={10000}
-                  step={100}
-                  className="w-28"
-                  onCommit={n => set('sidebarHideDelayMs', n)}
-                />
-              </Field>
-              <ToggleRow
-                label={t('settings.sidebarHideOnClick')}
-                checked={s.sidebarHideOnClick}
-                onCheckedChange={v => set('sidebarHideOnClick', v)}
+            <Field label={t('settings.sidebarHideDelay')} hint={t('settings.hint.sidebarHideDelay')}>
+              <NumberField
+                value={s.sidebarHideDelayMs}
+                min={300}
+                max={10000}
+                step={100}
+                className="w-28"
+                onCommit={n => set('sidebarHideDelayMs', n)}
               />
-            </>
+            </Field>
           )}
           <Field label={t('settings.quickResize')}>
             <div className="flex flex-wrap items-center gap-2">

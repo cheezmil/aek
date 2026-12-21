@@ -75,7 +75,6 @@
   "settings.sidebarHover": "悬停自动显示",
   "settings.sidebarHideDelay": "指针离开后延迟隐藏（毫秒）",
   "settings.hint.sidebarHideDelay": "将指针移到标题栏侧边栏图标上即自动展开。",
-  "settings.sidebarHideOnClick": "点击图标跳转后立即隐藏",
   "settings.quickResize": "快速窗口尺寸预设（宽 x 高）",
   "settings.fontSize": "软件字体大小（px）",
   "settings.openDevTools": "Open DevTools",

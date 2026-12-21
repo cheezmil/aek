@@ -71,7 +71,6 @@ export interface QuickPromptConfig {
   sidebarVisible?: boolean
   sidebarHoverModeEnabled?: boolean
   sidebarHideDelayMs?: number
-  sidebarHideOnClick?: boolean
   presetCount?: number
   /** Per-group preset slot counts for groups 2–6 (group 1 = presetCount above). */
   preset2Count?: number
@@ -194,7 +193,6 @@ export const DEFAULT_QUICK_PROMPT_CONFIG: QuickPromptConfig = {
   sidebarVisible: true,
   sidebarHoverModeEnabled: true,
   sidebarHideDelayMs: 500,
-  sidebarHideOnClick: true,
   presetCount: 91,
   preset2Count: 30,
   preset3Count: 10,
