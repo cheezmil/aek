@@ -20,7 +20,7 @@
  * 调用形态不变。
  */
 
-import { aekAux } from '../types/host'
+import { aekAux, type TriggerClickAutomation } from '../types/host'
 
 // ---------- raw REST (typed loosely: the config doc is a big bag of keys) ----------
 
@@ -314,8 +314,8 @@ const host = {
     ) ?? Promise.resolve(),
 
   // ----- trigger / accessibility: bridge only; no-op in webui -----
-  armTriggerClick: (reason?: string): Promise<void> =>
-    aekAux()?.armTriggerClick(reason ?? 'enter-hide') ?? Promise.resolve(),
+  armTriggerClick: (reason?: string, automation?: TriggerClickAutomation): Promise<boolean> =>
+    aekAux()?.armTriggerClick(reason ?? 'enter-hide', automation) ?? Promise.resolve(true),
   checkAccessibilityPermission: (): Promise<{ trusted: boolean; platform: string }> =>
     aekAux()?.checkAccessibility() ??
     Promise.resolve({ trusted: false, platform: 'web' }),

@@ -21,14 +21,14 @@
  * HID event-stream double-tap detector (`./double-tap.js`, uiohook-napi)
  * instead of the Carbon accelerator table — an optional mode that is
  * inactive until a declaration uses that form. The uiohook AUTO-PASTE
- * (trigger-click) engine is still NOT wired in v1:
- * `aek-aux:arm-trigger-click` logs and no-ops so the SPA degrades cleanly
- * (the clipboard copy itself is done by the shell on `aek-aux:copy`).
+ * (trigger-click) engine (`./trigger-click.js`) is wired in: on
+ * `aek-aux:arm-trigger-click` it arms to synthesize the aekqp key chain into the target app;
+ * the clipboard copy is done by the shell on `aek-aux:copy`; both features share one ref-counted uiohook feed.
  *
  * 插件声明要开什么窗（热键 / 尺寸 / 置顶），壳决定怎么开。BQ35-1："X+X"
  * 同修饰键热键（如 `Alt+Alt`）走 HID 事件流双击检测（uiohook-napi，可选，
- * 无人声明该形式时完全不跑）；自动粘贴（trigger-click）引擎 v1 仍未接：
- * arm-trigger-click 记录日志并空操作。
+ * 无人声明该形式时完全不跑）；自动粘贴（trigger-click）引擎已接入：布防后向
+ * 目标应用合成 aekqp 按键链；两个特性共享一条引用计数 uiohook 事件流。
  */
 
 import {
@@ -45,6 +45,7 @@ import log from 'electron-log/main'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { doubleTapManager, doubleTapModifier, isDoubleTapHotkey } from './double-tap.js'
+import { triggerClickEngine } from './trigger-click.js'
 
 /** One host-declared aux window (structural mirror of the wire shape). */
 interface AuxWindowSpec {
@@ -545,12 +546,22 @@ export function initAuxWindows(opts: AuxWindowsOptions): void {
     return true
   })
 
-  ipcMain.handle('aek-aux:arm-trigger-click', (_event, reason: unknown) => {
-    // v1: no uiohook paste engine in the shell yet (BQ19-6 optional
-    // degradation) — the SPA already copied to the clipboard on the same
-    // submit; logging keeps the arm observable.
-    log.info('arm-trigger-click (v1: paste engine not wired; no-op)', { reason })
-    return true
+  // BQ19-6: the auto-paste engine. The SPA has already copied the composed
+  // text to the clipboard on submit; it passes its current automation config
+  // snapshot so the shell synthesizes the exact aekqp key chain into the
+  // target app. The engine holds a ref-counted reference to the shared
+  // uiohook feed (see input-feed.ts) so it coexists with the double-tap
+  // listener. 自动粘贴引擎：SPA 已把组合文本写入剪贴板并传来当前自动化配置，壳
+  // 据此向前台应用合成 aekqp 按键链；引擎对共享 uiohook feed 持引用计数引用。
+  ipcMain.handle('aek-aux:arm-trigger-click', (event, reason: unknown, automation) => {
+    const win = auxWindowForSender(event.sender.id)
+    if (!win || win.isDestroyed()) {
+      log.warn('arm-trigger-click: no live aux window for sender — not armed')
+      return false
+    }
+    const live = triggerClickEngine.arm(automation ?? {}, win)
+    log.info('arm-trigger-click: engine armed', { reason, live })
+    return live
   })
 
   const accessibility = (): { trusted: boolean; platform: string } => ({
@@ -603,4 +614,7 @@ export function disposeAuxWindows(): void {
   // BQ35-1: drop the double-tap triggers + stop the uiohook listener.
   doubleTapManager.unregisterAll()
   runtime.doubleTaps.clear()
+  // BQ19-6: drop the auto-paste engine's mousedown listener + feed reference.
+  // 释放自动粘贴引擎的 mousedown 监听与 feed 引用。
+  triggerClickEngine.dispose()
 }

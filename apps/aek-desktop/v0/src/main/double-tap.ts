@@ -31,6 +31,7 @@ import { uIOhook, UiohookKey } from 'uiohook-napi'
 import type { UiohookKeyboardEvent } from 'uiohook-napi'
 import type { EventEmitter } from 'node:events'
 import log from 'electron-log/main'
+import { acquireInputFeed, releaseInputFeed } from './input-feed.js'
 
 /**
  * Tokens accepted as a double-tap trigger in the manifest's accelerator form
@@ -257,21 +258,24 @@ class DoubleTapManager {
       uiohookEvents.on('keydown', this.handleKeyDown)
       uiohookEvents.on('keyup', this.handleKeyUp)
     }
-    try {
-      uIOhook.start()
-      this.started = true
+    // Route the native feed start through the shared ref-counted feed so a
+    // concurrent auto-paste engine (trigger-click) is not disturbed.
+    // 经共享引用计数 feed 启动原生事件流，避免与自动粘贴引擎互扰。
+    this.started = acquireInputFeed()
+    if (this.started) {
       log.info('global input listener started (uiohook)')
-      return true
-    } catch (error) {
+    } else {
+      // Start failed (TCC denied) — keep the original detach-on-failure
+      // contract so the next register() retry re-attaches cleanly.
+      // 启动失败（TCC 未授权）——保留原「失败即 detach」契约，下次 register() 重新挂接。
       this.listenersAttached = false
       uiohookEvents.off('keydown', this.handleKeyDown)
       uiohookEvents.off('keyup', this.handleKeyUp)
       log.warn(
-        'global input listener failed to start (Accessibility permission?) — double-tap hotkeys stay inactive until retried',
-        String(error),
+        'global input listener not live (Accessibility permission?) — double-tap hotkeys stay inactive until retried',
       )
-      return false
     }
+    return this.started
   }
 
   /**
@@ -281,11 +285,10 @@ class DoubleTapManager {
    */
   private stop(): void {
     if (!this.started) return
-    try {
-      uIOhook.stop()
-    } catch (error) {
-      log.warn('global input listener stop failed', String(error))
-    }
+    // Release this feature's reference to the shared feed — it only actually
+    // stops the native event stream when no other owner (e.g. the auto-paste
+    // engine) still holds it. 释放本特性对共享 feed 的引用；仅当无其他持有者时才真正停止。
+    releaseInputFeed()
     this.started = false
     this.listenersAttached = false
     this.lastTap = null

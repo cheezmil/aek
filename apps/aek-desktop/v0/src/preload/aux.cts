@@ -33,6 +33,27 @@ export interface AuxAccessibilityStatus {
   platform: string
 }
 
+/**
+ * The auto-paste automation config the SPA persists (config.yaml keys).
+ * Structural mirror of the shell's `TriggerClickAutomation` (the preload
+ * stays import-free; the object is serialized over IPC).
+ * 自动粘贴自动化配置（SPA 持久化的 config.yaml 键）；壳 `TriggerClickAutomation`
+ * 的结构镜像（preload 不 import main，对象经 IPC 序列化）。
+ */
+export interface TriggerClickAutomation {
+  triggerClickCount?: 1 | 2 | 3
+  tripleClickIntervalMs?: number
+  tripleClickPasteToEnterDelayMs?: number
+  tripleClickEnterToCtrlEnterDelayMs?: number
+  tripleClickPasteUseCtrlShiftV?: boolean
+  tripleClickMacUsePasteMatchStyle?: boolean
+  tripleClickSkipEnterKey?: boolean
+  tripleClickTimeoutMs?: number
+  escBeforePasteEnabled?: boolean
+  escBeforePasteCount?: number
+  escIntervalMs?: number
+}
+
 export type AuxWindowCommand = 'minimize' | 'maximize' | 'close' | 'hide'
 
 contextBridge.exposeInMainWorld('aekAux', {
@@ -53,10 +74,15 @@ contextBridge.exposeInMainWorld('aekAux', {
   hideWindow: (): Promise<void> => ipcRenderer.invoke('aek-aux:window-control', 'hide'),
   /**
    * Ask the shell to arm the auto-paste trigger-click engine after the
-   * window hides. v1: the shell logs and no-ops (engine not wired yet).
+   * window hides. The SPA copies to the clipboard first, then passes its
+   * current automation snapshot so the shell synthesizes the exact aekqp
+   * key chain into the target app. Resolves false when the sender is not a
+   * live aux window (webui) or the HID feed could not start.
    */
-  armTriggerClick: (reason: string): Promise<boolean> =>
-    ipcRenderer.invoke('aek-aux:arm-trigger-click', reason),
+  armTriggerClick: (
+    reason: string,
+    automation?: TriggerClickAutomation,
+  ): Promise<boolean> => ipcRenderer.invoke('aek-aux:arm-trigger-click', reason, automation),
   checkAccessibility: (): Promise<AuxAccessibilityStatus> =>
     ipcRenderer.invoke('aek-aux:check-accessibility'),
   openAccessibilitySettings: (): Promise<void> =>

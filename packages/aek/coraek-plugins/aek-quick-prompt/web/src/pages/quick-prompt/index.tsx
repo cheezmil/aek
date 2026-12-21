@@ -5,6 +5,7 @@ import type * as monacoNs from 'monaco-editor'
 // 宿主桥：config/文件/prompt 目录走宿主 REST，窗口/剪贴板/布防走 aekAux（webui 缺省降级）
 // host bridge: config/files/dirs via host REST, window/clipboard/trigger via aekAux (degrades in webui)
 import host from '@/api/host-api'
+import type { TriggerClickAutomation } from '@/types/host'
 import log from '@/utils/loglevel'
 import { app, useAppStore, type AppState } from '@/store'
 import {
@@ -669,7 +670,22 @@ export default function QuickPromptPage() {
           log.error('[quick-prompt] copy to clipboard failed:', error)
         }
         await host.ensureAccessibilityForPaste().catch(() => true)
-        host.armTriggerClick('enter-hide')
+        // 传当前自动化配置快照，壳据此向前台应用合成 aekqp 按键链（BQ19-6）。
+        // Pass the current automation snapshot so the shell synthesizes the
+        // exact aekqp key chain into the target app (BQ19-6).
+        const automation: TriggerClickAutomation = {
+          triggerClickCount: st.triggerClickCount,
+          tripleClickIntervalMs: st.tripleClickIntervalMs,
+          tripleClickPasteToEnterDelayMs: st.tripleClickPasteToEnterDelayMs,
+          tripleClickEnterToCtrlEnterDelayMs: st.tripleClickEnterToCtrlEnterDelayMs,
+          tripleClickPasteUseCtrlShiftV: st.tripleClickPasteUseCtrlShiftV,
+          tripleClickSkipEnterKey: st.tripleClickSkipEnterKey,
+          tripleClickTimeoutMs: st.tripleClickTimeoutMs,
+          escBeforePasteEnabled: st.escBeforePasteEnabled,
+          escBeforePasteCount: st.escBeforePasteCount,
+          escIntervalMs: st.escIntervalMs,
+        }
+        host.armTriggerClick('enter-hide', automation)
       }
       await host.hideWindow()
     },

@@ -49,6 +49,13 @@ const MONACO_THEME_LABEL_KEYS: Record<string, string> = {
   light: 'theme.light',
   dark: 'theme.dark',
 }
+// BQ19-6: 自动粘贴触发点击次数选项 → i18n key（值 1/2/3）。
+// Click-count option value → i18n key (1/2/3).
+const TRIGGER_CLICK_LABEL_KEYS: Record<string, string> = {
+  '1': 'settings.auto.click1',
+  '2': 'settings.auto.click2',
+  '3': 'settings.auto.click3',
+}
 
 const normalizeCodexClipboardSpaceCount = (value: unknown): number => {
   const numericValue = Number(value)
@@ -642,11 +649,98 @@ export default function SettingsPage() {
           )}
         </Section>
 
-        {/* BQ27-4: 自动化 section removed — shell arm-trigger-click is a v1
-            no-op (paste engine not wired), so triggerClickCount / tripleClick* /
-            escBeforePaste* settings had no effect. Values are still persisted
-            in config (saveConfig below) so they'll be available when the
-            automation engine is implemented. */}
+        {/* BQ19-6: 自动化节 —— 引擎已接入，恢复该节让用户可微调粘贴动作链。 */}
+        <Section title={t('settings.section.automation')} hint={t('settings.hint.automation')}>
+          <Field label={t('settings.auto.clickCount')} hint={t('settings.auto.hint.clickCount')}>
+            <Select
+              value={String(s.triggerClickCount)}
+              onValueChange={value => set('triggerClickCount', Number(value) === 2 ? 2 : Number(value) === 3 ? 3 : 1)}
+            >
+              <SelectTrigger className="w-28">
+                <SelectValue>{value => t(TRIGGER_CLICK_LABEL_KEYS[String(value ?? '')] ?? 'settings.auto.click1')}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="1">{t('settings.auto.click1')}</SelectItem>
+                <SelectItem value="2">{t('settings.auto.click2')}</SelectItem>
+                <SelectItem value="3">{t('settings.auto.click3')}</SelectItem>
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field label={t('settings.auto.clickInterval')}>
+            <NumberField
+              value={s.tripleClickIntervalMs}
+              min={50}
+              max={1000}
+              className="w-28"
+              onCommit={n => set('tripleClickIntervalMs', n)}
+            />
+          </Field>
+          <Field label={t('settings.auto.pasteToEnter')}>
+            <NumberField
+              value={s.tripleClickPasteToEnterDelayMs}
+              min={0}
+              max={2000}
+              className="w-28"
+              onCommit={n => set('tripleClickPasteToEnterDelayMs', n)}
+            />
+          </Field>
+          <Field label={t('settings.auto.enterToCtrlEnter')}>
+            <NumberField
+              value={s.tripleClickEnterToCtrlEnterDelayMs}
+              min={0}
+              max={2000}
+              className="w-28"
+              onCommit={n => set('tripleClickEnterToCtrlEnterDelayMs', n)}
+            />
+          </Field>
+          <ToggleRow
+            label={t('settings.auto.skipEnter')}
+            checked={s.tripleClickSkipEnterKey}
+            onCheckedChange={v => set('tripleClickSkipEnterKey', v)}
+          />
+          <ToggleRow
+            label={t('settings.auto.useCtrlShiftV')}
+            checked={s.tripleClickPasteUseCtrlShiftV}
+            onCheckedChange={v => set('tripleClickPasteUseCtrlShiftV', v)}
+          />
+          <ToggleRow
+            label={t('settings.auto.escBeforePaste')}
+            checked={s.escBeforePasteEnabled}
+            onCheckedChange={v => set('escBeforePasteEnabled', v)}
+          />
+          {s.escBeforePasteEnabled && (
+            <>
+              <Field label={t('settings.auto.escCount')}>
+                <NumberField
+                  value={s.escBeforePasteCount}
+                  min={1}
+                  max={10}
+                  className="w-24"
+                  onCommit={n => set('escBeforePasteCount', n)}
+                />
+              </Field>
+              <Field label={t('settings.auto.escInterval')}>
+                <NumberField
+                  value={s.escIntervalMs}
+                  min={10}
+                  max={500}
+                  className="w-24"
+                  onCommit={n => set('escIntervalMs', n)}
+                />
+              </Field>
+            </>
+          )}
+          <Field label={t('settings.auto.armTimeout')} hint={t('settings.auto.hint.armTimeout')}>
+            <NumberField
+              value={s.tripleClickTimeoutMs}
+              min={1000}
+              max={60000}
+              step={1000}
+              className="w-32"
+              onCommit={n => set('tripleClickTimeoutMs', n)}
+            />
+          </Field>
+        </Section>
       </div>
     </div>
   )
