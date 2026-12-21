@@ -418,9 +418,9 @@ const ZH: Record<string, string | undefined> = {
   'settings.baseTheme.light': '浅色',
   'settings.baseTheme.dark': '深色',
   'settings.baseTheme.auto': '跟随系统',
-  // BQ32-4: global shortcut that pops up the AEK main window (shell).
-  'settings.shellHotkey': 'AEK 主窗口弹出快捷键',
-  'settings.shellHotkeyHint': '点输入框后直接按下组合键（Esc 取消，× 清除），全局按下即弹出 AEK 主窗口；未设置 = 不启用。被系统或其它应用占用时注册会失败（开发日志有提示）。',
+  // BQ32-4: global shortcut that toggles the AEK main window show/hide (shell).
+  'settings.shellHotkey': 'AEK 主窗口显示/隐藏的快捷键',
+  'settings.shellHotkeyHint': '点输入框后直接按下组合键（Esc 取消，× 清除），全局按下即切换 AEK 主窗口显示/隐藏；未设置 = 不启用。被系统或其它应用占用时注册会失败（开发日志有提示）。',
   'settings.sidebarToggleHotkey': '左侧边栏 显示/隐藏 快捷键',
   'settings.sidebarToggleHotkeyHint': '点输入框后直接按下组合键（Esc 取消，× 清除）；默认 macOS 为 ⌘+⌥+S，其它系统为 Ctrl+Alt+S；未设置 = 不启用。按下即把整个左侧边栏直接隐藏或恢复显示——是彻底隐藏，不是点 logo 图标的折叠收纳。',
   'settings.contentPadHint': '内容区与侧栏之间的左右 / 上下留白（0–64 像素）；数值越小贴边越紧。小屏下的固定留白不受此项影响。',
@@ -868,9 +868,9 @@ const EN: Record<string, string> = {
   'settings.baseTheme.light': 'Light',
   'settings.baseTheme.dark': 'Dark',
   'settings.baseTheme.auto': 'Follow system',
-  // BQ32-4: global shortcut that pops up the AEK main window (shell).
-  'settings.shellHotkey': 'AEK main window hotkey',
-  'settings.shellHotkeyHint': 'Electron accelerator grammar (e.g. Command+Shift+E on macOS, Ctrl+Alt+K on Windows/Linux). Pressing it anywhere pops up the AEK main window; empty = disabled. If the combination is taken by the OS or another app, registration fails (see the dev log).',
+  // BQ32-4: global shortcut that toggles the AEK main window show/hide (shell).
+  'settings.shellHotkey': 'AEK main window show/hide hotkey',
+  'settings.shellHotkeyHint': 'Electron accelerator grammar (e.g. Command+Shift+E on macOS, Ctrl+Alt+K on Windows/Linux). Pressing it anywhere toggles the AEK main window show/hide; empty = disabled. If the combination is taken by the OS or another app, registration fails (see the dev log).',
   'settings.sidebarToggleHotkey': 'Toggle sidebar (hide / show) hotkey',
   'settings.sidebarToggleHotkeyHint': 'Click the box and press a combination (Esc cancels, × clears). Default is ⌘+⌥+S on macOS, Ctrl+Alt+S elsewhere; empty = disabled. Pressing it hides or restores the WHOLE left rail — a full hide, not the logo-click collapsed stow.',
   'settings.contentPadHint': 'Left / right and top / bottom padding between the content area and the rails (0–64 px); smaller values hug the edges. Small-screen padding is fixed and unaffected.',

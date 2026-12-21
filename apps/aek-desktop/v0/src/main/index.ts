@@ -931,7 +931,7 @@ function registerAccessibility(): void {
 }
 
 // BQ32-4: the single main console window, kept for the user-configurable
-// "pop up the AEK main window" global hotkey (`aek-home.shellHotkey`).
+// "toggle AEK main window show/hide" global hotkey (`aek-home.shellHotkey`).
 let mainWindowRef: BrowserWindow | undefined
 
 function createWindow() {
@@ -1255,12 +1255,15 @@ app.whenReady().then(() => {
       main.focus()
     }
   })
-  // BQ32-4: the user-configurable "pop up the AEK main window" global hotkey
-  // (基础设置 → general → `aek-home.shellHotkey`). The settings page writes
-  // the slot preferences file; re-read it every 30s so a new / changed /
-  // removed hotkey takes effect without a shell restart (mirrors the
-  // aux-window manifest poll below). Empty = disabled; a failed registration
-  // (OS conflict or invalid grammar) logs and leaves no shortcut behind.
+  // BQ32-4: the user-configurable "toggle AEK main window show/hide" global
+  // hotkey (基础设置 → general → `aek-home.shellHotkey`). The settings page
+  // writes the slot preferences file; re-read it every 30s so a new /
+  // changed / removed hotkey takes effect without a shell restart (mirrors
+  // the aux-window manifest poll below). Empty = disabled; a failed
+  // registration (OS conflict or invalid grammar) logs and leaves no
+  // shortcut behind. BQ37-1: press toggles show/hide — a visible main
+  // window is hidden (app stays alive in the Dock); a hidden / minimized
+  // one is shown and focused. A destroyed / missing window is recreated.
   let shellHotkey: string | undefined
   const applyShellHotkey = (): void => {
     let configured = ''
@@ -1281,6 +1284,12 @@ app.whenReady().then(() => {
           createWindow()
           return
         }
+        if (win.isVisible()) {
+          // BQ37-1: visible → hide (keeps the app alive in the Dock on macOS).
+          win.hide()
+          return
+        }
+        // hidden / minimized → show and focus.
         if (win.isMinimized()) win.restore()
         win.show()
         win.focus()

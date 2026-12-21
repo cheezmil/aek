@@ -864,8 +864,8 @@ function SettingsShell({ groups, refreshSignal }: {
   const navigationRows = visible.filter(f => fieldGroupKey(f) === 'navigation')
   const generalRows = visible.filter(f => fieldGroupKey(f) === 'general')
   // 2026-12-15: the dedicated 快捷键 section — every hotkey the user can
-  // rebind (the main-window pop-up `shellHotkey` and the left-rail show/hide
-  // `sidebarToggleHotkey`) lives under one title.
+  // rebind (the main-window show/hide `shellHotkey` and the left-rail
+  // show/hide `sidebarToggleHotkey`) lives under one title.
   const hotkeysRows = visible.filter(f => fieldGroupKey(f) === 'hotkeys')
   // 2026-11-19: the MOTION group — AEK's own app-wide kill switch for front-end
   // motion (the OS "reduce motion" setting is deliberately ignored, see the

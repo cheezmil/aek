@@ -311,7 +311,8 @@ export const SETTINGS_SCHEMA: readonly SettingField[] = [
     ],
   },
   {
-    // BQ32-4: global shortcut that pops up the AEK main (electron) window.
+    // BQ32-4: global shortcut that toggles the AEK main (electron) window
+    // show/hide.
     // kind 'hotkey' = the click-to-capture recorder (HotkeyRecorder), NOT a
     // typed text box. Persisted to the slot preferences file; the shell
     // polls it every 30s and (re)registers the global shortcut live.
