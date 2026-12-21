@@ -54,7 +54,18 @@ export const inject: string[] = ['webServer', 'auxWindows']
  */
 export function apply(ctx: Context, config: Record<string, never> = {}): void {
   const service = new QuickPromptService(ctx, config)
-  service.ensureSeeded()
+  // BQ33-4: warn once per host boot when a legacy (pre-v1-layout) config
+  // still sits next to the live data root — edits to it have NO effect and
+  // were the 2026-12-21 "hotkey 时好时坏" confounder (stale file claimed
+  // `Shift+Alt+D` while the live v1 config held `alt+shift+g`).
+  const seed = service.ensureSeeded()
+  if (seed.legacyConfigPath !== undefined) {
+    console.warn(
+      `[aek-quick-prompt] legacy config ignored: ${seed.legacyConfigPath} is no longer read; `
+      + `the active config is ${service.dataRoot()}/config.yaml. `
+      + 'Edits to the legacy file have no effect.',
+    )
+  }
   registerQuickPromptApi(ctx, service)
   registerQuickPromptWebUi(ctx)
   // Hot-reload i18n: serve this plugin's locale catalogs at runtime (data-root

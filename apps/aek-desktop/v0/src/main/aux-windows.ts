@@ -17,12 +17,18 @@
  *     clipboard, accessibility gating).
  *
  * The host declares WHAT to open; the shell decides HOW (seam contract).
- * The uiohook auto-paste (trigger-click) engine is NOT wired in v1:
+ * BQ35-1: an "X+X" same-modifier hotkey (e.g. `Alt+Alt`) is routed to the
+ * HID event-stream double-tap detector (`./double-tap.js`, uiohook-napi)
+ * instead of the Carbon accelerator table — an optional mode that is
+ * inactive until a declaration uses that form. The uiohook AUTO-PASTE
+ * (trigger-click) engine is still NOT wired in v1:
  * `aek-aux:arm-trigger-click` logs and no-ops so the SPA degrades cleanly
  * (the clipboard copy itself is done by the shell on `aek-aux:copy`).
  *
- * 插件声明要开什么窗（热键 / 尺寸 / 置顶），壳决定怎么开。触发点击
- * （uiohook 自动粘贴）引擎 v1 未接：arm-trigger-click 记录日志并空操作。
+ * 插件声明要开什么窗（热键 / 尺寸 / 置顶），壳决定怎么开。BQ35-1："X+X"
+ * 同修饰键热键（如 `Alt+Alt`）走 HID 事件流双击检测（uiohook-napi，可选，
+ * 无人声明该形式时完全不跑）；自动粘贴（trigger-click）引擎 v1 仍未接：
+ * arm-trigger-click 记录日志并空操作。
  */
 
 import {
@@ -38,6 +44,7 @@ import {
 import log from 'electron-log/main'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { doubleTapManager, doubleTapModifier, isDoubleTapHotkey } from './double-tap.js'
 
 /** One host-declared aux window (structural mirror of the wire shape). */
 interface AuxWindowSpec {
@@ -88,6 +95,8 @@ interface AuxRuntime {
   senderIds: Map<number, string>
   /** aux id -> currently-registered accelerator. */
   hotkeys: Map<string, string>
+  /** BQ35-1: aux id -> normalized modifier of a live "X+X" double-tap trigger. */
+  doubleTaps: Map<string, string>
   /** BQ32-1: last remembered per-window bounds (restored on create, saved on move/resize). */
   bounds: Map<string, AuxBounds>
   /** BQ32-1: debounced save timers per window id. */
@@ -103,6 +112,7 @@ const runtime: AuxRuntime = {
   windows: new Map(),
   senderIds: new Map(),
   hotkeys: new Map(),
+  doubleTaps: new Map(),
   bounds: new Map(),
   boundsSaveTimers: new Map(),
   auxBoundsPath: null,
@@ -157,8 +167,15 @@ function auxWindowForSender(senderId: number): BrowserWindow | undefined {
 
 function toggleAux(id: string): void {
   const win = runtime.windows.get(id)
-  if (win === undefined || win.isDestroyed()) return
+  if (win === undefined || win.isDestroyed()) {
+    // BQ36-1: without this line a dead/missing window is indistinguishable
+    // from "the hotkey never fired" — the user's "快捷键失效" report with no
+    // trace in the log was exactly this blind spot.
+    log.warn('aux-window toggle dropped (no live window)', { id })
+    return
+  }
   if (win.isVisible()) {
+    log.info('aux-window hidden by hotkey', { id, bounds: win.getBounds() })
     win.hide()
     return
   }
@@ -172,6 +189,7 @@ function toggleAux(id: string): void {
   // floating panel does not need app activation to render on top; the user
   // clicks into it (one click) to give it keyboard focus.
   win.showInactive()
+  log.info('aux-window shown by hotkey', { id, bounds: win.getBounds() })
   win.webContents.send('aek-aux:window-shown', { reason: 'hotkey' })
 }
 
@@ -289,6 +307,14 @@ function createAuxWindow(spec: AuxWindowSpec, opts: AuxWindowsOptions): void {
   runtime.specs.set(spec.id, spec)
   runtime.senderIds.set(win.webContents.id, spec.id)
   if (spec.alwaysOnTop !== false) win.setAlwaysOnTop(true, 'floating')
+  // BQ36-1: boot-time environment snapshot (window bounds + display count),
+  // so a later "hotkey does nothing" report is diagnosable from the log
+  // without the user re-testing.
+  log.info('aux-window created', {
+    id: spec.id,
+    bounds: win.getBounds(),
+    displays: screen.getAllDisplays().length,
+  })
   // BQ32-1: remember where the user moves / resizes the window.
   win.on('move', () => { scheduleAuxBoundsSave(spec.id) })
   win.on('resize', () => { scheduleAuxBoundsSave(spec.id) })
@@ -313,22 +339,77 @@ function createAuxWindow(spec: AuxWindowSpec, opts: AuxWindowsOptions): void {
 }
 
 function registerHotkey(spec: AuxWindowSpec): void {
-  const previous = runtime.hotkeys.get(spec.id)
+  // BQ35-1: an "X+X" same-modifier hotkey (e.g. `Alt+Alt`) is a double-tap
+  // trigger, NOT a Carbon accelerator — route it to the HID event-stream
+  // detector. Every other value keeps the globalShortcut path.
+  const isDoubleTap = isDoubleTapHotkey(spec.hotkey)
+
+  // Drop the previous trigger of EITHER mode when the mode (or value)
+  // changed, so a hotkey that flipped accelerator↔double-tap never leaves a
+  // stale registration behind.
+  const previousAccel = runtime.hotkeys.get(spec.id)
+  const previousTap = runtime.doubleTaps.get(spec.id)
+  if (isDoubleTap) {
+    if (previousAccel !== undefined) globalShortcut.unregister(previousAccel)
+    runtime.hotkeys.delete(spec.id)
+    if (
+      previousTap === doubleTapModifier(spec.hotkey)
+      && doubleTapManager.isRunning()
+    ) {
+      // Same double-tap trigger, listener still live: idempotent no-op
+      // (mirrors the BQ33-1 accelerator self-heal fast path).
+      return
+    }
+    const registered = doubleTapManager.register(spec.id, spec.hotkey, () => {
+      toggleAux(spec.id)
+    })
+    if (registered) {
+      runtime.doubleTaps.set(spec.id, doubleTapModifier(spec.hotkey))
+      log.info('aux-window double-tap hotkey registered', {
+        id: spec.id,
+        hotkey: spec.hotkey,
+        modifier: runtime.doubleTaps.get(spec.id),
+      })
+    } else {
+      // uiohook could not start (e.g. missing Accessibility permission); the
+      // 30 s refresh retries. Not recorded, so the next refresh re-attempts.
+      log.warn('aux-window double-tap hotkey registration failed (global input not live)', {
+        id: spec.id,
+        hotkey: spec.hotkey,
+      })
+    }
+    return
+  }
+
+  // Plain accelerator path (unchanged behavior).
+  if (previousTap !== undefined) {
+    doubleTapManager.unregister(spec.id)
+    runtime.doubleTaps.delete(spec.id)
+  }
+  const previous = previousAccel
+  // Drop the old accelerator when the spec's hotkey changed.
   if (previous !== undefined && previous !== spec.hotkey) {
     globalShortcut.unregister(previous)
-    runtime.hotkeys.delete(spec.id)
-    log.info('aux-window hotkey changed', { id: spec.id, from: previous, to: spec.hotkey })
   }
-  if (runtime.hotkeys.get(spec.id) === spec.hotkey) return
+  runtime.hotkeys.delete(spec.id)
+  // BQ33-1: a once-successful registration can still be LOST at the OS level
+  // (a sibling unregisterAll, macOS reclaim, or another app taking the same
+  // accelerator while the Carbon layer let both "succeed" —
+  // electron/electron#53770). Re-verify on every 30s refresh so the hotkey
+  // self-heals within one poll instead of staying dead until a shell restart.
+  if (previous === spec.hotkey && globalShortcut.isRegistered(spec.hotkey)) {
+    runtime.hotkeys.set(spec.id, spec.hotkey)
+    return
+  }
   const registered = globalShortcut.register(spec.hotkey, () => {
     toggleAux(spec.id)
   })
   if (registered) {
-    runtime.hotkeys.set(spec.id, spec.hotkey)
     log.info('aux-window hotkey registered', { id: spec.id, hotkey: spec.hotkey })
+    runtime.hotkeys.set(spec.id, spec.hotkey)
   } else {
-    // Another app owns the accelerator: the window still works through the
-    // tray-less shell; never crash boot over a hotkey collision.
+    // Another app owns this accelerator (or it was just claimed); never
+    // crash boot over a collision. Not recorded, so the next refresh retries.
     log.warn('aux-window hotkey registration failed (in use elsewhere)', { id: spec.id, hotkey: spec.hotkey })
   }
 }
@@ -338,6 +419,12 @@ function unregisterHotkey(id: string): void {
   if (accelerator !== undefined) {
     globalShortcut.unregister(accelerator)
     runtime.hotkeys.delete(id)
+  }
+  // BQ35-1: also drop the double-tap trigger, if any.
+  const tap = runtime.doubleTaps.get(id)
+  if (tap !== undefined) {
+    doubleTapManager.unregister(id)
+    runtime.doubleTaps.delete(id)
   }
 }
 
@@ -381,12 +468,19 @@ export async function refreshAuxWindows(opts: AuxWindowsOptions): Promise<void> 
 
 /** Register the `aek-aux:*` IPC surface (call once, before any window). */
 export function initAuxWindows(opts: AuxWindowsOptions): void {
-  // BQ27-2: clear any stale global shortcuts from this process before we
-  // register fresh ones. A fresh shell has none, but if the process was
-  // restarted (e.g. by a dev tool) without a clean exit, the OS may still
-  // hold the old registrations.
-  globalShortcut.unregisterAll()
+  // BQ27-2: clear this module's stale global shortcuts before we register
+  // fresh ones. SELECTIVE on purpose (BQ33-2): a sibling registration owned
+  // by index.ts (the BQ32-4 main-window hotkey, applied right before
+  // initAuxWindows at boot) must survive init — a blanket unregisterAll()
+  // here used to wipe it, leaving the shell hotkey dead until the 30s
+  // interval re-applied it (the "works after a minute" flakiness).
+  for (const accelerator of runtime.hotkeys.values()) {
+    globalShortcut.unregister(accelerator)
+  }
   runtime.hotkeys.clear()
+  // BQ35-1: same for the double-tap triggers (empty at boot — defensive).
+  doubleTapManager.unregisterAll()
+  runtime.doubleTaps.clear()
   // BQ32-1: resolve + load the per-window bounds file (position memory).
   runtime.auxBoundsPath = opts.boundsDir !== undefined
     ? join(opts.boundsDir, 'aux-windows-bounds.json')
@@ -506,4 +600,7 @@ export function disposeAuxWindows(): void {
   runtime.specs.clear()
   runtime.senderIds.clear()
   globalShortcut.unregisterAll()
+  // BQ35-1: drop the double-tap triggers + stop the uiohook listener.
+  doubleTapManager.unregisterAll()
+  runtime.doubleTaps.clear()
 }

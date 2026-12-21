@@ -25,6 +25,7 @@
 
   "key.invalidKey": "无效的键",
   "key.needsModifier": "需含 Ctrl / Alt / ⌘ / Shift 之一",
+  "key.doubleTapHint": "或双击同一修饰键（如 ⌥⌥）设为双击触发",
   "key.capturing": "按下组合键（Esc 取消）…",
   "key.clickToCapture": "点击后按下组合键",
   "key.label": "快捷键",

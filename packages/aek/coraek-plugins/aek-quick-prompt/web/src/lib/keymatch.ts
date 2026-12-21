@@ -38,6 +38,21 @@ const MOD_ALIAS: Record<string, ModName> = {
   mod: 'mod',
 }
 
+/**
+ * 该 KeyboardEvent.code / key 值归一后是哪个修饰键别名（'ctrl'/'alt'/'shift'
+ * /'meta'/'mod'）；非修饰键返回 null。捕获「双击修饰键」（BQ35-1）时用。
+ */
+export function modifierAliasOf(codeOrKey: string): ModName | null {
+  const c = codeOrKey.toUpperCase()
+  if (!c) return null
+  if (c === 'META' || c === 'OS' || c.startsWith('META')) return 'meta'
+  if (c === 'CONTROL' || c.startsWith('CONTROL')) return 'ctrl'
+  if (c === 'ALT' || c.startsWith('ALT')) return 'alt'
+  if (c === 'SHIFT' || c.startsWith('SHIFT')) return 'shift'
+  if (c === 'CMD' || c === 'COMMAND' || c === 'MOD') return 'mod'
+  return null
+}
+
 /** 主键名映射（与框架 parseHotkeys.mapCode 对齐）。 */
 const MAPPED_KEYS: Record<string, string> = {
   esc: 'escape',
@@ -83,8 +98,26 @@ export function isModifierKey(codeOrKey: string): boolean {
 }
 
 /**
+ * BQ35-1: 该值是否为「X+X 同修饰键」双击触发器（小写框架形式：
+ * "alt+alt" / "option+option" / "mod+mod" / "ctrl+ctrl" / "shift+shift"）。
+ * 无主键但合法：壳按 "X+X" 路由到 uiohook HID 事件流双击检测器
+ * （双击该修饰键呼出窗口），不进 Carbon 加速器表。
+ */
+export function isDoubleTapHotkey(input: string | null | undefined): boolean {
+  const tokens = (input ?? '')
+    .trim()
+    .toLowerCase()
+    .split('+')
+    .map((t) => t.trim())
+    .filter(Boolean)
+  return tokens.length === 2 && tokens[0] === tokens[1] && MOD_ALIAS[tokens[0]] !== undefined
+}
+
+/**
  * 解析 react-hotkeys-hook 格式串（"alt+shift+g" / "mod+enter" / 旧式
  * "Alt+Shift+G" / "Ctrl+Enter" 都能解析）。无主键（纯修饰键 / 空串）→ null。
+ * BQ35-1 例外："X+X" 同修饰键对是合法的双击触发器，编码为
+ * modifiers={alias} + key=alias（让 normalizeHotkey 重组幂等）。
  */
 export function parseHotkey(input: string | null | undefined): ParsedHotkey | null {
   const raw = (input ?? '').trim()
@@ -94,6 +127,10 @@ export function parseHotkey(input: string | null | undefined): ParsedHotkey | nu
     .split('+')
     .map((t) => t.trim())
     .filter(Boolean)
+  if (isDoubleTapHotkey(raw)) {
+    const alias = MOD_ALIAS[tokens[0]]
+    return { modifiers: new Set([alias]), key: alias, raw }
+  }
   const modifiers = new Set<ModName>()
   let key = ''
   for (const tok of tokens) {
@@ -207,6 +244,18 @@ export function isMacOS(): boolean {
 export function formatHotkeyDisplay(input: string | null | undefined, isMac: boolean): string {
   const parsed = parseHotkey(input)
   if (!parsed) return (input ?? '').trim()
+  // BQ35-1: "X+X" 双击触发器 —— 主键就是修饰键本身，显示成「双写」
+  // （mac ⌥⌥ / 非 mac Alt+Alt），提示语见 i18n key.doubleTap。
+  if (MOD_ORDER.includes(parsed.key as ModName) && parsed.modifiers.has(parsed.key as ModName)) {
+    const m = parsed.key as ModName
+    const label =
+      m === 'ctrl' ? (isMac ? '⌃' : 'Ctrl')
+      : m === 'alt' ? (isMac ? '⌥' : 'Alt')
+      : m === 'shift' ? (isMac ? '⇧' : 'Shift')
+      : m === 'meta' ? (isMac ? '⌘' : 'Win')
+      : (isMac ? '⌘' : 'Ctrl')
+    return isMac ? label + label : label + '+' + label
+  }
   const mod = (m: ModName): string | null => {
     if (!parsed.modifiers.has(m)) return null
     switch (m) {

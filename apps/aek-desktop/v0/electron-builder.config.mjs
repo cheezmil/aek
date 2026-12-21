@@ -107,8 +107,17 @@ export function createElectronBuilderConfig(slot = resolveSlot()) {
     files: [
       'lib/**/*',
       'package.json',
+      // BQ35-1: uiohook-napi (double-tap hotkey detector) ships prebuilt
+      // NAPI binaries under prebuilds/; its C sources (libuiohook/, src/)
+      // would only bloat the asar — the proven ZTools exclusion set.
+      '!**/node_modules/uiohook-napi/{libuiohook,src}/**',
     ],
     asar: true,
+    // uiohook-napi resolves its platform prebuild through node-gyp-build at
+    // require time; letting electron-builder run node-gyp against the C
+    // sources would only add network + compile time for nothing (ZTools uses
+    // the same switch).
+    npmRebuild: false,
     ...(hostDarwin ? {
       mac: {
         icon: iconBase + '.icns',

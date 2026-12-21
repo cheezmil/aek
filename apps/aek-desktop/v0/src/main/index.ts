@@ -1295,8 +1295,6 @@ app.whenReady().then(() => {
       log.warn('AEK main-window hotkey is not a valid accelerator', { hotkey: next, error: String(error) })
     }
   }
-  applyShellHotkey()
-  setInterval(applyShellHotkey, 30_000).unref()
   // BQ19-6: materialize plugin-declared aux-windows (the aekqg hotkey window
   // among them) from the host manifest. The first refresh races the backend
   // boot (null-safe — a down backend simply keeps the previous state); the
@@ -1314,6 +1312,12 @@ app.whenReady().then(() => {
   setInterval(() => {
     void refreshAuxWindows(auxOpts)
   }, 30_000).unref()
+  // BQ33-3: the shell hotkey applies AFTER initAuxWindows (whose BQ27-2
+  // cleanup used to wipe a hotkey registered moments earlier). With the
+  // selective cleanup in place the ordering is belt-and-braces, but it
+  // keeps the boot-end state deterministic: the last registration wins.
+  applyShellHotkey()
+  setInterval(applyShellHotkey, 30_000).unref()
 })
 
 app.on('will-quit', () => {

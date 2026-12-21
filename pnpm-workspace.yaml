@@ -72,6 +72,12 @@ allowBuilds:
   # correct and the script is a no-op — explicit `false`.
   vue-demi: false
   sharp: false
+  # uiohook-napi (aek-desktop): install script `node-gyp-build` selects the
+  # shipped platform prebuild (prebuilds/darwin-arm64/…), a no-op when present;
+  # it only compiles the C libuiohook when a prebuild is missing. The
+  # double-tap hotkey path (BQ35-1) loads this native module at runtime, so the
+  # install script must be allowed to run.
+  uiohook-napi: true
 minimumReleaseAgeExclude:
   - '@cheezmil/encrypted-key-store@0.1.1 || 0.1.2'
   - '@cheezmil/prevent-agent-directly-seeing-key@0.1.3'

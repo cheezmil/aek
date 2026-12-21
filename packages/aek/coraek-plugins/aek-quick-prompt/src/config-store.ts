@@ -14,7 +14,7 @@
  */
 
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { parse, stringify } from 'yaml'
 import {
   DEFAULT_QUICK_PROMPT_CONFIG,
@@ -29,6 +29,13 @@ export interface SeedReport {
   createdConfig: boolean
   createdLlmConfig: boolean
   createdDirs: string[]
+  /**
+   * BQ33-4: when the container manifest redirects `quick-prompt` into a
+   * versioned subdir (`…/quick-prompt/v1`), a `config.yaml` left in the
+   * PARENT dir is no longer read by any live code — edits there silently
+   * do nothing. Set when such a legacy file exists, so the host can warn.
+   */
+  legacyConfigPath?: string
 }
 
 export class QuickPromptConfigStore {
@@ -66,6 +73,12 @@ export class QuickPromptConfigStore {
     if (!existsSync(this.#llmConfigPath)) {
       this.#writeLlmConfig({ defaultModelId: '', models: [] })
       report.createdLlmConfig = true
+    }
+    // BQ33-4: surface a pre-migration config trap (only in the versioned
+    // layout, `…/quick-prompt/vN` — never in a plain data root).
+    if (/^v\d+$/.test(basename(this.dataRoot))) {
+      const legacy = join(dirname(this.dataRoot), 'config.yaml')
+      if (existsSync(legacy)) report.legacyConfigPath = legacy
     }
     return report
   }

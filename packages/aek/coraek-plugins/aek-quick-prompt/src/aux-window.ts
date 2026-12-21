@@ -107,9 +107,11 @@ export function toElectronAccelerator(hotkey: string): string {
 const MODIFIER_TOKENS = new Set(['mod', 'meta', 'ctrl', 'control', 'alt', 'option', 'shift'])
 
 /**
- * 该快捷键是否含至少一个「主键」（非纯修饰键）。纯修饰键值（如 "shift+shift" /
- * "ctrl+alt"）没有可触发的主键，`globalShortcut.register` 会静默失败 → 快捷键死掉。
+ * 该快捷键是否含至少一个「主键」（非纯修饰键）。纯修饰键组合（如 "ctrl+alt"）
+ * 没有可触发的主键，`globalShortcut.register` 会静默失败 → 快捷键死掉。
  * BQ24-BUGFIX：捕获逻辑曾产出这类垃圾值并落进 config，故宿主侧必须拦下。
+ * 例外（BQ35-1）："X+X" 同修饰键对（如 "alt+alt"）不是垃圾值——壳把它路由到
+ * HID 事件流双击检测器（双击该修饰键呼出窗口），见 `isDoubleTapHotkey`。
  */
 export function hasPrimaryKey(hotkey: string): boolean {
   return hotkey
@@ -118,6 +120,22 @@ export function hasPrimaryKey(hotkey: string): boolean {
     .map(t => t.trim())
     .filter(Boolean)
     .some(t => !MODIFIER_TOKENS.has(t))
+}
+
+/**
+ * BQ35-1: 该快捷键是否为「X+X 同修饰键」双击触发器（react-hotkeys-hook 小写
+ * 形式："alt+alt" / "option+option" / "command+command" / "ctrl+ctrl" /
+ * "shift+shift" / "mod+mod"）。这类值没有主键但合法：壳按 "X+X" 识别后走
+ * uiohook HID 事件流双击检测，不进 Carbon 加速器表（不受 OS 级双注册抖动
+ * 与无主键限制影响）。
+ */
+export function isDoubleTapHotkey(hotkey: string): boolean {
+  const tokens = hotkey
+    .toLowerCase()
+    .split('+')
+    .map(t => t.trim())
+    .filter(Boolean)
+  return tokens.length === 2 && tokens[0] === tokens[1] && MODIFIER_TOKENS.has(tokens[0])
 }
 
 /**
@@ -156,13 +174,17 @@ export function declareQuickPromptAuxWindow(ctx: Context, service: QuickPromptSe
   // 存进 config.shortcut。这类值转成 electron accelerator 后没有主键，
   // globalShortcut.register 会静默失败 → 快捷键整体失效。故声明前用
   // hasPrimaryKey 拦下：缺主键就回落到默认快捷键，绝不让垃圾值进注册表。
+  // BQ35-1 例外："X+X" 同修饰键对（如 "alt+alt"）是合法的「双击修饰键」
+  // 触发器——壳按 "X+X" 路由到 uiohook HID 事件流双击检测（不进 Carbon
+  // 加速器表），故也放行。
   const candidate =
     typeof cfg.shortcut === 'string' && cfg.shortcut.trim() !== ''
       ? cfg.shortcut.trim()
       : QUICK_PROMPT_DEFAULT_HOTKEY
-  const hotkey = hasPrimaryKey(candidate)
-    ? toElectronAccelerator(candidate)
-    : toElectronAccelerator(QUICK_PROMPT_DEFAULT_HOTKEY)
+  const hotkey =
+    hasPrimaryKey(candidate) || isDoubleTapHotkey(candidate)
+      ? toElectronAccelerator(candidate)
+      : toElectronAccelerator(QUICK_PROMPT_DEFAULT_HOTKEY)
   registry.declare({
     id: QUICK_PROMPT_AUX_ID,
     title: 'AEK Quick Prompt',

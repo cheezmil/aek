@@ -726,8 +726,20 @@ const SETTINGS_PAGE_GROUPS: Record<string, readonly SettingsGroup[] | undefined>
 /** BQ14-3: the set of settings page ids (Home.tsx uses this for the InfoPanels if-chain). */
 export const SETTINGS_PAGE_IDS: ReadonlySet<string> = new Set(Object.keys(SETTINGS_PAGE_GROUPS))
 
-/** UI-behaviour keys that commit immediately (no draft staging). */
-const IMMEDIATE_KEYS = new Set(['aek-home.autoSave', 'aek-home.dirtyPopoverOutsideClose'])
+/** UI-behaviour keys that commit immediately (no draft staging).
+ *  BQ35-2: the two 快捷键 hotkeys commit immediately too — a captured
+ *  combination must land in the host's aek-home.json AT capture time. The
+ *  old draft-staging path was the "hotkey I set in 基础设置 does not work"
+ *  trap: with auto-save off the value stayed an unsaved draft (red dot in
+ *  已改动的设置), the shell's 30s aek-home.json poll never saw it, and the
+ *  globalShortcut was never registered. Immediate commit removes the
+ *  separate save step; clearing (×) persists empty = disabled at once. */
+const IMMEDIATE_KEYS = new Set([
+  'aek-home.autoSave',
+  'aek-home.dirtyPopoverOutsideClose',
+  'aek-home.shellHotkey',
+  'aek-home.sidebarToggleHotkey',
+])
 
 /** Map a SettingField to its shell group key (null = not in any shell group, e.g. 'websearch'). */
 function fieldGroupKey(field: SettingField): SettingsGroup | null {

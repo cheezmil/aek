@@ -25,6 +25,7 @@
 
   "key.invalidKey": "Invalid key",
   "key.needsModifier": "Must include one of Ctrl / Alt / ⌘ / Shift",
+  "key.doubleTapHint": "or double-tap one modifier (e.g. ⌥⌥) for a double-tap trigger",
   "key.capturing": "Press a key combination (Esc to cancel) …",
   "key.clickToCapture": "Click, then press a key combination",
   "key.label": "Shortcut",
