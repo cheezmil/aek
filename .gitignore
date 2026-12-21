@@ -21,6 +21,10 @@ lib/
 !packages/aek/coraek-plugins/aek-websearch/web/src/lib/
 !packages/aek/coraek-plugins/aek-skill-manager/web/src/lib/
 !packages/aek/coraek-plugins/aek-icon-manager/web/src/lib/
+# Same rule for the aekpuh SPA source-side lib/ (shadcn `cn` utility +
+# host-theme) — added after aekpuh landed without an exemption; the cold
+# release tree's vite build failed on the untracked web/src/lib.
+!packages/aek/coraek-plugins/aekpuh/web/src/lib/
 *.tsbuildinfo
 pnpm-debug.log
 .pnpm-store/

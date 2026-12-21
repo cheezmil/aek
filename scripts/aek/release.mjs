@@ -270,6 +270,45 @@ function bootstrap(root) {
     if (!pnpmRun(root, ['install', '--frozen-lockfile'])) fail('release 树 pnpm install 失败；current 未动')
   }
   if (!pnpmRun(root, ['exec', 'tsx', 'scripts/generate-typert.ts'])) fail('typert 产物生成失败；current 未动')
+  // lib/types backfill (verified cold-tree: coraek / apps-cli have no package
+  // tsconfig.host.json — their tsdown lib entries are emitted by the package
+  // tsconfig.json itself, outDir lib/types; the original host-only backfill
+  // only covered warm trees where lib/types already existed). MUST run before
+  // the build loop: tsdown resolves its lib entries from lib/types, so a cold
+  // tree fails the whole pnpm -r build without this. Warm trees: every entry
+  // exists, the set stays empty, zero cost (tsc -b is incremental anyway).
+  const cfgFiles = spawnSync('sh', [
+    '-c', 'grep -rl --include=tsdown.config.ts "lib/types/" packages apps 2>/dev/null || true',
+  ], { cwd: root, encoding: 'utf8' })
+  const pkgDirs = [...new Set(
+    (cfgFiles.stdout || '').trim().split('\n').filter(Boolean)
+      .map((f) => f.slice(0, f.length - '/tsdown.config.ts'.length)),
+  )]
+  const tscConfigs = []
+  for (const dir of pkgDirs) {
+    const cfgText = readFileSync(join(root, dir, 'tsdown.config.ts'), 'utf8')
+    const missing = [...new Set(cfgText.match(/lib\/types\/[\w./-]+\.js/g) ?? [])]
+      .filter((entry) => !existsSync(join(root, dir, entry)))
+    if (missing.length === 0) continue
+    let cfg = join(dir, 'tsconfig.host.json')
+    if (!existsSync(join(root, cfg))) {
+      // Fallback (cold coraek / apps-cli): the package tsconfig emits JS into
+      // lib/types itself (outDir declared package-locally — no extends-chain
+      // resolution; a future package inheriting outDir hits the manual-fix
+      // error below and gets an explicit entry, same as today).
+      const base = JSON.parse(readFileSync(join(root, dir, 'tsconfig.json'), 'utf8'))
+      if (base.compilerOptions?.outDir !== 'lib/types') {
+        fail(`${dir} 的 tsdown 入口缺 ${missing.join(', ')} 且无包级 tsconfig.host.json 可补发；需人工修复，current 未动`)
+      }
+      cfg = join(dir, 'tsconfig.json')
+    }
+    tscConfigs.push(cfg)
+  }
+  if (tscConfigs.length > 0 &&
+    !pnpmRun(root, ['exec', 'tsc', '-b', ...tscConfigs])) {
+    fail('lib/types 补发（包级 tsc）失败；current 未动')
+  }
+
   // The AEK runtime artifact surface. pnpm -r run <script> skips packages
   // without that script, so the three task names cover the whole set:
   //   build      — tsc/tsdown lib bundles (+ aek-websearch postbuild oclif readme)
@@ -280,32 +319,6 @@ function bootstrap(root) {
     if (!pnpmRun(root, ['-r', '--filter', './packages/aek/**', '--filter', './apps/aek-web', 'run', task])) {
       fail(`AEK 包 ${task} 失败（需 pnpm-workspace.yaml 的 ignoreWorkspaceCycles）；current 未动`)
     }
-  }
-
-  // lib/types backfill (discovered, idempotent on warm trees): some tsdown
-  // entries are emitted only by a package-level host tsconfig no root tsc
-  // program references (observed: packages/client/shortcuts).
-  const cfgFiles = spawnSync('sh', [
-    '-c', 'grep -rl --include=tsdown.config.ts "lib/types/" packages apps 2>/dev/null || true',
-  ], { cwd: root, encoding: 'utf8' })
-  const pkgDirs = [...new Set(
-    (cfgFiles.stdout || '').trim().split('\n').filter(Boolean)
-      .map((f) => f.slice(0, f.length - '/tsdown.config.ts'.length)),
-  )]
-  const missingByPkg = []
-  for (const dir of pkgDirs) {
-    const cfgText = readFileSync(join(root, dir, 'tsdown.config.ts'), 'utf8')
-    const missing = [...new Set(cfgText.match(/lib\/types\/[\w./-]+\.js/g) ?? [])]
-      .filter((entry) => !existsSync(join(root, dir, entry)))
-    if (missing.length === 0) continue
-    if (!existsSync(join(root, dir, 'tsconfig.host.json'))) {
-      fail(`${dir} 的 tsdown 入口缺 ${missing.join(', ')} 且无包级 tsconfig.host.json 可补发；需人工修复，current 未动`)
-    }
-    missingByPkg.push(dir)
-  }
-  if (missingByPkg.length > 0 &&
-    !pnpmRun(root, ['exec', 'tsc', '-b', ...missingByPkg.map((d) => join(d, 'tsconfig.host.json'))])) {
-    fail('lib/types 补发（包级 host tsc）失败；current 未动')
   }
 
   if (!pnpmRun(root, ['run', 'build:artifacts'])) fail('release 树构建失败；current 未动')
