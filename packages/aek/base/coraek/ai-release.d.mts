@@ -6,7 +6,7 @@
  */
 
 /** The file name inside the AEK home directory. */
-export declare const AI_RELEASE_FILE: 'ai-release.json'
+export declare const AI_RELEASE_FILE: 'ai-release.json5'
 
 /**
  * The per-key safe defaults. The two keys intentionally differ: `allowed`

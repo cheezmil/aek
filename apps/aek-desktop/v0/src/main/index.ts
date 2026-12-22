@@ -8,6 +8,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { resolveAekHome } from '@cheezmil/coraek/home'
 import { bindHost, isSlot, resolveSlot, slotConfig, slotHome } from '@cheezmil/coraek/slots'
 import { readShellCdpPort } from '@cheezmil/coraek/shell-cdp'
+import { readJson5Store, writeJson5Store } from '@cheezmil/coraek/json5'
 import { readSlotLock, writeSlotLock, clearSlotLock, isPidAlive } from '@cheezmil/coraek/slot-lock'
 import log from 'electron-log/main'
 import { disposeAuxWindows, initAuxWindows, refreshAuxWindows } from './aux-windows.js'
@@ -935,21 +936,21 @@ function registerAccessibility(): void {
   } catch {
     // An older Electron without this API must still start the console.
   }
-  const file = join(SLOT_HOME, 'permissions.json')
+  // The permission snapshot lives in the JSON5 store half; a legacy `.json`
+  // twin migrates lazily on read.
   let previous: Record<string, unknown> = {}
   try {
-    const parsed = JSON.parse(readFileSync(file, 'utf8')) as unknown
+    const parsed = readJson5Store('permissions.json5', SLOT_HOME)
     if (typeof parsed === 'object' && parsed !== null) previous = parsed as Record<string, unknown>
   } catch { /* first launch */ }
   try {
-    mkdirSync(dirname(file), { recursive: true })
-    writeFileSync(file, JSON.stringify({
+    writeJson5Store('permissions.json5', SLOT_HOME, {
       ...previous,
       accessibility: trusted ? 'granted' : 'denied',
       checkedAt: new Date().toISOString(),
       bundleId: SLOT_CFG.bundleId,
       productName: SLOT_CFG.productName,
-    }, null, 2) + '\n', 'utf8')
+    })
   } catch { /* a disk failure must not stop the app */ }
 }
 

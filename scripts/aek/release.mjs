@@ -17,7 +17,7 @@
  *     is the main worktree (or --work-dir / $AEK_WORK_TREE)
  *   Overrides: --work-dir / $AEK_WORK_TREE, --release-dir / $AEK_RELEASE_TREE.
  *
- * Machine-local state (NOT in the repo): <slot data root>/release-state.json
+ * Machine-local state (NOT in the repo): <slot data root>/release-state.json5
  * records currentTag / previousTag so `--rollback` without a ref restores
  * the pre-release pin.
  *
@@ -64,12 +64,13 @@
  * @module scripts/aek/release
  */
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { get as httpGet } from 'node:http'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { listenPids, SLOTS, slotHome, dualTreeLayout, isBuildFresh, slotWebUp, pruneDistApp, settleSlotShells } from './shared-logic.mjs'
 import { buildFlagsEnv } from './build-flags.mjs'
+import { readJson5Store, writeJson5Store } from '../../packages/aek/base/coraek/json5-store.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const NODE = process.execPath
@@ -145,13 +146,14 @@ function workHead() {
 
 // ── Release state (machine-local, per-slot data root) ───────────────────────
 
-const STATE_FILE = join(slotHome('aek'), 'release-state.json')
+const STATE_ROOT = slotHome('aek')
+const STATE_FILE_NAME = 'release-state.json5'
 
 /** @returns {{ currentTag?: string, previousTag?: string, history?: { tag: string, at: string }[] }} */
 function readState() {
-  if (!existsSync(STATE_FILE)) return {}
   try {
-    return JSON.parse(readFileSync(STATE_FILE, 'utf8'))
+    const parsed = readJson5Store(STATE_FILE_NAME, STATE_ROOT)
+    return parsed !== null && typeof parsed === 'object' ? parsed : {}
   } catch {
     return {}
   }
@@ -159,8 +161,7 @@ function readState() {
 
 /** @param {{ currentTag?: string, previousTag?: string, history?: { tag: string, at: string }[] }} state */
 function writeState(state) {
-  mkdirSync(dirname(STATE_FILE), { recursive: true })
-  writeFileSync(STATE_FILE, JSON.stringify(state, null, 2) + '\n', 'utf8')
+  writeJson5Store(STATE_FILE_NAME, STATE_ROOT, state)
 }
 
 /** @returns {string} the tag the release 树 currently pins, if any. */
@@ -516,7 +517,7 @@ function plan() {
   lines.push(`[release] 动作 = ${ROLLBACK ? `回滚 → ${TARGET ?? '（无目标：state 无 previousTag 且未显式给 --rollback <tag>，执行会拒）'}` : `发布 ${CREATES_TAG ? `（新建 tag ${TARGET} @ work 树 HEAD ${String(head).slice(0, 8)}）` : `（现有 ref ${TARGET}）`}`}`)
   lines.push(`  current ${WORK_DIR}（HEAD ${String(head).slice(0, 8)}）`)
   lines.push(`  next    ${RELEASE_DIR}（现钉 ${pin}；tracked ${releaseClean.clean ? '干净' : `不干净 ${String(releaseClean.dirtyLines.length)} 条——冻结树漂移，执行会先拒`}）`)
-  lines.push(`  state   ${STATE_FILE} → current=${state.currentTag ?? '（无）'} previous=${state.previousTag ?? '（无）'}`)
+  lines.push(`  state   ${join(STATE_ROOT, STATE_FILE_NAME)} → current=${state.currentTag ?? '（无）'} previous=${state.previousTag ?? '（无）'}`)
   {
     const bk = mainBookkeeping(TARGET)
     lines.push(bk.ok

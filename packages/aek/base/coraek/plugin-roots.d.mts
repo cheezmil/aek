@@ -1,7 +1,7 @@
 /**
  * Type declarations for `@cheezmil/coraek/plugin-roots` (per-slot extra
  * plugin roots — out-of-repo personal A2 plugins declared in
- * `<AEK_HOME>/plugin-roots.json`).
+ * `<AEK_HOME>/plugin-roots.json5`).
  *
  * @module @cheezmil/coraek/plugin-roots
  */

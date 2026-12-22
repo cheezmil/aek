@@ -295,21 +295,26 @@ const manifestAlign = {
 /**
  * X2: the runtime store went from "one capability per isolated process,
  * keyed by capability" to "numbered runtime containers that may host
- * SEVERAL capabilities, keyed by runtime" (`runtime-modes.json` v3 with
+ * SEVERAL capabilities, keyed by runtime" (`runtime-modes.json5` v3 with
  * `assignments` + `containers`, labels re-keyed to the runtime id, the
- * supervisor `capabilities.json` rows re-keyed to their runtime). Both files
- * travel together; the pure writer lives in `runtimes.mjs` (unit-testable,
- * idempotent — a v2-shaped document answers zero writes).
+ * supervisor `capabilities.json5` rows re-keyed to their runtime). Both
+ * files travel together; the pure writer lives in `runtimes.mjs`
+ * (unit-testable, idempotent — a v2-shaped document answers zero writes).
+ *
+ * The stores are JSON5 now: on a slot that still carries the pre-upgrade
+ * `.json` twins, the read path of `runtime.mjs` / `external-supervisor.mjs`
+ * migrates them lazily (byte-verbatim copy, then unlink), so by the time a
+ * later boot re-runs any pending schema work the `.json5` files exist.
  *
  * @type {Step}
  */
 const runtimesV2 = {
   version: 4,
   id: 'runtimes-v2',
-  title: 'runtime-modes.json v2 多租户运行时（assignments + containers）+ capabilities.json 按运行时重键',
+  title: 'runtime-modes.json5 v2 多租户运行时（assignments + containers）+ capabilities.json5 按运行时重键',
   run(ctx) {
-    const runtimeModesFile = join(ctx.home, 'runtime-modes.json')
-    const capabilitiesFile = join(ctx.home, 'capabilities.json')
+    const runtimeModesFile = join(ctx.home, 'runtime-modes.json5')
+    const capabilitiesFile = join(ctx.home, 'capabilities.json5')
     const writes = runtimesV2MigrationWrites({
       runtimeModesText: ctx.read(runtimeModesFile),
       runtimeModesPath: runtimeModesFile,

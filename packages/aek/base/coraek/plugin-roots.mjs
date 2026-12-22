@@ -5,7 +5,7 @@
  * `scanPackageDirs`) walk the repository tree (dev) or the install scope dir
  * (production). A user's personal A2 plugins live OUTSIDE the repository
  * (a private plugins directory the user keeps under their own home), so the
- * per-slot data root declares them: `<AEK_HOME>/plugin-roots.json` —
+ * per-slot data root declares them: `<AEK_HOME>/plugin-roots.json5` —
  *
  *   { "roots": [ "/abs/dir/containing/plugin/packages" ] }
  *
@@ -21,12 +21,13 @@
  * @module @cheezmil/coraek/plugin-roots
  */
 
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
 import { resolveAekHome } from './home.mjs'
+import { readJson5Store } from './json5-store.mjs'
 
 /** The plugin-roots declaration file name inside a slot's data root. */
-export const PLUGIN_ROOTS_FILE = 'plugin-roots.json'
+export const PLUGIN_ROOTS_FILE = 'plugin-roots.json5'
 
 /**
  * Absolute path of the plugin-roots declaration file for the current slot.
@@ -44,16 +45,12 @@ export function pluginRootsPath(env = process.env) {
  * file is absent or every entry is invalid).
  */
 export function extraPluginRoots(env = process.env) {
-  let raw
-  try {
-    raw = readFileSync(pluginRootsPath(env), 'utf8')
-  } catch {
-    return []
-  }
   let doc
   try {
-    doc = JSON.parse(raw)
+    doc = readJson5Store(PLUGIN_ROOTS_FILE, resolveAekHome(env))
   } catch {
+    // a corrupt store (or an unmigratable legacy twin) yields the empty
+    // list — this module must never take the host down.
     return []
   }
   const list = doc && Array.isArray(doc.roots) ? doc.roots : []

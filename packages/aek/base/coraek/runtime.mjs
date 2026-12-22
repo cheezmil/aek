@@ -11,22 +11,24 @@
  *
  * This module is the *pure policy half* of that boundary: it decides the
  * effective mode and the reason, and persists the user's *selective* choice
- * (only class ① is ever written here) to `<AEK_HOME>/runtime-modes.json` via
+ * (only class ① is ever written here) to `<AEK_HOME>/runtime-modes.json5` via
  * `@cheezmil/coraek/home` — no hardcoded paths, no upstream knowledge.
  *
- * It is intentionally zero-dependency: it only reads/writes the store and runs
- * the decision table. The actual process management (spawn / adopt / dispose)
- * lives in `external-supervisor.mjs` and is reused unchanged for the
+ * It is intentionally lean: it only reads/writes the store (through
+ * `./json5-store.mjs`) and runs the decision table. The actual process
+ * management (spawn / adopt / dispose) lives in `external-supervisor.mjs`
+ * and is reused unchanged for the
  * `isolate` topology; the `share` topology is the pre-existing in-process
  * cordis loading. This module does NOT start or stop anything.
  *
  * @module @cheezmil/coraek/runtime
  */
 
-import { existsSync, readFileSync, writeFileSync, renameSync, mkdirSync, readdirSync, realpathSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs'
 import { dirname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { extraPluginRoots } from './plugin-roots.mjs'
+import { readJson5Store, writeJson5Store } from './json5-store.mjs'
 
 /** The only two runtime topologies a capability can run in. */
 export const RUNTIME_MODES = Object.freeze(['share', 'isolate'])
@@ -247,7 +249,7 @@ export function resolveRuntimeMode({ manifest, storedMode }) {
  * @returns {string}
  */
 export function runtimeModesPath(aekHome) {
-  return join(aekHome, 'runtime-modes.json')
+  return join(aekHome, 'runtime-modes.json5')
 }
 
 /**
@@ -257,16 +259,18 @@ export function runtimeModesPath(aekHome) {
  * @returns {Record<string, 'share' | 'isolate'>}
  */
 export function readRuntimeModes(aekHome) {
+  let doc
   try {
-    const raw = readFileSync(runtimeModesPath(aekHome), 'utf8')
-    const doc = JSON.parse(raw)
-    if (doc && typeof doc === 'object' && doc.modes !== null && typeof doc.modes === 'object') {
-      return doc.modes
-    }
-    return {}
+    doc = readJson5Store('runtime-modes.json5', aekHome)
   } catch {
+    // a corrupt store (or an unmigratable legacy twin) is the fresh-install
+    // shape: no user choice recorded.
     return {}
   }
+  if (doc && typeof doc === 'object' && doc.modes !== null && typeof doc.modes === 'object') {
+    return doc.modes
+  }
+  return {}
 }
 
 /**
@@ -338,10 +342,11 @@ export const RUNTIME_DOC_VERSION = 3
 export function readRuntimeDocV2(aekHome) {
   let doc
   try {
-    const raw = readFileSync(runtimeModesPath(aekHome), 'utf8')
-    const parsed = JSON.parse(raw)
+    const parsed = readJson5Store('runtime-modes.json5', aekHome)
     doc = parsed !== null && typeof parsed === 'object' ? parsed : {}
   } catch {
+    // a corrupt store (or an unmigratable legacy twin) is the fresh-install
+    // shape, not an error.
     doc = {}
   }
   const modes = doc.modes !== null && typeof doc.modes === 'object' ? doc.modes : {}
@@ -358,17 +363,13 @@ export function readRuntimeDocV2(aekHome) {
  * @returns {{ ok: boolean, problems: string[] }}
  */
 export function writeRuntimeDocV2(aekHome, doc) {
-  const target = runtimeModesPath(aekHome)
-  mkdirSync(dirname(target), { recursive: true })
-  const tmp = `${target}.tmp-${process.pid}`
-  writeFileSync(tmp, `${JSON.stringify({
+  writeJson5Store('runtime-modes.json5', aekHome, {
     version: RUNTIME_DOC_VERSION,
     modes: { ...doc.modes },
     assignments: { ...doc.assignments },
     labels: { ...doc.labels },
     containers: { ...doc.containers },
-  }, null, 2)}\n`)
-  renameSync(tmp, target)
+  })
   return { ok: true, problems: [] }
 }
 

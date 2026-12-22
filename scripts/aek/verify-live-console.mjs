@@ -15,10 +15,11 @@
  * @module scripts/aek/verify-live-console
  */
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { SLOTS, slotConfig, slotHome } from '../../packages/aek/base/coraek/slots.mjs'
+import { readJson5Store } from '../../packages/aek/base/coraek/json5-store.mjs'
 import { devAppDirForSlot, prodAppDirForSlot } from './shared-logic.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -179,16 +180,16 @@ if (devShells === 1) {
   process.stdout.write('SKIPPED  CDP — the packaged app does not open a debugging port\n')
 }
 
-// 5. R20: startup accessibility registration wrote its result file.
-const permissionsFile = join(slotHome('aek'), 'permissions.json')
+// 5. R20: startup accessibility registration wrote its result file
+// (JSON5 store half; a legacy `.json` twin migrates lazily on read).
 let permissionText = 'missing'
-if (existsSync(permissionsFile)) {
-  try {
-    const parsed = JSON.parse(readFileSync(permissionsFile, 'utf8'))
+try {
+  const parsed = readJson5Store('permissions.json5', slotHome('aek'))
+  if (parsed !== null) {
     permissionText = `accessibility=${String(parsed.accessibility)} bundle=${String(parsed.bundleId)}`
-  } catch {
-    permissionText = 'unreadable'
   }
+} catch {
+  permissionText = 'unreadable'
 }
 check('accessibility registration', permissionText.startsWith('accessibility='), permissionText)
 

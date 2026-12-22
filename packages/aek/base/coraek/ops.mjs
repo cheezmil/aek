@@ -8,8 +8,9 @@
  * on, which are done, where it failed, and whether the host is about to
  * apply it on its next start.
  *
- * The ledger is a plain JSON file under `<AEK_HOME>/plugin-ops.json` (zero
- * dependency, atomic tmp + rename, last-wins). Both the coraek HOST (the
+ * The ledger is a plain JSON5 file under `<AEK_HOME>/plugin-ops.json5`
+ * (atomic tmp + rename, last-wins; the one-shot `.json` → `.json5` legacy
+ * migration happens lazily on read). Both the coraek HOST (the
  * runtime / ops routes) and the `aek-websearch` plugin (the plugin-console
  * restart face) append to it, so one GET answers every "in flight" action
  * across both owners. In-flight entries are `running`; entries that only
@@ -22,8 +23,9 @@
  */
 
 import { randomUUID } from 'node:crypto'
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
+
+import { readJson5Store, writeJson5Store } from './json5-store.mjs'
 
 /** Keep the file small: the console shows the tail, the rest scrolls off. */
 const MAX_OPS = 100
@@ -35,7 +37,7 @@ const MAX_OPS = 100
  * @returns {string}
  */
 export function opsPath(aekHome) {
-  return join(aekHome, 'plugin-ops.json')
+  return join(aekHome, 'plugin-ops.json5')
 }
 
 /**
@@ -65,13 +67,14 @@ export function opsPath(aekHome) {
  * @returns {OpEntry[]}
  */
 export function readOps(aekHome) {
+  let parsed
   try {
-    const parsed = JSON.parse(readFileSync(opsPath(aekHome), 'utf8'))
-    if (parsed === null || typeof parsed !== 'object' || !Array.isArray(parsed.ops)) return []
-    return parsed.ops
+    parsed = readJson5Store('plugin-ops.json5', aekHome)
   } catch {
     return []
   }
+  if (parsed === null || typeof parsed !== 'object' || !Array.isArray(parsed.ops)) return []
+  return parsed.ops
 }
 
 /**
@@ -80,11 +83,7 @@ export function readOps(aekHome) {
  * @param {OpEntry[]} ops
  */
 function writeOps(aekHome, ops) {
-  const target = opsPath(aekHome)
-  mkdirSync(dirname(target), { recursive: true })
-  const tmp = `${target}.tmp-${process.pid}`
-  writeFileSync(tmp, `${JSON.stringify({ version: 1, ops: ops.slice(-MAX_OPS) }, null, 2)}\n`)
-  renameSync(tmp, target)
+  writeJson5Store('plugin-ops.json5', aekHome, { version: 1, ops: ops.slice(-MAX_OPS) })
 }
 
 /**

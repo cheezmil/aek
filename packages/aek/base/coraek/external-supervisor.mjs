@@ -10,7 +10,7 @@
  * fetch or audit.
  *
  * Ownership rules (matching the rest of this repository):
- *   - state store: `<AEK_HOME>/capabilities.json` (via `@cheezmil/coraek/home`;
+ *   - state store: `<AEK_HOME>/capabilities.json5` (via `@cheezmil/coraek/home`;
  *     no absolute path is ever hardcoded here);
  *   - an instance the supervisor SPAWNS is tracked by pid and is the only
  *     kind it may stop (SIGTERM, bounded 5s wait, NO escalation to SIGKILL,
@@ -23,8 +23,9 @@
  * @module @cheezmil/coraek/external-supervisor
  */
 import { spawn, execFile } from 'node:child_process'
-import { mkdirSync, renameSync, statSync, appendFileSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, renameSync, statSync, appendFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { readJson5Store, writeJson5Store } from './json5-store.mjs'
 import { promisify } from 'node:util'
 import { resolveAekHome } from './home.mjs'
 import {
@@ -94,37 +95,33 @@ export class CapabilitySupervisor {
 
   /** Absolute path of the state store (derived, never hardcoded). */
   storePath() {
-    return join(this._aekHome, 'capabilities.json')
+    return join(this._aekHome, 'capabilities.json5')
   }
 
   /**
    * Read the registry. A missing store is an empty registry, not an error.
+   * (The JSON5 store half migrates a legacy `.json` twin lazily on read.)
    * @returns {Promise<Record<string, ProviderEntry>>}
    */
   async list() {
+    let doc
     try {
-      const raw = readFileSync(this.storePath(), 'utf8')
-      const doc = JSON.parse(raw)
-      if (doc !== null && typeof doc === 'object' && doc.providers !== null && typeof doc.providers === 'object') {
-        return doc.providers
-      }
-      return {}
+      doc = readJson5Store('capabilities.json5', this._aekHome)
     } catch {
       return {}
     }
+    if (doc !== null && typeof doc === 'object' && doc.providers !== null && typeof doc.providers === 'object') {
+      return doc.providers
+    }
+    return {}
   }
 
   /**
-   * Write the registry atomically (tmp + rename).
+   * Write the registry (atomic tmp + rename through the JSON5 store half).
    * @param {Record<string, ProviderEntry>} providers
    */
   writeStore(providers) {
-    const doc = { version: 1, providers }
-    const target = this.storePath()
-    mkdirSync(dirname(target), { recursive: true })
-    const tmp = `${target}.tmp-${process.pid}`
-    writeFileSync(tmp, `${JSON.stringify(doc, null, 2)}\n`)
-    renameSync(tmp, target)
+    writeJson5Store('capabilities.json5', this._aekHome, { version: 1, providers })
   }
 
   /**

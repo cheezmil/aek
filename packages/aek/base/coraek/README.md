@@ -91,7 +91,7 @@ loading (bundle + `apply(ctx)`), which this layer must never intercept.
   headers and bare newline-delimited JSON — with `JsonRpcStream` auto-detecting
   either from the first byte.
 - **Supervisor** (`external-supervisor.mjs`). One `CapabilitySupervisor` owns
-  the state store at `<AEK_HOME>/capabilities.json`, spawns stdio providers as
+  the state store at `<AEK_HOME>/capabilities.json5`, spawns stdio providers as
   `execFile`-style children (no shell), and enforces the safety rules:
   **single instance** (a live recorded pid is *adopted*, never re-spawned),
   **attached instances are never killed** (stop is report-only), and graceful
@@ -133,7 +133,7 @@ under the supervisor above). Strong-copyleft and native capabilities are
 - **Policy core** (`runtime.mjs`, zero-dependency). `resolveRuntimeMode` is a
   pure decision table: `license-forced` > `runtime-forced` > `user-select` >
   `default-share`. The user's selective choices live in
-  `<AEK_HOME>/runtime-modes.json` (`readRuntimeModes` / `writeRuntimeMode`),
+  `<AEK_HOME>/runtime-modes.json5` (`readRuntimeModes` / `writeRuntimeMode`),
   derived through `@cheezmil/coraek/home` — never hardcoded.
 - **Boot-time topology switch** (`runtime.mjs` + `src/capability-api.ts`).
   When the host registers its capability API, `bootIsolateRuntimePackages`

@@ -6,7 +6,7 @@
  */
 
 /** The file name inside the AEK home directory. */
-export declare const BUILD_FLAGS_FILE: 'build-flags.json'
+export declare const BUILD_FLAGS_FILE: 'build-flags.json5'
 
 /**
  * The build-flags document. Missing / corrupt file = the safe default

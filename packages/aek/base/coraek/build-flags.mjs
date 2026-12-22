@@ -9,7 +9,7 @@
  * distributed build). The operator toggles it in the console's 插件与程序
  * panel; the fact is a persisted file, not an in-host memory state:
  *
- *   `<AEK_HOME>/build-flags.json` = `{ "sourcemap": false }`
+ *   `<AEK_HOME>/build-flags.json5` = `{ "sourcemap": false }`
  *
  * Consumers read the FILE, not an API (same split as `ai-release.mjs`):
  * - the console switch writes it through the host route
@@ -22,18 +22,20 @@
  * Missing or corrupt file = `{ sourcemap: false }` (the safe default: no
  * maps, the historical build shape).
  *
- * Zero-dependency I/O half at the package root (node builtins allowed, same
- * convention as `ai-release.mjs`); the route layer lives in
+ * JSON5 store half at the package root (reads / writes go through
+ * `./json5-store.mjs`; the one-shot `.json` → `.json5` legacy migration
+ * happens lazily on read); the route layer lives in
  * `src/build-flags-api.ts` (client-shaped tsconfig, no ambient node types).
  *
  * @module @cheezmil/coraek/build-flags
  */
 
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
+
+import { readJson5Store, writeJson5Store } from './json5-store.mjs'
 
 /** The file name inside the AEK home directory. */
-export const BUILD_FLAGS_FILE = 'build-flags.json'
+export const BUILD_FLAGS_FILE = 'build-flags.json5'
 
 /**
  * The store path inside the AEK home.
@@ -51,19 +53,16 @@ export function buildFlagsPath(aekHome) {
  * @returns {{ sourcemap: boolean }}
  */
 export function readBuildFlags(aekHome) {
-  let raw
+  let doc
   try {
-    raw = readFileSync(buildFlagsPath(aekHome), 'utf8')
+    doc = readJson5Store(BUILD_FLAGS_FILE, aekHome)
   } catch {
+    // a corrupt store (or an unmigratable legacy twin) falls through to the
+    // safe default.
     return { sourcemap: false }
   }
-  try {
-    const doc = JSON.parse(raw)
-    if (doc !== null && typeof doc === 'object' && typeof doc.sourcemap === 'boolean') {
-      return { sourcemap: doc.sourcemap }
-    }
-  } catch {
-    // fall through to the safe default
+  if (doc !== null && typeof doc === 'object' && typeof doc.sourcemap === 'boolean') {
+    return { sourcemap: doc.sourcemap }
   }
   return { sourcemap: false }
 }
@@ -84,10 +83,6 @@ export function writeBuildFlags(aekHome, sourcemap) {
     problems.push('aekHome must be a non-empty string')
     return { ok: false, problems }
   }
-  const target = buildFlagsPath(aekHome)
-  const tmp = join(dirname(target), `${BUILD_FLAGS_FILE}.tmp`)
-  mkdirSync(dirname(target), { recursive: true })
-  writeFileSync(tmp, JSON.stringify({ sourcemap }, null, 2) + '\n', 'utf8')
-  renameSync(tmp, target)
+  writeJson5Store(BUILD_FLAGS_FILE, aekHome, { sourcemap })
   return { ok: true, problems }
 }

@@ -5,7 +5,7 @@
  * AEK_HOME is touched — the store uses a temp directory.
  */
 import { describe, expect, it, afterEach } from 'vitest'
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, sep } from 'node:path'
 import {
@@ -133,7 +133,7 @@ describe('runtime mode model', () => {
     })
   })
 
-  describe('store (runtime-modes.json)', () => {
+  describe('store (runtime-modes.json5)', () => {
     let aekHome: string
     afterEach(() => {
       if (aekHome !== undefined) rmSync(aekHome, { recursive: true, force: true })
@@ -142,6 +142,19 @@ describe('runtime mode model', () => {
     it('missing store reads as an empty map', () => {
       aekHome = mkdtempSync(join(tmpdir(), 'aek-runtime-home-'))
       expect(readRuntimeModes(aekHome)).toEqual({})
+    })
+
+    it('migrates a legacy `.json` twin lazily on read', () => {
+      aekHome = mkdtempSync(join(tmpdir(), 'aek-runtime-home-'))
+      // A pre-JSON5 v3-shaped document in the legacy `.json` twin.
+      writeFileSync(join(aekHome, 'runtime-modes.json'), `${JSON.stringify({ version: 3, modes: { 'aek-websearch': 'isolate' } })}\n`)
+      // The first read migrates `.json` → `.json5` and reports the content.
+      expect(readRuntimeModes(aekHome)).toEqual({ 'aek-websearch': 'isolate' })
+      expect(runtimeModesPath(aekHome)).toBe(join(aekHome, 'runtime-modes.json5'))
+      expect(existsSync(join(aekHome, 'runtime-modes.json5'))).toBe(true)
+      expect(existsSync(join(aekHome, 'runtime-modes.json'))).toBe(false)
+      // A second read is stable (no re-migration, same document).
+      expect(readRuntimeModes(aekHome)).toEqual({ 'aek-websearch': 'isolate' })
     })
 
     it('write + read round-trips the choice', () => {
@@ -162,7 +175,7 @@ describe('runtime mode model', () => {
 
     it('the path is derived from aekHome, never hardcoded', () => {
       aekHome = mkdtempSync(join(tmpdir(), 'aek-runtime-home-'))
-      expect(runtimeModesPath(aekHome)).toBe(join(aekHome, 'runtime-modes.json'))
+      expect(runtimeModesPath(aekHome)).toBe(join(aekHome, 'runtime-modes.json5'))
       expect(RUNTIME_MODES).toEqual(['share', 'isolate'])
     })
   })

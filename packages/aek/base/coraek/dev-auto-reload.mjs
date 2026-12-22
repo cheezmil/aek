@@ -11,11 +11,11 @@
  * "I edited the UI but the shell is stale" trap. This module closes that gap
  * with two persisted facts under `<AEK_HOME>`:
  *
- *   `dev-auto-reload.json`   = `{ "autoReload": true }`
+ *   `dev-auto-reload.json5`  = `{ "autoReload": true }`
  *     the operator's switch, written through the host route
  *     (`/api/aek/dev-auto-reload`, see `src/dev-auto-reload-api.ts`).
  *
- *   `dev-reload-stamp.json`  = `{ "ts": "<ms>" }`
+ *   `dev-reload-stamp.json5` = `{ "ts": "<ms>" }`
  *     the dev build's completion marker. `dev-web.ts` rewrites it whenever a
  *     console build lands; the running renderer polls the host route for the
  *     stamp and, while `autoReload` is on, reloads the window when the stamp
@@ -29,22 +29,24 @@
  * The stamp file is a dev-only fact: absent means "no build since boot", so a
  * reader returns `null` rather than an error.
  *
- * Zero-dependency I/O half at the package root (node builtins allowed, same
- * convention as `ai-release.mjs` / `build-flags.mjs`); the route layer lives
- * in `src/dev-auto-reload-api.ts` (client-shaped tsconfig, no ambient node
+ * JSON5 store half at the package root (reads / writes go through
+ * `./json5-store.mjs`; the one-shot `.json` → `.json5` legacy migration
+ * happens lazily on read); the route layer lives in
+ * `src/dev-auto-reload-api.ts` (client-shaped tsconfig, no ambient node
  * types).
  *
  * @module @cheezmil/coraek/dev-auto-reload
  */
 
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
+
+import { readJson5Store, writeJson5Store } from './json5-store.mjs'
 
 /** The switch file name inside the AEK home directory. */
-export const DEV_AUTO_RELOAD_FILE = 'dev-auto-reload.json'
+export const DEV_AUTO_RELOAD_FILE = 'dev-auto-reload.json5'
 
 /** The build-stamp file name inside the AEK home directory. */
-export const DEV_RELOAD_STAMP_FILE = 'dev-reload-stamp.json'
+export const DEV_RELOAD_STAMP_FILE = 'dev-reload-stamp.json5'
 
 /**
  * The safe default. Unlike `ai-release.allowed` (default off, ask in
@@ -69,18 +71,14 @@ export function devAutoReloadPath(aekHome) {
  */
 export function readDevAutoReload(aekHome) {
   const doc = { ...DEV_AUTO_RELOAD_DEFAULTS }
-  let raw
+  let parsed
   try {
-    raw = readFileSync(devAutoReloadPath(aekHome), 'utf8')
-  } catch {
-    return doc
-  }
-  try {
-    const parsed = JSON.parse(raw)
-    if (typeof parsed?.autoReload === 'boolean') doc.autoReload = parsed.autoReload
+    parsed = readJson5Store(DEV_AUTO_RELOAD_FILE, aekHome)
   } catch {
     // corrupt file: the default stands
+    return doc
   }
+  if (typeof parsed?.autoReload === 'boolean') doc.autoReload = parsed.autoReload
   return doc
 }
 
@@ -100,11 +98,7 @@ export function writeDevAutoReload(aekHome, on) {
     problems.push('aekHome must be a non-empty string')
     return { ok: false, problems }
   }
-  const target = devAutoReloadPath(aekHome)
-  const tmp = join(dirname(target), `${DEV_AUTO_RELOAD_FILE}.tmp`)
-  mkdirSync(dirname(target), { recursive: true })
-  writeFileSync(tmp, JSON.stringify({ autoReload: on }, null, 2) + '\n', 'utf8')
-  renameSync(tmp, target)
+  writeJson5Store(DEV_AUTO_RELOAD_FILE, aekHome, { autoReload: on })
   return { ok: true, problems }
 }
 
@@ -121,20 +115,14 @@ export function devReloadStampPath(aekHome) {
  * @returns {string|null}
  */
 export function readDevReloadStamp(aekHome) {
-  if (!existsSync(devReloadStampPath(aekHome))) return null
-  let raw
+  let parsed
   try {
-    raw = readFileSync(devReloadStampPath(aekHome), 'utf8')
+    parsed = readJson5Store(DEV_RELOAD_STAMP_FILE, aekHome)
   } catch {
     return null
   }
-  try {
-    const parsed = JSON.parse(raw)
-    const ts = parsed?.ts
-    return typeof ts === 'string' ? ts : null
-  } catch {
-    return null
-  }
+  const ts = parsed?.ts
+  return typeof ts === 'string' ? ts : null
 }
 
 /**
@@ -154,10 +142,6 @@ export function writeDevReloadStamp(aekHome, ts) {
     problems.push('aekHome must be a non-empty string')
     return { ok: false, problems }
   }
-  const target = devReloadStampPath(aekHome)
-  const tmp = join(dirname(target), `${DEV_RELOAD_STAMP_FILE}.tmp`)
-  mkdirSync(dirname(target), { recursive: true })
-  writeFileSync(tmp, JSON.stringify({ ts }, null, 2) + '\n', 'utf8')
-  renameSync(tmp, target)
+  writeJson5Store(DEV_RELOAD_STAMP_FILE, aekHome, { ts })
   return { ok: true, problems }
 }

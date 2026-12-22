@@ -240,14 +240,14 @@ describe('runtimesV2MigrationWrites (schema step 4)', () => {
     })
     const writes = runtimesV2MigrationWrites({
       runtimeModesText: modesDoc,
-      runtimeModesPath: '/tmp/fixture/runtime-modes.json',
+      runtimeModesPath: '/tmp/fixture/runtime-modes.json5',
       capabilitiesText: capsDoc,
-      capabilitiesPath: '/tmp/fixture/capabilities.json',
+      capabilitiesPath: '/tmp/fixture/capabilities.json5',
     })
     // Two files travel together: the modes doc and the provider re-keying.
     expect(writes).toHaveLength(2)
-    const modesWrite = writes.find(w => w.file.endsWith('runtime-modes.json'))
-    const capsWrite = writes.find(w => w.file.endsWith('capabilities.json'))
+    const modesWrite = writes.find(w => w.file.endsWith('runtime-modes.json5'))
+    const capsWrite = writes.find(w => w.file.endsWith('capabilities.json5'))
     const modesAfter = JSON.parse(modesWrite?.after ?? 'null')
     expect(modesAfter.version).toBe(3)
     // Sorted isolate capabilities → runtime1, runtime2; labels re-keyed to
@@ -273,9 +273,9 @@ describe('runtimesV2MigrationWrites (schema step 4)', () => {
     })
     const writes = runtimesV2MigrationWrites({
       runtimeModesText: modesDoc,
-      runtimeModesPath: '/tmp/fixture/runtime-modes.json',
+      runtimeModesPath: '/tmp/fixture/runtime-modes.json5',
       capabilitiesText: null,
-      capabilitiesPath: '/tmp/fixture/capabilities.json',
+      capabilitiesPath: '/tmp/fixture/capabilities.json5',
     })
     expect(writes).toEqual([])
   })

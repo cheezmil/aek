@@ -22,9 +22,8 @@
  */
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
 import { resolveAekHomeStrict } from '@cheezmil/coraek/home'
+import { readJson5Store, writeJson5Store } from '@cheezmil/coraek/json5'
 
 /** Route serving the access settings (GET = read, POST = update). */
 export const ACCESS_API_PATH = '/api/aek/access'
@@ -76,30 +75,30 @@ const DEFAULT_ACCESS: StoredAccess = {
   passwordHash: '',
 }
 
-/** @returns the settings file inside this slot's data root. */
-function accessFile(): string {
-  return join(resolveAekHomeStrict(), 'access-settings.json')
-}
+/** The settings file name inside this slot's data root (JSON5 store half). */
+const ACCESS_SETTINGS_FILE = 'access-settings.json5'
 
 /**
  * Read the stored configuration, tolerating a missing or malformed file.
+ * The JSON5 store half migrates a legacy `.json` twin lazily on read.
  * @returns a normalised configuration.
  */
 export function readAccess(): StoredAccess {
+  let parsed: unknown
   try {
-    const parsed = JSON.parse(readFileSync(accessFile(), 'utf-8')) as unknown
-    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return { ...DEFAULT_ACCESS }
-    const raw = parsed as Record<string, unknown>
-    return {
-      publicMode: raw.publicMode === true,
-      allowlist: Array.isArray(raw.allowlist)
-        ? raw.allowlist.filter((item): item is string => typeof item === 'string').slice(0, MAX_ALLOWLIST)
-        : [],
-      username: typeof raw.username === 'string' ? raw.username : '',
-      passwordHash: typeof raw.passwordHash === 'string' ? raw.passwordHash : '',
-    }
+    parsed = readJson5Store(ACCESS_SETTINGS_FILE, resolveAekHomeStrict())
   } catch {
     return { ...DEFAULT_ACCESS }
+  }
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return { ...DEFAULT_ACCESS }
+  const raw = parsed as Record<string, unknown>
+  return {
+    publicMode: raw.publicMode === true,
+    allowlist: Array.isArray(raw.allowlist)
+      ? raw.allowlist.filter((item): item is string => typeof item === 'string').slice(0, MAX_ALLOWLIST)
+      : [],
+    username: typeof raw.username === 'string' ? raw.username : '',
+    passwordHash: typeof raw.passwordHash === 'string' ? raw.passwordHash : '',
   }
 }
 
@@ -187,9 +186,7 @@ export function writeAccess(update: AccessUpdate): { ok: true; view: AccessView 
     return { ok: false, message: 'public access requires a username and a password' }
   }
   const next: StoredAccess = { publicMode, username, allowlist, passwordHash }
-  const file = accessFile()
-  mkdirSync(dirname(file), { recursive: true })
-  writeFileSync(file, JSON.stringify(next, null, 2) + '\n', 'utf-8')
+  writeJson5Store(ACCESS_SETTINGS_FILE, resolveAekHomeStrict(), next)
   return { ok: true, view: accessView() }
 }
 

@@ -10,7 +10,7 @@
  * local filesystems, no `O_EXCL` NFS caveats, works cross-platform).
  *
  * Layout:
- *   <container>/lanes.json      the registry (machine-local data, not source)
+ *   <container>/lanes.json5    the registry (machine-local data, not source)
  *   <container>/.lanes.lock.d/  the lock dir; holds a pid file
  *
  * Allocation model (borrowed from dapi/port-selector, see the dev notes):
@@ -30,13 +30,14 @@
  * @module @cheezmil/coraek/lanes
  */
 
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { resolveAekRoot } from './home.mjs'
 import { isPidAlive } from './slot-lock.mjs'
+import { readJson5Store, writeJson5Store } from './json5-store.mjs'
 
 /** Registry file name, inside the shared container. */
-export const LANE_REGISTRY_FILENAME = 'lanes.json'
+export const LANE_REGISTRY_FILENAME = 'lanes.json5'
 /** Lock dir name, inside the shared container. */
 export const LANE_LOCK_DIRNAME = '.lanes.lock.d'
 /** A claim whose pid is dead AND older than this is stealable. */
@@ -58,7 +59,7 @@ let cache = { mtime: -1, registry: null }
 /**
  * Absolute path of the registry file.
  * @param {Record<string, string | undefined>} [env]
- * @returns {string} `<container>/lanes.json`.
+ * @returns {string} `<container>/lanes.json5`.
  */
 export function lanesRegistryPath(env = process.env) {
   return join(resolveAekRoot(env), LANE_REGISTRY_FILENAME)
@@ -84,16 +85,17 @@ export function isLaneName(value) {
 export function readLanesRegistry(env = process.env) {
   const path = lanesRegistryPath(env)
   let mtime = -1
-  let text = ''
   if (existsSync(path)) {
     mtime = statSync(path).mtimeMs
-    text = readFileSync(path, 'utf8')
   }
   if (cache.registry && cache.mtime === mtime) return cache.registry
   let registry = { version: 1, lanes: {} }
   try {
-    const parsed = JSON.parse(text || '{}')
-    if (parsed && typeof parsed === 'object' && typeof parsed.lanes === 'object') registry = parsed
+    // The JSON5 store half migrates a legacy `.json` twin lazily on read.
+    const parsed = readJson5Store(LANE_REGISTRY_FILENAME, resolveAekRoot(env))
+    if (parsed !== null && typeof parsed === 'object' && parsed.lanes !== null && typeof parsed.lanes === 'object') {
+      registry = parsed
+    }
   } catch {
     registry = { version: 1, lanes: {} }
   }
@@ -162,10 +164,7 @@ export function withRegistryLock(fn, env = process.env) {
  * @param {Record<string, string | undefined>} [env]
  */
 function writeLanesRegistry(lanes, env = process.env) {
-  const path = lanesRegistryPath(env)
-  const tmp = `${path}.tmp-${process.pid}`
-  writeFileSync(tmp, JSON.stringify({ version: 1, lanes }, null, 2) + '\n')
-  renameSync(tmp, path)
+  writeJson5Store(LANE_REGISTRY_FILENAME, resolveAekRoot(env), { version: 1, lanes })
   cache = { mtime: -1, registry: null }
 }
 

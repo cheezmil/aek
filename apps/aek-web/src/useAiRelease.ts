@@ -1,7 +1,7 @@
 /**
  * The AI auto-release switch (S7, 2026-11-15) + the auto-close-next switch
  * (S9, 2026-11-18): the live read/write of the host-persisted
- * `<AEK_HOME>/ai-release.json` document, served by the coraek host half
+ * `<AEK_HOME>/ai-release.json5` document, served by the coraek host half
  * (`@cheezmil/coraek` ai-release API). When the operator flips `allowed` on,
  * the AI agent may run the release chain (`release.mjs --yes`, which
  * interrupts the live stable instance) WITHOUT asking per run; while it is

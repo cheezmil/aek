@@ -48,7 +48,7 @@ describe('dev-auto-reload store', () => {
     home = freshHome()
     expect(readDevAutoReload(home)).toEqual({ autoReload: true })
     expect(readDevAutoReload(home)).toEqual(DEV_AUTO_RELOAD_DEFAULTS)
-    expect(join(home, 'dev-auto-reload.json')).toBe(devAutoReloadPath(home))
+    expect(join(home, 'dev-auto-reload.json5')).toBe(devAutoReloadPath(home))
   })
 
   it('the default is ON, NOT the OFF safety default of ai-release', () => {

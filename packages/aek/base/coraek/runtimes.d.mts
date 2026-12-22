@@ -20,7 +20,7 @@ export interface RuntimeDoc {
   containers: Record<string, true>
 }
 
-/** Read the full runtime document from `<home>/runtime-modes.json`. */
+/** Read the full runtime document from `<home>/runtime-modes.json5`. */
 export declare function readRuntimeDoc(aekHome: string): RuntimeDoc
 
 /** Persist one RUNTIME operator label (the rest of the document is kept). */
@@ -152,13 +152,13 @@ export interface RuntimesV2Write {
 }
 
 /**
- * Schema step 4 (X2): rewrite a pre-v2 `runtime-modes.json` into the v2
- * multi-tenant document AND re-key the `capabilities.json` provider rows
+ * Schema step 4 (X2): rewrite a pre-v2 `runtime-modes.json5` into the v2
+ * multi-tenant document AND re-key the `capabilities.json5` provider rows
  * onto their runtimes — pure, idempotent, returns the desired writes.
  *
- * @param input.runtimeModesText - the current `runtime-modes.json` bytes (null when absent).
+ * @param input.runtimeModesText - the current `runtime-modes.json5` bytes (null when absent).
  * @param input.runtimeModesPath - its absolute path.
- * @param input.capabilitiesText - the current `capabilities.json` bytes (null when absent).
+ * @param input.capabilitiesText - the current `capabilities.json5` bytes (null when absent).
  * @param input.capabilitiesPath - its absolute path.
  */
 export declare function runtimesV2MigrationWrites(input: {

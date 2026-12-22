@@ -60,6 +60,7 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawn, spawnSync } from 'node:child_process'
 import { resolveAekHomeStrict, strictAekHomePath } from '@cheezmil/coraek/home'
+import { readJson5Store } from '@cheezmil/coraek/json5'
 import { resolveSlot } from '@cheezmil/coraek/slots'
 import { parse, stringify } from 'yaml'
 import { KeyStore } from '@cheezmil/prevent-agent-directly-seeing-key'
@@ -212,11 +213,14 @@ function providersFile(): string {
   return strictAekHomePath('websearch', 'providers.yml')
 }
 
-/** Cached `plugins.json` parse, keyed by mtime so an edit is seen at once. */
+/** The plugin-state file name inside the slot data root (JSON5 store half). */
+const PLUGINS_STATE_FILE = 'plugins.json5'
+
+/** Cached `plugins.json5` parse, keyed by mtime so an edit is seen at once. */
 let pluginsCache: { mtimeMs: number; disabled: Set<string> } | undefined
 
 /**
- * Is a plugin switched off in `<AEK_HOME>/plugins.json`?
+ * Is a plugin switched off in `<AEK_HOME>/plugins.json5`?
  *
  * This is what makes the console's enable / disable switch REAL instead of a
  * note in a file nobody reads: the search routes below are gated on it, so
@@ -230,22 +234,28 @@ let pluginsCache: { mtimeMs: number; disabled: Set<string> } | undefined
  * @returns true when that plugin is persisted as disabled.
  */
 export function pluginSwitchedOff(id: string): boolean {
-  const file = join(aekHome(), 'plugins.json')
+  const root = aekHome()
+  // mtime of the `.json5` store (a legacy `.json` twin migrates lazily on read).
+  let mtimeMs = -1
   try {
-    const { mtimeMs } = statSync(file)
-    if (pluginsCache?.mtimeMs !== mtimeMs) {
-      const parsed = JSON.parse(readFileSync(file, 'utf-8')) as { disabled?: unknown }
-      const list = Array.isArray(parsed.disabled) ? parsed.disabled : []
-      pluginsCache = {
-        mtimeMs,
-        disabled: new Set(list.filter((item): item is string => typeof item === 'string')),
-      }
-    }
-    return pluginsCache.disabled.has(id)
+    mtimeMs = statSync(join(root, PLUGINS_STATE_FILE)).mtimeMs
   } catch {
-    pluginsCache = undefined
-    return false
+    mtimeMs = -1
   }
+  if (pluginsCache?.mtimeMs !== mtimeMs) {
+    let parsed: { disabled?: unknown } | null
+    try {
+      parsed = readJson5Store(PLUGINS_STATE_FILE, root) as { disabled?: unknown } | null
+    } catch {
+      parsed = null
+    }
+    const list = parsed !== null && Array.isArray(parsed.disabled) ? parsed.disabled : []
+    pluginsCache = {
+      mtimeMs,
+      disabled: new Set(list.filter((item): item is string => typeof item === 'string')),
+    }
+  }
+  return pluginsCache.disabled.has(id)
 }
 
 /**

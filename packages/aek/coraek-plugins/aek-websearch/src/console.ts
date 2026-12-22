@@ -18,13 +18,14 @@
  * @module aek-websearch/console
  */
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { execFileSync, spawn } from 'node:child_process'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Context } from '@cheezmil/coraek/types'
 import { resolveAekHomeStrict } from '@cheezmil/coraek/home'
+import { readJson5Store, writeJson5Store } from '@cheezmil/coraek/json5'
 import { SLOT_NAMES, slotConfig, slotHome, webUrl, resolveSlot } from '@cheezmil/coraek/slots'
 import { effectiveCdpPort } from '@cheezmil/coraek/shell-cdp'
 import { readPluginMeta, scanLanguages, pluginClassOf } from '@cheezmil/coraek/plugin-meta'
@@ -736,20 +737,19 @@ function scanPanels(): ConsolePanel[] {
 const LOCKED_PLUGINS: Record<string, '' | 'root'> = {
 }
 
-/** @returns the persisted disabled plugin ids (`<AEK_HOME>/plugins.json`). */
-function pluginsStateFile(): string {
-  return join(resolveAekHomeStrict(), 'plugins.json')
-}
+/** The disabled-plugin ids file name in the slot data root (JSON5 store half). */
+const PLUGINS_STATE_FILE = 'plugins.json5'
 
 /**
  * Read the disabled plugin ids. A missing or malformed file means "every
- * plugin enabled" — never a reason to fail the whole facts request.
+ * plugin enabled" — never a reason to fail the whole facts request. The JSON5
+ * store half migrates a legacy `.json` twin lazily on read.
  * @returns the id set.
  */
 function readDisabledPlugins(): Set<string> {
   try {
-    const parsed = JSON.parse(readFileSync(pluginsStateFile(), 'utf-8')) as unknown
-    const list = (parsed as { disabled?: unknown }).disabled
+    const parsed = readJson5Store(PLUGINS_STATE_FILE, resolveAekHomeStrict()) as unknown
+    const list = (parsed as { disabled?: unknown } | null)?.disabled
     return new Set(Array.isArray(list) ? list.filter((id): id is string => typeof id === 'string') : [])
   } catch {
     return new Set()
@@ -757,15 +757,13 @@ function readDisabledPlugins(): Set<string> {
 }
 
 /**
- * Persist the disabled plugin ids.
+ * Persist the disabled plugin ids (atomic tmp + rename through the JSON5 store half).
  * @param ids - the full set to store.
  * @returns true when the write succeeded.
  */
 function writeDisabledPlugins(ids: ReadonlySet<string>): boolean {
-  const file = pluginsStateFile()
   try {
-    mkdirSync(dirname(file), { recursive: true })
-    writeFileSync(file, `${JSON.stringify({ disabled: [...ids].sort() }, null, 2)}\n`, 'utf-8')
+    writeJson5Store(PLUGINS_STATE_FILE, resolveAekHomeStrict(), { disabled: [...ids].sort() })
     return true
   } catch {
     return false
@@ -1018,9 +1016,12 @@ function skillPath(): string {
  * is the normal first-run state, not an error.
  * @returns the parsed snapshot, or an empty record.
  */
+/** The desktop-written permission snapshot file name (JSON5 store half). */
+const PERMISSIONS_STATE_FILE = 'permissions.json5'
+
 function permissionSnapshot(): Record<string, unknown> {
   try {
-    const parsed = JSON.parse(readFileSync(join(resolveAekHomeStrict(), 'permissions.json'), 'utf-8')) as unknown
+    const parsed = readJson5Store(PERMISSIONS_STATE_FILE, resolveAekHomeStrict()) as unknown
     return typeof parsed === 'object' && parsed !== null ? parsed as Record<string, unknown> : {}
   } catch {
     return {}
@@ -1199,11 +1200,9 @@ export function registerConsole(ctx: Context): void {
       const child = spawn('open', [ACCESSIBILITY_DEEP_LINK], { stdio: 'ignore', detached: true })
       child.on('error', () => { /* surfaced as ok:false below is not possible post-send; logged via unref */ })
       child.unref()
-      const stamp = join(resolveAekHomeStrict(), 'permissions.json')
       try {
-        mkdirSync(dirname(stamp), { recursive: true })
         const previous = permissionSnapshot()
-        writeFileSync(stamp, JSON.stringify({ ...previous, requestedAt: new Date().toISOString() }, null, 2) + '\n', 'utf-8')
+        writeJson5Store(PERMISSIONS_STATE_FILE, resolveAekHomeStrict(), { ...previous, requestedAt: new Date().toISOString() })
       } catch { /* best effort: the pane itself is the real action */ }
       sendJson(res, 200, { ok: true, deepLink: ACCESSIBILITY_DEEP_LINK })
     },

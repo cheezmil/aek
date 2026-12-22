@@ -5,7 +5,7 @@
  * The operator can pre-authorize the AI agent to merge a finished current
  * tree build into the release tree and run it (`release.mjs --yes`, which
  * interrupts the live release-tree instance). That authorization is a persisted,
- * machine-readable fact: `<AEK_HOME>/ai-release.json` =
+ * machine-readable fact: `<AEK_HOME>/ai-release.json5` =
  * `{ "allowed": false, "autoCloseNext": true }`.
  *
  * The second switch (S9) pre-authorizes the AI to CLOSE the AEK Next
@@ -25,22 +25,24 @@
  *   - `autoCloseNext`   missing / corrupt / not-a-boolean = `true`
  *     (user ruling: auto-closing the AI's own dev instances is the expected
  *     behavior; only an EXPLICIT `false` opts out).
- * A valid JSON document missing one key still defaults that key alone —
+ * A valid JSON5 document missing one key still defaults that key alone —
  * never "corrupt file = all fields to defaults" one-size-fits-all.
  *
- * Zero-dependency I/O half at the package root (node builtins allowed, same
- * convention as `runtime.mjs` / `runtimes.mjs` / `build-flags.mjs`); the
- * route layer lives in `src/ai-release-api.ts` (client-shaped tsconfig, no
- * ambient node types).
+ * JSON5 store half at the package root (reads / writes go through
+ * `./json5-store.mjs`; JSON is a subset of JSON5, so hand-edits may carry
+ * comments and trailing commas; the one-shot `.json` → `.json5` legacy
+ * migration happens lazily on read); the route layer lives in
+ * `src/ai-release-api.ts` (client-shaped tsconfig, no ambient node types).
  *
  * @module @cheezmil/coraek/ai-release
  */
 
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
+
+import { readJson5Store, writeJson5Store } from './json5-store.mjs'
 
 /** The file name inside the AEK home directory. */
-export const AI_RELEASE_FILE = 'ai-release.json'
+export const AI_RELEASE_FILE = 'ai-release.json5'
 
 /**
  * The per-key safe defaults. The two keys intentionally differ: `allowed`
@@ -75,16 +77,12 @@ export function aiReleasePath(aekHome) {
  */
 export function readAiRelease(aekHome) {
   const doc = { ...AI_RELEASE_DEFAULTS }
-  let raw
-  try {
-    raw = readFileSync(aiReleasePath(aekHome), 'utf8')
-  } catch {
-    return doc
-  }
   let parsed
   try {
-    parsed = JSON.parse(raw)
+    parsed = readJson5Store(AI_RELEASE_FILE, aekHome)
   } catch {
+    // a corrupt store (or an unmigratable legacy twin) degrades to the
+    // defaults, exactly like the old unreadable-JSON behavior.
     return doc
   }
   if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return doc
@@ -140,7 +138,7 @@ export function writeAiRelease(aekHome, patch) {
   const next = { ...AI_RELEASE_DEFAULTS }
   // Merge order: file on disk (when readable) first, then the patch.
   try {
-    const stored = JSON.parse(readFileSync(aiReleasePath(aekHome), 'utf8'))
+    const stored = readJson5Store(AI_RELEASE_FILE, aekHome)
     if (stored !== null && typeof stored === 'object' && !Array.isArray(stored)) {
       for (const key of KEYS) {
         if (typeof stored[key] === 'boolean') next[key] = stored[key]
@@ -152,10 +150,9 @@ export function writeAiRelease(aekHome, patch) {
   for (const key of KEYS) {
     if (key in patch) next[key] = patch[key]
   }
-  const target = aiReleasePath(aekHome)
-  const tmp = join(dirname(target), `${AI_RELEASE_FILE}.tmp`)
-  mkdirSync(dirname(target), { recursive: true })
-  writeFileSync(tmp, JSON.stringify({ allowed: next.allowed, autoCloseNext: next.autoCloseNext }, null, 2) + '\n', 'utf8')
-  renameSync(tmp, target)
+  writeJson5Store(AI_RELEASE_FILE, aekHome, {
+    allowed: next.allowed,
+    autoCloseNext: next.autoCloseNext,
+  })
   return { ok: true, problems }
 }

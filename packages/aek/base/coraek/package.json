@@ -117,6 +117,10 @@
     "./plugin-roots": {
       "types": "./plugin-roots.d.mts",
       "default": "./plugin-roots.mjs"
+    },
+    "./json5": {
+      "types": "./json5-store.d.mts",
+      "default": "./json5-store.mjs"
     }
   },
   "dsh": {
@@ -199,7 +203,9 @@
     "logging.mjs",
     "logging.d.mts",
     "plugin-roots.mjs",
-    "plugin-roots.d.mts"
+    "plugin-roots.d.mts",
+    "json5-store.mjs",
+    "json5-store.d.mts"
   ],
   "oclif": {
     "bin": "aek",
@@ -216,6 +222,7 @@
   },
   "dependencies": {
     "@oclif/core": "^5.1.11",
+    "json5": "^2.2.3",
     "pino": "^10.4.0",
     "pino-roll": "^4.0.0"
   }

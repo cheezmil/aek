@@ -28,6 +28,8 @@
  * @module @cheezmil/coraek/runtimes
  */
 
+import JSON5 from 'json5'
+
 import { execFileSync } from 'node:child_process'
 import { platform } from 'node:os'
 
@@ -237,7 +239,7 @@ export function runtimesSnapshot(input) {
 
 /**
  * Schema step 4 (X2): rewrite a pre-v2 `runtime-modes.json` into the v2
- * document AND move the capability-keyed `capabilities.json` provider rows
+ * document AND move the capability-keyed `capabilities.json5` provider rows
  * onto their runtime keys, in ONE step (both files travel together).
  *
  * PURE on purpose (the schema runner owns the writes): it receives the two
@@ -304,7 +306,7 @@ export function runtimesV2MigrationWrites(input) {
 /** @param {unknown} text @returns {Record<string, unknown> | null} */
 function safeParse(text) {
   try {
-    const parsed = JSON.parse(text)
+    const parsed = JSON5.parse(text)
     return parsed !== null && typeof parsed === 'object' ? parsed : null
   } catch {
     return null

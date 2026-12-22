@@ -1,6 +1,6 @@
 /**
  * The BUILD-FLAG switch (BB round, 2026-11-16): the live read/write of the
- * host-persisted `<AEK_HOME>/build-flags.json` document, served by the
+ * host-persisted `<AEK_HOME>/build-flags.json5` document, served by the
  * coraek host half (`@cheezmil/coraek/build-flags-api`).
  *
  * `sourcemap` decides whether the NEXT aek-web console build emits source

@@ -1,6 +1,6 @@
 /**
  * The per-slot shell CDP port override (m11254, 2026-12-11): the live
- * read/write of the host-persisted `<slotHome>/shell-cdp-port.json` store,
+ * read/write of the host-persisted `<slotHome>/shell-cdp-port.json5` store,
  * served by the coraek host half (`@cheezmil/coraek` shell-cdp API,
  * `GET/POST /api/aek/shell-cdp`). The operator picks a CDP port freely from
  * the 运行实例 panel; the launcher (`launchShellForSlot`) and the packaged

@@ -15,7 +15,7 @@
 export type ShellCdpSlot = 'aek' | 'next'
 
 /** The file name inside a slot's home root. */
-export declare const SHELL_CDP_FILE: 'shell-cdp-port.json'
+export declare const SHELL_CDP_FILE: 'shell-cdp-port.json5'
 
 /** The valid range for a user-set port. */
 export declare const SHELL_CDP_PORT_RANGE: Readonly<{

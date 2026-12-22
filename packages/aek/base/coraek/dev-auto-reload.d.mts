@@ -6,10 +6,10 @@
  */
 
 /** The switch file name inside the AEK home directory. */
-export declare const DEV_AUTO_RELOAD_FILE: 'dev-auto-reload.json'
+export declare const DEV_AUTO_RELOAD_FILE: 'dev-auto-reload.json5'
 
 /** The build-stamp file name inside the AEK home directory. */
-export declare const DEV_RELOAD_STAMP_FILE: 'dev-reload-stamp.json'
+export declare const DEV_RELOAD_STAMP_FILE: 'dev-reload-stamp.json5'
 
 /**
  * The safe default. Unlike `ai-release.allowed` (default off) this defaults

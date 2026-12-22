@@ -44,7 +44,7 @@ export interface ProviderOptions {
 export declare class CapabilitySupervisor {
   constructor(options?: ProviderOptions)
 
-  /** Absolute path of the state store (`<AEK_HOME>/capabilities.json`). */
+  /** Absolute path of the state store (`<AEK_HOME>/capabilities.json5`). */
   storePath(): string
 
   /** Read the registry; a missing store is an empty registry. */

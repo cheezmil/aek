@@ -171,7 +171,7 @@ interface CdpPortRowProps {
 /**
  * m11254: one slot's custom shell CDP port. The operator types a port
  * (1024–65535) and applies it; the host persists
- * `<slotHome>/shell-cdp-port.json`, and the launcher plus the packaged
+ * `<slotHome>/shell-cdp-port.json5`, and the launcher plus the packaged
  * shell's main process both honour it on the next shell start. Reset
  * clears the override.
  * @param props - slot, live view, in-flight flag, the write action.

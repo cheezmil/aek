@@ -8,7 +8,7 @@
  */
 
 /** Registry file name, inside the shared container (`~/.aek`). */
-export declare const LANE_REGISTRY_FILENAME: 'lanes.json'
+export declare const LANE_REGISTRY_FILENAME: 'lanes.json5'
 /** Lock dir name, inside the shared container. */
 export declare const LANE_LOCK_DIRNAME: string
 /** A claim whose pid is dead AND older than this is stealable. */

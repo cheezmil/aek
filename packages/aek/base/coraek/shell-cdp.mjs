@@ -4,20 +4,22 @@
 // (`--remote-debugging-port=<port>`), taken from the static slot table
 // (`SLOTS.<slot>.cdpPort`: 1686 / 1688). This store lets the operator pick a
 // different port per slot from the console's 运行实例 panel: the override
-// lives in the slot's own home root (`<AEK_HOME>/shell-cdp-port.json`,
-// sibling of ai-release.json) and is read by the launcher
+// lives in the slot's own home root (`<AEK_HOME>/shell-cdp-port.json5`,
+// sibling of ai-release.json5) and is read by the launcher
 // (`launchShellForSlot`) and the kill/inspect paths (`slotOwnedPids` /
 // `slotShellPids`) so a restarted shell is found on its custom port.
 //
-// Zero-dep module: fs/path only; every read degrades to "no override"
-// (null) on missing or corrupt file — never throws, never blocks launch.
+// JSON5 store half (reads / writes go through `./json5-store.mjs`; the
+// one-shot `.json` → `.json5` legacy migration happens lazily on read);
+// every read degrades to "no override" (null) on missing or corrupt file —
+// never throws, never blocks launch.
 
-import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 import { SLOTS, slotConfig, slotHome } from './slots.mjs'
+import { readJson5Store, removeJson5Store, writeJson5Store } from './json5-store.mjs'
 
 /** The file name inside a slot's home root. */
-export const SHELL_CDP_FILE = 'shell-cdp-port.json'
+export const SHELL_CDP_FILE = 'shell-cdp-port.json5'
 
 /** Override range: a user-set port must be a real TCP port. */
 export const SHELL_CDP_PORT_RANGE = Object.freeze({ min: 1024, max: 65535 })
@@ -44,24 +46,17 @@ function isPort(value) {
  */
 export function readShellCdpPort(slot, env = process.env) {
   if (!Object.hasOwn(SLOTS, slot)) return null
-  let path
+  let parsed
   try {
-    path = shellCdpPath(slot, env)
+    parsed = readJson5Store(SHELL_CDP_FILE, slotHome(slot, env))
   } catch {
+    // Corrupt store (or an unmigratable legacy twin): fall back to the slot
+    // table default rather than blocking every launch / kill.
     return null
   }
-  if (!existsSync(path)) return null
-  try {
-    const raw = readFileSync(path, 'utf8')
-    if (raw.trim() === '') return null
-    const parsed = JSON.parse(raw)
-    const port = parsed && typeof parsed === 'object' ? parsed.port : null
-    return isPort(port) ? port : null
-  } catch {
-    // Corrupt store: fall back to the slot table default rather than
-    // blocking every launch / kill.
-    return null
-  }
+  if (parsed === null) return null
+  const port = parsed.port
+  return isPort(port) ? port : null
 }
 
 /**
@@ -92,20 +87,14 @@ export function writeShellCdpPort(slot, port, env = process.env) {
       problems: [`port must be an integer ${SHELL_CDP_PORT_RANGE.min}–${SHELL_CDP_PORT_RANGE.max}`],
     }
   }
-  const path = shellCdpPath(slot, env)
-  mkdirSync(dirname(path), { recursive: true })
+  const root = slotHome(slot, env)
   if (port === null || port === slotConfig(slot).cdpPort) {
-    // No need to persist the table default — delete the file so "no
-    // override" is the on-disk truth.
-    try {
-      if (existsSync(path)) unlinkSync(path)
-    } catch {
-      /* best-effort clear; a stale file is harmless (read validates it) */
-    }
+    // No need to persist the table default — drop the store (current
+    // `.json5` + legacy `.json` twin, best-effort) so "no override" is the
+    // on-disk truth.
+    removeJson5Store(SHELL_CDP_FILE, root)
     return { ok: true, problems: [] }
   }
-  const tmp = `${path}.tmp`
-  writeFileSync(tmp, JSON.stringify({ port }, null, 2) + '\n', 'utf8')
-  renameSync(tmp, path)
+  writeJson5Store(SHELL_CDP_FILE, root, { port })
   return { ok: true, problems: [] }
 }

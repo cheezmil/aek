@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url'
 
 /**
  * BB round: the source-map build flag. The console's 构建开关 persists it
- * (`<AEK_HOME>/build-flags.json`, the host route in
+ * (`<AEK_HOME>/build-flags.json5`, the host route in
  * `@cheezmil/coraek/build-flags-api`); the build scripts read that file and
  * export `AEK_WEB_SOURCEMAP=1` for the aek-web build. It is opt-in: when the
  * env var is absent the build keeps the historical shape (no maps).
