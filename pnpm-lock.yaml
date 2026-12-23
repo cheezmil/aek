@@ -333,6 +333,9 @@ importers:
       jsdom:
         specifier: 29.1.1
         version: 29.1.1(@noble/hashes@2.4.0)
+      json5:
+        specifier: ^2.2.3
+        version: 2.2.3
       lefthook:
         specifier: ^2.1.12
         version: 2.1.12
@@ -1210,6 +1213,9 @@ importers:
       '@cheezmil/coraek':
         specifier: workspace:*
         version: link:../../base/coraek
+      json5:
+        specifier: ^2.2.3
+        version: 2.2.3
       yaml:
         specifier: ^2.9.1
         version: 2.9.1
@@ -1286,6 +1292,9 @@ importers:
       commander:
         specifier: ^15.0.0
         version: 15.0.0
+      json5:
+        specifier: ^2.2.3
+        version: 2.2.3
       yaml:
         specifier: ^2.9.0
         version: 2.9.1
@@ -1556,6 +1565,9 @@ importers:
       '@oclif/core':
         specifier: ^5.1.11
         version: 5.1.11
+      json5:
+        specifier: ^2.2.3
+        version: 2.2.3
       yaml:
         specifier: ^2.9.1
         version: 2.9.1
@@ -1626,6 +1638,9 @@ importers:
       '@cheezmil/coraek':
         specifier: workspace:*
         version: link:../../base/coraek
+      json5:
+        specifier: ^2.2.3
+        version: 2.2.3
       yaml:
         specifier: ^2.9.1
         version: 2.9.1
@@ -2393,6 +2408,9 @@ importers:
       js-yaml:
         specifier: ^4.3.2
         version: 4.3.2
+      json5:
+        specifier: ^2.2.3
+        version: 2.2.3
       node-addon-require-builtin:
         specifier: ^0.1.9
         version: 0.1.9
@@ -2460,6 +2478,9 @@ importers:
       js-yaml:
         specifier: ^4.3.2
         version: 4.3.2
+      json5:
+        specifier: ^2.2.3
+        version: 2.2.3
       yaml:
         specifier: ^2.8.1
         version: 2.9.0
@@ -2549,6 +2570,9 @@ importers:
       execa:
         specifier: ^10.0.1
         version: 10.0.1
+      json5:
+        specifier: ^2.2.3
+        version: 2.2.3
       yaml:
         specifier: ^2.9.0
         version: 2.9.0
@@ -2702,6 +2726,9 @@ importers:
       '@deepseek-ai/cordis-plugin-include':
         specifier: workspace:~
         version: link:../../../vendor/include
+      json5:
+        specifier: ^2.2.3
+        version: 2.2.3
 
   packages/bundle/base:
     dependencies:
@@ -2988,6 +3015,9 @@ importers:
       '@deepseek-ai/cordis':
         specifier: workspace:~
         version: link:../../../vendor/cordis
+      json5:
+        specifier: ^2.2.3
+        version: 2.2.3
 
   packages/bundle/headless:
     dependencies:
@@ -3068,6 +3098,9 @@ importers:
       '@deepseek-ai/cordis-plugin-include':
         specifier: workspace:~
         version: link:../../../vendor/include
+      json5:
+        specifier: ^2.2.3
+        version: 2.2.3
 
   packages/bundle/sdk-minimal:
     dependencies:
@@ -3177,6 +3210,9 @@ importers:
       '@deepseek-ai/cordis':
         specifier: workspace:~
         version: link:../../../vendor/cordis
+      json5:
+        specifier: ^2.2.3
+        version: 2.2.3
 
   packages/bundle/web-app:
     dependencies:
@@ -8233,6 +8269,9 @@ importers:
       js-yaml:
         specifier: ^4.3.2
         version: 4.3.2
+      json5:
+        specifier: ^2.2.3
+        version: 2.2.3
 
   packages/experimental/api-speech-to-text:
     dependencies:
@@ -9496,6 +9535,9 @@ importers:
       js-yaml:
         specifier: ^4.3.2
         version: 4.3.2
+      json5:
+        specifier: ^2.2.3
+        version: 2.2.3
 
   packages/experimental/plugin-market-bundle:
     dependencies:
@@ -10228,6 +10270,9 @@ importers:
       js-yaml:
         specifier: ^4.3.2
         version: 4.3.2
+      json5:
+        specifier: ^2.2.3
+        version: 2.2.3
       picomatch:
         specifier: ^4.0.7
         version: 4.0.7
@@ -15240,6 +15285,9 @@ importers:
       js-yaml:
         specifier: ^4.3.2
         version: 4.3.2
+      json5:
+        specifier: ^2.2.3
+        version: 2.2.3
       vitest:
         specifier: ^4.1.11
         version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@22.20.1)(@vitest/browser-preview@5.0.5)(@vitest/coverage-v8@4.1.11)(happy-dom@20.11.6)(jsdom@29.1.1(@noble/hashes@2.4.0))(msw@2.15.0(@types/node@22.20.1)(typescript@6.0.3))(vite@8.2.2(@types/node@22.20.1)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.1))
@@ -16466,6 +16514,9 @@ importers:
       js-yaml:
         specifier: ^4.1.0
         version: 4.3.2
+      json5:
+        specifier: ^2.2.3
+        version: 2.2.3
 
   vendor/loader:
     dependencies:
