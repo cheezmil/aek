@@ -14,6 +14,19 @@ export type RuntimeOptions = {
   env?: Record<string, string | undefined>
   userHome?: string
   catalogSnapshot?: CatalogSnapshot
+  /**
+   * Environment used for CATALOG path-variable resolution only (agent global
+   * skill dirs like `$dshHome/skills` and their detection probes). When
+   * omitted, `env` is used — the right default for the CLI, where the
+   * operator's own environment is authoritative. The in-process host passes
+   * a de-pinned copy instead: coraek's home layer pins `DSH_HOME` to the AEK
+   * slot (so the host's OWN home resolves there), while the catalog's `dsh`
+   * agent describes the EXTERNAL DSH product — resolving it against the
+   * pinned value would distribute skills into the AEK slot's own skills dir,
+   * which the real DSH never reads. Stripping the pinned value falls back
+   * to the variable's declared default.
+   */
+  catalogEnv?: Record<string, string | undefined>
   /** Ensure the default hub when missing (bootstrap only, ADR-0014). An explicit home is always ensured. */
   ensureDefaultHub?: boolean
 }
@@ -63,6 +76,7 @@ export function createRuntimeServices(options: RuntimeOptions = {}, projectRoot 
     processRunner,
     userHome,
     env: options.env,
+    catalogEnv: options.catalogEnv,
     catalogSnapshot: options.catalogSnapshot,
     http: new HttpDownloadClient(),
     cliVersion,

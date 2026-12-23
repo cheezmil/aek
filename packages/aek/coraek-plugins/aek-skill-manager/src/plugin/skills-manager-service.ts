@@ -35,7 +35,19 @@ let cachedEngineHome: string | undefined
 
 function engineFor(home: string | undefined): RuntimeServices {
   if (!cachedEngine || cachedEngineHome !== home) {
-    cachedEngine = createRuntimeServices(home ? { home } : {}, projectRootFromImportMeta(import.meta.url))
+    cachedEngine = createRuntimeServices(
+      {
+        home,
+        // The host's own process env pins DSH_HOME to the AEK slot (coraek's
+        // home layer). The catalog's `dsh` agent describes the external DSH
+        // product — resolve its path variables WITHOUT that pinned value so
+        // `$dshHome` falls back to the catalog default (`~/.dsh`); otherwise
+        // UI toggles would write into the AEK slot's own skills dir, which
+        // the real DSH never reads.
+        catalogEnv: { ...process.env, DSH_HOME: undefined },
+      },
+      projectRootFromImportMeta(import.meta.url),
+    )
     cachedEngineHome = home
   }
   return cachedEngine
@@ -64,7 +76,7 @@ export class SkillsManagerService extends Service {
     return this.services().resolution.root
   }
 
-  /** True when the hub exists with a valid layout (`skills/` + `registry.yaml`). */
+  /** True when the hub exists with a valid layout (`skills/` + `registry.json5`, legacy `registry.yaml` also accepted). */
   isBootstrapped(): boolean {
     return this.services().resolution.exists
   }

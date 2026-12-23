@@ -41,6 +41,13 @@ export type CoreServicesOptions = {
   userHome?: string
   /** Environment override for detection evaluation and path variables; defaults to process.env. */
   env?: Record<string, string | undefined>
+  /**
+   * Environment for CATALOG path variables and agent detection only;
+   * defaults to `env`. The in-process host passes a de-pinned copy (see
+   * `RuntimeOptions.catalogEnv`) so external-product agents resolve to their
+   * declared defaults, not the host's own pinned home.
+   */
+  catalogEnv?: Record<string, string | undefined>
   /** Fixture catalog snapshot for tests; defaults to bundled + hub override. */
   catalogSnapshot?: CatalogSnapshot
   /** Direct-download transport for url/wellknown sources; production wiring always injects the real adapter. */
@@ -68,7 +75,7 @@ export function createCoreServices(options: CoreServicesOptions) {
   const views = new ViewService(options.fs, home, registry)
   const catalog = new CatalogService(options.fs, home, {
     snapshot: options.catalogSnapshot,
-    env: options.env,
+    env: options.catalogEnv ?? options.env,
     userHomeDir: options.userHome,
   })
   const distribute = new DistributeService(options.fs, home, registry, catalog, options.userHome)
