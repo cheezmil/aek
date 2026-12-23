@@ -1,6 +1,6 @@
 /**
  * L355: minimal behavior coverage for the coraek-profile plugin registry
- * (the `insert` rows in cordis.patch.yml) and the plugin CLI entries.
+ * (the `insert` rows in cordis.patch.json5) and the plugin CLI entries.
  *
  * The registry assertions keep the profile honest against the workspace:
  * every `insert` row names a package that exists in this repo, exposes the
@@ -16,12 +16,12 @@ import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
-import { loadCordisYaml, isJsExpr } from '../../../../../scripts/cordis-yaml.ts'
+import { loadCordisConfig, isJsExpr } from '../../../../../scripts/cordis-yaml.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const repoRoot = resolve(here, '..', '..', '..', '..', '..')
 const requireFromSpec = createRequire(import.meta.url)
-const patchSource = readFileSync(new URL('../cordis.patch.yml', import.meta.url), 'utf8')
+const patchSource = readFileSync(new URL('../cordis.patch.json5', import.meta.url), 'utf8')
 
 type Entry = Record<string, unknown> & {
   id?: string
@@ -30,7 +30,7 @@ type Entry = Record<string, unknown> & {
   config?: Record<string, unknown>
 }
 
-const entries = loadCordisYaml(patchSource) as Entry[]
+const entries = loadCordisConfig(patchSource, 'cordis.patch.json5') as Entry[]
 
 /** Resolve the workspace directory that publishes `packageName`. */
 function packageDirOf(packageName: string): string {
@@ -43,7 +43,7 @@ function splitRowName(rowName: string): { pkg: string; subpath: string } {
   return { pkg: parts.slice(0, 2).join('/'), subpath: parts.slice(2).join('/') }
 }
 
-describe('coraek-profile plugin registry (cordis.patch.yml)', () => {
+describe('coraek-profile plugin registry (cordis.patch.json5)', () => {
   it('parses as exactly three top-level entries: hmr + modules + insert', () => {
     expect(entries).toHaveLength(3)
     expect(entries[0]!.id).toBe('hmr')

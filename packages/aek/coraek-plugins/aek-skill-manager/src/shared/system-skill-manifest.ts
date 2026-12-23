@@ -1,17 +1,17 @@
 /**
  * The single source of truth for "which packages are AEK system skills".
  *
- * The manifest lives at the PACKAGE ROOT (`aek-system-skills.yml`), which is the
+ * The manifest lives at the PACKAGE ROOT (`aek-system-skills.json5`), which is the
  * same relative location in a dev checkout and in a published tarball. We walk
  * up from the calling module instead of hardcoding a directory depth or a
  * monorepo layout: tsc preserves `src/` -> `lib/`, so both resolve to the root.
  */
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import YAML from 'yaml'
+import JSON5 from 'json5'
 import { SkillsManagerError } from './errors.js'
 
-export const SYSTEM_SKILL_MANIFEST_FILE = 'aek-system-skills.yml'
+export const SYSTEM_SKILL_MANIFEST_FILE = 'aek-system-skills.json5'
 
 /** Legacy hub shelf holding mirrored copies of bundled system skills. */
 export const SYSTEM_SKILL_SHELF_DIR = 'aek-system-skill'
@@ -72,12 +72,12 @@ export function loadSystemSkillManifest(startDir: string): SystemSkillManifest {
   const file = findSystemSkillManifest(startDir)
   let raw: unknown
   try {
-    raw = YAML.parse(readFileSync(file, 'utf8'))
+    raw = JSON5.parse(readFileSync(file, 'utf8'))
   } catch (error) {
     throw new SkillsManagerError('system_skill_manifest_invalid', `${file}: ${String(error)}`)
   }
   if (!raw || typeof raw !== 'object') {
-    throw new SkillsManagerError('system_skill_manifest_invalid', `${file}: expected a YAML mapping.`)
+    throw new SkillsManagerError('system_skill_manifest_invalid', `${file}: expected a JSON5 mapping.`)
   }
   const doc = raw as Record<string, unknown>
   if (doc.version !== 1) {

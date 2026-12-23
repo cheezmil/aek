@@ -1,9 +1,11 @@
 import path from 'node:path'
+import JSON5 from 'json5'
 import YAML from 'yaml'
 import { type PresetEntry, type Registry, type RegistryEntry, type Skill, type SkillName, type SkillHome } from '../model/index.js'
 import type { FileSystemPort } from '../ports/filesystem.js'
 import { SkillsManagerError } from '../../shared/errors.js'
 import { assertPathInside, assertSafePresetName, assertSafeSkillName, isLegacyConsumer, normalizeTags, parseAgentTags, validateRegistrySafePatch, type RegistrySafePatch } from '../../shared/validation.js'
+import { registryLegacyFile } from './skill-home-service.js'
 import type { FrontmatterMirrorService } from './frontmatter-mirror.js'
 import { treeContentSha } from './tree-content-hash.js'
 
@@ -17,16 +19,34 @@ export class RegistryService {
     private readonly mirror: FrontmatterMirrorService,
   ) {}
 
+  /** Which registry file this hub has right now: the JSON5 file, the pre-JSON5
+   *  YAML twin, or nothing. */
+  private registrySource(): string | null {
+    if (this.fs.exists(this.home.registryFile)) return this.home.registryFile
+    const legacy = registryLegacyFile(this.home.registryFile)
+    return this.fs.exists(legacy) ? legacy : null
+  }
+
   load(): Registry {
-    if (!this.fs.exists(this.home.registryFile)) return { skills: {} }
-    const parsed = YAML.parse(this.fs.readText(this.home.registryFile)) as Registry | null
-    const registry = parsed && typeof parsed === 'object' ? parsed : { skills: {} }
+    const source = this.registrySource()
+    if (source === null) return { skills: {} }
+    // JSON5 files parse as JSON5 (a superset of JSON, so canonical snapshots
+    // round-trip); the legacy twin still parses as YAML.
+    const parsed: unknown = source === this.home.registryFile
+      ? JSON5.parse(this.fs.readText(source))
+      : YAML.parse(this.fs.readText(source))
+    const registry = parsed && typeof parsed === 'object' ? (parsed as Registry) : { skills: {} }
+    // One-shot cutover: a hub still on its pre-JSON5 twin migrates in place.
+    if (source !== this.home.registryFile) {
+      this.fs.writeText(this.home.registryFile, `${JSON.stringify(registry, null, 2)}\n`)
+      this.fs.removeFileOrSymlink(source)
+    }
     if (!registry.skills) return { ...registry, skills: {} }
     const legacy = Object.entries(registry.skills || {})
       .filter(([, entry]) => (entry.consumers || []).some(value => isLegacyConsumer(value)))
       .map(([name]) => name)
     if (legacy.length > 0) {
-      throw new SkillsManagerError('legacy_consumer_tags', `registry.yaml still uses legacy consumer tags (agents/claude) on: ${legacy.join(', ')}. Run \`aeksm migrate-consumers\` to migrate them to catalog agent ids.`)
+      throw new SkillsManagerError('legacy_consumer_tags', `registry.json5 still uses legacy consumer tags (agents/claude) on: ${legacy.join(', ')}. Run \`aeksm migrate-consumers\` to migrate them to catalog agent ids.`)
     }
     return registry
   }
@@ -36,32 +56,36 @@ export class RegistryService {
     // Presets ride the same file as skills entries (ADR-0019); the key is
     // omitted while empty so a preset-less hub reads exactly as before.
     const presets = registry.presets && Object.keys(registry.presets).length > 0 ? { presets: registry.presets } : {}
-    const next = YAML.stringify({ skills: registry.skills || {}, ...presets }, { lineWidth: 0 })
-    const current = this.fs.exists(this.home.registryFile) ? this.fs.readText(this.home.registryFile) : ''
+    const next = `${JSON.stringify({ skills: registry.skills || {}, ...presets }, null, 2)}\n`
+    const source = this.registrySource()
+    const legacy = registryLegacyFile(this.home.registryFile)
+    const current = source === null ? '' : this.fs.readText(source)
     // Snapshot the previous version only when the content actually changes,
     // so idempotent re-projection saves stay churn-free (ADR: registry safety).
     if (next !== current) this.snapshotRegistry(current)
     this.fs.writeText(this.home.registryFile, next)
+    if (source === legacy) this.fs.removeFileOrSymlink(legacy)
   }
 
   /**
-   * Pre-write safety net: keep the last N registry.yaml versions under
+   * Pre-write safety net: keep the last N registry.json5 versions under
    * `<hub>/.backups/registry-snapshots/`. A manual restore is
-   * `cp .backups/registry-snapshots/registry-<ts>.yaml registry.yaml`.
+   * `cp .backups/registry-snapshots/registry-<ts>.json5 registry.json5`.
+   * Pre-JSON5 `.yaml` snapshots keep pruning under the same retention.
    */
   private snapshotRegistry(previous: string): void {
     const dir = path.join(this.home.root, '.backups', 'registry-snapshots')
     this.fs.makeDirectory(dir)
     if (previous.trim().length > 0) {
       let stamp = new Date().toISOString().replace(/[:.]/g, '-')
-      let candidate = path.join(dir, `registry-${stamp}.yaml`)
-      for (let i = 2; this.fs.exists(candidate); i += 1) candidate = path.join(dir, `registry-${stamp}-${i}.yaml`)
+      let candidate = path.join(dir, `registry-${stamp}.json5`)
+      for (let i = 2; this.fs.exists(candidate); i += 1) candidate = path.join(dir, `registry-${stamp}-${i}.json5`)
       this.fs.writeText(candidate, previous)
     }
     const names = this.fs
       .readDirectory(dir)
       .map(entry => entry.name)
-      .filter(name => name.startsWith('registry-') && name.endsWith('.yaml'))
+      .filter(name => name.startsWith('registry-') && (name.endsWith('.json5') || name.endsWith('.yaml') || name.endsWith('.yml')))
       .sort()
     for (const name of names.slice(0, Math.max(0, names.length - REGISTRY_SNAPSHOT_RETENTION))) {
       this.fs.removeFileOrSymlink(path.join(dir, name))

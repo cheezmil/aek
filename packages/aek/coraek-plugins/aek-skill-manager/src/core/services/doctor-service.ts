@@ -57,7 +57,7 @@ export class DoctorService {
       warnings.push({
         code: 'undeclared-system',
         params: { n: undefinedSystem.length, names: undefinedSystem.join(', ') },
-        message: `${undefinedSystem.length} undeclared system skill(s) in ${SYSTEM_SKILL_SHELF_DIR}/ (no package in aek-system-skills.yml): ${undefinedSystem.join(', ')}; run \`aeksm bootstrap\` to back them up into .backups/`,
+        message: `${undefinedSystem.length} undeclared system skill(s) in ${SYSTEM_SKILL_SHELF_DIR}/ (no package in aek-system-skills.json5): ${undefinedSystem.join(', ')}; run \`aeksm bootstrap\` to back them up into .backups/`,
         remediation: 'aeksm bootstrap',
       })
     }

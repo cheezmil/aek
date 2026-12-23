@@ -135,12 +135,12 @@ export class SyncService {
     }
   }
 
-  /** The one conflict the tool settles itself (ticket 07): the registry.yaml
+  /** The one conflict the tool settles itself (ticket 07): the registry.json5
    *  clash between the empty placeholder `ensure()` baselines on a fresh hub
    *  and the remote's real registry — without this, every real hub's first
    *  pull on a new machine dies in it. The preconditions make the local side
    *  provably user-data-free, so no merge decision about user content is
-   *  being made: the conflicted path set is exactly registry.yaml, the local
+   *  being made: the conflicted path set is exactly registry.json5, the local
    *  content is the byte-exact placeholder, and local history is nothing but
    *  the init baseline commit (no push, no hand commit — nothing of the
    *  user's exists locally to lose; the remote's real registry simply
@@ -148,7 +148,10 @@ export class SyncService {
    *  paths involved, a real local registry, or any history beyond the
    *  baseline (including a pushed "removed the last skill", whose serialized
    *  registry is byte-identical to the placeholder) — is genuine divergence
-   *  and stays exactly as git left it. Returns true when the placeholder was
+   *  and stays exactly as git left it. A legacy remote that still ships the
+   *  pre-JSON5 registry.yaml cannot conflict with the placeholder at all
+   *  (disjoint paths merge clean); the registry service migrates that twin
+   *  on its next load. Returns true when the placeholder was
    *  superseded, false when the conflict is not this case. */
   private reconcilePlaceholderRegistry(root: string, error: unknown): boolean {
     if (!isConflictedMerge(error)) return false
@@ -231,14 +234,15 @@ export class SyncService {
    *  updated. */
   private pullStats(root: string, preHead: string | null): SkillDiffSummary {
     if (preHead === null) {
-      // A registry.yaml found on disk after the merge must have arrived with
-      // it: the clean-tree gate ran before, and an untracked registry would
-      // have been a dirty tree — so presence here really means "changed".
+      // A registry (either of its two names) found on disk after the merge
+      // must have arrived with it: the clean-tree gate ran before, and an
+      // untracked registry would have been a dirty tree — so presence here
+      // really means "changed".
       return {
         added: this.git.lsTreeNames(root, 'HEAD', 'skills'),
         updated: [],
         removed: [],
-        registryChanged: this.fs.exists(path.join(root, 'registry.yaml')),
+        registryChanged: this.fs.exists(path.join(root, REGISTRY_PATH)) || this.fs.exists(path.join(root, LEGACY_REGISTRY_PATH)),
         others: 0,
       }
     }
@@ -338,8 +342,10 @@ const ALREADY_UP_TO_DATE = /Already up to date\./
 const CONFLICT_CODES = new Set(['DD', 'AU', 'UD', 'UA', 'DU', 'AA', 'UU'])
 
 /** The hub-root-relative registry path, as git sees it (one definition for
- *  pull's placeholder probe and conflict-set check). */
-const REGISTRY_PATH = 'registry.yaml'
+ *  pull's placeholder probe and conflict-set check). The pre-JSON5 twin keeps
+ *  its own name — legacy remotes may still carry it. */
+const REGISTRY_PATH = 'registry.json5'
+const LEGACY_REGISTRY_PATH = 'registry.yaml'
 
 /** The one commit `sync init`'s baseline leaves — pull's placeholder probe
  *  requires local history to be exactly this and nothing else (shared with
@@ -383,7 +389,7 @@ export type SkillDiffSummary = {
   updated: string[]
   /** Skill names the diff deleted. */
   removed: string[]
-  /** Whether registry.yaml appears in the diff. */
+  /** Whether registry.json5 (or the legacy twin registry.yaml) appears in the diff. */
   registryChanged: boolean
   /** Diff entries outside the canonical spaces (collections/, .gitignore, …). */
   others: number
@@ -413,7 +419,7 @@ function summarizeSkills(changes: GitDiffEntry[], skillsAtBase: Set<string>): Sk
       ? [[entry.paths[0], 'removed'], [entry.paths[1], 'added']]
       : [[entry.paths[0], entry.code.startsWith('D') ? 'removed' : 'added']]
     for (const [filePath, kind] of sides) {
-      if (filePath === 'registry.yaml') { registryChanged = true; continue }
+      if (filePath === REGISTRY_PATH || filePath === LEGACY_REGISTRY_PATH) { registryChanged = true; continue }
       const skill = skillNameOf(filePath)
       if (skill === null) { others += 1; continue }
       if (kind === 'removed') removed.add(skill)
@@ -445,7 +451,8 @@ function withUnbornHeadGuidance(error: unknown, root: string): unknown {
 }
 
 /** `skills/<name>/...` → `<name>`; anything else (collections/, .gitignore, …)
- *  is not a canonical skill. registry.yaml is classified by the caller — it is
+ *  is not a canonical skill. The registry (registry.json5 or its legacy
+ *  registry.yaml twin) is classified by the caller — it is
  *  its own message dimension. */
 function skillNameOf(filePath: string): string | null {
   const match = filePath.match(/^skills\/([^/]+)\//)
@@ -531,7 +538,7 @@ export type SyncPullResult = {
   upToDate: boolean
   /** Skill-level diff pre-merge HEAD → post-merge HEAD. */
   stats: SkillDiffSummary
-  /** True when the merge clashed on registry.yaml and the local side was
+  /** True when the merge clashed on registry.json5 and the local side was
    *  provably the init baseline's empty placeholder (ticket 07) — the
    *  remote's real registry superseded it. Null on every ordinary pull. */
   registryPlaceholderSuperseded: true | null

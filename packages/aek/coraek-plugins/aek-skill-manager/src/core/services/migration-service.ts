@@ -1,4 +1,5 @@
 import path from 'node:path'
+import JSON5 from 'json5'
 import YAML from 'yaml'
 import type { SkillHome } from '../model/index.js'
 import type { CatalogService } from './catalog-service.js'
@@ -6,6 +7,7 @@ import type { DistributeService } from './distribute-service.js'
 import type { FileSystemPort } from '../ports/filesystem.js'
 import { SkillsManagerError } from '../../shared/errors.js'
 import { isLegacyConsumer } from '../../shared/validation.js'
+import { registryLegacyFile } from './skill-home-service.js'
 import { type DistributionIndexEntry, type DistributionIndexRecord } from '../model/index.js'
 
 /** Legacy one-shot bridge (ADR-0004): rewrite registry tags and the hub index onto catalog ids. No translation code survives it. */
@@ -64,6 +66,9 @@ export class MigrationService {
 
     // 1. Registry: expand legacy tags in place (raw read — the loader hard-fails on them by design).
     const rawRegistry = this.readRawRegistry()
+    // Canonical pre-apply snapshot: rollback restores the canonical location
+    // with parseable content no matter which dialect the hub carried here.
+    const preApplySnapshot = `${JSON.stringify(rawRegistry, null, 2)}\n`
     const registrySkills: string[] = []
     for (const change of plan.registryChanges) {
       const entry = rawRegistry.skills?.[change.skill]
@@ -71,8 +76,10 @@ export class MigrationService {
       entry.consumers = change.to
       registrySkills.push(change.skill)
     }
-    this.fs.writeText(path.join(backupDir, 'registry.yaml'), this.fs.readText(this.home.registryFile))
-    this.fs.writeText(this.home.registryFile, YAML.stringify({ ...rawRegistry, skills: rawRegistry.skills || {} }, { lineWidth: 0 }))
+    const legacyRegistry = registryLegacyFile(this.home.registryFile)
+    this.fs.writeText(path.join(backupDir, 'registry.json5'), preApplySnapshot)
+    this.fs.writeText(this.home.registryFile, `${JSON.stringify({ ...rawRegistry, skills: rawRegistry.skills || {} }, null, 2)}\n`)
+    if (this.fs.exists(legacyRegistry)) this.fs.removeFileOrSymlink(legacyRegistry)
 
     // 2. Hub index: v1 consumer entries → v2 dual-layer entries (identical runtimePath).
     const records = this.readRawIndex()
@@ -107,18 +114,27 @@ export class MigrationService {
     const latest = this.fs.readDirectory(root).filter(entry => entry.kind === 'directory').map(entry => entry.name).sort().pop()
     if (!latest) throw new SkillsManagerError('migrate_no_backup', `No migrate-consumers backup found under ${root}`)
     const dir = path.join(root, latest)
-    this.fs.writeText(this.home.registryFile, this.fs.readText(path.join(dir, 'registry.yaml')))
+    this.fs.writeText(this.home.registryFile, this.fs.readText(path.join(dir, 'registry.json5')))
     this.fs.writeText(this.distribute.indexPath(), this.fs.readText(path.join(dir, 'distributions.jsonl')))
   }
 
   /** Raw whole-document registry read — the loader hard-fails on legacy tags by
    *  design, so migrations bypass it. Returns the top-level object so sibling
-   *  keys (e.g. `presets`, ADR-0019) ride the rewrite untouched. */
+   *  keys (e.g. `presets`, ADR-0019) ride the rewrite untouched. Dialect is
+   *  decided by which file the hub still carries: the JSON5 primary first,
+   *  then the pre-JSON5 YAML twin. */
   private readRawRegistry(): { skills?: Record<string, { consumers?: string[]; [key: string]: unknown }>; [key: string]: unknown } {
-    if (!this.fs.exists(this.home.registryFile)) return {}
     type RegistryYaml = { skills?: Record<string, { consumers?: string[]; [key: string]: unknown }>; [key: string]: unknown }
-    const parsed = YAML.parse(this.fs.readText(this.home.registryFile)) as RegistryYaml | null
-    return parsed || {}
+    if (this.fs.exists(this.home.registryFile)) {
+      const parsed: unknown = JSON5.parse(this.fs.readText(this.home.registryFile))
+      return (parsed && typeof parsed === 'object' ? parsed : {}) as RegistryYaml
+    }
+    const legacy = registryLegacyFile(this.home.registryFile)
+    if (this.fs.exists(legacy)) {
+      const parsed: unknown = YAML.parse(this.fs.readText(legacy))
+      return (parsed && typeof parsed === 'object' ? parsed : {}) as RegistryYaml
+    }
+    return {}
   }
 
   private readRawIndex(): LegacyRecord[] {

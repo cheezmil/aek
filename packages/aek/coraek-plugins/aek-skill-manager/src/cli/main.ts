@@ -10,7 +10,7 @@ import { lintDescriptions, renderDescriptionLint } from '../core/services/descri
 import { boundaryProposals, fixDescriptions, renderProposals, replaceFrontmatterDescription, type DescriptionProposal } from '../core/services/description-fix.js'
 import { rankTriggers, takeTop, expectSatisfied, renderTriggerRank } from '../core/services/trigger-rank.js'
 import { loadTriggerFixturesText, runTriggerFixtures, renderTriggerFixtures } from '../core/services/trigger-fixtures.js'
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync, unlinkSync, existsSync } from 'node:fs'
 import { confirmInsecureHttp } from './insecure-http-confirm.js'
 import { SkillsManagerError } from '../shared/errors.js'
 import { redactCheckout, redactDiscovered } from '../shared/redact.js'
@@ -27,6 +27,7 @@ import { renderSyncShare } from './sync-output.js'
 import { formatGithubAnnotations } from '../core/services/security-scan.js'
 import { parseSkillFrontmatter } from '../core/services/frontmatter-mirror.js'
 import YAML from 'yaml'
+import JSON5 from 'json5'
 import { defaultDistributeAgents, sharedPoolDirs } from './shared-pool.js'
 
 const pkg = createRequire(import.meta.url)('../../package.json') as { version: string }
@@ -529,7 +530,7 @@ sync.command('pull')
     console.log(segments.length > 0 ? `merged skills: ${segments.join(', ')}` : 'merged skills: none changed')
     console.log(result.stats.registryChanged ? 'registry: changed' : 'registry: unchanged')
     if (result.registryPlaceholderSuperseded !== null) {
-      // Zero-omission (ticket 07): the merge clashed on registry.yaml and the
+      // Zero-omission (ticket 07): the merge clashed on the registry (registry.json5) and the
       // tool settled it because the local side was provably its own init
       // placeholder — say so plainly.
       console.log('registry conflict: resolved by keeping the remote registry (the local side was the empty init placeholder, not user data)')
@@ -760,7 +761,8 @@ const RULE_RISK: Record<string, string> = {
 const REAL_SECRET_RULES = new Set(['aws_key', 'private_key', 'openai_sk', 'api_key_assign'])
 
 // Security-gate whitelist — a hub-local, user-editable config file
-// (<hubRoot>/security.yml) rather than hard-coded. Skills / name-prefixes listed
+// (<hubRoot>/security.json5; the pre-JSON5 twin security.yml is auto-migrated
+// on first read) rather than hard-coded. Skills / name-prefixes listed
 // there are excluded from the `aeksm check` security gate (they intentionally
 // run commands). A missing/invalid file falls back to the default (aek-* AEK
 // framework skills). `aeksm audit security-whitelist` shows / writes the file.
@@ -768,47 +770,61 @@ export type SecurityWhitelist = { names: string[]; prefixes: string[]; source: '
 
 const DEFAULT_SECURITY_WHITELIST: { names: string[]; prefixes: string[] } = { names: [], prefixes: ['aek-'] }
 
+const SECURITY_FILENAME = 'security.json5'
+const SECURITY_LEGACY_FILENAME = 'security.yml'
+
 function loadSecurityWhitelist(hubRoot: string): SecurityWhitelist {
-  const file = path.join(hubRoot, 'security.yml')
-  let text: string
-  try {
-    text = readFileSync(file, 'utf8')
-  } catch {
-    return { ...DEFAULT_SECURITY_WHITELIST, source: 'default', file: null }
+  const primary = path.join(hubRoot, SECURITY_FILENAME)
+  const legacy = path.join(hubRoot, SECURITY_LEGACY_FILENAME)
+  const parse = (text: string, file: string, parser: (t: string) => unknown): SecurityWhitelist => {
+    let doc: unknown
+    try { doc = parser(text) } catch { return { ...DEFAULT_SECURITY_WHITELIST, source: 'file', file } }
+    const root = (doc && typeof doc === 'object' ? (doc as Record<string, unknown>) : {})
+    const wl = (root.whitelist && typeof root.whitelist === 'object' ? (root.whitelist as Record<string, unknown>) : {})
+    const names = Array.isArray(wl.names) ? (wl.names.filter(x => typeof x === 'string') as string[]) : []
+    const prefixes = Array.isArray(wl.prefixes) ? (wl.prefixes.filter(x => typeof x === 'string') as string[]) : []
+    return { names, prefixes, source: 'file', file }
   }
-  let doc: unknown
-  try {
-    doc = YAML.parse(text)
-  } catch {
-    return { ...DEFAULT_SECURITY_WHITELIST, source: 'file', file }
+  const read = (file: string): string | null => { try { return readFileSync(file, 'utf8') } catch { return null } }
+  // Primary: the shipped JSON5 store.
+  const json5 = read(primary)
+  if (json5 !== null) {
+    const wl = parse(json5, primary, JSON5.parse)
+    // One-shot cutover: drop a surviving legacy twin.
+    if (existsSync(legacy)) { try { unlinkSync(legacy) } catch { /* best effort */ } }
+    return wl
   }
-  const root = (doc && typeof doc === 'object' ? (doc as Record<string, unknown>) : {})
-  const wl = (root.whitelist && typeof root.whitelist === 'object' ? (root.whitelist as Record<string, unknown>) : {})
-  const names = Array.isArray(wl.names) ? (wl.names.filter(x => typeof x === 'string') as string[]) : []
-  const prefixes = Array.isArray(wl.prefixes) ? (wl.prefixes.filter(x => typeof x === 'string') as string[]) : []
-  return { names, prefixes, source: 'file', file }
+  // Legacy twin: parse it, then migrate it to the JSON5 primary.
+  const legacyText = read(legacy)
+  if (legacyText !== null) {
+    const wl = parse(legacyText, legacy, t => YAML.parse(t))
+    writeFileSync(primary, JSON.stringify({ whitelist: { names: wl.names, prefixes: wl.prefixes } }, null, 2) + '\n')
+    try { unlinkSync(legacy) } catch { /* best effort */ }
+    return { ...wl, file: primary }
+  }
+  return { ...DEFAULT_SECURITY_WHITELIST, source: 'default', file: null }
 }
 
 function isWhitelisted(wl: SecurityWhitelist, name: string): boolean {
   return wl.names.includes(name) || wl.prefixes.some(p => name.startsWith(p))
 }
 
-/** Render the editable <hubRoot>/security.yml template. */
-function renderSecurityWhitelistYml(wl: SecurityWhitelist): string {
-  const lines: string[] = [
-    '# aeksm security-gate whitelist (hub-local, user-editable).',
-    '# Listed skills / name-prefixes are excluded from the `aeksm check` security gate.',
-    '# Use it for skills that intentionally run commands (framework / automation).',
-    '# A missing/invalid file falls back to the defaults shown by `aeksm audit security-whitelist`.',
-    'whitelist:',
-    '  # exact skill names (full match)',
-  ]
-  if (wl.names.length === 0) lines.push('  names: []')
-  else { lines.push('  names:'); for (const n of wl.names) lines.push(`    - ${n}`) }
-  lines.push('  # skill-name prefixes (startsWith)')
-  if (wl.prefixes.length === 0) lines.push('  prefixes: []')
-  else { lines.push('  prefixes:'); for (const p of wl.prefixes) lines.push(`    - ${p}`) }
-  return lines.join('\n') + '\n'
+/** Render the editable <hubRoot>/security.json5 template (JSON5; `//` comments). */
+function renderSecurityWhitelist(wl: SecurityWhitelist): string {
+  const names = wl.names.length === 0 ? '[]' : `[${wl.names.map(n => JSON.stringify(n)).join(', ')}]`
+  const prefixes = wl.prefixes.length === 0 ? '[]' : `[${wl.prefixes.map(p => JSON.stringify(p)).join(', ')}]`
+  return [
+    '// aeksm security-gate whitelist (hub-local, user-editable).',
+    '// Listed skills / name-prefixes are excluded from the `aeksm check` security gate.',
+    '// Use it for skills that intentionally run commands (framework / automation).',
+    '// A missing/invalid file falls back to the defaults shown by `aeksm audit security-whitelist`.',
+    'whitelist: {',
+    '  // exact skill names (full match)',
+    `  names: ${names},`,
+    '  // skill-name prefixes (startsWith)',
+    `  prefixes: ${prefixes}`,
+    '}',
+  ].join('\n') + '\n'
 }
 
 /** One line: what this skill does, from its SKILL.md frontmatter `description`. */
@@ -938,13 +954,13 @@ audit.command('security')
   })
 
 audit.command('security-whitelist')
-  .description('Show the security-gate whitelist (<hub>/security.yml); --write writes an editable template (create if missing)')
+  .description('Show the security-gate whitelist (<hub>/security.json5); --write writes an editable template (create if missing)')
   .option('--json', 'machine-readable (effective whitelist + source)')
-  .option('--write', 'write <hub>/security.yml from the current effective whitelist so it can be edited')
+  .option('--write', 'write <hub>/security.json5 from the current effective whitelist so it can be edited')
   .action((opts: { json?: boolean; write?: boolean }, cmd) => {
     const s = services(cmd)
-    const file = path.join(s.resolution.root, 'security.yml')
-    if (opts.write) new NodeFileSystem().writeText(file, renderSecurityWhitelistYml(loadSecurityWhitelist(s.resolution.root)))
+    const file = path.join(s.resolution.root, SECURITY_FILENAME)
+    if (opts.write) new NodeFileSystem().writeText(file, renderSecurityWhitelist(loadSecurityWhitelist(s.resolution.root)))
     const wl = loadSecurityWhitelist(s.resolution.root)
     if (opts.json) {
       print({ file, source: wl.source, whitelist: { names: wl.names, prefixes: wl.prefixes } })

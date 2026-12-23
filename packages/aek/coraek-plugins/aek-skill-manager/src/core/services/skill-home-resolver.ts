@@ -36,7 +36,8 @@ export class SkillHomeResolver {
 
   isSkillHome(root: string) {
     return this.fs.kind(path.join(root, 'skills')) === 'directory'
-      && this.fs.kind(path.join(root, 'registry.yaml')) === 'file'
+      && (this.fs.kind(path.join(root, 'registry.json5')) === 'file'
+        || this.fs.kind(path.join(root, 'registry.yaml')) === 'file')
   }
 
   private ensure(root: string, reason: SkillHomeResolution['reason']): SkillHomeResolution {

@@ -27,7 +27,7 @@
     "lib/",
     "bin/",
     "skills/",
-    "aek-system-skills.yml",
+    "aek-system-skills.json5",
     "docs/CLI.md",
     "docs/CLI.zh-CN.md",
     "scripts/install-guard.mjs",
@@ -103,7 +103,8 @@
     "@cheezmil/coraek": "workspace:*",
     "@deepseek-ai/schemastery": "workspace:~",
     "commander": "^15.0.0",
-    "yaml": "^2.9.0"
+    "yaml": "^2.9.0",
+    "json5": "^2.2.3"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "^4.0.5",

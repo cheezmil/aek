@@ -29,15 +29,14 @@ function temp(): string {
   return dir
 }
 
-const MANIFEST = `version: 1
-packages:
-  - name: aek-websearch
-    skills: [aek-websearch]
-  - name: aek-prompt-manager
-    skills: [aek-prompt-manager]
-  - name: aek-skill-manager
-    skills: [aek-skill-manager]
-    seed: false
+const MANIFEST = `{
+  version: 1,
+  packages: [
+    { name: 'aek-websearch', skills: ['aek-websearch'] },
+    { name: 'aek-prompt-manager', skills: ['aek-prompt-manager'] },
+    { name: 'aek-skill-manager', skills: ['aek-skill-manager'], seed: false },
+  ],
+}
 `
 
 function writeManifest(pkgRoot: string, contents = MANIFEST): void {
@@ -45,7 +44,7 @@ function writeManifest(pkgRoot: string, contents = MANIFEST): void {
   writeFileSync(path.join(pkgRoot, SYSTEM_SKILL_MANIFEST_FILE), contents, 'utf8')
 }
 
-describe('aek-system-skills.yml (the only allowlist)', () => {
+describe('aek-system-skills.json5 (the only allowlist)', () => {
   it('reads the shipped manifest from the real package root', () => {
     const manifest = loadSystemSkillManifest(here)
     expect(manifest.version).toBe(1)
@@ -82,10 +81,10 @@ describe('aek-system-skills.yml (the only allowlist)', () => {
 
   it('rejects unsafe names, bad versions and duplicate skills', () => {
     const cases = [
-      'version: 2\npackages:\n  - name: aek-websearch\n    skills: [aek-websearch]\n',
-      'version: 1\npackages:\n  - name: aek-websearch\n    skills: ["../escape"]\n',
-      'version: 1\npackages: []\n',
-      'version: 1\npackages:\n  - name: a\n    skills: [x]\n  - name: b\n    skills: [x]\n',
+      "{ version: 2, packages: [{ name: 'aek-websearch', skills: ['aek-websearch'] }] }",
+      "{ version: 1, packages: [{ name: 'aek-websearch', skills: ['../escape'] }] }",
+      '{ version: 1, packages: [] }',
+      "{ version: 1, packages: [{ name: 'a', skills: ['x'] }, { name: 'b', skills: ['x'] }] }",
     ]
     for (const contents of cases) {
       const pkgRoot = temp()
