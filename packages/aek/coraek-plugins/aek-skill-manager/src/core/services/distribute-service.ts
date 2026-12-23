@@ -30,6 +30,11 @@ export type DistributeRequest = {
   agents?: readonly string[]
   mode?: DistributeMode
   force?: boolean
+  /** Report a foreign (unmanaged) same-name runtime path in the result's
+   *  `skipped` list and continue around it, instead of refusing the whole
+   *  write with `distribute_foreign_exists`. Skipped paths are left
+   *  untouched on disk; `force` (when also set) still overwrites them. */
+  skipForeign?: boolean
 }
 
 type TargetRef = {
@@ -55,9 +60,18 @@ type ApplyOutcome =
   | {
     request: DistributeRequest
     error: null
-    result: { target: TargetRef; mode: DistributeMode; agents: string[]; entries: DistributionIndexEntry[] }
+    result: { target: TargetRef; mode: DistributeMode; agents: string[]; entries: DistributionIndexEntry[]; skipped: DistributionSkip[] }
   }
   | { request: DistributeRequest; error: SkillsManagerError; result: null }
+
+/** A runtime path a `skipForeign` request went around: an unmanaged same-name
+ *  skill the write refused to overwrite (strict mode's `distribute_foreign_exists`,
+ *  reported instead of thrown). The path is untouched on disk. */
+export type DistributionSkip = {
+  skill: SkillName
+  agents: string[]
+  runtimePath: string
+}
 
 /** Index entries are keyed by (skill, physical runtime path). */
 function applyEntryKey(skill: SkillName, runtimePath: string) {
@@ -127,6 +141,15 @@ export class DistributeService {
    * own skills/agents/mode; a failing request is reported and never aborts
    * the rest. `apply` is the single-request wrapper with its original
    * throw-on-error contract.
+   *
+   * A request that fails mid-apply rolls back its own partial progress — the
+   * entries it added to the shared record are dropped and the paths it laid
+   * down are removed — so a failing request never leaves half-written index
+   * claims behind (sibling requests in the batch are untouched). A replaced
+   * prior entry's old path is not restored: the next distribute for the same
+   * skill/agents re-lays it, and `status()` flags the gap until then.
+   * `skipForeign` requests go around foreign paths (reported in
+   * `result.skipped`) instead of failing.
    */
   applyMany(requests: ReadonlyArray<DistributeRequest>): { target: TargetRef; applies: ApplyOutcome[] } {
     if (requests.length === 0) {
@@ -162,20 +185,40 @@ export class DistributeService {
     const applies: ApplyOutcome[] = validated.map((item) => {
       if (!item.plan) return { request: item.request, error: item.error, result: null }
       const plan = item.plan
+      const entries: DistributionIndexEntry[] = []
+      const skipped: DistributionSkip[] = []
+      const requestKeys: string[] = []
       try {
         const appliedAt = new Date().toISOString()
         const groups = this.physicalGroups(plan.agents, target)
-        const entries: DistributionIndexEntry[] = []
         for (const skill of plan.skills) {
           const fingerprint = this.fingerprint(skill)
           for (const group of groups) {
-            const entry = this.applyOne(skill, group, plan.mode, fingerprint, appliedAt, Boolean(item.request.force), merged)
+            let entry: DistributionIndexEntry
+            try {
+              entry = this.applyOne(skill, group, plan.mode, fingerprint, appliedAt, Boolean(item.request.force), merged)
+            } catch (error) {
+              if (item.request.skipForeign && error instanceof SkillsManagerError && error.code === 'distribute_foreign_exists') {
+                skipped.push({ skill, agents: group.agents, runtimePath: path.join(group.runtimeDir, skill) })
+                continue
+              }
+              throw error
+            }
             entries.push(entry)
-            merged.set(applyEntryKey(entry.skill, entry.runtimePath), entry)
+            const key = applyEntryKey(entry.skill, entry.runtimePath)
+            requestKeys.push(key)
+            merged.set(key, entry)
           }
         }
-        return { request: item.request, error: null, result: { target, mode: plan.mode, agents: plan.agents, entries } }
+        return { request: item.request, error: null, result: { target, mode: plan.mode, agents: plan.agents, entries, skipped } }
       } catch (error) {
+        // Roll back this request's partial progress (the JSDoc contract):
+        // drop the index entries it added and remove the paths it laid down.
+        requestKeys.splice(0).forEach((key, index) => {
+          merged.delete(key)
+          this.removeManagedPath(entries[index]!.runtimePath)
+        })
+        entries.length = 0
         return { request: item.request, error: error as SkillsManagerError, result: null }
       }
     })

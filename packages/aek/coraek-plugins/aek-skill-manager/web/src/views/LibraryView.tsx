@@ -343,11 +343,17 @@ export function LibraryView() {
     return () => { window.removeEventListener('keydown', onKeydown) }
   }, [detailSkill, picker, undistribute, categorizing, groupMgr, catMgr])
 
-  // Selection-bar writes exit the selection mode on success.
+  // Selection-bar writes exit the selection mode on success. A distribute
+  // that went around unmanaged same-name paths (skipForeign) announces the
+  // skips in the same toast as the success — the write half happened.
   const runSelectionWrite = (label: string, action: () => Promise<boolean>): void => {
     void runWrite(label, async () => {
       const ok = await action()
-      if (ok) setSelection(exitSelection)
+      if (ok) {
+        const skipped = skills.lastWriteNow()?.skipped ?? []
+        if (skipped.length > 0) notify('ok', tf('skills.writeSkippedNote', { n: skipped.length, path: skipped[0].runtimePath }))
+        setSelection(exitSelection)
+      }
       return ok
     })
   }
@@ -366,7 +372,7 @@ export function LibraryView() {
     if (names.length === 0) return
     if (defaultAgentIds.length > 0) {
       runSelectionWrite(tf('skills.distributeDone', { n: names.length }), async () => {
-        const ok = await skills.distribute({ to: 'user', skills: names, agents: defaultAgentIds })
+        const ok = await skills.distribute({ to: 'user', skills: names, agents: defaultAgentIds, skipForeign: true })
         return ok
       })
       return
@@ -380,7 +386,7 @@ export function LibraryView() {
   const distributeToDefaultGroup = (): void => {
     if (rows.length === 0 || defaultAgentIds.length === 0) return
     void runWrite(tf('skills.distributeDone', { n: rows.length }), () =>
-      skills.distribute({ to: 'user', skills: rows.map(row => row.name), agents: defaultAgentIds }),
+      skills.distribute({ to: 'user', skills: rows.map(row => row.name), agents: defaultAgentIds, skipForeign: true }),
     )
   }
 
@@ -411,7 +417,7 @@ export function LibraryView() {
           })
         } else {
           runSelectionWrite(tf('skills.distributeDone', { n: names.length }), async () => {
-            const ok = await skills.distribute({ to: 'user', skills: names })
+            const ok = await skills.distribute({ to: 'user', skills: names, skipForeign: true })
             return ok
           })
         }
@@ -801,7 +807,7 @@ export function LibraryView() {
           groups={agentGroups}
           onConfirm={(agentsSel, projectRoot, scope) => {
             runSelectionWrite(tf('skills.distributeDone', { n: picker.skills.length }), async () => {
-              const ok = await skills.distribute({ to: scope, skills: picker.skills, agents: agentsSel, projectRoot })
+              const ok = await skills.distribute({ to: scope, skills: picker.skills, agents: agentsSel, projectRoot, skipForeign: true })
               if (ok) setPicker(null)
               return ok
             })

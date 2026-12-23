@@ -111,10 +111,16 @@ function WorkspaceSkillRow({ skillName, agentId, agentLabel, installed, centerEn
     }
     onToggle(skillName, checked)
     if (checked) {
-      void runWrite(
-        tf('skills.ws.restoreOk', { agent: agentLabel, skill: skillName }),
-        () => skills.distribute({ to: 'user', skills: [skillName], agents: [agentId] }),
-      )
+      void (async () => {
+        await runWrite(
+          tf('skills.ws.restoreOk', { agent: agentLabel, skill: skillName }),
+          () => skills.distribute({ to: 'user', skills: [skillName], agents: [agentId], skipForeign: true }),
+        )
+        // A foreign same-name skill left in place means the toggle did NOT
+        // lay down a managed link for it — say so instead of a bare "restored".
+        const skipped = skills.lastWriteNow()?.skipped ?? []
+        if (skipped.length > 0) notify('ok', tf('skills.writeSkippedNote', { n: skipped.length, path: skipped[0].runtimePath }))
+      })()
       return
     }
     void runWrite(
@@ -226,10 +232,12 @@ export function AgentWorkspaceView() {
     : available.filter(row => row.name.toLowerCase().includes(addQ) || (row.description?.toLowerCase().includes(addQ) ?? false))
   const installPicked = async () => {
     const count = picked.length
-    const ok = await skills.distribute({ to: 'user', skills: picked, agents: [agentId] })
+    const ok = await skills.distribute({ to: 'user', skills: picked, agents: [agentId], skipForeign: true })
     if (ok) {
       setPicked([])
       setAddOpen(false)
+      const skipped = skills.lastWriteNow()?.skipped ?? []
+      if (skipped.length > 0) notify('ok', tf('skills.writeSkippedNote', { n: skipped.length, path: skipped[0].runtimePath }))
       notify('ok', tf('skills.ws.addOk', { agent: agent?.label ?? agentId, n: String(count) }))
     } else {
       notify('error', t('skills.ws.addSkills'))

@@ -1131,6 +1131,7 @@ const distribute = program.command('distribute')
   .option('-a, --agent <id...>', 'catalog agent ids (repeatable); default: detected set minus shared-pool agents (user target only)')
   .option('--mode <mode>', 'auto (symlink preferred, falls back to copy), symlink or copy')
   .option('--force', 'overwrite unmanaged runtime paths')
+  .option('--skip-foreign', 'report unmanaged same-name paths as skipped instead of refusing (they stay untouched)')
   .option('--shared-pool', 'include the shared agents pool in the default target set (default: excluded)')
   .enablePositionalOptions()
   .action((opts, cmd) => {
@@ -1146,8 +1147,9 @@ const distribute = program.command('distribute')
       agents,
       mode: opts.mode,
       force: Boolean(opts.force),
+      skipForeign: Boolean(opts.skipForeign),
     })
-    s.activity.record({ action: 'cli-distribute', summary: `Distributed ${(opts.skill || []).join(', ')} to ${opts.to} for ${result.agents.join(', ')}`, details: opts })
+    s.activity.record({ action: 'cli-distribute', summary: `Distributed ${(opts.skill || []).join(', ')} to ${opts.to} for ${result.agents.join(', ')}${result.skipped.length > 0 ? ` (skipped ${result.skipped.length} unmanaged path(s))` : ''}`, details: opts })
     print(result)
   })
 
