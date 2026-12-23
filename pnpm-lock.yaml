@@ -1562,6 +1562,9 @@ importers:
       '@oclif/core':
         specifier: ^5.1.11
         version: 5.1.11
+      json5:
+        specifier: ^2.2.3
+        version: 2.2.3
       yaml:
         specifier: ^2.9.1
         version: 2.9.1
