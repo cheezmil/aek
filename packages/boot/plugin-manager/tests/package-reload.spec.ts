@@ -92,7 +92,7 @@ async function fixture(options: { live?: boolean; installed?: boolean; enabled?:
   const installAnchor = join(home, 'package.json')
   writeFileSync(installAnchor, '{"name":"installation","dependencies":{}}\n')
   initProfile(dir, options.installed === true && options.enabled !== false ? ['core', 'addon'] : ['core'])
-  writeFileSync(join(dir, 'cordis.yml'), '[]\n')
+  writeFileSync(join(dir, 'cordis.json5'), '[]\n')
   const core = join(dir, 'node_modules', 'core')
   mkdirSync(core, { recursive: true })
   writeFileSync(join(core, 'package.json'), JSON.stringify({
@@ -127,7 +127,7 @@ export function apply(ctx) {
   }
   const resolution = await createRuntimeResolution({ installAnchor, profile: loaded, home })
   const trace: string[] = []
-  const ctx = await boot('test', join(dir, 'cordis.yml'), readProfilePatches('test', profile), async (host) => {
+  const ctx = await boot('test', join(dir, 'cordis.json5'), readProfilePatches('test', profile), async (host) => {
     owner = host
     host.provide('profileContext', profile)
     host.provide('appReady', { onReady(listener) { listener(); return () => {} } })

@@ -66,7 +66,7 @@ const figmaLinkRemovals = [
     after: 'sha256:0080859221773122022d5880efa3d52f29c0872b52d63e170250d94f214ff37a',
   },
   {
-    path: 'feature/2026-08-10-durable-workflow-runs-in-chat.i18n.yaml',
+    path: 'feature/2026-08-10-durable-workflow-runs-in-chat.i18n.json5',
     before: 'sha256:0db3c21a3c8785e56d5d7b90df990b158069cd1cea664e62fc4786c6d7588450',
     after: 'sha256:03eadb60c8ba4fde262cd61e3f911d8cd68ea4a58f57adeb8dd7bb9a97d08ca2',
   },
@@ -134,9 +134,9 @@ export function validateArchiveArtifacts(artifacts: ReadonlyMap<string, Buffer>)
   const errors: string[] = []
   const triplets = new Map<string, Triplet>()
   for (const [path, content] of artifacts) {
-    const match = /^([^/]+)\/(\d{4}-\d{2}-\d{2}-.+?)(\.zh\.md|\.i18n\.yaml|\.md)$/.exec(path)
+    const match = /^([^/]+)\/(\d{4}-\d{2}-\d{2}-.+?)(\.zh\.md|\.i18n\.json5|\.md)$/.exec(path)
     if (match?.[1] === undefined || match[2] === undefined || match[3] === undefined) {
-      errors.push(`${path}: expected {kind}/yyyy-mm-dd-topic.{md,zh.md,i18n.yaml}`)
+      errors.push(`${path}: expected {kind}/yyyy-mm-dd-topic.{md,zh.md,i18n.json5}`)
       continue
     }
     if (!(AGENT_NOTE_CLASSES as readonly string[]).includes(match[1])) {
@@ -154,7 +154,7 @@ export function validateArchiveArtifacts(artifacts: ReadonlyMap<string, Buffer>)
   for (const [key, triplet] of [...triplets].sort(([left], [right]) => left.localeCompare(right))) {
     const sourcePath = `${key}.md`
     const zhPath = `${key}.zh.md`
-    const metaPath = `${key}.i18n.yaml`
+    const metaPath = `${key}.i18n.json5`
     const { source, zh, meta } = triplet
     const missing = [
       source === undefined ? sourcePath : undefined,

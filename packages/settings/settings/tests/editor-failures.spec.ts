@@ -12,7 +12,7 @@ afterEach(() => { vi.mocked(fs.readFile).mockReset() })
 
 it.each([
   ['denied read', Object.assign(new Error('denied read'), { code: 'EACCES' })],
-  ['truncated YAML', '- id: ['],
+  ['truncated JSON5', '[{ id: first'],
   ['wrong document', '{}'],
 ] as const)('refuses %s observed after initial validation', async (_name, result) => {
   const { ctx, profile } = await configurationFixture({ hmr: false })
@@ -30,5 +30,5 @@ it('creates a patch removed between validation and reading the document', async 
   const entry = ctx.configEditor.entries().find(row => row.options.id === 'first')!
   vi.mocked(fs.readFile).mockRejectedValueOnce(Object.assign(new Error('removed'), { code: 'ENOENT' }))
   await ctx.configEditor.edit(entry, raw => ({ ...raw, count: 6 }))
-  expect(readFileSync(profile.patchPath, 'utf8')).toContain('count: 6')
+  expect(readFileSync(profile.patchPath, 'utf8')).toContain('"count": 6')
 })

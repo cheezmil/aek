@@ -61,7 +61,7 @@ describe('runProfile with an application-owned profile', () => {
     })
     if (stage === 'composition') vi.mocked(createRuntimeResolution).mockRejectedValueOnce(failure)
     const profile: Profile = { skippedBundles: [],
-      name: 'desktop', dir: home, patchPath: join(home, 'cordis.patch.yml'),
+      name: 'desktop', dir: home, patchPath: join(home, 'cordis.patch.json5'),
       patches: [], layers: [],
     }
     try {
@@ -113,18 +113,18 @@ describe('runProfile with an application-owned profile', () => {
       await setup?.(ctx)
       return ctx
     })
-    const homePatch = join(home, 'cordis.patch.yml')
-    const profilePatch = join(home, 'profile.patch.yml')
-    const overlay = join(home, 'desktop.patch.yml')
-    writeFileSync(homePatch, '- id: target\n  config: { home: true, priority: home }\n')
-    writeFileSync(profilePatch, '- id: target\n  config: { profile: true, priority: profile }\n')
-    writeFileSync(overlay, '- id: target\n  config: { overlay: true, priority: overlay }\n')
-    writeFileSync(join(home, 'cordis.yml'), '- id: stale\n')
+    const homePatch = join(home, 'cordis.patch.json5')
+    const profilePatch = join(home, 'profile.patch.json5')
+    const overlay = join(home, 'desktop.patch.json5')
+    writeFileSync(homePatch, '[\n  { id: "target", config: { home: true, priority: "home" } }\n]\n')
+    writeFileSync(profilePatch, '[\n  { id: "target", config: { profile: true, priority: "profile" } }\n]\n')
+    writeFileSync(overlay, '[\n  { id: "target", config: { overlay: true, priority: "overlay" } }\n]\n')
+    writeFileSync(join(home, 'cordis.json5'), '[\n  { id: "stale" }\n]\n')
     const profile: Profile = { skippedBundles: [],
       name: 'desktop', dir: home, patchPath: profilePatch,
       patches: [{ id: 'target', config: { profile: true, priority: 'profile' } }],
       layers: [{
-        packageName: 'test-bundle', packageDir: home, patchPaths: [join(home, 'bundle.yml')],
+        packageName: 'test-bundle', packageDir: home, patchPaths: [join(home, 'bundle.json5')],
         patches: [{ insert: [
           { id: 'target', name: 'target', config: { bundle: true, priority: 'bundle' } },
         ] }],
@@ -147,7 +147,7 @@ describe('runProfile with an application-owned profile', () => {
       const requireFromProfile = createRequire(join(home, 'package.json'))
       expect(requireFromProfile('test-runtime')).toBe('installation')
       expect(requireFromProfile('test-local')).toBe('profile')
-      expect(readFileSync(join(home, 'cordis.yml'), 'utf8')).not.toContain('stale')
+      expect(readFileSync(join(home, 'cordis.json5'), 'utf8')).not.toContain('stale')
       expect(ctx.cmdlineArgs!.get()).toEqual(['--port', '0', '--no-open'])
       const ready = vi.fn()
       ctx.appReady!.onReady(ready)

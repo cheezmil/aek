@@ -7,6 +7,7 @@
 
 import { createHash } from 'node:crypto'
 import { basename } from 'node:path'
+import JSON5 from 'json5'
 import type { Nodes, RootContent } from 'mdast'
 import {
   normalizeTranslationMarkdownLinkEdits,
@@ -38,8 +39,7 @@ export type TranslationPairingRecord = ReadonlyMap<string, TranslationSectionHas
 /** Link-resolution inputs shared by both sides of one pair. */
 export type TranslationPairingRecordContext = Omit<TranslationLinkContext, 'sourcePath'>
 
-const KEY_LINE = /^(\/[^\s:#]*):$/
-const HASH_LINE = /^ {2}(en|zh): ([0-9a-f]{16})$/
+const KEY_HASH = /^[0-9a-f]{16}$/
 
 /**
  * Derive the counterpart and consistency-record paths from an English document.
@@ -54,7 +54,7 @@ export function translationPairPaths(source: string): TranslationPairPaths {
   return {
     source,
     zh: source.replace(/\.md$/, '.zh.md'),
-    meta: source.replace(/\.md$/, '.i18n.yaml'),
+    meta: source.replace(/\.md$/, '.i18n.json5'),
   }
 }
 
@@ -239,16 +239,21 @@ export function computeTranslationPairingRecord(
  * @returns Entries in file order, or `undefined` for malformed or duplicate entries.
  */
 export function parseTranslationPairingRecord(content: string): TranslationPairingRecord | undefined {
+  let data: unknown
+  try {
+    data = JSON5.parse(content)
+  } catch {
+    return undefined
+  }
+  if (typeof data !== 'object' || data === null || Array.isArray(data)) return undefined
   const record = new Map<string, TranslationSectionHashes>()
-  const lines = content.split('\n').filter(line => line !== '' && !line.startsWith('#'))
-  for (let index = 0; index < lines.length; index += 3) {
-    const key = KEY_LINE.exec(lines[index] ?? '')?.[1]
-    const en = HASH_LINE.exec(lines[index + 1] ?? '')
-    const zh = HASH_LINE.exec(lines[index + 2] ?? '')
-    if (key === undefined || record.has(key) || en?.[1] !== 'en' || zh?.[1] !== 'zh' || !en[2] || !zh[2]) {
-      return undefined
-    }
-    record.set(key, { en: en[2], zh: zh[2] })
+  for (const [key, value] of Object.entries(data)) {
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined
+    const en = (value as Record<string, unknown>).en
+    const zh = (value as Record<string, unknown>).zh
+    if (typeof en !== 'string' || !KEY_HASH.test(en) || typeof zh !== 'string' || !KEY_HASH.test(zh)) return undefined
+    if (record.has(key)) return undefined
+    record.set(key, { en, zh })
   }
   return record
 }
@@ -261,12 +266,13 @@ export function parseTranslationPairingRecord(content: string): TranslationPairi
  * @returns Canonical YAML text with exactly one trailing newline.
  */
 export function renderTranslationPairingRecord(paths: TranslationPairPaths, record: TranslationPairingRecord): string {
+  const body = JSON.stringify(Object.fromEntries([...record]), null, 2)
   return [
-    `# Bilingual-pair consistency record for ${basename(paths.source)} (docs/i18n/README.md): per heading`,
-    '# section, a hash of its English and Chinese blocks outside code blocks and generated regions.',
-    '# After editing either side, bring the other along and re-record with:',
-    `#   pnpm run verify-translation-pairing --write ${paths.source}`,
-    ...[...record].flatMap(([key, hashes]) => [`${key}:`, `  en: ${hashes.en}`, `  zh: ${hashes.zh}`]),
+    `// Bilingual-pair consistency record for ${basename(paths.source)} (docs/i18n/README.md): per heading`,
+    '// section, a hash of its English and Chinese blocks outside code blocks and generated regions.',
+    '// After editing either side, bring the other along and re-record with:',
+    `//   pnpm run verify-translation-pairing --write ${paths.source}`,
+    body,
     '',
   ].join('\n')
 }

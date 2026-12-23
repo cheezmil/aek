@@ -74,10 +74,10 @@ const DROP = [
   'docs/persistence-schema.json',
   'docs/persistence-catalog.md',
   'docs/persistence-catalog.zh.md',
-  'docs/persistence-catalog.i18n.yaml',
+  'docs/persistence-catalog.i18n.json5',
   'docs/experimental-persistence-catalog.md',
   'docs/experimental-persistence-catalog.zh.md',
-  'docs/experimental-persistence-catalog.i18n.yaml',
+  'docs/experimental-persistence-catalog.i18n.json5',
   '.github/**',
 ]
 

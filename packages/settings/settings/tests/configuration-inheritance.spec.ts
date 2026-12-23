@@ -54,7 +54,7 @@ it('recomposes unoverridden entries after bundle changes and returns empty confi
   const read = () => ctx.configEditor.configuration()
   const before = read()
   expect(before.find(row => row.entry.options.id === 'config-editor')!.inherited).toEqual({})
-  const bundlePath = join(profile.dir, 'node_modules', 'test-bundle', 'cordis.patch.yml')
+  const bundlePath = join(profile.dir, 'node_modules', 'test-bundle', 'cordis.patch.json5')
   const patches = JSON.parse(readFileSync(bundlePath, 'utf8')) as Array<{ insert: Array<{ id: string; config?: object }> }>
   patches[0]!.insert.find(row => row.id === 'second')!.config = { ordinary: 'new bundle value' }
   writeFileSync(bundlePath, JSON.stringify(patches))
@@ -68,7 +68,7 @@ it('recomposes unoverridden entries after bundle changes and returns empty confi
 it.each([0, 13, 190])('bounds composition work for 190 entries with %i config overrides', async (overrideCount) => {
   const { ctx, profile, start } = await configurationFixture({ hmr: false })
   await ctx.fiber.dispose()
-  const bundlePath = join(profile.dir, 'node_modules', 'test-bundle', 'cordis.patch.yml')
+  const bundlePath = join(profile.dir, 'node_modules', 'test-bundle', 'cordis.patch.json5')
   const patches = JSON.parse(readFileSync(bundlePath, 'utf8')) as Array<{ insert: Array<{ id: string; config?: object }> }>
   const entries = Array.from({ length: 185 }, (_, index) => ({
     id: `generated-${index}`, name: 'cordis:probe', config: { ordinary: `value-${index}` },

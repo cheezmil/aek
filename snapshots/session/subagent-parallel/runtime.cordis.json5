@@ -1,3 +1,10 @@
-- insert:
-    - id: subagent-parallel-order
-      name: './execution-order.mjs'
+[
+  {
+    "insert": [
+      {
+        "id": "subagent-parallel-order",
+        "name": "./execution-order.mjs"
+      }
+    ]
+  }
+]

@@ -8,14 +8,14 @@
  *   ① 仓库内插件包（发行源，git 跟踪）：
  *      packages/aek/coraek-plugins/aek-ui-gallery/skills/aek-ui-gallery/<id>.md
  *      随 @cheezmil/aek-ui-gallery 一起 publish（package.json files 已含 skills/）。
- *      aek-skill-manager 的 aek-system-skills.yml 声明 aek-ui-gallery 为可 seed 的
+ *      aek-skill-manager 的 aek-system-skills.json5 声明 aek-ui-gallery 为可 seed 的
  *      包 skill，aeksm bootstrap / self-check 从包内 bundle seed 进 hub registry。
  *
  *   ② 运行中 app 的 hub 货架（Stage 面板 facts.skillPath 的兄弟目录）：
  *      <slot home>/skill-manager/aek-system-skill/aek-ui-gallery/<id>.md
  *      Stage.tsx 的 ART_SHELF 从 facts.skillPath（= aek-system-skill/aek-usage）
  *      推导兄弟货架路径，所以运行 app 要在此处找到 .md 才能显示/复制。
- *      声明在 aek-system-skills.yml 里让 aeksm doctor / bootstrap 的 quarantine
+ *      声明在 aek-system-skills.json5 里让 aeksm doctor / bootstrap 的 quarantine
  *      不把它当未声明项移进 .backups/。
  *
  * 两个镜像内容完全一致（同一次 galleryItems() 生成），都是当前条目集的幂等镜像：

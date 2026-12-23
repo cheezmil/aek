@@ -52,8 +52,8 @@ async function scenarios(): Promise<Scenario[]> {
     for (const entry of await readdir(root, { withFileTypes: true })) {
       if (!entry.isDirectory()) continue
       const dir = join(root, entry.name)
-      const path = join(dir, 'snapshot.yml')
-      expect(existsSync(path), `${profile}/${entry.name}/snapshot.yml`).toBe(true)
+      const path = join(dir, 'snapshot.json5')
+      expect(existsSync(path), `${profile}/${entry.name}/snapshot.json5`).toBe(true)
       const manifest = parseSnapshotManifest(await readFile(path, 'utf8'), path)
       expect(manifest.scenario, `${profile}/${entry.name}: scenario`).toBe(entry.name)
       if (profile === 'sdk') {

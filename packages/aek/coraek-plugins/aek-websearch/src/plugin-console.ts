@@ -3,7 +3,7 @@
  * the console front end.
  *
  * WHY A BRIDGE INSTEAD OF `ctx.promptManager` / `ctx.skillsManager`
- * The web profile's `cordis.patch.yml` mounts coraek, websearch/admin, and —
+ * The web profile's `cordis.patch.json5` mounts coraek, websearch/admin, and —
  * since the BG round — the two Skill Manager faces (`aek-skill-manager`
  * service face + `aek-skill-manager-admin` web route face), so the Skill
  * Manager panel talks to the host through the native `/api/aek/skills` routes

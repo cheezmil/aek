@@ -20,17 +20,17 @@ export async function configurationFixture(options: { schema?: z; apply?: (ctx: 
   const bundle = join(dir, 'node_modules', 'test-bundle')
   mkdirSync(bundle, { recursive: true })
   writeFileSync(join(home, 'package.json'), '{"name":"test-installation"}\n')
-  writeFileSync(join(bundle, 'package.json'), JSON.stringify({ name: 'test-bundle', version: '1.0.0', dsh: { bundle: { patch: 'cordis.patch.yml' } } }))
-  writeFileSync(join(bundle, 'cordis.patch.yml'), JSON.stringify([{ insert: [
+  writeFileSync(join(bundle, 'package.json'), JSON.stringify({ name: 'test-bundle', version: '1.0.0', dsh: { bundle: { patch: 'cordis.patch.json5' } } }))
+  writeFileSync(join(bundle, 'cordis.patch.json5'), JSON.stringify([{ insert: [
     { id: 'config-editor', name: 'cordis:editor' },
     { id: 'settings', name: 'cordis:settings' },
     { id: 'default-model', name: 'cordis:model', config: { provider: 'test', model: 'original' } },
     { id: 'first', name: 'cordis:probe', config: { ordinary: 'fixed', token: 'private' } },
     { id: 'second', name: 'cordis:probe', config: { ordinary: 'second' } },
   ] }]))
-  writeFileSync(join(dir, 'cordis.yml'), '[]\n')
+  writeFileSync(join(dir, 'cordis.json5'), '[]\n')
   const profile: ProfileContext = {
-    name: 'test', startedBundles: ['test-bundle'], dir, patchPath: join(dir, 'cordis.patch.yml'),
+    name: 'test', startedBundles: ['test-bundle'], dir, patchPath: join(dir, 'cordis.patch.json5'),
     installAnchor: join(home, 'package.json'), cwd: home, home, overlays: [],
   }
   const Probe = {
@@ -38,7 +38,7 @@ export async function configurationFixture(options: { schema?: z; apply?: (ctx: 
     apply: options.apply ?? (() => {}),
   }
   const start = async (): Promise<Context> => {
-    const ctx = await boot('test', join(dir, 'cordis.yml'), readProfilePatches('test', profile), (ctx) => {
+    const ctx = await boot('test', join(dir, 'cordis.json5'), readProfilePatches('test', profile), (ctx) => {
       ctx.provide('profileContext', profile)
       ctx.provide('appReady', { onReady: (listener: () => void) => { listener(); return () => {} } })
       Object.assign(ctx.loader.builtins, {

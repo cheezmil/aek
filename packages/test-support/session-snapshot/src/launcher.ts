@@ -10,10 +10,11 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { basename, dirname, join, resolve } from 'node:path'
+import { basename, dirname, extname, join, resolve } from 'node:path'
 import { Readable, Writable } from 'node:stream'
 import { pathToFileURL } from 'node:url'
 import * as yaml from 'js-yaml'
+import JSON5 from 'json5'
 import {
   client as createAcpClientApp,
   methods,
@@ -364,7 +365,7 @@ function profileArgs(
 
 /** Derive the replay-only sibling patch selected by the former app-bin swap. */
 function replayPatchPath(source: string): string {
-  const replayName = basename(source).replace(/cordis\.ya?ml$/, 'cordis.snapshot.yml')
+  const replayName = basename(source).replace(/cordis\.(ya?ml|json5)$/, 'cordis.snapshot.$1')
   return resolve(dirname(source), replayName)
 }
 
@@ -417,7 +418,12 @@ function linkProfilePackage(source: string, cwd: string, profile: string, packag
 export function materializeProfilePatch(
   source: string, cwd: string, profile: string, targetDir: string, index: number,
 ): string {
-  const parsed = yaml.load(readFileSync(source, 'utf8'), { schema: entryListSchema })
+  const content = readFileSync(source, 'utf8')
+  const extension = extname(source)
+  const json5File = extension === '.json5' || extension === '.json'
+  const parsed: unknown = json5File
+    ? JSON5.parse(content)
+    : yaml.load(content, { schema: entryListSchema })
   if (!Array.isArray(parsed)) throw new Error(`snapshot profile patch must be a top-level array: ${source}`)
   const patches = parsed as PatchOptions[]
   const baseDir = dirname(source)
@@ -439,7 +445,10 @@ export function materializeProfilePatch(
     for (const entry of patch.insert ?? []) visitEntry(entry)
   }
   const target = join(targetDir, `${String(index)}-${basename(source)}`)
-  writeFileSync(target, yaml.dump(patches, { schema: entryListSchema, lineWidth: -1, noRefs: true }))
+  // The materialized patch keeps the source's dialect: shipped JSON5 re-serializes canonically, legacy YAML
+  // keeps its `!!js` round-trip.
+  if (json5File) writeFileSync(target, JSON.stringify(patches, null, 2) + '\n')
+  else writeFileSync(target, yaml.dump(patches, { schema: entryListSchema, lineWidth: -1, noRefs: true }))
   return target
 }
 

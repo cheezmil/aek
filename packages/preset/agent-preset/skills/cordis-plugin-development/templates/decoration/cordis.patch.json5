@@ -1,3 +1,10 @@
-- insert:
-    - id: my-decoration
-      name: '@local/my-decoration'
+[
+  {
+    "insert": [
+      {
+        "id": "my-decoration",
+        "name": "@local/my-decoration"
+      }
+    ]
+  }
+]

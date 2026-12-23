@@ -12,6 +12,7 @@ import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { afterAll, describe, expect, it, onTestFinished, vi } from 'vitest'
+import JSON5 from 'json5'
 import {
   composeEntries,
   createRuntimeResolution,
@@ -19,6 +20,7 @@ import {
   initProfile,
   loadProfile,
   loadProfileDirectory,
+  migrateProfileLegacyYml,
   PROFILE_COMPATIBILITY_FILENAME,
   PROFILE_PATCH_FILENAME,
   PROFILE_TEMPLATES,
@@ -187,7 +189,7 @@ it('composes current files from profile data and retains launch overlay preceden
   initProfile(dir, ['base'])
   const patchPath = join(dir, 'application.patch.yml')
   writeFileSync(patchPath, '- id: demo-row\n  disabled: true\n')
-  writeFileSync(join(home, PROFILE_PATCH_FILENAME), '- id: demo-row\n  disabled: false\n')
+  writeFileSync(join(home, PROFILE_PATCH_FILENAME), '[{ id: "demo-row", disabled: false }]\n')
   // The upstream variant distinguished two contexts through a launch-time
   // telemetry opt-out env layer; AEK has no telemetry row, so the overlay
   // itself carries the precedence check: the launch overlay is the last layer
@@ -204,7 +206,7 @@ it('composes current files from profile data and retains launch overlay preceden
   const patches = readProfilePatches('test', overlaid)
   patches.at(-1)!.disabled = false
   expect(overlaid.overlays[0]?.disabled).toBe(true)
-  writeFileSync(join(home, PROFILE_PATCH_FILENAME), '- id: demo-row\n  disabled: true\n')
+  writeFileSync(join(home, PROFILE_PATCH_FILENAME), '[{ id: "demo-row", disabled: true }]\n')
   expect(composeEntries([readProfilePatches('test', { ...overlaid, overlays: [] })])[0]?.disabled).toBe(true)
   writeFileSync(join(home, PROFILE_PATCH_FILENAME), '[]\n')
   expect(composeEntries([readProfilePatches('test', { ...overlaid, overlays: [] })])[0]?.disabled).toBe(true)
@@ -222,10 +224,10 @@ describe('initProfile', () => {
     expect(readFileSync(join(dir, PROFILE_PATCH_FILENAME), 'utf8')).toContain('[]')
     expect(readFileSync(join(dir, 'pnpm-workspace.yaml'), 'utf8')).toContain('nodeLinker: hoisted')
     // Re-init keeps user edits.
-    writeFileSync(join(dir, PROFILE_PATCH_FILENAME), '- id: x\n  config: {}\n')
+    writeFileSync(join(dir, PROFILE_PATCH_FILENAME), '[{ id: "x", config: {} }]\n')
     initProfile(dir, ['other'])
     expect(readProfileManifest('t', dir).dsh?.profile?.bundles).toEqual(['@deepseek-ai/dsh-base'])
-    expect(readFileSync(join(dir, PROFILE_PATCH_FILENAME), 'utf8')).toContain('- id: x')
+    expect(readFileSync(join(dir, PROFILE_PATCH_FILENAME), 'utf8')).toContain('id: "x"')
   })
 })
 
@@ -293,7 +295,7 @@ describe('loadProfile', () => {
     const home = tmp()
     const dir = resolveProfileDir('demo', home)
     initProfile(dir, ['bundle-a', 'bundle-b'])
-    writeFileSync(join(dir, PROFILE_PATCH_FILENAME), '- id: a\n  config:\n    v: 3\n')
+    writeFileSync(join(dir, PROFILE_PATCH_FILENAME), '[{ id: "a", config: { v: 3 } }]\n')
     const profile = loadProfile('t', 'demo', anchor, home)
     expect(profile.layers.map(layer => layer.packageName)).toEqual(['bundle-a', 'bundle-b'])
     expect(profile.patches).toHaveLength(1)
@@ -815,5 +817,57 @@ describe('removeLinkProjections', () => {
     removeLinkProjections(profile)
     removeLinkProjections(join(home, 'profiles', 'absent'))
     expect(existsSync(join(profile, 'node_modules', 'my-plugin', 'package.json'))).toBe(true)
+  })
+})
+
+describe('migrateProfileLegacyYml', () => {
+  it('re-emits a legacy cordis.patch.yml as JSON5 and retires the twin', () => {
+    const dir = tmp()
+    writeFileSync(join(dir, 'cordis.patch.yml'), [
+      '- id: demo',
+      '  disabled: !!js "process.env.DSH_SNAPSHOT_FEEDBACK === \'1\'"',
+      '',
+    ].join('\n'))
+    migrateProfileLegacyYml(dir)
+    expect(existsSync(join(dir, 'cordis.patch.yml'))).toBe(false)
+    const json5 = JSON5.parse(readFileSync(join(dir, 'cordis.patch.json5'), 'utf8'))
+    expect(json5[0].id).toBe('demo')
+    expect(json5[0].disabled).toEqual({ __jsExpr: "process.env.DSH_SNAPSHOT_FEEDBACK === '1'" })
+  })
+
+  it('re-emits an empty legacy cordis.yml root as cordis.json5', () => {
+    const dir = tmp()
+    writeFileSync(join(dir, 'cordis.yml'), '# header\n[]\n')
+    migrateProfileLegacyYml(dir)
+    expect(existsSync(join(dir, 'cordis.yml'))).toBe(false)
+    expect(JSON5.parse(readFileSync(join(dir, 'cordis.json5'), 'utf8'))).toEqual([])
+  })
+
+  it('is a no-op when the JSON5 file already exists (never clobbers)', () => {
+    const dir = tmp()
+    writeFileSync(join(dir, 'cordis.patch.json5'), '[{"id":"kept"}]\n')
+    writeFileSync(join(dir, 'cordis.patch.yml'), '- id: stale\n')
+    migrateProfileLegacyYml(dir)
+    // JSON5 wins; the migration is skipped, and the stale legacy file is left for the operator.
+    expect(JSON5.parse(readFileSync(join(dir, 'cordis.patch.json5'), 'utf8'))).toEqual([{ id: 'kept' }])
+    expect(existsSync(join(dir, 'cordis.patch.yml'))).toBe(true)
+  })
+
+  it('is idempotent on a healthy profile (second run changes nothing)', () => {
+    const dir = tmp()
+    writeFileSync(join(dir, 'cordis.patch.yml'), '- id: demo\n')
+    migrateProfileLegacyYml(dir)
+    const first = readFileSync(join(dir, 'cordis.patch.json5'), 'utf8')
+    migrateProfileLegacyYml(dir)
+    expect(readFileSync(join(dir, 'cordis.patch.json5'), 'utf8')).toBe(first)
+  })
+
+  it('leaves an unparseable legacy file in place (loss-tolerant)', () => {
+    const dir = tmp()
+    writeFileSync(join(dir, 'cordis.patch.yml'), 'not: [a valid list\n')
+    migrateProfileLegacyYml(dir)
+    // The broken file is preserved; no partial JSON5 is written, no wipe.
+    expect(existsSync(join(dir, 'cordis.patch.yml'))).toBe(true)
+    expect(existsSync(join(dir, 'cordis.patch.json5'))).toBe(false)
   })
 })

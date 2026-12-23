@@ -19,7 +19,7 @@ const LANGUAGES = {
   'guide.zh.md': { sections: ['变更', '迁移'], maxWords: undefined },
 } as const
 const SEMVER = String.raw`(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?`
-const GUIDE_PATH = new RegExp(`^v${SEMVER}/[a-z0-9]+(?:-[a-z0-9]+)*/(guide\\.md|guide\\.zh\\.md|guide\\.i18n\\.yaml)$`, 'u')
+const GUIDE_PATH = new RegExp(`^v${SEMVER}/[a-z0-9]+(?:-[a-z0-9]+)*/(guide\\.md|guide\\.zh\\.md|guide\\.i18n\\.json5)$`, 'u')
 
 /** Return one guide's frontmatter and structure violations. */
 function guideViolations(source: string, language: typeof LANGUAGES[keyof typeof LANGUAGES]): string[] {
@@ -64,7 +64,7 @@ export function collectUpgradeGuideViolations(root: string): string[] {
     const path = `${GUIDE_ROOT}/${file}`
     const name = GUIDE_PATH.exec(file)?.[1]
     if (name === undefined) {
-      violations.push(`${path}: only v<semver>/<kebab-case-item>/guide.{md,zh.md,i18n.yaml} files belong in ${GUIDE_ROOT}`)
+      violations.push(`${path}: only v<semver>/<kebab-case-item>/guide.{md,zh.md,i18n.json5} files belong in ${GUIDE_ROOT}`)
       continue
     }
     if (name === 'guide.md' || name === 'guide.zh.md') {

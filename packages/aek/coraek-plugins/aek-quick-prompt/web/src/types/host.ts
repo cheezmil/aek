@@ -33,9 +33,9 @@ export interface AekAuxBridge {
 }
 
 /**
- * The auto-paste automation config the SPA persists (config.yaml keys) — a
+ * The auto-paste automation config the SPA persists (config.json5 keys) — a
  * structural mirror of the shell's `TriggerClickAutomation`.
- * 自动粘贴自动化配置（SPA 持久化的 config.yaml 键）；壳侧 `TriggerClickAutomation`
+ * 自动粘贴自动化配置（SPA 持久化的 config.json5 键）；壳侧 `TriggerClickAutomation`
  * 的结构镜像。
  */
 export interface TriggerClickAutomation {

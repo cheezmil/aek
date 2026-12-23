@@ -7,7 +7,7 @@
  * `@cheezmil/aek-quick-prompt` package) only sees the parsed result.
  *
  * Ported behavior (kept 1:1 with the page):
- *   - OpenAI-compatible chat completion against `config-llm.yml` models;
+ *   - OpenAI-compatible chat completion against `config-llm.json5` models;
  *   - sentinel system prompt (`<<<TRANSLATION>>>` / `<<<PHONETIC>>>` /
  *     `<<<END>>>`) with JSON fallback + noise stripping;
  *   - "looks like an expansion, not a translation" detection → retry with
@@ -21,35 +21,34 @@
  */
 
 /**
- * Seed banner written to a freshly created `config-llm.yml` (data dir only,
+ * Seed banner written to a freshly created `config-llm.json5` (data dir only,
  * never the repo). All values stay empty: this template carries no API key,
  * no base URL and no model — the user fills in their own backends.
  */
-export const LLM_CONFIG_SEED_COMMENT = `# LLM backends for the aek LLM translate tool (aekt).
-# This file is SENSITIVE: it may contain provider API keys.
-# It lives in your per-user data directory, never in the repository.
-#
-# Each model needs at least:
-#   - model: the provider model id (e.g. "gpt-4o-mini")
-#   - baseUrl: the OpenAI-compatible chat-completions endpoint
-#   - apiKey:  your provider key (or omit when the endpoint is keyless)
-#
-# Fields:
-#   id / name / vendor          optional labels
-#   maxLocalInputTokens        chunk the source text into pieces of this many
-#                              characters (0 = no chunking)
-#   maxOutputTokens / temperature   forwarded to the provider when > 0 / numeric
-#
-# Example (fill in your own values):
-#   models:
-#     - id: my-model
-#       name: My model
-#       model: gpt-4o-mini
-#       baseUrl: https://api.example.com/v1/chat/completions
-#       apiKey: sk-...
+export const LLM_CONFIG_SEED_COMMENT = `// LLM backends for the aek LLM translate tool (aekt).
+// This file is SENSITIVE: it may contain provider API keys.
+// It lives in your per-user data directory, never in the repository.
+//
+// Each model needs at least:
+//   - model: the provider model id (e.g. "gpt-4o-mini")
+//   - baseUrl: the OpenAI-compatible chat-completions endpoint
+//   - apiKey:  your provider key (or omit when the endpoint is keyless)
+//
+// Fields:
+//   id / name / vendor          optional labels
+//   maxLocalInputTokens        chunk the source text into pieces of this many
+//                              characters (0 = no chunking)
+//   maxOutputTokens / temperature   forwarded to the provider when > 0 / numeric
+//
+// Example (fill in your own values):
+//   "models": [
+//     { "id": "my-model", "name": "My model", "model": "gpt-4o-mini",
+//       "baseUrl": "https://api.example.com/v1/chat/completions", "apiKey": "sk-..." }
+//   ]
+//
 `
 
-/** A model entry as it appears in `config-llm.yml` (root doc or models[] item). */
+/** A model entry as it appears in `config-llm.json5` (root doc or models[] item). */
 export interface LlmConfigDoc {
   defaultModelId?: string
   id?: string
@@ -134,7 +133,7 @@ export class LlmTranslateError extends Error {
 // ---------- model resolution (ported from resolveModelList) ----------
 
 /**
- * Flatten a `config-llm.yml` document into a request-ready model list.
+ * Flatten a `config-llm.json5` document into a request-ready model list.
  * Same fallback/alias semantics as the aekqp page: per-model fields fall
  * back to root-level fields; items without both `baseUrl` and `model` are
  * dropped. A root-only `baseUrl` + `model` yields a single 'default' entry.
@@ -437,7 +436,7 @@ export async function translateText(
   if (!model.apiKey?.trim()) {
     throw new LlmTranslateError(
       'no-api-key',
-      `model "${model.id}" has no apiKey; fill it in config-llm.yml and retry.`,
+      `model "${model.id}" has no apiKey; fill it in config-llm.json5 and retry.`,
     )
   }
 

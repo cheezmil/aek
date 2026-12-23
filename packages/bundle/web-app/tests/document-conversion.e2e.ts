@@ -18,13 +18,13 @@ it('loads one shared conversion row and retains caller-owned PDFs after disposal
     try { await ctx.fiber.dispose() }
     finally { await rm(directory, { recursive: true, force: true }) }
   })
-  const rows = loadOverlayPatches('conversion-test', fileURLToPath(new URL('../cordis.patch.yml', import.meta.url)))
+  const rows = loadOverlayPatches('conversion-test', fileURLToPath(new URL('../cordis.patch.json5', import.meta.url)))
     .flatMap(patch => patch.insert ?? [])
     .filter(row => row.name === '@deepseek-ai/dsh-office-to-pdf')
   expect(rows.map(row => row.id)).toEqual(['office-to-pdf'])
   const configured = applyEntryPatches(rows, [{ id: 'office-to-pdf', config: { maxConcurrentConversions: 1 } }],
     (message) => { throw new Error(message) })
-  const configPath = join(directory, 'cordis.yml')
+  const configPath = join(directory, 'cordis.json5')
   await writeFile(configPath, JSON.stringify(configured))
   ctx.baseUrl = pathToFileURL(directory).href + '/'
   await ctx.plugin(Loader)

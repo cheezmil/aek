@@ -84,7 +84,7 @@ function projectUsedPortsMap(project: ProjectRecord): Array<[number, string]> {
 /**
  * aekpuh 引擎：配置读写 + 全部端口操作。不依赖 cordis Context——
  * CLI（bin/aekpuh.mjs）与宿主插件（src/service.ts + src/routes.ts）共用同一套实现。
- * 所有写操作落同一份槽内配置文件（`<activeSlotHome>/aekpuh/aekpuh-port-usage-record.yml`）。
+ * 所有写操作落同一份槽内配置文件（`<activeSlotHome>/aekpuh/aekpuh-port-usage-record.json5`）。
  */
 export class AekPuhEngine {
   snapshot(): AekPuhSnapshotMeta {

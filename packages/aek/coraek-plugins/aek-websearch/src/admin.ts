@@ -42,7 +42,7 @@
  * The facts come from the same files the CLI reads, so the page and
  * `aekws doctor` / `aekws pool` never disagree:
  *
- * - `~/.aek/websearch/providers.yml` — the per-provider enabled flags
+ * - `~/.aek/websearch/providers.json5` — the per-provider enabled flags
  * - `~/.aek/websearch/<kind>.db`    — the encrypted key pool (count only;
  *   key literals never leave the host)
  *
@@ -55,14 +55,15 @@
 
 import type { Context } from '@cheezmil/coraek/types'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawn, spawnSync } from 'node:child_process'
 import { resolveAekHomeStrict, strictAekHomePath } from '@cheezmil/coraek/home'
 import { readJson5Store } from '@cheezmil/coraek/json5'
 import { resolveSlot } from '@cheezmil/coraek/slots'
-import { parse, stringify } from 'yaml'
+import JSON5 from 'json5'
+import { parse } from 'yaml'
 import { KeyStore } from '@cheezmil/prevent-agent-directly-seeing-key'
 import { PROVIDER_KINDS } from './defaults.ts'
 import { registerInventory } from './inventory.ts'
@@ -163,7 +164,7 @@ function webServerOf(ctx: Context): WebServerSeam {
 export interface ProviderStatus {
   /** The provider kind (adapter name). */
   kind: string
-  /** Whether the provider is enabled in `providers.yml`. */
+  /** Whether the provider is enabled in `providers.json5`. */
   enabled: boolean
   /** How many keys the encrypted pool holds; `undefined` when unreadable. */
   keyCount?: number | undefined
@@ -181,7 +182,7 @@ export interface ProviderStatus {
 export interface WebsearchStatus {
   /** The AEK home directory the state lives in. */
   aekHome: string
-  /** The `providers.yml` path. */
+  /** The `providers.json5` path. */
   providersFile: string
   /** One entry per known provider kind. */
   providers: ProviderStatus[]
@@ -202,7 +203,7 @@ function aekHome(): string {
 }
 
 /**
- * The `providers.yml` path inside the slot's `websearch` data folder.
+ * The `providers.json5` path inside the slot's `websearch` data folder.
  * Resolved through the strict twin of `aekHomePath` so it follows the path
  * manifest (`dirs` table) exactly like every other reader — never a
  * hand-joined `<home>/websearch`, which would ignore a renamed or relocated
@@ -210,6 +211,11 @@ function aekHome(): string {
  * @returns the absolute path of the providers configuration.
  */
 function providersFile(): string {
+  return strictAekHomePath('websearch', 'providers.json5')
+}
+
+/** Pre-JSON5 twin of {@link providersFile} (read-fallback + deleted on write). */
+function providersLegacyFile(): string {
   return strictAekHomePath('websearch', 'providers.yml')
 }
 
@@ -282,15 +288,28 @@ function blockedWhenOff(res: ServerResponse): boolean {
  */
 function readEnabledFlags(): Map<string, boolean> {
   const flags = new Map<string, boolean>()
-  try {
-    const parsed = parse(readFileSync(providersFile(), 'utf-8')) as {
-      providers?: Record<string, { enabled?: boolean }>
-    } | null
-    for (const [kind, entry] of Object.entries(parsed?.providers ?? {})) {
-      flags.set(kind, entry?.enabled !== false)
+  const file = providersFile()
+  const legacy = providersLegacyFile()
+  let content: string | null = null
+  let dialect: 'json5' | 'yaml' = 'json5'
+  if (existsSync(file)) {
+    content = readFileSync(file, 'utf-8')
+  } else if (existsSync(legacy)) {
+    // Pre-JSON5 twin: the same document serialized as YAML.
+    content = readFileSync(legacy, 'utf-8')
+    dialect = 'yaml'
+  }
+  if (content !== null) {
+    try {
+      const parsed = (dialect === 'yaml' ? parse(content) : JSON5.parse(content)) as {
+        providers?: Record<string, { enabled?: boolean }>
+      } | null
+      for (const [kind, entry] of Object.entries(parsed?.providers ?? {})) {
+        flags.set(kind, entry?.enabled !== false)
+      }
+    } catch {
+      // A malformed file behaves like an absent one.
     }
-  } catch {
-    // A missing file is the normal first-run state.
   }
   return flags
 }
@@ -374,20 +393,31 @@ export function readStatus(): WebsearchStatus {
 }
 
 /**
- * Write one provider's enabled flag back into `providers.yml`, keeping the
- * other providers' entries untouched.
+ * Write one provider's enabled flag back into `providers.json5`, keeping the
+ * other providers' entries untouched. A pre-JSON5 `providers.yml` twin is
+ * honored on the read and unlinked on the write.
  * @param kind - the provider kind to toggle.
  * @param enabled - the flag to store.
  * @returns the written file path.
  */
 export function writeEnabled(kind: string, enabled: boolean): string {
   const file = providersFile()
+  const legacy = providersLegacyFile()
   let existing: Record<string, unknown> = {}
-  try {
-    const parsed = parse(readFileSync(file, 'utf-8')) as Record<string, unknown> | null
-    if (parsed !== null && typeof parsed === 'object') existing = parsed
-  } catch {
-    // A missing file is written from scratch below.
+  if (existsSync(file)) {
+    try {
+      const parsed = JSON5.parse(readFileSync(file, 'utf-8')) as Record<string, unknown> | null
+      if (parsed !== null && typeof parsed === 'object') existing = parsed
+    } catch {
+      // A malformed file is written from scratch below.
+    }
+  } else if (existsSync(legacy)) {
+    try {
+      const parsed = parse(readFileSync(legacy, 'utf-8')) as Record<string, unknown> | null
+      if (parsed !== null && typeof parsed === 'object') existing = parsed
+    } catch {
+      // A malformed file is written from scratch below.
+    }
   }
   const providers = (existing.providers ?? {}) as Record<string, unknown>
   providers[kind] = { ...(providers[kind] as object ?? {}), enabled }
@@ -395,7 +425,12 @@ export function writeEnabled(kind: string, enabled: boolean): string {
     ...existing,
     providers,
   }
-  writeFileSync(file, stringify(document), 'utf-8')
+  writeFileSync(file, `${JSON.stringify(document, null, 2)}\n`, 'utf-8')
+  try {
+    if (existsSync(legacy)) unlinkSync(legacy)
+  } catch {
+    // best effort: the .json5 store is the truth now
+  }
   return file
 }
 

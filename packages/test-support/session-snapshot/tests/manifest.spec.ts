@@ -3,28 +3,25 @@ import { parseSnapshotManifest, writesCurrentSessionFixtures } from '../src/mani
 
 describe('snapshot manifest', () => {
   it('parses an owning scenario', () => {
-    expect(parseSnapshotManifest('version: 1\nprofile: headless\n')).toEqual({
+    expect(parseSnapshotManifest('{ version: 1, profile: "headless" }')).toEqual({
       version: 1,
       profile: 'headless',
     })
   })
 
   it('accepts the standalone SDK-minimal profile', () => {
-    expect(parseSnapshotManifest('version: 1\nprofile: sdk-minimal\n')).toEqual({
+    expect(parseSnapshotManifest('{ version: 1, profile: "sdk-minimal" }')).toEqual({
       version: 1,
       profile: 'sdk-minimal',
     })
   })
 
   it('parses an explicitly retained Session generation and its migration coverage', () => {
-    expect(parseSnapshotManifest([
-      'version: 1',
-      'profile: headless',
-      'sessionFormat:',
-      '  version: 0',
-      '  coverage: [multi-hop, packed-row]',
-      '',
-    ].join('\n'))).toEqual({
+    expect(parseSnapshotManifest(`{
+      version: 1,
+      profile: "headless",
+      sessionFormat: { version: 0, coverage: ["multi-hop", "packed-row"] },
+    }`)).toEqual({
       version: 1,
       profile: 'headless',
       sessionFormat: { version: 0, coverage: ['multi-hop', 'packed-row'] },
@@ -32,22 +29,17 @@ describe('snapshot manifest', () => {
   })
 
   it('keeps explicitly retained generations read-only while current fixtures track writer output', () => {
-    const current = parseSnapshotManifest('version: 1\nprofile: headless\n')
-    const borrower = parseSnapshotManifest([
-      'version: 1',
-      'profile: web',
-      'session:',
-      '  source: ../owner/session.jsonl',
-      '',
-    ].join('\n'))
-    const retained = parseSnapshotManifest([
-      'version: 1',
-      'profile: headless',
-      'sessionFormat:',
-      '  version: 0',
-      '  coverage: [multi-hop]',
-      '',
-    ].join('\n'))
+    const current = parseSnapshotManifest('{ version: 1, profile: "headless" }')
+    const borrower = parseSnapshotManifest(`{
+      version: 1,
+      profile: "web",
+      session: { source: "../owner/session.jsonl" },
+    }`)
+    const retained = parseSnapshotManifest(`{
+      version: 1,
+      profile: "headless",
+      sessionFormat: { version: 0, coverage: ["multi-hop"] },
+    }`)
 
     expect(writesCurrentSessionFixtures(current, 'replay')).toBe(false)
     expect(writesCurrentSessionFixtures(current, 'record')).toBe(true)
@@ -59,13 +51,11 @@ describe('snapshot manifest', () => {
   })
 
   it('parses a read-only session reference', () => {
-    expect(parseSnapshotManifest([
-      'version: 1',
-      'profile: web',
-      'session:',
-      '  source: ../../session/tool-call-turn/session.jsonl',
-      '',
-    ].join('\n'))).toEqual({
+    expect(parseSnapshotManifest(`{
+      version: 1,
+      profile: "web",
+      session: { source: "../../session/tool-call-turn/session.jsonl" },
+    }`)).toEqual({
       version: 1,
       profile: 'web',
       session: { source: '../../session/tool-call-turn/session.jsonl' },
@@ -73,39 +63,32 @@ describe('snapshot manifest', () => {
   })
 
   it('parses composition, recording, header, and exceptional replay metadata', () => {
-    expect(parseSnapshotManifest([
-      'version: 1',
-      'scenario: sdk-case',
-      'profile: sdk',
-      'composition: continuable-subagent',
-      'recording: authored',
-      'header:',
-      '  class: continuable-subagent',
-      '  pin: true',
-      '  systemPromptSource: session/text-turn',
-      '  toolSchemasSource: session/text-turn',
-      '  childSystemPrompts: [1]',
-      '  childToolSchemas: [1, 2]',
-      '  changes: 1',
-      '  promptChanges: 2',
-      'replay:',
-      '  override: true',
-      'platform: posix',
-      'permission: workspace-write',
-      'environment:',
-      '  DSH_SNAPSHOT_FAILURE: enabled',
-      'workspace:',
-      '  setup: fixed-mtimes',
-      '  final: true',
-      '  parent: outside-temp',
-      'input:',
-      '  task: Rejected before persistence.',
-      '  attachments:',
-      '    - id: sha256:abc',
-      '      mediaType: image/png',
-      '      data: aGVsbG8=',
-      '',
-    ].join('\n'))).toEqual({
+    expect(parseSnapshotManifest(`{
+      version: 1,
+      scenario: "sdk-case",
+      profile: "sdk",
+      composition: "continuable-subagent",
+      recording: "authored",
+      header: {
+        class: "continuable-subagent",
+        pin: true,
+        systemPromptSource: "session/text-turn",
+        toolSchemasSource: "session/text-turn",
+        childSystemPrompts: [1],
+        childToolSchemas: [1, 2],
+        changes: 1,
+        promptChanges: 2,
+      },
+      replay: { override: true },
+      platform: "posix",
+      permission: "workspace-write",
+      environment: { DSH_SNAPSHOT_FAILURE: "enabled" },
+      workspace: { setup: "fixed-mtimes", final: true, parent: "outside-temp" },
+      input: {
+        task: "Rejected before persistence.",
+        attachments: [{ id: "sha256:abc", mediaType: "image/png", data: "aGVsbG8=" }],
+      },
+    }`)).toEqual({
       version: 1,
       scenario: 'sdk-case',
       profile: 'sdk',
@@ -134,35 +117,34 @@ describe('snapshot manifest', () => {
   })
 
   it('parses independently optional header and input fields', () => {
-    expect(parseSnapshotManifest([
-      'version: 1',
-      'profile: headless',
-      'header:',
-      '  class: default',
-      'input:',
-      '  task: Run once.',
-      '',
-    ].join('\n'))).toEqual({
+    expect(parseSnapshotManifest(`{
+      version: 1,
+      profile: "headless",
+      header: { class: "default" },
+      input: { task: "Run once." },
+    }`)).toEqual({
       version: 1,
       profile: 'headless',
       header: { class: 'default' },
       input: { task: 'Run once.' },
     })
 
-    expect(parseSnapshotManifest([
-      'version: 1',
-      'profile: sdk',
-      'input:',
-      '  attachments:',
-      '    - id: sha256:one',
-      '      mediaType: image/png',
-      '      data: AQ==',
-      '',
-    ].join('\n'))).toEqual({
+    expect(parseSnapshotManifest(`{
+      version: 1,
+      profile: "sdk",
+      input: { attachments: [{ id: "sha256:one", mediaType: "image/png", data: "AQ==" }] },
+    }`)).toEqual({
       version: 1,
       profile: 'sdk',
       input: { attachments: [{ id: 'sha256:one', mediaType: 'image/png', data: 'AQ==' }] },
     })
+  })
+
+  it.each([
+    ['[1, 2]', 'manifest must be a mapping'],
+    ['{ "version": 1', 'invalid JSON5'],
+  ])('rejects invalid JSON5 metadata', (source, message) => {
+    expect(() => parseSnapshotManifest(source, 'case/snapshot.json5')).toThrow(message)
   })
 
   it.each([
@@ -201,7 +183,7 @@ describe('snapshot manifest', () => {
     ['version: 1\nprofile: acp\nsession:\n  source: ..\\session.jsonl\n', 'manifest.session.source must be a relative POSIX path'],
     ['version: 1\nprofile: acp\nsession:\n  source: ../session.jsonl\nsessionFormat:\n  version: 0\n  coverage: [multi-hop]\n', 'manifest.sessionFormat is only valid when the scenario owns its Session fixtures'],
     ['version: 1\nprofile: !!js acp\n', 'invalid YAML'],
-  ])('rejects invalid metadata', (source, message) => {
+  ])('rejects invalid legacy YAML metadata', (source, message) => {
     expect(() => parseSnapshotManifest(source, 'case/snapshot.yml')).toThrow(message)
   })
 })

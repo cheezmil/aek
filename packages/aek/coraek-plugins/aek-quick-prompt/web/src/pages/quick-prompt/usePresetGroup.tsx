@@ -73,8 +73,8 @@ export function usePresetGroup(opts: PresetGroupConfig) {
 
   const filePath = (idx: number) => `${opts.filesDir}/${idx}.md`
 
-  // Patch a few keys onto config.yaml via getConfig/setConfig.
-  // 通过 getConfig/setConfig 把若干键写回 config.yaml
+  // Patch a few keys onto config.json5 via getConfig/setConfig.
+  // 通过 getConfig/setConfig 把若干键写回 config.json5
   const patchConfig = useCallback(
     async (patch: Record<string, unknown>) => {
       try {

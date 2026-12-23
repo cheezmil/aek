@@ -14,7 +14,7 @@ import type { EntryOptions } from '@deepseek-ai/cordis-plugin-loader'
 import { loadOverlayPatches } from '../packages/boot/app-boot/src/index.ts'
 import { bundlePatchPaths, composeEntries } from '../packages/boot/app-boot/src/profile.ts'
 import type { DshBundleManifest } from '../packages/util/package-manifest/src/types.ts'
-import { isAgentPresetEntry, isCordisGroupEntry, loadCordisYaml } from './cordis-yaml.ts'
+import { isAgentPresetEntry, isCordisGroupEntry, loadCordisConfig } from './cordis-yaml.ts'
 import {
   collectRuntimeLocalSourceSpecifiers,
   collectRuntimeSourceSpecifiers,
@@ -24,7 +24,7 @@ import { isExperimentalPackageName } from './experimental-package-policy.ts'
 // The independently published entry package owns platform-engine dependencies.
 const EXTERNAL_KIT_PACKAGES = new Set(['@deepseek-ai/libreoffice-kit'])
 const PROFILE_SOURCE = 'packages/boot/app-boot/src/profile.ts'
-const PRESET_PATTERN = 'packages/bundle/web-app/presets/*.patch.yml'
+const PRESET_PATTERN = ['packages/bundle/web-app/presets/*.patch.json5', 'packages/bundle/web-app/presets/*.patch.yml']
 const RUNTIME_SECTIONS = ['dependencies', 'optionalDependencies', 'peerDependencies'] as const
 
 interface Manifest {
@@ -214,7 +214,7 @@ export function verifyDefaultProductIsolation(root: string): ProductIsolationRes
           if (existsSync(filename) || initial === undefined) scanConfig(filename)
           return
         }
-        const content = existsSync(filename) ? loadCordisYaml(readFileSync(filename, 'utf8')) : initial
+        const content = existsSync(filename) ? loadCordisConfig(readFileSync(filename, 'utf8'), filename) : initial
         if (!Array.isArray(content)) {
           failures.push(`${display(filename)}: included composition must contain an entry array`)
           return
@@ -228,7 +228,7 @@ export function verifyDefaultProductIsolation(root: string): ProductIsolationRes
   const scanConfig = (path: string): void => {
     if (configs.has(path)) return
     configs.add(path)
-    const document = loadCordisYaml(readFileSync(path, 'utf8'))
+    const document = loadCordisConfig(readFileSync(path, 'utf8'), path)
     if (!Array.isArray(document)) {
       failures.push(`${display(path)}: shipped composition must contain an entry array`)
       return
@@ -263,7 +263,7 @@ export function verifyDefaultProductIsolation(root: string): ProductIsolationRes
     }
   } else failures.push(`missing default profile source ${PROFILE_SOURCE}`)
   const presets = globSync(PRESET_PATTERN, { cwd: root }).sort()
-  if (presets.length === 0) failures.push(`no shipped presets matched ${PRESET_PATTERN}`)
+  if (presets.length === 0) failures.push(`no shipped presets matched ${PRESET_PATTERN.join(', ')}`)
   for (const path of presets) scanConfig(resolve(root, path))
 
   const html = resolve(root, 'apps/aek-web/index.html')
@@ -302,7 +302,7 @@ export function verifyDefaultProductIsolation(root: string): ProductIsolationRes
     for (const tree of manifest.dsh?.configTrees ?? []) {
       const treePath = resolve(pkg.directory, tree.path)
       const files = existsSync(treePath) && statSync(treePath).isDirectory()
-        ? globSync('**/*.{yml,yaml}', { cwd: treePath, exclude: ['**/*.i18n.yaml', '**/preset.yml'] }) : []
+        ? globSync('**/*.{yml,yaml}', { cwd: treePath, exclude: ['**/*.i18n.json5', '**/preset.yml'] }) : []
       if (files.length === 0) failures.push(`${display(treePath)}: declared config tree has no composition files`)
       for (const path of files) scanConfig(resolve(treePath, path))
     }

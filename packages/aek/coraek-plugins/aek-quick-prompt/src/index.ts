@@ -62,7 +62,7 @@ export function apply(ctx: Context, config: Record<string, never> = {}): void {
   if (seed.legacyConfigPath !== undefined) {
     console.warn(
       `[aek-quick-prompt] legacy config ignored: ${seed.legacyConfigPath} is no longer read; `
-      + `the active config is ${service.dataRoot()}/config.yaml. `
+      + `the active config is ${service.dataRoot()}/config.json5. `
       + 'Edits to the legacy file have no effect.',
     )
   }

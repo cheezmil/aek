@@ -15,7 +15,7 @@ it.each([
   { profile: 'web', override: false, disabled: false },
   { profile: 'desktop', override: true, disabled: true },
 ])('applies Browser availability for $profile with override $override', async ({ profile, override, disabled }) => {
-  const rows = loadOverlayPatches('browser-defaults', fileURLToPath(new URL('../cordis.patch.yml', import.meta.url)))
+  const rows = loadOverlayPatches('browser-defaults', fileURLToPath(new URL('../cordis.patch.json5', import.meta.url)))
     .flatMap(patch => patch.insert ?? []).filter(row => row.id === 'ui-sidebar-browser')
   expect(rows).toHaveLength(1)
   expect(rows[0]!.name).toBe('@deepseek-ai/dsh-client-ui-sidebar-browser')
@@ -25,7 +25,7 @@ it.each([
   onTestFinished(() => ctx.fiber.dispose())
   if (profile !== undefined) {
     ctx.provide('profileContext', {
-      name: profile, dir: '/profile', patchPath: '/profile/cordis.patch.yml', installAnchor: '/profile/package.json',
+      name: profile, dir: '/profile', patchPath: '/profile/cordis.patch.json5', installAnchor: '/profile/package.json',
       cwd: '/workspace', home: '/home', startedBundles: [], overlays: [],
     })
   }

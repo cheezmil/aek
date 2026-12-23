@@ -117,7 +117,7 @@ interface PairState {
 /** Load one pair's recorded and current state, or explain why it cannot be briefed. */
 function loadPair(anchor: string): PairState | string {
   const zh = anchor.replace(/\.md$/, '.zh.md')
-  const meta = anchor.replace(/\.md$/, '.i18n.yaml')
+  const meta = anchor.replace(/\.md$/, '.i18n.json5')
   if (!isTranslationScopeFile(anchor) || isExcluded(anchor)) {
     return `${anchor}: not an in-scope documentation pair (docs/i18n/README.md)`
   }
@@ -296,9 +296,9 @@ if (requested.length > 0) {
   anchors = [...new Set(requested)].sort()
 } else {
   const discovered = new Set<string>()
-  for (const match of globSync('**/*.i18n.yaml', { cwd: root, exclude: TRANSLATION_SCOPE_GLOB_EXCLUDES })) {
+  for (const match of globSync('**/*.i18n.json5', { cwd: root, exclude: TRANSLATION_SCOPE_GLOB_EXCLUDES })) {
     const normalized = match.split(sep).join('/')
-    if (isTranslationScopeFile(normalized)) discovered.add(normalized.replace(/\.i18n\.yaml$/, '.md'))
+    if (isTranslationScopeFile(normalized)) discovered.add(normalized.replace(/\.i18n\.json5$/, '.md'))
   }
   anchors = [...discovered].sort()
 }

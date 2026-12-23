@@ -3,7 +3,7 @@
  * {@link AggregatedSearchProvider} with `ctx.web`.
  *
  * Reads config from `~/.aek/websearch/`:
- * - `providers.yml` — which providers are enabled
+ * - `providers.json5` — which providers are enabled
  * - `{kind}.txt` — API keys, one per line
  *
  * @module aek-websearch
@@ -104,7 +104,7 @@ export const WEB_SEARCH_AGGREGATION_SETTINGS_NAMESPACE = 'aek-websearch'
  *   live references a settings commit updates in place.
  */
 export function apply(ctx: Context, config: AggregatedPluginConfig): void {
-  // Load providers from ~/.aek/websearch/providers.yml
+  // Load providers from ~/.aek/websearch/providers.json5
   const providers = readProviders()
 
   ctx.web.registerSearchProvider(new AggregatedSearchProvider({

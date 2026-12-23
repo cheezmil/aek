@@ -361,7 +361,7 @@ export class BrowserAuth {
    * @returns true only for an unexpired cookie signed by this activation's loaded secret.
    */
   isAuthenticated(request: ConnectionTrustRequest, secure = false): boolean {
-    // AEK: config-gated trust — set connection.trustLoopback=true (cordis.patch.yml) to drop the launch-token fence for local `dsh web`.
+    // AEK: config-gated trust — set connection.trustLoopback=true (cordis.patch.json5) to drop the launch-token fence for local `dsh web`.
     if (this.trustLoopback) return true
     return this.authenticate(request, secure)?.version === COOKIE_PAYLOAD_VERSION
   }

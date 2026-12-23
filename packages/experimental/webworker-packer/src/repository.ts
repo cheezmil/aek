@@ -193,7 +193,7 @@ export function packRepositoryImage(repoRoot: string, profile: string, root?: st
 /**
  * Config trees the CLI package declares for deployment images
  * (`dsh.configTrees` in its package.json): `path` is relative to the CLI
- * package root, `mount` is the image path, `scanRoster` feeds the tree's yml
+ * package root, `mount` is the image path, and `scanRoster` feeds the tree's JSON5
  * plugin rows into the pack roster. The CLI owns its config layout; this
  * reader follows the declaration instead of naming directories. A malformed
  * declaration refuses the pack.

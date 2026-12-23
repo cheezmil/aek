@@ -24,7 +24,7 @@ const NAME = 'aek'
  * Print a profile composition with comments naming each source file and patch layer.
  * @param profile - the profile name.
  * @param defaultOnly - omit the profile's user layer and `--patch` overlays
- * (the recovery diagnostic for a broken `cordis.patch.yml`, which is then
+ * (the recovery diagnostic for a broken `cordis.patch.json5`, which is then
  * never parsed).
  * @param patches - `--patch` overlay paths, in argv order.
  * @param fromDefaultProfile - shipped template that replaces the profile before loading it.

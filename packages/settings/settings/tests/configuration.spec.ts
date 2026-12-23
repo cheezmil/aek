@@ -2,7 +2,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it, vi } from 'vitest'
-import { parse } from 'yaml'
+import JSON5 from 'json5'
 import z from '@deepseek-ai/schemastery'
 import { configurationFixture as fixture } from './configuration-fixture.ts'
 
@@ -13,7 +13,7 @@ it('persists a model edit, updates the real consumer without remounting, and res
   await ctx.settings.mutate('default-model', [{ op: 'set', path: ['model'], value: 'changed' }])
   expect([...ctx.loader.entries()].find(entry => entry.options.id === 'default-model')!.fiber === fiber).toBe(true)
   expect(consumer.currentSelection()).toEqual({ provider: 'test', model: 'changed' })
-  expect(parse(readFileSync(profile.patchPath, 'utf8'))).toContainEqual({ id: 'default-model', name: 'cordis:model', config: { provider: 'test', model: 'changed' } })
+  expect(JSON5.parse(readFileSync(profile.patchPath, 'utf8'))).toContainEqual({ id: 'default-model', name: 'cordis:model', config: { provider: 'test', model: 'changed' } })
   await ctx.fiber.dispose()
   const restored = await start()
   expect(restored.agentDefaultModel.currentSelection()).toEqual({ provider: 'test', model: 'changed' })
@@ -38,7 +38,7 @@ it('isolates instances, hides ordinary fields, rejects invalid edits, and redact
 
 it('refuses an edit shadowed by a higher home layer', async () => {
   const { ctx, home, profile } = await fixture()
-  writeFileSync(join(home, 'cordis.patch.yml'), JSON.stringify([{ id: 'default-model', config: { provider: 'test', model: 'home' } }]))
+  writeFileSync(join(home, 'cordis.patch.json5'), JSON.stringify([{ id: 'default-model', config: { provider: 'test', model: 'home' } }]))
   const before = readFileSync(profile.patchPath, 'utf8')
   await expect(ctx.settings.update('default-model', { model: 'profile' })).rejects.toThrow('overridden')
   expect(readFileSync(profile.patchPath, 'utf8')).toBe(before)
@@ -62,10 +62,10 @@ it('serializes concurrent writes and refuses stale revisions after external chan
 
 it('preserves configuration expressions while editing a different live field', async () => {
   const { ctx, profile, start } = await fixture()
-  writeFileSync(profile.patchPath, '- id: first\n  config:\n    ordinary: !!js "\'expression-value\'"\n    count: 3\n- id: second\n  config:\n    ordinary: !!js "\'untouched-expression\'"\n')
+  writeFileSync(profile.patchPath, JSON.stringify([{ id: 'first', config: { ordinary: { __jsExpr: "'expression-value'" }, count: 3 } }, { id: 'second', config: { ordinary: { __jsExpr: "'untouched-expression'" } } }]))
   await ctx.settings.update('first', { count: 4 })
   const saved = readFileSync(profile.patchPath, 'utf8')
-  expect(saved).toContain('!!js')
+  expect(saved).toContain('__jsExpr')
   expect(saved).toContain('expression-value')
   await ctx.fiber.dispose()
   const restored = await start()
@@ -94,10 +94,10 @@ it('resets a whole form without losing ordinary fields or pinning inherited defa
   await ctx.settings.update('first', { count: 7, list: [{ name: 'custom' }] })
   await ctx.settings.replace('first', {})
   expect(ctx.settings.describe().find(row => row.ns === 'first')!.value).toEqual({ count: 2, token: 'private', list: [] })
-  expect(parse(readFileSync(profile.patchPath, 'utf8'))).toEqual([])
+  expect(JSON5.parse(readFileSync(profile.patchPath, 'utf8'))).toEqual([])
   await ctx.settings.update('first', { count: 9 })
   await ctx.settings.mutate('first', [{ op: 'unset', path: [] }])
-  expect(parse(readFileSync(profile.patchPath, 'utf8'))).toEqual([])
+  expect(JSON5.parse(readFileSync(profile.patchPath, 'utf8'))).toEqual([])
 })
 
 it('rejects non-JSON inputs and invalid array paths without changing the patch', async () => {
@@ -174,9 +174,9 @@ it('invalidates removed forms once and rejects writes held across entry removal'
 
 it('restores inherited array elements and preserves metadata during a full reset', async () => {
   const { ctx, profile } = await fixture({ hmr: false })
-  writeFileSync(profile.patchPath, '- id: first\n  name: cordis:probe\n  disabled: false\n  config:\n    ordinary: fixed\n    token: private\n    count: 8\n- id: second\n  disabled: false\n')
+  writeFileSync(profile.patchPath, JSON.stringify([{ id: 'first', name: 'cordis:probe', disabled: false, config: { ordinary: 'fixed', token: 'private', count: 8 } }, { id: 'second', disabled: false }]))
   await ctx.settings.replace('first', {})
-  expect(parse(readFileSync(profile.patchPath, 'utf8'))).toEqual([
+  expect(JSON5.parse(readFileSync(profile.patchPath, 'utf8'))).toEqual([
     { id: 'first', name: 'cordis:probe', disabled: false }, { id: 'second', disabled: false },
   ])
   await ctx.settings.mutate('first', [{ op: 'set', path: ['list', '0'], value: { name: 'one' } }])
@@ -202,7 +202,7 @@ it('resolves group-owned entries and preserves defaults for an entry without raw
 it('refuses an entry removed by an external bundle edit before commit', async () => {
   const { ctx, profile } = await fixture({ hmr: false })
   const entry = ctx.configEditor.entries().find(row => row.options.id === 'first')!
-  const path = join(profile.dir, 'node_modules', 'test-bundle', 'cordis.patch.yml')
+  const path = join(profile.dir, 'node_modules', 'test-bundle', 'cordis.patch.json5')
   const document = JSON.parse(readFileSync(path, 'utf8')) as Array<{ insert: Array<{ id: string }> }>
   document[0]!.insert = document[0]!.insert.filter(row => row.id !== 'first')
   writeFileSync(path, JSON.stringify(document))
@@ -212,7 +212,7 @@ it('refuses an entry removed by an external bundle edit before commit', async ()
 it('refuses an entry disabled after a form was read', async () => {
   const { ctx, profile } = await fixture({ hmr: false })
   const entry = ctx.configEditor.entries().find(row => row.options.id === 'first')!
-  writeFileSync(profile.patchPath, '- id: first\n  disabled: true\n')
+  writeFileSync(profile.patchPath, JSON.stringify([{ id: 'first', disabled: true }]) + '\n')
   await expect(ctx.settings.update('first', { count: 8 })).rejects.toThrow('no longer configurable')
   expect(ctx.settings.describe().some(row => row.ns === 'first')).toBe(false)
   await expect(ctx.configEditor.edit(entry, raw => raw)).rejects.toThrow('no longer active')
@@ -319,7 +319,7 @@ it('imports the removed settings.yaml into the profile once and keeps rejected s
   writeFileSync(legacy, 'default-model:\n  model: legacy\nfirst:\n  ordinary: rejected\nmissing:\n  count: 1\n')
   const restored = await start()
   await vi.waitFor(() => { expect(restored.agentDefaultModel.currentSelection().model).toBe('legacy') })
-  expect(parse(readFileSync(profile.patchPath, 'utf8'))).toContainEqual({ id: 'default-model', name: 'cordis:model', config: { provider: 'test', model: 'legacy' } })
+  expect(JSON5.parse(readFileSync(profile.patchPath, 'utf8'))).toContainEqual({ id: 'default-model', name: 'cordis:model', config: { provider: 'test', model: 'legacy' } })
   expect(restored.settings.describe({ redactSecrets: true }).find(row => row.ns === 'first')!.value).toEqual({ count: 2, list: [] })
   expect(existsSync(legacy)).toBe(false)
   expect(readFileSync(`${legacy}.imported`, 'utf8')).toContain('rejected')

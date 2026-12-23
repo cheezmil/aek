@@ -2,7 +2,7 @@
  * Skill Manager / Prompt Manager surfaces — EVERY capability is clickable.
  *
  * 2026-11-11: these two plugins are NOT mounted in the web profile's
- * `cordis.patch.yml`, so `ctx.skillsManager` / `ctx.promptManager` do not exist
+ * `cordis.patch.json5`, so `ctx.skillsManager` / `ctx.promptManager` do not exist
  * in this host. Their CLIs (`aeksm`, `aekpm`) are the real primary interface,
  * so the host bridge `/api/aek/plugin-console` exposes the complete command
  * catalogue and runs one whitelisted command at a time. The UI here is a thin

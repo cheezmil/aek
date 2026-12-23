@@ -2,10 +2,10 @@
  * The live quick-prompt config + prompt file operations, bound to one data
  * root.
  *
- * The `config.yaml` document is disk-backed on EVERY access (read on get,
+ * The `config.json5` document is disk-backed on EVERY access (read on get,
  * read-merge-write on set). This is deliberate: two independent packages
  * (`aek-quick-prompt` and `aek-translate`) both read and write the same
- * `config.yaml` under the shared `quick-prompt` data root, and neither keeps
+ * `config.json5` under the shared `quick-prompt` data root, and neither keeps
  * a long-lived in-memory copy that the other would silently overwrite. The
  * files are small (settings + a few KB of prompts), so per-access I/O is
  * cheap and keeps every caller consistent.
@@ -13,9 +13,10 @@
  * @module @cheezmil/aek-quick-prompt/config-store
  */
 
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
-import { parse, stringify } from 'yaml'
+import JSON5 from 'json5'
+import { parse } from 'yaml'
 import {
   DEFAULT_QUICK_PROMPT_CONFIG,
   LLM_CONFIG_SEED_COMMENT,
@@ -31,7 +32,7 @@ export interface SeedReport {
   createdDirs: string[]
   /**
    * BQ33-4: when the container manifest redirects `quick-prompt` into a
-   * versioned subdir (`…/quick-prompt/v1`), a `config.yaml` left in the
+   * versioned subdir (`…/quick-prompt/v1`), a `config.json5` left in the
    * PARENT dir is no longer read by any live code — edits there silently
    * do nothing. Set when such a legacy file exists, so the host can warn.
    */
@@ -53,9 +54,13 @@ export class QuickPromptConfigStore {
     /** @internal test/seed base — see {@link QuickPromptConfigStore}. */ private readonly initial?: QuickPromptConfig,
   ) {
     this.dataRoot = dataRoot
-    this.#configPath = join(dataRoot, 'config.yaml')
-    this.#llmConfigPath = join(dataRoot, 'config-llm.yml')
+    this.#configPath = join(dataRoot, 'config.json5')
+    this.#llmConfigPath = join(dataRoot, 'config-llm.json5')
   }
+
+  /** Pre-JSON5 twins (migrated on first read / unlinked on write). */
+  readonly #legacyConfigPath = () => join(dirname(this.#configPath), 'config.yaml')
+  readonly #legacyLlmConfigPath = () => join(dirname(this.#llmConfigPath), 'config-llm.yml')
 
   /** Create missing dirs + files without touching existing user data. */
   ensureSeeded(): SeedReport {
@@ -75,10 +80,13 @@ export class QuickPromptConfigStore {
       report.createdLlmConfig = true
     }
     // BQ33-4: surface a pre-migration config trap (only in the versioned
-    // layout, `…/quick-prompt/vN` — never in a plain data root).
+    // layout, `…/quick-prompt/vN` — never in a plain data root). A config left
+    // in the PARENT dir is no longer read by any live code.
     if (/^v\d+$/.test(basename(this.dataRoot))) {
-      const legacy = join(dirname(this.dataRoot), 'config.yaml')
-      if (existsSync(legacy)) report.legacyConfigPath = legacy
+      for (const orphan of ['config.json5', 'config.yaml']) {
+        const legacy = join(dirname(this.dataRoot), orphan)
+        if (existsSync(legacy)) { report.legacyConfigPath = legacy; break }
+      }
     }
     return report
   }
@@ -182,7 +190,7 @@ export class QuickPromptConfigStore {
     return best
   }
 
-  // ---------- llm config (config-llm.yml) ----------
+  // ---------- llm config (config-llm.json5) ----------
 
   /**
    * The live LLM backend config. Missing / corrupt file → the empty shipping
@@ -191,10 +199,18 @@ export class QuickPromptConfigStore {
    */
   llmConfigOrEmpty(): LlmConfig {
     try {
-      if (!existsSync(this.#llmConfigPath)) return {}
-      const parsed: unknown = parse(readFileSync(this.#llmConfigPath, 'utf8'))
-      if (parsed === null || parsed === undefined || typeof parsed !== 'object') return {}
-      return parsed as LlmConfig
+      if (existsSync(this.#llmConfigPath)) {
+        const parsed: unknown = JSON5.parse(readFileSync(this.#llmConfigPath, 'utf8'))
+        if (parsed === null || parsed === undefined || typeof parsed !== 'object') return {}
+        return parsed as LlmConfig
+      }
+      const legacy = this.#legacyLlmConfigPath()
+      if (existsSync(legacy)) {
+        const parsed: unknown = parse(readFileSync(legacy, 'utf8'))
+        if (parsed === null || parsed === undefined || typeof parsed !== 'object') return {}
+        return parsed as LlmConfig
+      }
+      return {}
     } catch {
       return {}
     }
@@ -206,9 +222,9 @@ export class QuickPromptConfigStore {
     return doc
   }
 
-  /** Seed text for a fresh `config-llm.yml` (structure + shape comments). */
+  /** Seed text for a fresh `config-llm.json5` (structure + shape comments). */
   static llmConfigSeedText(): string {
-    return LLM_CONFIG_SEED_COMMENT + stringify({ defaultModelId: '', models: [] })
+    return LLM_CONFIG_SEED_COMMENT + JSON.stringify({ defaultModelId: '', models: [] }) + '\n'
   }
 
   // ---------- internals ----------
@@ -217,18 +233,30 @@ export class QuickPromptConfigStore {
    * Read the current document from disk, merged over the defaults (and, when
    * no file exists yet, over the `initial` seed base supplied at construction
    * for first-run / tests). A missing or corrupt file degrades to the base
-   * rather than throwing.
+   * rather than throwing. A pre-JSON5 `config.json5` twin is honored on the
+   * read path.
    */
   #configOrDefault(): QuickPromptConfig {
     const base = this.initial !== undefined ? this.initial : { ...DEFAULT_QUICK_PROMPT_CONFIG }
     try {
-      if (!existsSync(this.#configPath)) return { ...base }
-      const parsed: unknown = parse(readFileSync(this.#configPath, 'utf8'))
-      const doc =
-        parsed === null || parsed === undefined || typeof parsed !== 'object'
-          ? {}
-          : (parsed as QuickPromptConfig)
-      return { ...DEFAULT_QUICK_PROMPT_CONFIG, ...doc }
+      if (existsSync(this.#configPath)) {
+        const parsed: unknown = JSON5.parse(readFileSync(this.#configPath, 'utf8'))
+        const doc =
+          parsed === null || parsed === undefined || typeof parsed !== 'object'
+            ? {}
+            : (parsed as QuickPromptConfig)
+        return { ...DEFAULT_QUICK_PROMPT_CONFIG, ...doc }
+      }
+      const legacy = this.#legacyConfigPath()
+      if (existsSync(legacy)) {
+        const parsed: unknown = parse(readFileSync(legacy, 'utf8'))
+        const doc =
+          parsed === null || parsed === undefined || typeof parsed !== 'object'
+            ? {}
+            : (parsed as QuickPromptConfig)
+        return { ...DEFAULT_QUICK_PROMPT_CONFIG, ...doc }
+      }
+      return { ...base }
     } catch {
       return { ...base }
     }
@@ -236,11 +264,23 @@ export class QuickPromptConfigStore {
 
   #writeConfig(doc: QuickPromptConfig): void {
     mkdirSync(dirname(this.#configPath), { recursive: true })
-    writeFileSync(this.#configPath, stringify(doc), 'utf8')
+    writeFileSync(this.#configPath, JSON.stringify(doc, null, 2) + '\n', 'utf8')
+    try {
+      const legacy = this.#legacyConfigPath()
+      if (existsSync(legacy)) unlinkSync(legacy)
+    } catch {
+      // best effort: the .json5 store is the truth now
+    }
   }
 
   #writeLlmConfig(doc: LlmConfig): void {
     mkdirSync(dirname(this.#llmConfigPath), { recursive: true })
-    writeFileSync(this.#llmConfigPath, LLM_CONFIG_SEED_COMMENT + stringify(doc), 'utf8')
+    writeFileSync(this.#llmConfigPath, LLM_CONFIG_SEED_COMMENT + JSON.stringify(doc, null, 2) + '\n', 'utf8')
+    try {
+      const legacy = this.#legacyLlmConfigPath()
+      if (existsSync(legacy)) unlinkSync(legacy)
+    } catch {
+      // best effort: the .json5 store is the truth now
+    }
   }
 }

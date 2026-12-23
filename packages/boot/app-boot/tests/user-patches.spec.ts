@@ -42,18 +42,16 @@ describe('loadOptionalPatches', () => {
     expect(loadOptionalPatches(NAME, join(tmp(), PROFILE_PATCH_FILENAME))).toBeUndefined()
   })
 
-  it('parses a patch list and preserves !!js expressions as loader expression nodes', () => {
+  it('parses a patch list and preserves expression objects as loader expression nodes', () => {
     const dir = tmp()
-    writeFileSync(join(dir, PROFILE_PATCH_FILENAME), [
-      '- id: agent-loop',
-      "  name: '@deepseek-ai/dsh-agent-loop'",
-      '  config:',
-      '    model: !!js process.env.DSH_SPEC_MODEL',
-      '- insert:',
-      '    - id: llm',
-      "      name: '@deepseek-ai/dsh-llm-pi-ai'",
-      '',
-    ].join('\n'))
+    writeFileSync(join(dir, PROFILE_PATCH_FILENAME), JSON.stringify([
+      {
+        id: 'agent-loop',
+        name: '@deepseek-ai/dsh-agent-loop',
+        config: { model: { __jsExpr: 'process.env.DSH_SPEC_MODEL' } },
+      },
+      { insert: [{ id: 'llm', name: '@deepseek-ai/dsh-llm-pi-ai' }] },
+    ], null, 2))
     const patches = loadOptionalPatches(NAME, join(dir, PROFILE_PATCH_FILENAME))
     expect(patches).toHaveLength(2)
     expect(patches?.[0]).toMatchObject({
@@ -90,7 +88,7 @@ describe('loadOptionalPatches', () => {
     ])
     expect((patches[1]?.insert?.[3]?.config as { name: string }[])[0]?.name).toBe(pluginUrl)
 
-    const configPath = join(dir, 'cordis.yml')
+    const configPath = join(dir, 'cordis.json5')
     writeFileSync(configPath, '[]\n')
     const ctx = await boot(NAME, configPath, [{ insert: [patches[1]!.insert![0]!] }])
     try {
@@ -103,20 +101,18 @@ describe('loadOptionalPatches', () => {
   it('anchors inserted relative plugins to the patch file and keeps assertion names literal', () => {
     const dir = tmp()
     const patchPath = join(dir, PROFILE_PATCH_FILENAME)
-    writeFileSync(patchPath, [
-      '- id: existing',
-      '  name: ./assertion.mjs',
-      '- insert:',
-      '    - id: rule',
-      '      name: ./rule.mjs',
-      '    - id: nested',
-      '      name: cordis:group',
-      '      group: true',
-      '      config:',
-      '        - id: child',
-      '          name: ../child.mjs',
-      '',
-    ].join('\n'))
+    writeFileSync(patchPath, JSON.stringify([
+      { id: 'existing', name: './assertion.mjs' },
+      { insert: [
+        { id: 'rule', name: './rule.mjs' },
+        {
+          id: 'nested',
+          name: 'cordis:group',
+          group: true,
+          config: [{ id: 'child', name: '../child.mjs' }],
+        },
+      ] },
+    ], null, 2))
 
     const patches = loadOptionalPatches(NAME, patchPath)
     expect(patches?.[0]?.name).toBe('./assertion.mjs')
@@ -132,22 +128,22 @@ describe('loadOptionalPatches', () => {
       .toThrow(new RegExp(`^${NAME}: failed to read patches `))
   })
 
-  it('fails loud on unparsable YAML and on a !!js tag with no expression body', () => {
+  it('fails loud on unparsable patch content and on an expression object with no body', () => {
     const dir = tmp()
-    writeFileSync(join(dir, PROFILE_PATCH_FILENAME), 'invalid: [unclosed\n')
+    writeFileSync(join(dir, PROFILE_PATCH_FILENAME), '[ { id: "x" "\n')
     expect(() => loadOptionalPatches(NAME, join(dir, PROFILE_PATCH_FILENAME)))
       .toThrow(new RegExp(`^${NAME}: failed to parse patches `))
-    writeFileSync(join(dir, PROFILE_PATCH_FILENAME), '- id: x\n  config:\n    a: !!js\n')
+    writeFileSync(join(dir, PROFILE_PATCH_FILENAME), '[{ id: "x", config: { a: { __jsExpr: } } }]\n')
     expect(() => loadOptionalPatches(NAME, join(dir, PROFILE_PATCH_FILENAME)))
       .toThrow(new RegExp(`^${NAME}: failed to parse patches `))
   })
 
   it('fails loud when the file is not a top-level array or an entry is not an object', () => {
     const dir = tmp()
-    writeFileSync(join(dir, PROFILE_PATCH_FILENAME), 'id: not-a-list\n')
+    writeFileSync(join(dir, PROFILE_PATCH_FILENAME), '{ "id": "not-a-list" }\n')
     expect(() => loadOptionalPatches(NAME, join(dir, PROFILE_PATCH_FILENAME)))
-      .toThrow('must be a top-level YAML array of loader patch entries')
-    writeFileSync(join(dir, PROFILE_PATCH_FILENAME), '- just-a-string\n')
+      .toThrow('must be a top-level array of loader patch entries')
+    writeFileSync(join(dir, PROFILE_PATCH_FILENAME), '["just-a-string"]\n')
     expect(() => loadOptionalPatches(NAME, join(dir, PROFILE_PATCH_FILENAME)))
       .toThrow(`${NAME}: patches entry 1 in`)
   })
@@ -161,8 +157,8 @@ function writeTree(dir: string, id = 'noop', asyncApply = false): string {
     '}',
     '',
   ].join('\n'))
-  writeFileSync(join(dir, 'cordis.yml'), `- id: ${id}\n  name: ./noop.mjs\n  config:\n    value: base\n`)
-  return join(dir, 'cordis.yml')
+  writeFileSync(join(dir, 'cordis.json5'), `[\n  { id: '${id}', name: './noop.mjs', config: { value: 'base' } }\n]\n`)
+  return join(dir, 'cordis.json5')
 }
 
 function entryConfig(ctx: Context, id: string): unknown {
@@ -170,14 +166,14 @@ function entryConfig(ctx: Context, id: string): unknown {
 }
 
 describe('Loader config interpolation', () => {
-  it("keeps Include's config literal — a nested row's !!js belongs to that row's fiber", async () => {
+  it("keeps Include's config literal — a nested row's __jsExpr belongs to that row's fiber", async () => {
     const dir = tmp()
     writeFileSync(join(dir, 'reader.mjs'), [
       'export const name = "reader"',
       'export function apply(ctx, config) { ctx.provide("observedValue", config.value) }',
       '',
     ].join('\n'))
-    writeFileSync(join(dir, 'cordis.yml'), '- id: reader\n  name: ./reader.mjs\n')
+    writeFileSync(join(dir, 'cordis.json5'), '[]\n')
     const ctx = new Context()
     await ctx.plugin(Loader)
     ctx.loader.builtins.include = Include
@@ -189,8 +185,11 @@ describe('Loader config interpolation', () => {
       await ctx.loader.create({
         name: 'cordis:include',
         config: {
-          path: pathToFileURL(join(dir, 'cordis.yml')).href,
-          patches: [{ id: 'reader', name: './reader.mjs', config: { value: { __jsExpr: "ctx.get('answer')" } } }],
+          path: pathToFileURL(join(dir, 'cordis.json5')).href,
+          patches: [
+            { insert: [{ id: 'reader', name: './reader.mjs' }] },
+            { id: 'reader', name: './reader.mjs', config: { value: { __jsExpr: "ctx.get('answer')" } } },
+          ],
         },
       })
       await ctx.loader.await()
@@ -202,7 +201,7 @@ describe('Loader config interpolation', () => {
     }
   })
 
-  it('waits for row injections before resolving !!js and resolves again after provider replacement', async () => {
+  it('waits for row injections before resolving __jsExpr and resolves again after provider replacement', async () => {
     const dir = tmp()
     writeFileSync(join(dir, 'provider.mjs'), [
       'export const name = "provider"',
@@ -215,12 +214,12 @@ describe('Loader config interpolation', () => {
       'export function apply(ctx, config) { ctx.provide("readerResult", config) }',
       '',
     ].join('\n'))
-    writeFileSync(join(dir, 'cordis.yml'), '[]\n')
+    writeFileSync(join(dir, 'cordis.json5'), '[]\n')
     const composition: PatchOptions[] = [{
       insert: [
         {
           // Consumer-first order proves interpolation follows injection
-          // readiness rather than YAML position.
+          // readiness rather than entry position.
           id: 'reader',
           name: './reader.mjs',
           inject: ['phaseOne'],
@@ -229,7 +228,7 @@ describe('Loader config interpolation', () => {
         { id: 'provider', name: './provider.mjs', config: { value: 'first' } },
       ],
     }]
-    const ctx = await boot(NAME, join(dir, 'cordis.yml'), composition)
+    const ctx = await boot(NAME, join(dir, 'cordis.json5'), composition)
     try {
       expect(ctx.get('readerResult')).toEqual({ value: 'first' })
       const provider = [...ctx.loader.entries()].find(entry => entry.options.id === 'provider')
@@ -262,19 +261,17 @@ describe('Loader config interpolation', () => {
 })
 
 describe('Loader entry disabled interpolation', () => {
-  it('evaluates a !!js disabled expression against the loader context', async () => {
+  it('evaluates a __jsExpr disabled expression against the loader context', async () => {
     const dir = tmp()
     writeFileSync(join(dir, 'noop.mjs'), 'export function apply() {}\n')
-    writeFileSync(join(dir, 'cordis.yml'), [
-      '- id: expr-off',
-      '  name: ./noop.mjs',
-      '  disabled: !!js process.version.length > 0',
-      '- id: expr-on',
-      '  name: ./noop.mjs',
-      '  disabled: !!js process.version.length === 0',
+    writeFileSync(join(dir, 'cordis.json5'), [
+      '[',
+      '  { id: "expr-off", name: "./noop.mjs", disabled: { __jsExpr: "process.version.length > 0" } },',
+      '  { id: "expr-on", name: "./noop.mjs", disabled: { __jsExpr: "process.version.length === 0" } },',
+      ']',
       '',
     ].join('\n'))
-    const ctx = await boot(NAME, join(dir, 'cordis.yml'))
+    const ctx = await boot(NAME, join(dir, 'cordis.json5'))
     try {
       const off = [...ctx.loader.entries()].find(entry => entry.options.id === 'expr-off')
       const on = [...ctx.loader.entries()].find(entry => entry.options.id === 'expr-on')
@@ -287,11 +284,11 @@ describe('Loader entry disabled interpolation', () => {
     }
   })
 
-  it('keeps the raw expression in the options so write-back preserves the !!js form', async () => {
+  it('keeps the raw expression in the options so write-back preserves the __jsExpr form', async () => {
     const dir = tmp()
     writeFileSync(join(dir, 'noop.mjs'), 'export function apply() {}\n')
-    writeFileSync(join(dir, 'cordis.yml'), '- id: expr\n  name: ./noop.mjs\n  disabled: !!js process.platform === "win32"\n')
-    const ctx = await boot(NAME, join(dir, 'cordis.yml'))
+    writeFileSync(join(dir, 'cordis.json5'), '[\n  { id: "expr", name: "./noop.mjs", disabled: { __jsExpr: \'process.platform === "win32"\' } },\n]\n')
+    const ctx = await boot(NAME, join(dir, 'cordis.json5'))
     try {
       const entry = [...ctx.loader.entries()].find(item => item.options.id === 'expr')
       // The evaluated boolean drives the mount decision; the serialized
@@ -306,8 +303,8 @@ describe('Loader entry disabled interpolation', () => {
   it('re-evaluates when update() replaces the expression, mounting and unmounting', async () => {
     const dir = tmp()
     writeFileSync(join(dir, 'noop.mjs'), 'export function apply() {}\n')
-    writeFileSync(join(dir, 'cordis.yml'), '- id: expr\n  name: ./noop.mjs\n  disabled: !!js process.version.length === 0\n')
-    const ctx = await boot(NAME, join(dir, 'cordis.yml'))
+    writeFileSync(join(dir, 'cordis.json5'), '[\n  { id: "expr", name: "./noop.mjs", disabled: { __jsExpr: "process.version.length === 0" } },\n]\n')
+    const ctx = await boot(NAME, join(dir, 'cordis.json5'))
     try {
       const entry = [...ctx.loader.entries()].find(item => item.options.id === 'expr')
       expect(entry?.disabled).toBe(false)
@@ -333,9 +330,9 @@ describe('Loader entry disabled interpolation', () => {
 describe('profile reconciliation settlement', () => {
   it('retains unchanged import diagnostics across profile reconciliation', async () => {
     const dir = tmp()
-    writeFileSync(join(dir, 'cordis.yml'), '[]\n')
+    writeFileSync(join(dir, 'cordis.json5'), '[]\n')
     const patches = [{ insert: [{ id: 'missing-plugin', name: './missing.mjs' }] }]
-    const ctx = await boot(NAME, join(dir, 'cordis.yml'), patches)
+    const ctx = await boot(NAME, join(dir, 'cordis.json5'), patches)
     onTestFinished(() => ctx.fiber.dispose())
     // Reload diagnostics carry the import error's message without stack frames.
     const prefix = 'missing-plugin \\(\\./missing\\.mjs\\): failed to import: Error \\[ERR_MODULE_NOT_FOUND\\]'
@@ -354,9 +351,9 @@ describe('profile reconciliation settlement', () => {
 
   it('removes a previously failed entry without reporting its old activation error', async () => {
     const dir = tmp()
-    writeFileSync(join(dir, 'cordis.yml'), '[]\n')
+    writeFileSync(join(dir, 'cordis.json5'), '[]\n')
     writeFileSync(join(dir, 'candidate.mjs'), 'export function apply(_ctx, config) { if (config.fail) throw new Error("candidate activation failed") }\n')
-    const ctx = await boot(NAME, join(dir, 'cordis.yml'), [{ insert: [{ id: 'candidate', name: './candidate.mjs', config: { fail: false } }] }])
+    const ctx = await boot(NAME, join(dir, 'cordis.json5'), [{ insert: [{ id: 'candidate', name: './candidate.mjs', config: { fail: false } }] }])
     onTestFinished(() => ctx.fiber.dispose())
     const entry = [...ctx.loader.entries()].find(row => row.options.id === 'candidate')
     if (entry === undefined) throw new Error('candidate entry missing')
@@ -369,10 +366,10 @@ describe('profile reconciliation settlement', () => {
 
   it('reports an unchanged failed entry as a warning but rejects a changed configuration with the same failure', async () => {
     const dir = tmp()
-    writeFileSync(join(dir, 'cordis.yml'), '[]\n')
+    writeFileSync(join(dir, 'cordis.json5'), '[]\n')
     writeFileSync(join(dir, 'candidate.mjs'), 'export function apply() { throw new Error("candidate activation failed") }\n')
     const patches = [{ insert: [{ id: 'candidate', name: './candidate.mjs', config: { revision: 1 } }] }]
-    const ctx = await boot(NAME, join(dir, 'cordis.yml'), patches)
+    const ctx = await boot(NAME, join(dir, 'cordis.json5'), patches)
     onTestFinished(() => ctx.fiber.dispose())
     expect(await reconcileProfilePatches(ctx, patches, NAME)).toEqual([expect.stringContaining('candidate activation failed')])
     await expect(reconcileProfilePatches(ctx, [...patches, { id: 'candidate', config: { revision: 2 } }], NAME))
@@ -383,9 +380,9 @@ describe('profile reconciliation settlement', () => {
     const dir = tmp()
     const entered = Promise.withResolvers<undefined>()
     const release = Promise.withResolvers<undefined>()
-    writeFileSync(join(dir, 'cordis.yml'), '[]\n')
+    writeFileSync(join(dir, 'cordis.json5'), '[]\n')
     writeFileSync(join(dir, 'candidate.mjs'), 'export async function apply(ctx, config) { if (config.fail) { ctx.get("pendingFailure").entered(); await ctx.get("pendingFailure").release; throw new Error("in-flight failure") } }\n')
-    const ctx = await boot(NAME, join(dir, 'cordis.yml'), [{ insert: [{ id: 'candidate', name: './candidate.mjs', config: { fail: false } }] }], (host) => {
+    const ctx = await boot(NAME, join(dir, 'cordis.json5'), [{ insert: [{ id: 'candidate', name: './candidate.mjs', config: { fail: false } }] }], (host) => {
       host.provide('pendingFailure', { entered: () => { entered.resolve(undefined) }, release: release.promise })
     })
     onTestFinished(async () => { release.resolve(undefined); await ctx.fiber.dispose() })
@@ -401,7 +398,7 @@ describe('profile reconciliation settlement', () => {
     const dir = tmp()
     const started = Promise.withResolvers<undefined>()
     const release = Promise.withResolvers<undefined>()
-    writeFileSync(join(dir, 'cordis.yml'), '[]\n')
+    writeFileSync(join(dir, 'cordis.json5'), '[]\n')
     writeFileSync(join(dir, 'held.mjs'), [
       'export function apply(ctx) {',
       '  ctx.effect(() => async () => {',
@@ -411,7 +408,7 @@ describe('profile reconciliation settlement', () => {
       '}',
       '',
     ].join('\n'))
-    const ctx = await boot(NAME, join(dir, 'cordis.yml'), [{ insert: [{ id: 'held', name: './held.mjs' }] }], (host) => {
+    const ctx = await boot(NAME, join(dir, 'cordis.json5'), [{ insert: [{ id: 'held', name: './held.mjs' }] }], (host) => {
       host.provide('reloadProbe', { started: () => { started.resolve(undefined) }, release: release.promise })
     })
     onTestFinished(async () => { release.resolve(undefined); await ctx.fiber.dispose() })
@@ -427,7 +424,7 @@ describe('profile reconciliation settlement', () => {
 })
 
 describe('boot with user patches', () => {
-  it('applies id-targeted overrides, inserts, and interpolates !!js from the environment', async () => {
+  it('applies id-targeted overrides, inserts, and evaluates __jsExpr from the environment', async () => {
     const dir = tmp()
     const userDir = tmp()
     writeFileSync(join(userDir, 'noop.mjs'), [
@@ -437,13 +434,18 @@ describe('boot with user patches', () => {
       '',
     ].join('\n'))
     writeFileSync(join(userDir, PROFILE_PATCH_FILENAME), [
-      '- id: noop',
-      '  name: ./noop.mjs',
-      '  config:',
-      '    value: !!js process.env.DSH_APP_BOOT_USER_SPEC',
-      '- insert:',
-      '    - id: user-extra',
-      '      name: ./noop.mjs',
+      '[',
+      '  {',
+      '    id: "noop",',
+      '    name: "./noop.mjs",',
+      '    config: { value: { __jsExpr: "process.env.DSH_APP_BOOT_USER_SPEC" } },',
+      '  },',
+      '  {',
+      '    insert: [',
+      '      { id: "user-extra", name: "./noop.mjs" },',
+      '    ],',
+      '  },',
+      ']',
       '',
     ].join('\n'))
     process.env['DSH_APP_BOOT_USER_SPEC'] = 'user-value'

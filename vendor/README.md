@@ -62,6 +62,8 @@ Keep this log exhaustive — every divergence from upstream must be listed.
 
 24. **`timer/locale/{en,zh}.json` display metadata**: local English and Chinese titles and descriptions for the Settings plugin inventory. `timer/package.json` exports and publishes these locale resources.
 
+25. **`include/src/index.ts` JSON5 entry-list files (AEK-only, 2026-12-22)**: added `.json5` to the supported extensions — `read()` parses it with `json5` (a `json5` dependency added to the manifest), `_writeFile` serializes via the exported `serializeEntryList` (canonical JSON, 2-space indent + trailing newline, which is valid JSON5), so hand edits with comments, unquoted keys, or single-quoted strings still parse while machine writes stay byte-stable. JSON has no `!!js` tag, so expression nodes ship as the same `{ "__jsExpr": "<source>" }` objects the tag constructs; `isJsExpr` / `evaluate` downstream are unchanged. The YAML/JSON branches and the `entryListSchema` export are retained — upstream cordis files and config tooling keep their dialect; AEK's own shipped and data-root entry lists now use `.json5`.
+
 ## Sync procedure
 
 To update a vendored package from upstream:

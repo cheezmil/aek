@@ -18,14 +18,14 @@ it('saves language and provider preferences without remounting and restores them
     const bundle = join(dir, 'node_modules', 'test-bundle')
     mkdirSync(bundle, { recursive: true })
     writeFileSync(join(home, 'package.json'), '{"name":"test-installation"}\n')
-    writeFileSync(join(bundle, 'package.json'), JSON.stringify({ name: 'test-bundle', version: '1.0.0', dsh: { bundle: { patch: 'cordis.patch.yml' } } }))
-    writeFileSync(join(bundle, 'cordis.patch.yml'), readFileSync(new URL('./fixtures/selection.patch.yml', import.meta.url)))
-    writeFileSync(join(dir, 'cordis.yml'), '[]\n')
+    writeFileSync(join(bundle, 'package.json'), JSON.stringify({ name: 'test-bundle', version: '1.0.0', dsh: { bundle: { patch: 'cordis.patch.json5' } } }))
+    writeFileSync(join(bundle, 'cordis.patch.json5'), readFileSync(new URL('./fixtures/selection.patch.json5', import.meta.url)))
+    writeFileSync(join(dir, 'cordis.json5'), '[]\n')
     const profile: ProfileContext = {
-      name: 'test', startedBundles: ['test-bundle'], dir, patchPath: join(dir, 'cordis.patch.yml'),
+      name: 'test', startedBundles: ['test-bundle'], dir, patchPath: join(dir, 'cordis.patch.json5'),
       installAnchor: join(home, 'package.json'), cwd: home, home, overlays: [],
     }
-    const start = () => boot('test', join(dir, 'cordis.yml'), readProfilePatches('test', profile), (root) => {
+    const start = () => boot('test', join(dir, 'cordis.json5'), readProfilePatches('test', profile), (root) => {
       root.provide('profileContext', profile)
       Object.assign(root.loader.builtins, { editor: ConfigEditor, settings: Settings, speech: SpeechToText })
     })
@@ -47,9 +47,9 @@ it('saves language and provider preferences without remounting and restores them
     expect(speech.snapshot().selection).toEqual({ providerId: 'another-provider', language: 'zh' })
     expect(entry.fiber === fiber).toBe(true)
     const saved = readFileSync(profile.patchPath, 'utf8')
-    expect(saved).toContain('id: speech-to-text')
-    expect(saved).toContain('defaultProvider: another-provider')
-    expect(saved).toContain('language: zh')
+    expect(saved).toContain('"id": "speech-to-text"')
+    expect(saved).toContain('"defaultProvider": "another-provider"')
+    expect(saved).toContain('"language": "zh"')
     await ctx.fiber.dispose()
     ctx = await start()
     expect(ctx.get('speechToText')!.snapshot().selection).toEqual({ providerId: 'another-provider', language: 'zh' })

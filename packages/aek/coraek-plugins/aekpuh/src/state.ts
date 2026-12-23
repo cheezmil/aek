@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
+import JSON5 from 'json5'
 import YAML from 'yaml'
 import { aekHomePath } from '@cheezmil/coraek/home'
 
@@ -14,10 +15,12 @@ import { aekHomePath } from '@cheezmil/coraek/home'
 
 export const MAX_PORT = 65535
 export const ALLOCATION_START = 1150
-export const CONFIG_FILE_NAME = 'aekpuh-port-usage-record.yml'
+export const CONFIG_FILE_NAME = 'aekpuh-port-usage-record.json5'
+/** Pre-JSON5 twin (migrated on first load, then unlinked). */
+export const CONFIG_LEGACY_FILENAME = 'aekpuh-port-usage-record.yml'
 
 /**
- * 槽内默认配置文件：`<activeSlotHome>/aekpuh/aekpuh-port-usage-record.yml`。
+ * 槽内默认配置文件：`<activeSlotHome>/aekpuh/aekpuh-port-usage-record.json5`。
  * 宿主在哪个槽跑，就落到哪个槽的数据根——next 槽宿主天然写 next 数据根。
  */
 function defaultConfigFile(): string {
@@ -237,15 +240,31 @@ export function loadConfig(): AekPuhConfig {
   const file = getConfigFilePath()
 
   if (!existsSync(file)) {
+    // Pre-JSON5 twin: the default slot file may still sit as `aekpuh-port-usage-record.yml`
+    // (or under a custom `AEKPUH_CONFIG`). Migrate it once, then keep the JSON5 twin.
+    const legacy = file === defaultConfigFile()
+      ? join(dirname(file), CONFIG_LEGACY_FILENAME)
+      : `${file}.yml`
+    if (existsSync(legacy)) {
+      let parsed: unknown
+      try {
+        parsed = YAML.parse(readFileSync(legacy, 'utf8'))
+      } catch {
+        return getDefaultConfig()
+      }
+      saveConfig(normalizeConfig(parsed ?? {}))
+      try { unlinkSync(legacy) } catch { /* best effort */ }
+      return normalizeConfig(parsed ?? {})
+    }
     return getDefaultConfig()
   }
 
   const raw = readFileSync(file, 'utf8')
   let parsed: unknown
   try {
-    parsed = raw.trim() ? YAML.parse(raw) : null
+    parsed = raw.trim() ? JSON5.parse(raw) : null
   } catch (error) {
-    throw new Error(`配置文件 YAML 解析失败: ${file}\n${(error as Error).message}`)
+    throw new Error(`配置文件 JSON5 解析失败: ${file}\n${(error as Error).message}`)
   }
   return normalizeConfig(parsed ?? {})
 }
@@ -257,9 +276,15 @@ export function saveConfig(config: AekPuhConfig): void {
   const target = getConfigFilePath()
   mkdirSync(dirname(target), { recursive: true })
   const tmp = `${target}.tmp-${process.pid}`
-  writeFileSync(tmp, YAML.stringify(normalized), 'utf8')
+  writeFileSync(tmp, `${JSON.stringify(normalized, null, 2)}\n`, 'utf8')
   if (process.platform === 'win32' && existsSync(target)) {
     unlinkSync(target)
   }
   renameSync(tmp, target)
+  try {
+    const legacy = target === defaultConfigFile()
+      ? join(dirname(target), CONFIG_LEGACY_FILENAME)
+      : `${target}.yml`
+    if (existsSync(legacy)) unlinkSync(legacy)
+  } catch { /* best effort */ }
 }

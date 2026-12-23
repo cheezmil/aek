@@ -29,6 +29,7 @@ import { dirname, join, resolve } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import * as yaml from 'js-yaml'
+import JSON5 from 'json5'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 
@@ -65,9 +66,9 @@ const DELETE_ROW_IDS = [...TELEMETRY_ROW_IDS, ...CUT_GROUP_ROW_IDS]
 
 // ── 组合链上的三个 bundle patch（repo 内；用户 patch 在 runtime 安装侧，不在此） ─
 const PATCH_FILES = [
-  'packages/bundle/base/cordis.patch.yml',
-  'packages/bundle/web-app/cordis.patch.yml',
-  'packages/aek/base/coraek-profile/cordis.patch.yml',
+  'packages/bundle/base/cordis.patch.json5',
+  'packages/bundle/web-app/cordis.patch.json5',
+  'packages/aek/base/coraek-profile/cordis.patch.json5',
 ]
 
 const ALLOWLIST_FILE = 'scripts/aek/build-scope.allowlist.json'
@@ -131,6 +132,9 @@ function bareName(rowName) {
 }
 
 // ── patch 行解析（!!js 保留为数据） ─────────────────────────────────────────
+// Legacy YAML patch files keep the `!!js <expr>` scalar; the schema below
+// constructs it into the same `{ __jsExpr }` object the JSON5 files ship
+// directly, so both dialects parse to one shape.
 const jsExprType = new yaml.Type('tag:yaml.org,2002:js', {
   kind: 'scalar',
   resolve: (data) => typeof data === 'string',
@@ -138,10 +142,28 @@ const jsExprType = new yaml.Type('tag:yaml.org,2002:js', {
 })
 const cordisSchema = yaml.JSON_SCHEMA.extend(jsExprType)
 
+/** Parse one patch file in either dialect (JSON5 first, legacy YAML second). */
+function parsePatchFile(file) {
+  const text = readFileSync(repo(file), 'utf8')
+  if (file.endsWith('.json5') || file.endsWith('.json')) return JSON5.parse(text)
+  return yaml.load(text, { schema: cordisSchema })
+}
+
+/** Locate a parsed row's source line in either dialect (for reporting). */
+function rowSourceLine(file, entryId) {
+  const sourceLines = readFileSync(repo(file), 'utf8').split('\n')
+  if (file.endsWith('.json5') || file.endsWith('.json')) {
+    const re = new RegExp(`"id"\\s*:\\s*"${entryId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`)
+    const found = sourceLines.findIndex((l) => re.test(l))
+    return found >= 0 ? found + 1 : -1
+  }
+  const found = sourceLines.findIndex((l) => l.trim().endsWith(`id: ${entryId}`))
+  return found >= 0 ? found + 1 : -1
+}
+
 /** @returns {{file:string, op:string, id:string, name:string, disabled:unknown, line:number}[]} */
 function patchRows(file) {
-  const doc = yaml.load(readFileSync(repo(file), 'utf8'), { schema: cordisSchema })
-  const sourceLines = readFileSync(repo(file), 'utf8').split('\n')
+  const doc = parsePatchFile(file)
   const rows = []
   for (const group of Array.isArray(doc) ? doc : []) {
     if (group === null || typeof group !== 'object') continue
@@ -150,8 +172,7 @@ function patchRows(file) {
       if (!Array.isArray(list)) continue
       for (const entry of list) {
         if (entry === null || typeof entry !== 'object' || typeof entry.id !== 'string') continue
-        const found = sourceLines.findIndex((l) => l.trim().endsWith(`id: ${entry.id}`))
-        rows.push({ file, op, id: entry.id, name: entry.name, disabled: entry.disabled, line: found >= 0 ? found + 1 : -1 })
+        rows.push({ file, op, id: entry.id, name: entry.name, disabled: entry.disabled, line: rowSourceLine(file, entry.id) })
       }
     }
   }
@@ -171,7 +192,7 @@ function allRepoPatchFiles() {
     for (const entry of safeReaddir(rel)) {
       const child = join(rel, entry)
       if (entry === 'node_modules' || entry === 'lib') continue
-      if (entry === 'cordis.patch.yml') files.push(child)
+      if (entry === 'cordis.patch.json5') files.push(child)
       else walk(child)
     }
   }
@@ -366,8 +387,30 @@ function applyTsdown() {
  * 删 patch 行块：从 `- id: X` 行到下一个「非空且缩进 ≤ 行缩进」的边界为止。
  * 空行不作为边界（`config: |` 字面块内部的空行属于行块本身）。
  * 行块上方紧邻的连续注释行（无空行隔开）一并删去，避免留下孤儿注释。
+ *
+ * JSON5 patch 文件没有 YAML 行块：按结构删（按 id 过滤 op 列表、空组丢弃），
+ * 再写回规范 JSON（机器面惯例：JSON5 读取宽容、写回规范）。
  */
 function applyPatchRowDeletions(file, fileRows) {
+  if (file.endsWith('.json5') || file.endsWith('.json')) {
+    const doc = parsePatchFile(file)
+    const ids = new Set(fileRows.map((r) => r.id))
+    for (const group of Array.isArray(doc) ? doc : []) {
+      if (group === null || typeof group !== 'object') continue
+      for (const op of ['insert', 'patch', 'replace', 'remove']) {
+        if (!Array.isArray(group[op])) continue
+        const kept = group[op].filter((e) => !(e !== null && typeof e === 'object' && typeof e.id === 'string' && ids.has(e.id)))
+        if (kept.length !== group[op].length) {
+          console.log(`删 ${file} ${op} 行 id=${[...ids].join(',')}（${group[op].length - kept.length} 条）`)
+          group[op] = kept
+        }
+        if (group[op].length === 0) delete group[op]
+      }
+    }
+    const pruned = Array.isArray(doc) ? doc.filter((g) => g !== null && typeof g === 'object' && Object.keys(g).length > 0) : doc
+    writeFileSync(repo(file), JSON.stringify(pruned, null, 2) + '\n')
+    return
+  }
   const lines = readFileSync(repo(file), 'utf8').split('\n')
   const indentOf = (l) => (l.match(/^ */u)?.[0] ?? '').length
   for (const row of [...fileRows].sort((a, b) => b.line - a.line)) {

@@ -2,14 +2,16 @@
  * Shared boot glue for `dsh` profiles, including the CLI packaged by the Python runtime wheel: load the gitignored
  * `.env`, install the fail-loud Loader guards, resolve the config path (snapshot-aware), load the
  * optional user patch layers from the Harness home (`~/.dsh`), expose its path resolver to
- * config expressions, and drive the Cordis Loader against a leaf `cordis.yml` until the tree settles.
+ * config expressions, and drive the Cordis Loader against a leaf `cordis.json5` (or legacy
+ * `cordis.yml` / `cordis.json`) until the tree settles.
  * @module @deepseek-ai/dsh-app-boot
  */
 
 import { pathToFileURL } from 'node:url'
 import { readFileSync } from 'node:fs'
 import { inspect, parseEnv } from 'node:util'
-import { basename, dirname, isAbsolute, resolve } from 'node:path'
+import { basename, dirname, extname, isAbsolute, resolve } from 'node:path'
+import JSON5 from 'json5'
 import * as yaml from 'js-yaml'
 import { Context, type Fiber, type FiberState } from '@deepseek-ai/cordis'
 import Loader, { type Entry, type EntryGroup, type EntryOptions } from '@deepseek-ai/cordis-plugin-loader'
@@ -71,6 +73,7 @@ export {
   PROFILE_TEMPLATES,
   PROFILES_DIR,
   readProfileManifest,
+  migrateProfileLegacyYml,
   reportSkippedBundles,
   resolveBundleDir,
   resolveProfileDir,
@@ -93,8 +96,10 @@ export {
 export { ResolutionRestartRequired } from './profile-resolution/resolver.ts'
 
 /**
- * Resolve the config to boot. Replay swaps a `cordis.yml` basename for
- * `cordis.snapshot.yml` in the same directory; every other mode keeps the path.
+ * Resolve the config to boot. Replay swaps a `cordis.json5` basename for
+ * `cordis.snapshot.json5` in the same directory; a legacy `cordis.yml`/`cordis.yaml`
+ * basename swaps for `cordis.snapshot.yml` (normalizing `.yaml` to `.yml`); every
+ * other mode keeps the path.
  * @param configPath - the requested config path (absolute, or relative to `cwd`).
  * @param snapshotMode - the bin's `$DSH_SNAPSHOT` value; only `'replay'` swaps the
  *   basename.
@@ -107,7 +112,9 @@ export function resolveConfigPath(
   const absolute = resolve(cwd, configPath)
   if (snapshotMode !== 'replay') return absolute
   const dir = dirname(absolute)
-  const replayName = basename(absolute).replace(/cordis\.ya?ml$/, 'cordis.snapshot.yml')
+  const name = basename(absolute)
+  const replayName = name.replace(/cordis\.json5$/, 'cordis.snapshot.json5')
+    .replace(/cordis\.ya?ml$/, 'cordis.snapshot.yml')
   return resolve(dir, replayName)
 }
 
@@ -260,12 +267,18 @@ export function loadLayeredEnv(
 
 const bootstrapIncludes = new WeakMap<Context, Entry>()
 
-// The include's YAML dialect (`!!js` scalars become expression nodes the
-// Loader interpolates against each entry's injection-ready context), imported
-// from the include itself so patch parsing and config dumping can never drift
-// from what the include mounts. User patch layers share it so they may
-// reference `process.env`.
+// The include's entry-list dialect: shipped JSON5 files hold expression nodes as
+// plain `{ __jsExpr }` objects the Loader interpolates against each entry's
+// injection-ready context, while legacy YAML files keep `!!js` scalars loaded
+// through the include's schema. Imported from the include itself so patch
+// parsing and config dumping can never drift from what the include mounts.
+// User patch layers share it so they may reference `process.env`.
 const userPatchesSchema = entryListSchema
+
+/** Whether a config or patch file keeps the legacy YAML dialect by extension. */
+function isLegacyYaml(extension: string): boolean {
+  return extension === '.yml' || extension === '.yaml'
+}
 
 /** What a caller of {@link recomposeProfile} already did and requires. */
 export interface ProfileRecompositionOptions {
@@ -507,9 +520,10 @@ async function resume(ctx: Context, invalidated: readonly Entry[]): Promise<void
 }
 
 /**
- * Load an optional patch-list file: a top-level YAML array of loader patch
+ * Load an optional patch-list file: a top-level array of loader patch
  * entries (`@deepseek-ai/cordis-plugin-include`'s `PatchOptions`): id-targeted config
- * overrides and `insert` lists, with `!!js` expressions allowed. A missing
+ * overrides and `insert` lists, with config expressions allowed as `{ __jsExpr }`
+ * objects in shipped JSON5 (or `!!js` scalars in legacy YAML). A missing
  * file means "no layer"; an unreadable, unparsable, or non-array file throws —
  * a present patch file that cannot apply is a misconfiguration and must fail
  * loud at boot, never be silently skipped.
@@ -529,7 +543,7 @@ export function loadOptionalPatches(binName: string, file: string): PatchOptions
 }
 
 /**
- * Load a required overlay patch list: a bundle's `cordis.patch.yml` or a
+ * Load a required overlay patch list: a bundle's `cordis.patch.json5` or a
  * `--patch <path>` overlay. Same file format as {@link loadOptionalPatches},
  * but a missing file throws, because the caller named this file — its absence
  * is a misconfiguration, not "no overlay".
@@ -560,9 +574,10 @@ function anchorInsertedPluginNames(patches: PatchOptions[], file: string): Patch
   return patches
 }
 /**
- * Parse one loader patch list: a top-level YAML array of
+ * Parse one loader patch list: a top-level array of
  * `@deepseek-ai/cordis-plugin-include` `PatchOptions` (id-targeted config overrides and
- * `insert` lists, `!!js` expressions allowed). Every invalid field or value throws,
+ * `insert` lists; config expressions as `{ __jsExpr }` objects in shipped JSON5,
+ * or `!!js` scalars in legacy YAML). Every invalid field or value throws,
  * because a patch file that cannot be applied at all is a misconfiguration; a
  * single patch whose target row is absent stays a per-entry Loader warning, so
  * one overlay shared across surfaces does not have to match every tree.
@@ -577,12 +592,12 @@ function parsePatchList(
 ): PatchOptions[] {
   let parsed: unknown
   try {
-    parsed = yaml.load(content, { schema: userPatchesSchema })
+    parsed = isLegacyYaml(extname(file)) ? yaml.load(content, { schema: userPatchesSchema }) : JSON5.parse(content)
   } catch (error) {
     throw new Error(`${binName}: failed to parse ${label} ${file}: ${String(error)}`)
   }
   if (!Array.isArray(parsed)) {
-    throw new Error(`${binName}: ${label} ${file} must be a top-level YAML array of loader patch entries`)
+    throw new Error(`${binName}: ${label} ${file} must be a top-level array of loader patch entries`)
   }
   parsed.forEach((entry, index) => {
     if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
@@ -607,14 +622,16 @@ export interface ConfigDumpLayer {
  * same call `boot()` makes, so even patch-visibility corner cases (a later
  * layer targeting a group child a plain config replacement introduced, which
  * the single-pass id index never sees) compose identically — then render the
- * result as YAML in the same dialect (`!!js` expressions print verbatim,
- * unevaluated). Row admission is a later stage: a plugin row the compatibility
- * policy denies still appears here, while a denied bundle contributes no layer.
+ * result in the same dialect (JSON5 `{ __jsExpr }` expression objects print
+ * verbatim, unevaluated). Row admission is a later stage: a plugin row the
+ * compatibility policy denies still appears here, while a denied bundle
+ * contributes no layer.
  *
- * Every run of rows from the same file and patch layers is preceded by a `# ==` comment
- * naming the file that contributed the rows and any layers that patched them,
- * so the output stays a loadable YAML document while showing which section
- * comes from which file. The file and patch labels are derived from single-call prefix
+ * Every run of rows from the same file and patch layers is preceded by a
+ * comment (`// ==` for shipped JSON5, `# ==` for legacy YAML) naming the file
+ * that contributed the rows and any layers that patched them, so the output
+ * stays a loadable document while showing which section comes from which
+ * file. The file and patch labels are derived from single-call prefix
  * snapshots (base + layers 1..k), diffed positionally: the patch algorithm
  * only rewrites rows in place or appends, so a top-level index identifies one
  * row across snapshots, and a layer whose addition changes the row (config
@@ -629,7 +646,7 @@ export interface ConfigDumpLayer {
  * @param absoluteConfigPath - the base config file `boot()` would include.
  * @param layers - overlay layers in application order (later wins).
  * @param warn - sink for skipped-patch diagnostics; defaults to stderr.
- * @returns the composed entry list rendered as a YAML document with
+ * @returns the composed entry list rendered in the base file's dialect with
  * source comment separators.
  */
 export function renderConfigDump(
@@ -644,17 +661,18 @@ export function renderConfigDump(
   } catch (error) {
     throw new Error(`${binName}: failed to read config ${absoluteConfigPath}: ${String(error)}`)
   }
+  const legacy = isLegacyYaml(extname(absoluteConfigPath))
   let parsed: unknown
   try {
-    parsed = yaml.load(content, { schema: entryListSchema })
+    parsed = legacy ? yaml.load(content, { schema: entryListSchema }) : JSON5.parse(content)
   } catch (error) {
     throw new Error(`${binName}: failed to parse config ${absoluteConfigPath}: ${String(error)}`)
   }
   if (!Array.isArray(parsed)) {
-    throw new Error(`${binName}: config ${absoluteConfigPath} must be a top-level YAML array of entries`)
+    throw new Error(`${binName}: config ${absoluteConfigPath} must be a top-level array of entries`)
   }
   const baseLabel = basename(absoluteConfigPath)
-  // YAML parsing yields untyped rows; the include validates each entry
+  // Parsing yields untyped rows; the include validates each entry
   // at mount, and the dump prints whatever the file holds, so `EntryOptions`
   // here is structural trust in the same file `boot()` would include.
   const base = parsed as Parameters<typeof applyEntryPatches>[0]
@@ -694,21 +712,22 @@ export function renderConfigDump(
     previous = composed
     previousWarnings = warnings
   }
-  return groupedDump(composed, entryOrigins)
+  return groupedDump(composed, entryOrigins, legacy)
 }
 
 /** Render the composed rows grouped under one source-and-patches comment per contiguous run. */
 function groupedDump(
   composed: readonly unknown[],
   entryOrigins: readonly { origin: string; patchedBy: string[] }[],
+  legacyYaml: boolean,
 ): string {
   const lines: string[] = []
   let currentLabel: string | undefined
   let group: unknown[] = []
   const flush = (): void => {
     if (currentLabel === undefined || group.length === 0) return
-    lines.push(`# == ${currentLabel}`)
-    lines.push(yaml.dump(group, { schema: entryListSchema, noRefs: true }).trimEnd())
+    lines.push(`${legacyYaml ? '#' : '//'} == ${currentLabel}`)
+    lines.push(legacyYaml ? yaml.dump(group, { schema: entryListSchema, noRefs: true }).trimEnd() : JSON.stringify(group, null, 2))
     group = []
   }
   for (let index = 0; index < composed.length; index += 1) {
@@ -731,7 +750,7 @@ function groupedDump(
 /**
  * Mount and remember the exact root Include entry used by app boot and user patch-layer HMR.
  * @param ctx - context carrying an initialized Loader service.
- * @param absoluteConfigPath - absolute YAML or JSON configuration path.
+ * @param absoluteConfigPath - absolute JSON5 (or legacy YAML / JSON) configuration path.
  * @param patches - initial app and user patches, applied in order.
  * @param bareModuleBaseUrl - optional installed-host base for bare package
  * names; relative names continue to resolve beside the configuration file.

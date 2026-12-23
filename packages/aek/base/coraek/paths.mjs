@@ -10,7 +10,7 @@
  *
  * That is a configuration problem, not a code problem. This module reads
  *
- *     <container>/aek.yaml
+ *     <container>/aek.json5
  *
  * and answers "where is slot X", "where is the backups folder", "where does
  * `skill-manager` live inside a slot" from that file alone. Inserting a parent
@@ -21,24 +21,32 @@
  * historical defaults (`<container>/current`, `<container>/next`,
  * `<container>/backups`), so a fresh install and an old install both work.
  *
- * Deliberately dependency-free plain ESM: `@cheezmil/coraek/home` is imported
- * directly by bin bootstraps and installed tarballs, where no `node_modules`
- * of the workspace exists. That is also why the YAML reader below is a tiny
- * subset parser rather than `js-yaml`; the subset it accepts is exactly what
- * `renderManifest()` emits (nested maps, scalars, comments, simple lists), and
- * a line-numbered error is raised instead of guessing on anything else. A file
- * that begins with `{` is parsed as JSON, since JSON is a subset of YAML and
- * gives users an escape hatch.
+ * The on-disk format is JSON5 (2026-12-22: no more YAML anywhere in AEK):
+ * machine writes are canonical JSON with a `//` comment header, and the read
+ * side is JSON5-tolerant, so a hand edit that adds a comment, a trailing
+ * comma, an unquoted key or a single-quoted string still parses. A legacy
+ * `aek.yaml` (pre-JSON5) is migrated on the first read: it is parsed by the
+ * subset parser below, re-serialized as JSON5, and the twin is unlinked.
+ *
+ * The module stays plain ESM and dependency-light: `@cheezmil/coraek/home`
+ * is imported directly by bin bootstraps and installed tarballs. The only
+ * runtime import is `json5` (a declared coraek dependency) for the tolerant
+ * read side; the legacy writer path keeps the tiny `parseYamlSubset` reader so
+ * pre-JSON5 installs keep working without any other tooling.
  *
  * @module @cheezmil/coraek/paths
  */
 
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import JSON5 from 'json5'
+import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import { homedir } from 'node:os'
 
 /** File name of the manifest inside the container. */
-export const AEK_MANIFEST_FILENAME = 'aek.yaml'
+export const AEK_MANIFEST_FILENAME = 'aek.json5'
+
+/** Pre-JSON5 legacy manifest twin (migrated on first read, then unlinked). */
+export const AEK_MANIFEST_LEGACY_FILENAME = 'aek.yaml'
 
 /** Manifest schema version understood by this module. */
 export const AEK_MANIFEST_VERSION = 1
@@ -58,7 +66,7 @@ export const DEFAULT_BACKUPS_DIR = 'backups'
  * Named folders inside a slot, with the identity mapping as the default.
  *
  * Keys are the names callers pass to `aekHomePath()` — `aekHomePath('websearch',
- * 'providers.yml')` resolves the `websearch` key through the manifest before
+ * 'providers.json5')` resolves the `websearch` key through the manifest before
  * joining the rest of the segments. That is what makes the twenty-odd existing
  * call sites manifest-aware without touching any of them: renaming a folder is
  * a manifest edit, not a code edit.
@@ -332,13 +340,18 @@ function normaliseManifest(file, document) {
  * Read (and cache) the manifest of a container.
  *
  * The cache is keyed by the resolved file path and invalidated by mtime+size,
- * so editing `aek.yaml` takes effect on the next process without a restart of
+ * so editing `aek.json5` takes effect on the next process without a restart of
  * anything long-lived.
- * @param {string} container - directory that may hold `aek.yaml`.
+ *
+ * A pre-JSON5 `aek.yaml` twin is migrated on the first read: it is parsed by
+ * `parseYamlSubset`, re-serialized as canonical JSON5, and unlinked. A broken
+ * legacy twin is left in place and the defaults apply (as before).
+ * @param {string} container - directory that may hold `aek.json5`.
  * @returns {AekManifest | null} the manifest, or null when the file is absent.
  */
 export function readAekManifest(container) {
   const file = join(resolve(container), AEK_MANIFEST_FILENAME)
+  if (!existsSync(file)) migrateLegacyManifest(container)
   if (!existsSync(file)) return null
 
   let stat
@@ -353,7 +366,7 @@ export function readAekManifest(container) {
 
   let manifest = null
   try {
-    const document = parseYamlSubset(readFileSync(file, 'utf8'), file)
+    const document = JSON5.parse(readFileSync(file, 'utf8'))
     manifest = normaliseManifest(file, document)
   } catch (error) {
     // A broken manifest must never brick the app: fall back to defaults, but
@@ -367,12 +380,43 @@ export function readAekManifest(container) {
 }
 
 /**
+ * One-shot legacy migration: when the container still holds a pre-JSON5
+ * `aek.yaml` manifest and no `aek.json5` yet, copy its parsed document into
+ * the new location (byte-verbatim values, no re-derivation) and unlink the
+ * twin. A corrupt or unparseable legacy file is left in place untouched.
+ * @param {string} container
+ */
+function migrateLegacyManifest(container) {
+  const root = resolve(container)
+  const legacy = join(root, AEK_MANIFEST_LEGACY_FILENAME)
+  const target = join(root, AEK_MANIFEST_FILENAME)
+  if (!existsSync(legacy) || existsSync(target)) return
+  let document
+  try {
+    document = parseYamlSubset(readFileSync(legacy, 'utf8'), AEK_MANIFEST_LEGACY_FILENAME)
+  } catch {
+    return
+  }
+  if (document === null || typeof document !== 'object' || Array.isArray(document)) {
+    document = {}
+  }
+  writeFileSync(target, `${JSON.stringify(document, null, 2)}\n`, 'utf8')
+  try {
+    unlinkSync(legacy)
+  } catch {
+    /* best effort: the .json5 copy is the truth now */
+  }
+  MANIFEST_CACHE.delete(target)
+}
+
+/**
  * Find the container a slot data root belongs to.
  *
- * Walks up to four ancestor levels looking for an `aek.yaml` that declares the
+ * Walks up to four ancestor levels looking for an `aek.json5` (or its
+ * pre-JSON5 `aek.yaml` twin, which is migrated in place) that declares the
  * given path as one of its slots. This is what makes nested parents work: with
  * `slots.aek: v2/current`, a process that only knows `~/.aek/v2/current` can
- * still find `~/.aek/aek.yaml` — and therefore the sibling slot — instead of
+ * still find `~/.aek/aek.json5` — and therefore the sibling slot — instead of
  * guessing from the directory name.
  * @param {string} home - absolute data-root path.
  * @returns {AekManifest | null} the manifest that claims this path, if any.
@@ -441,8 +485,10 @@ export function resolveDir(dirs, home, name) {
 /**
  * Render the default manifest for a container.
  *
- * Kept next to the reader so the writer can never drift from the parser: this
- * output is exactly the subset `parseYamlSubset` accepts.
+ * Kept next to the reader so the writer can never drift from the parser: the
+ * body is canonical JSON (a JSON5 document) and the read side is
+ * JSON5-tolerant, so users may add `//` comments, trailing commas, or quote
+ * styles at will.
  *
  * The template is deliberately path-free: it must never embed the absolute
  * container path of whichever machine generated the file. Users on every
@@ -453,34 +499,27 @@ export function resolveDir(dirs, home, name) {
  * @returns {string} manifest contents.
  */
 export function renderManifest() {
-  const dirs = Object.keys(DEFAULT_DIRS)
-    .sort()
-    .map((key) => `  ${key}: ${DEFAULT_DIRS[key]}`)
-    .join('\n')
-  return `# AEK 路径清单 —— 「文件夹到底在哪」的唯一真相
-#
-# 改这个文件即可搬家，不用改任何代码。所有相对路径都以本文件所在目录
-# 为基准；也接受绝对路径和 ~ 开头。
-#
-# 想插一层父文件夹：把 slots 的值从 current 改成比如 v2/current，
-# 再把目录挪过去就行。想放到外置盘：root 写绝对路径。
-version: ${AEK_MANIFEST_VERSION}
-
-# 相对路径的基准目录。"." 表示就是本文件所在的目录。
-root: .
-
-# 每个槽的数据根。
-slots:
-  aek: ${DEFAULT_SLOT_DIRS.aek}
-  next: ${DEFAULT_SLOT_DIRS.next}
-
-# 迁移快照 / 回滚清单，不算数据根。
-backups: ${DEFAULT_BACKUPS_DIR}
-
-# 槽内各数据目录。改这里等于给目录改名或外挂，代码无需改动。
-dirs:
-${dirs}
-`
+  /** @type {Record<string, string>} */
+  const dirs = {}
+  for (const key of Object.keys(DEFAULT_DIRS).sort()) dirs[key] = DEFAULT_DIRS[key]
+  const body = {
+    version: AEK_MANIFEST_VERSION,
+    root: '.',
+    slots: { ...DEFAULT_SLOT_DIRS },
+    backups: DEFAULT_BACKUPS_DIR,
+    dirs,
+  }
+  const header = [
+    '// AEK 路径清单 —— 「文件夹到底在哪」的唯一真相',
+    '//',
+    '// 改这个文件即可搬家，不用改任何代码。所有相对路径都以本文件所在目录',
+    '// 为基准；也接受绝对路径和 ~ 开头。手改也可以：JSON5 容忍注释、尾逗号、',
+    '// 单引号字符串。',
+    '//',
+    '// 想插一层父文件夹：把 slots.aek 的值从 "current" 改成比如 "v2/current"，',
+    '// 再把目录挪过去就行。想放到外置盘：root 写绝对路径。',
+  ]
+  return `${header.join('\n')}\n${JSON.stringify(body, null, 2)}\n`
 }
 
 /**
@@ -493,6 +532,12 @@ export function writeDefaultManifest(container, options = {}) {
   const dir = resolve(container)
   const file = join(dir, AEK_MANIFEST_FILENAME)
   if (existsSync(file) && options.force !== true) return { file, written: false }
+  if (!existsSync(file) && existsSync(join(dir, AEK_MANIFEST_LEGACY_FILENAME))) {
+    // A pre-JSON5 manifest holds the user's layout choices: migrate it, don't
+    // clobber it with the defaults.
+    migrateLegacyManifest(dir)
+    if (existsSync(file)) return { file, written: true }
+  }
   mkdirSync(dir, { recursive: true })
   writeFileSync(file, renderManifest(), 'utf8')
   MANIFEST_CACHE.delete(file)

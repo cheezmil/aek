@@ -188,7 +188,14 @@ describe('safety', () => {
   })
 
   it('does not clobber an existing manifest', () => {
-    const container = makeContainer('version: 1\nslots:\n  aek: keepme\n')
+    const container = makeContainer()
+    // The primary manifest already exists (JSON5); writeDefaultManifest must
+    // leave it untouched rather than regenerate the defaults over it.
+    writeFileSync(
+      join(container, 'aek.json5'),
+      `${JSON.stringify({ version: 1, slots: { aek: 'keepme' } }, null, 2)}\n`,
+      'utf8',
+    )
     expect(writeDefaultManifest(container).written).toBe(false)
     expect(readAekManifest(container)?.slots.aek).toBe(join(container, 'keepme'))
   })
@@ -202,7 +209,7 @@ describe('safety', () => {
     expect(manifest?.slots.aek).toBe(join(container, 'current'))
     expect(manifest?.slots.next).toBe(join(container, 'next'))
     expect(manifest?.backups).toBe(join(container, 'backups'))
-    expect(renderManifest().startsWith('# AEK 路径清单')).toBe(true)
+    expect(renderManifest().startsWith('// AEK 路径清单')).toBe(true)
   })
 
   it('never embeds a machine-specific path in the generated manifest', () => {

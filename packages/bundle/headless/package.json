@@ -22,21 +22,21 @@
       "types": "./lib/types/startup.d.ts",
       "default": "./lib/startup.js"
     },
-    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./cordis.patch.json5": "./cordis.patch.json5",
     "./src/*": "./src/*",
     "./package.json": "./package.json"
   },
   "files": [
     "lib/index.js",
     "lib/startup.js",
-    "cordis.patch.yml",
+    "cordis.patch.json5",
     "lib/json-stream-*.js",
     "lib/types/**/*.d.ts"
   ],
   "license": "MIT",
   "dsh": {
     "bundle": {
-      "patch": "./cordis.patch.yml"
+      "patch": "./cordis.patch.json5"
     }
   },
   "dependencies": {

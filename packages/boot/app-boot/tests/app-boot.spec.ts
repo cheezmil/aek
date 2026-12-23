@@ -838,7 +838,7 @@ describe('loadOverlayPatches', () => {
     expect(() => loadOverlayPatches(NAME, malformed)).toThrow(`${NAME}: failed to parse overlay`)
     const mapping = join(dir, 'mapping.yml')
     writeFileSync(mapping, 'id: target\n')
-    expect(() => loadOverlayPatches(NAME, mapping)).toThrow('must be a top-level YAML array')
+    expect(() => loadOverlayPatches(NAME, mapping)).toThrow('must be a top-level array of loader patch entries')
     const scalar = join(dir, 'scalar.yml')
     writeFileSync(scalar, '- scalar\n')
     expect(() => loadOverlayPatches(NAME, scalar)).toThrow('entry 1')

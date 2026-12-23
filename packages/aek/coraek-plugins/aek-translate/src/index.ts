@@ -14,8 +14,8 @@
  *
  * Data layout (shared with `@cheezmil/aek-quick-prompt`, both under the
  * slot `quick-prompt` data root resolved via `@cheezmil/coraek/home`):
- *   - `config-llm.yml`   — LLM backend config (SENSITIVE: API keys; host-side only)
- *   - `config.yaml`      — the quick-prompt config (owned by the other package)
+ *   - `config-llm.json5`   — LLM backend config (SENSITIVE: API keys; host-side only)
+ *   - `config.json5`      — the quick-prompt config (owned by the other package)
  *
  * A1 (publishable): scheduled for global internet release; no `private`
  * guard. Changing A1 <-> A2 requires the user's explicit permission

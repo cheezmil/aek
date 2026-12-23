@@ -7,8 +7,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import * as yaml from 'js-yaml'
-import { entryListSchema } from '@deepseek-ai/cordis-plugin-include'
+import JSON5 from 'json5'
 import { evaluate } from '@deepseek-ai/cordis-plugin-loader'
 
 describe('dsh-base bundle', () => {
@@ -20,10 +19,9 @@ describe('dsh-base bundle', () => {
       dependencies?: Record<string, string>
       dsh?: { bundle?: { patch?: string } }
     }
-    expect(manifest.dsh?.bundle?.patch).toBe('./cordis.patch.yml')
-    const parsed = yaml.load(
+    expect(manifest.dsh?.bundle?.patch).toBe('./cordis.patch.json5')
+    const parsed = JSON5.parse(
       readFileSync(resolve(root, manifest.dsh!.bundle!.patch!), 'utf8'),
-      { schema: entryListSchema },
     )
     expect(Array.isArray(parsed)).toBe(true)
     // The base layer is one insert list over the empty profile root.
@@ -48,10 +46,7 @@ describe('dsh-base bundle', () => {
 
   it('gates each shell stack by platform with a symmetric disabled expression', () => {
     const root = fileURLToPath(new URL('..', import.meta.url))
-    const parsed = yaml.load(
-      readFileSync(resolve(root, 'cordis.patch.yml'), 'utf8'),
-      { schema: entryListSchema },
-    )
+    const parsed = JSON5.parse(readFileSync(resolve(root, 'cordis.patch.json5'), 'utf8'))
     if (!Array.isArray(parsed)) throw new TypeError('base patch must parse to a patch list')
     const rows = parsed.flatMap((patch): Record<string, unknown>[] =>
       typeof patch === 'object' && patch !== null
@@ -72,11 +67,11 @@ describe('dsh-base bundle', () => {
       const row = rows.find(candidate => candidate.id === id)
       if (row === undefined) throw new Error(`base patch must mount ${id}`)
       const expression = (row.disabled as { __jsExpr?: string } | undefined)?.__jsExpr
-      if (expression === undefined) throw new Error(`${id} must gate on a !!js disabled expression`)
+      if (expression === undefined) throw new Error(`${id} must gate on a __jsExpr disabled expression`)
       expect(Boolean(evaluate({ process: { platform: 'win32' } }, expression)), `${id} on win32`).toBe(win32)
       expect(Boolean(evaluate({ process: { platform: 'linux' } }, expression)), `${id} on linux`).toBe(linux)
     }
     // The platform layer folded into these rows: no separate patch file ships.
-    expect(existsSync(resolve(root, 'windows.cordis.patch.yml'))).toBe(false)
+    expect(existsSync(resolve(root, 'windows.cordis.patch.json5'))).toBe(false)
   })
 })

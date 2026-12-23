@@ -1,7 +1,8 @@
 /** Parse and validate one recorded-session snapshot manifest. */
 
-import { isAbsolute } from 'node:path'
+import { extname, isAbsolute } from 'node:path'
 import * as yaml from 'js-yaml'
+import JSON5 from 'json5'
 
 /** Public `dsh` profile used to control a recorded-session scenario. */
 export type SnapshotProfile = 'headless' | 'sdk' | 'sdk-minimal' | 'acp' | 'web'
@@ -193,17 +194,20 @@ function positiveIndexes(value: unknown, label: string): number[] {
 }
 
 /**
- * Parse one `snapshot.yml` without admitting JavaScript YAML tags or unknown fields.
+ * Parse one `snapshot.json5` without admitting JavaScript tags or unknown fields.
+ * Legacy `.yml`/`.yaml` manifests keep the strict JSON-YAML parse.
  * @param source - complete manifest text.
- * @param path - diagnostic path.
+ * @param path - diagnostic path; its extension selects the dialect.
  * @returns validated manifest metadata.
  */
-export function parseSnapshotManifest(source: string, path = 'snapshot.yml'): SnapshotManifest {
+export function parseSnapshotManifest(source: string, path = 'snapshot.json5'): SnapshotManifest {
   let parsed: unknown
+  const extension = extname(path)
+  const legacy = extension === '.yml' || extension === '.yaml'
   try {
-    parsed = yaml.load(source, { schema: yaml.JSON_SCHEMA })
+    parsed = legacy ? yaml.load(source, { schema: yaml.JSON_SCHEMA }) : JSON5.parse(source)
   } catch (error) {
-    throw new Error(`session-snapshot: ${path}: invalid YAML: ${String(error)}`)
+    throw new Error(`session-snapshot: ${path}: invalid ${legacy ? 'YAML' : 'JSON5'}: ${String(error)}`)
   }
 
   try {

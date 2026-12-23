@@ -373,17 +373,17 @@ describe('translation scope discovery', () => {
     'README.md',
     'CONTRIBUTING.md',
     'CONTRIBUTING.zh.md',
-    'CONTRIBUTING.i18n.yaml',
+    'CONTRIBUTING.i18n.json5',
     'BRAND_GUIDELINES.md',
     'BRAND_GUIDELINES.zh.md',
-    'BRAND_GUIDELINES.i18n.yaml',
+    'BRAND_GUIDELINES.i18n.json5',
     'SAFETY.md',
     'SAFETY.zh.md',
-    'SAFETY.i18n.yaml',
+    'SAFETY.i18n.json5',
     'apps/cli/README.md',
     'future/subtree/readme.md',
     'packages/example/README.zh.md',
-    'native/example/README.i18n.yaml',
+    'native/example/README.i18n.json5',
     '.agents/notes/proposed/feature.md',
     'docs/guide.md',
     'python/guide.md',
@@ -522,13 +522,13 @@ describe('pair CLI arguments', () => {
   it('normalizes any pair file or bare stem to the English anchor', () => {
     expect(pairAnchorOfArgument('docs/foo.md')).toBe('docs/foo.md')
     expect(pairAnchorOfArgument('docs/foo.zh.md')).toBe('docs/foo.md')
-    expect(pairAnchorOfArgument('docs/foo.i18n.yaml')).toBe('docs/foo.md')
+    expect(pairAnchorOfArgument('docs/foo.i18n.json5')).toBe('docs/foo.md')
     expect(pairAnchorOfArgument('docs/foo')).toBe('docs/foo.md')
     expect(pairAnchorOfArgument('.\\docs\\foo.zh.md')).toBe('docs/foo.md')
   })
 
   it('scopes a check to named pairs and dedupes the three spellings', () => {
-    expect(parseTranslationPairingCliArgs(['docs/foo.zh.md', 'docs/foo.i18n.yaml', 'docs/bar.md'])).toEqual({
+    expect(parseTranslationPairingCliArgs(['docs/foo.zh.md', 'docs/foo.i18n.json5', 'docs/bar.md'])).toEqual({
       input: 'worktree',
       mode: 'check',
       scope: 'pairs',
@@ -572,7 +572,7 @@ describe('pair CLI arguments', () => {
   })
 
   it('makes cached verification a named, read-only index check', () => {
-    expect(parseTranslationPairingCliArgs(['--cached', 'docs/foo.i18n.yaml'])).toEqual({
+    expect(parseTranslationPairingCliArgs(['--cached', 'docs/foo.i18n.json5'])).toEqual({
       input: 'index',
       mode: 'check',
       scope: 'pairs',

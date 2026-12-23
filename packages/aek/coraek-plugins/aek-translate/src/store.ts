@@ -1,5 +1,5 @@
 /**
- * The `config-llm.yml` store for the shared quick-prompt data root.
+ * The `config-llm.json5` store for the shared quick-prompt data root.
  *
  * Stateless on purpose: every read goes to disk. Both `aek-quick-prompt`
  * (which also seeds the file) and this package share the same data root, so
@@ -12,9 +12,10 @@
  * @module @cheezmil/aek-translate/store
  */
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { parse, stringify } from 'yaml'
+import JSON5 from 'json5'
+import { parse } from 'yaml'
 import { aekHomePath } from '@cheezmil/coraek/home'
 import { LLM_CONFIG_SEED_COMMENT, type LlmConfigDoc } from './engine.js'
 
@@ -25,7 +26,7 @@ export interface LlmSeedReport {
 }
 
 /**
- * The `config-llm.yml` access bound to one data root.
+ * The `config-llm.json5` access bound to one data root.
  */
 export class LlmTranslateStore {
   readonly dataRoot: string
@@ -37,10 +38,15 @@ export class LlmTranslateStore {
    */
   constructor(dataRoot?: string) {
     this.dataRoot = dataRoot ?? aekHomePath('quick-prompt')
-    this.#llmConfigPath = join(this.dataRoot, 'config-llm.yml')
+    this.#llmConfigPath = join(this.dataRoot, 'config-llm.json5')
   }
 
-  /** Create the data root + an empty `config-llm.yml` when missing. */
+  /** Pre-JSON5 twin of the LLM config (migrated on first read, then unlinked). */
+  #legacyLlmConfigPath(): string {
+    return join(this.dataRoot, 'config-llm.yml')
+  }
+
+  /** Create the data root + an empty `config-llm.json5` when missing. */
   ensureSeeded(): LlmSeedReport {
     mkdirSync(this.dataRoot, { recursive: true })
     const report: LlmSeedReport = { createdLlmConfig: false, createdDirs: [this.dataRoot] }
@@ -53,14 +59,23 @@ export class LlmTranslateStore {
 
   /**
    * The live LLM backend config. Missing / corrupt file → the empty shape
-   * (no keys, no models) rather than throwing.
+   * (no keys, no models) rather than throwing. A pre-JSON5 `config-llm.yml`
+   * twin is honored on the read path.
    */
   llmConfigOrEmpty(): LlmConfigDoc {
     try {
-      if (!existsSync(this.#llmConfigPath)) return {}
-      const parsed: unknown = parse(readFileSync(this.#llmConfigPath, 'utf8'))
-      if (parsed === null || parsed === undefined || typeof parsed !== 'object') return {}
-      return parsed as LlmConfigDoc
+      if (existsSync(this.#llmConfigPath)) {
+        const parsed: unknown = JSON5.parse(readFileSync(this.#llmConfigPath, 'utf8'))
+        if (parsed === null || parsed === undefined || typeof parsed !== 'object') return {}
+        return parsed as LlmConfigDoc
+      }
+      const legacy = this.#legacyLlmConfigPath()
+      if (existsSync(legacy)) {
+        const parsed: unknown = parse(readFileSync(legacy, 'utf8'))
+        if (parsed === null || parsed === undefined || typeof parsed !== 'object') return {}
+        return parsed as LlmConfigDoc
+      }
+      return {}
     } catch {
       return {}
     }
@@ -74,6 +89,12 @@ export class LlmTranslateStore {
 
   #writeLlmConfig(doc: LlmConfigDoc): void {
     mkdirSync(dirname(this.#llmConfigPath), { recursive: true })
-    writeFileSync(this.#llmConfigPath, LLM_CONFIG_SEED_COMMENT + stringify(doc), 'utf8')
+    writeFileSync(this.#llmConfigPath, LLM_CONFIG_SEED_COMMENT + JSON.stringify(doc, null, 2) + '\n', 'utf8')
+    try {
+      const legacy = this.#legacyLlmConfigPath()
+      if (existsSync(legacy)) unlinkSync(legacy)
+    } catch {
+      // best effort: the .json5 store is the truth now
+    }
   }
 }

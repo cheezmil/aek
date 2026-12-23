@@ -1,4 +1,10 @@
-- id: ui-sidebar-documentpreview
-  config:
-    office:
-      maxCachedEntries: 2
+[
+  {
+    "id": "ui-sidebar-documentpreview",
+    "config": {
+      "office": {
+        "maxCachedEntries": 2
+      }
+    }
+  }
+]

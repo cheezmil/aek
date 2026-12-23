@@ -1,8 +1,11 @@
-# Depth-limit snapshot overlay: keep the default composition and allow two
-# generations of spawn children before runtime enforcement rejects another.
-- id: tool-subagent
-  name: '@deepseek-ai/dsh-tool-subagent'
-  config:
-    provider: spawn
-    toolName: subagent
-    maxDepth: 2
+[
+  {
+    "id": "tool-subagent",
+    "name": "@deepseek-ai/dsh-tool-subagent",
+    "config": {
+      "provider": "spawn",
+      "toolName": "subagent",
+      "maxDepth": 2
+    }
+  }
+]

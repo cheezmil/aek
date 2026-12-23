@@ -1,16 +1,31 @@
-- insert:
-    - id: mcp-resource-catalog
-      name: '@deepseek-ai/dsh-mcp-client'
-      config:
-        transport: stdio
-        serverName: catalog
-        command: !!js process.execPath
-        args: !!js '[process.env.DSH_MCP_RESOURCES_FIXTURE]'
-        failOnStartupError: true
-        reconnect:
-          enabled: false
-
-- id: tools
-  name: '@deepseek-ai/dsh-tools'
-  config:
-    mode: ptc
+[
+  {
+    "insert": [
+      {
+        "id": "mcp-resource-catalog",
+        "name": "@deepseek-ai/dsh-mcp-client",
+        "config": {
+          "transport": "stdio",
+          "serverName": "catalog",
+          "command": {
+            "__jsExpr": "process.execPath"
+          },
+          "args": {
+            "__jsExpr": "[process.env.DSH_MCP_RESOURCES_FIXTURE]"
+          },
+          "failOnStartupError": true,
+          "reconnect": {
+            "enabled": false
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "tools",
+    "name": "@deepseek-ai/dsh-tools",
+    "config": {
+      "mode": "ptc"
+    }
+  }
+]

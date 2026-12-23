@@ -119,7 +119,7 @@ async function fixture(bundles = ['addon', 'other'], before?: (home: string, dir
   const home = realpathSync(mkdtempSync(join(tmpdir(), 'hmr-package-reload-')))
   const dir = join(home, 'profiles', 'test')
   initProfile(dir, bundles)
-  writeFileSync(join(dir, 'cordis.yml'), '[]\n')
+  writeFileSync(join(dir, 'cordis.json5'), '[]\n')
   addon(dir, '1')
   shared(dir, 1)
   other(dir)
@@ -138,7 +138,7 @@ async function fixture(bundles = ['addon', 'other'], before?: (home: string, dir
   const trace: string[] = []
   let commit: (() => void) | undefined
   const firstWatcher = watchers.length
-  const ctx = await boot('test', join(dir, 'cordis.yml'), readProfilePatches('test', profile), (host) => {
+  const ctx = await boot('test', join(dir, 'cordis.json5'), readProfilePatches('test', profile), (host) => {
     host.provide('profileContext', profile)
     host.provide('reloadTrace', trace)
     host.provide('appReady', { onReady(listener) { commit = listener; return () => { commit = undefined } } })
@@ -370,13 +370,13 @@ it('restores the composition while the resolution waits for a restart', async ()
   f.trace.length = 0
   resolution(f.ctx, table('/packages/addon-2'), () => { throw new ResolutionRestartRequired('installation mapping changed') })
   f.select(['addon'])
-  const config = readFileSync(join(f.dir, 'cordis.yml'), 'utf8')
+  const config = readFileSync(join(f.dir, 'cordis.json5'), 'utf8')
   await expect(f.reconcile()).resolves.toEqual({ warnings: [], pending: [], restartReason: 'package-moved' })
   // The row the generation drops stops before the publication and starts again once it is rejected.
   expect(f.trace).toEqual(['stop:other', 'start:other'])
   // Stopping and restoring rows leaves the profile's configuration file as it was.
   await new Promise(resolve => setTimeout(resolve, 50))
-  expect(readFileSync(join(f.dir, 'cordis.yml'), 'utf8')).toBe(config)
+  expect(readFileSync(join(f.dir, 'cordis.json5'), 'utf8')).toBe(config)
 })
 
 it('waits for a dropped row to finish disposing, and keeps a stopped kept row stopped, until the resolution publishes', async () => {

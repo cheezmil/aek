@@ -297,11 +297,15 @@ function copyEntry(src, dest, srcRoot, destRoot, counters) {
 /**
  * Rewrite the hardcoded fallback ports in the copied profile patches.
  *
- * `profiles/<profile>/cordis.patch.yml` pins the web port as
- * `ctx.webStartup.port ?? <fallback>`. The runtime always passes `--port`, so
- * the fallback only matters when the server is started without one — but it
- * must still name the RIGHT slot's port, otherwise a fallback start of AEK
- * Next would try to bind AEK's port.
+ * `profiles/<profile>/cordis.patch.json5` (shipped) or the legacy
+ * `cordis.patch.yml` / `cordis.patch.yaml` (pre-migration data roots) pin
+ * the web port as `ctx.webStartup.port ?? <fallback>`. The runtime always
+ * passes `--port`, so the fallback only matters when the server is started
+ * without one — but it must still name the RIGHT slot's port, otherwise a
+ * fallback start of AEK Next would try to bind AEK's port. The match is
+ * dialect-agnostic: the fallback number sits inside the same
+ * `ctx.webStartup.port ??` expression text in both YAML (`!!js`) and JSON5
+ * (`{ "__jsExpr" }`) files.
  * @param {string} destRoot - the destination data root.
  * @param {number} fromPort - the source slot's web port.
  * @param {number} toPort - the destination slot's web port.
@@ -312,16 +316,19 @@ function rewritePorts(destRoot, fromPort, toPort) {
   const profilesDir = join(destRoot, 'profiles')
   if (!existsSync(profilesDir)) return 0
   for (const profile of readdirSync(profilesDir)) {
-    const file = join(profilesDir, profile, 'cordis.patch.yml')
-    if (!existsSync(file)) continue
-    const original = readFileSync(file, 'utf8')
-    const updated = original.replace(
-      new RegExp(`(port:[^\\n]*\\?\\?\\s*)${fromPort}\\b`, 'g'),
-      `$1${toPort}`,
-    )
-    if (updated !== original) {
-      writeFileSync(file, updated, 'utf8')
-      rewritten++
+    const candidates = ['cordis.patch.json5', 'cordis.patch.yml', 'cordis.patch.yaml']
+      .map((name) => join(profilesDir, profile, name))
+      .filter((file) => existsSync(file))
+    for (const file of candidates) {
+      const original = readFileSync(file, 'utf8')
+      const updated = original.replace(
+        new RegExp(`(ctx\\.webStartup\\.port\\s*\\?\\?\\s*)${fromPort}\\b`, 'g'),
+        `$1${toPort}`,
+      )
+      if (updated !== original) {
+        writeFileSync(file, updated, 'utf8')
+        rewritten++
+      }
     }
   }
   return rewritten
@@ -345,8 +352,11 @@ function verifyCopy(destRoot, srcRoot) {
   }
   // The critical config: both profile patch files must exist in the copy.
   for (const profile of ['web', 'desktop']) {
-    const file = join(destRoot, 'profiles', profile, 'cordis.patch.yml')
-    if (!existsSync(file)) problems.push(`missing profiles/${profile}/cordis.patch.yml in the copy`)
+    // Shipped profiles are .json5; pre-migration data roots may still hold
+    // the legacy .yml / .yaml — either satisfies the check.
+    const candidates = ['cordis.patch.json5', 'cordis.patch.yml', 'cordis.patch.yaml']
+    const present = candidates.some((name) => existsSync(join(destRoot, 'profiles', profile, name)))
+    if (!present) problems.push(`missing profiles/${profile}/cordis.patch.json5 in the copy`)
   }
   return { ok: problems.length === 0, problems }
 }

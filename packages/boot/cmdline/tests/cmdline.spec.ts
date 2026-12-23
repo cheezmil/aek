@@ -122,7 +122,7 @@ export const name = 'demo-startup'
 export const inject = ['cmdlineArgs']
 export function apply(ctx) { return globalThis.__provideDemoArgs(ctx) }
 `)
-  writeFileSync(join(dir, 'cordis.yml'), '[]\n')
+  writeFileSync(join(dir, 'cordis.json5'), '[]\n')
   const observing = { write: (chunk: string) => { observed.out += chunk; return true } }
   internals.stdout = observing
   internals.stderr = observing
@@ -155,7 +155,7 @@ export function apply(ctx) { return globalThis.__provideDemoArgs(ctx) }
   provideCmdline(ctx, { args, exit: code => void observed.exits.push(code) })
   await ctx.loader.create({
     name: 'cordis:include',
-    config: { path: pathToFileURL(join(dir, 'cordis.yml')).href, patches: structuredClone(composition) },
+    config: { path: pathToFileURL(join(dir, 'cordis.json5')).href, patches: structuredClone(composition) },
   })
   await ctx.loader.await()
   disposers.push(async () => { await ctx.fiber.dispose() })

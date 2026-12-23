@@ -68,7 +68,7 @@ describe('settings Remote', () => {
     const abort = new AbortController()
     const opening = controller.openSettingsDocument(abort.signal)
     abort.abort()
-    prepared.resolve('/tmp/cordis.patch.yml')
+    prepared.resolve('/tmp/cordis.patch.json5')
     await expect(opening).rejects.toMatchObject({ code: 'gateway/cancelled' })
     expect(openTextFile).not.toHaveBeenCalled()
   })

@@ -6,10 +6,10 @@
  * desktop aux-window talk to the host over the REST routes in `routes.ts`,
  * which drive this service. The service owns:
  *   - the slot data root (`aekHomePath('quick-prompt')`, manifest-aware);
- *   - the live `config.yaml` document + prompt file operations (the aekqp
+ *   - the live `config.json5` document + prompt file operations (the aekqp
  *     `get-config` / `set-config` / `read-file` / `write-file` IPC surface,
  *     minus the out-of-scope diagram/text-expansion/espanso handlers);
- *   - the `config-llm.yml` LLM backend config (SENSITIVE — host-side only).
+ *   - the `config-llm.json5` LLM backend config (SENSITIVE — host-side only).
  *
  * It extends the cordis `Service` so it self-registers on the context and
  * auto-disposes with the owning fiber (same shape as
@@ -106,7 +106,7 @@ export class QuickPromptService extends Service {
     return this.store.latestPromptFilename(dirPath)
   }
 
-  // ---------- llm config (config-llm.yml, SENSITIVE) ----------
+  // ---------- llm config (config-llm.json5, SENSITIVE) ----------
 
   /** The live LLM backend config (empty shape when missing/corrupt). */
   getLlmConfig(): LlmConfig {

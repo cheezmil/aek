@@ -1,12 +1,16 @@
-version: 1
-scenario: session-title-stability
-profile: sdk
-composition: session-title-stability
-recording: authored
-header:
-  class: session-title-stability
-  pin: true
-  systemPromptSource: session/text-turn
-  toolSchemasSource: session/text-turn
-replay:
-  override: true
+{
+  "version": 1,
+  "scenario": "session-title-stability",
+  "profile": "sdk",
+  "composition": "session-title-stability",
+  "recording": "authored",
+  "header": {
+    "class": "session-title-stability",
+    "pin": true,
+    "systemPromptSource": "session/text-turn",
+    "toolSchemasSource": "session/text-turn"
+  },
+  "replay": {
+    "override": true
+  }
+}

@@ -56,7 +56,7 @@ describe('upgrade guide gate', () => {
     expect(collectUpgradeGuideViolations(fixtureRoot({
       'v0.1.7-rc.2/profile-flag/guide.md': VALID,
       'v0.1.7-rc.2/profile-flag/guide.zh.md': VALID_ZH,
-      'v0.1.7-rc.2/profile-flag/guide.i18n.yaml': 'not parsed by this gate\n',
+      'v0.1.7-rc.2/profile-flag/guide.i18n.json5': 'not parsed by this gate\n',
       'v1.0.0/crlf-item/guide.md': VALID.replaceAll('\n', '\r\n'),
     }))).toEqual([])
   })
@@ -76,7 +76,7 @@ describe('upgrade guide gate', () => {
       'docs/upgrade-guide/v0.1.7/item/extra/guide.md',
       'docs/upgrade-guide/v0.1.7/item/notes.md',
       'docs/upgrade-guide/v0.1/item/guide.md',
-    ].map(path => `${path}: only v<semver>/<kebab-case-item>/guide.{md,zh.md,i18n.yaml} files belong in docs/upgrade-guide`))
+    ].map(path => `${path}: only v<semver>/<kebab-case-item>/guide.{md,zh.md,i18n.json5} files belong in docs/upgrade-guide`))
   })
 
   it('rejects missing, extra, or invalid frontmatter fields', () => {

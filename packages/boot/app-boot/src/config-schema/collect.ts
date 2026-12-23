@@ -4,6 +4,7 @@ import { readFile, realpath } from 'node:fs/promises'
 import { extname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import * as yaml from 'js-yaml'
+import JSON5 from 'json5'
 import Loader, { EntryGroup, ModuleLoader, isJsExpr, type EntryOptions } from '@deepseek-ai/cordis-plugin-loader'
 import Group from '@deepseek-ai/cordis-plugin-group'
 import Include, { applyEntryPatches, entryListSchema, type PatchOptions } from '@deepseek-ai/cordis-plugin-include'
@@ -128,7 +129,7 @@ export async function collectConfigSchemas(
       if (typeof config.path !== 'string') throw new Error('include path must be literal; config expressions are not evaluated')
       const filename = fileURLToPath(new URL(config.path, baseUrl))
       const extension = extname(filename)
-      if (!['.json', '.yaml', '.yml'].includes(extension)) throw new Error(`include extension ${JSON.stringify(extension)} is not supported`)
+      if (!['.json5', '.json', '.yaml', '.yml'].includes(extension)) throw new Error(`include extension ${JSON.stringify(extension)} is not supported`)
       let source: unknown
       let canonical: string
       try {
@@ -148,11 +149,12 @@ export async function collectConfigSchemas(
       }
       if (content !== undefined) {
         try {
-          source = extension === '.json' ? JSON.parse(content) : yaml.load(content, { schema: entryListSchema })
+          source = extension === '.json5' || extension === '.json' ? JSON5.parse(content) : yaml.load(content, { schema: entryListSchema })
         } catch (error) {
           // Parser messages can quote configuration values; retain only the file and location.
           const at = error instanceof yaml.YAMLException ? ` at line ${error.mark.line + 1}, column ${error.mark.column + 1}` : ''
-          throw new Error(`invalid ${extension === '.json' ? 'JSON' : 'YAML'} include ${filename}${at}`)
+          const dialect = extension === '.json5' ? 'JSON5' : extension === '.json' ? 'JSON' : 'YAML'
+          throw new Error(`invalid ${dialect} include ${filename}${at}`)
         }
       }
       const patches = includePatches(config.patches)
@@ -228,7 +230,7 @@ export async function collectConfigSchemas(
       }
     }
 
-    await walk(entries, pathToFileURL(join(profile.dir, 'cordis.yml')).href, '')
+    await walk(entries, pathToFileURL(join(profile.dir, 'cordis.json5')).href, '')
     const targets = new Map<string, CollectedConfigEntry>()
     const indexTargets = (rows: readonly unknown[]): void => {
       for (const row of rows) {

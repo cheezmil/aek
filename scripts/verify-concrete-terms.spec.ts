@@ -90,7 +90,7 @@ describe('concrete terminology policy', () => {
   })
 
   it('preserves historical identifiers in section keys of a canonical historical-format pairing record', () => {
-    expect(findConcreteTermViolations('docs/persistence-changes/historical-formats/v1.i18n.yaml', blockedTerm)).toEqual([])
+    expect(findConcreteTermViolations('docs/persistence-changes/historical-formats/v1.i18n.json5', blockedTerm)).toEqual([])
   })
 
   it.each([
@@ -99,7 +99,7 @@ describe('concrete terminology policy', () => {
     'docs/persistence-changes/historical-formats/v-1.schema.json',
     'docs/persistence-changes/historical-formats/v1.zh.schema.json',
     'docs/persistence-changes/historical-formats/v1.schema.json.backup',
-    'docs/persistence-changes/historical-formats/v1.zh.i18n.yaml',
+    'docs/persistence-changes/historical-formats/v1.zh.i18n.json5',
     'docs/persistence-changes/historical-formats/V1.schema.json',
     'docs/persistence-changes/historical-formats/versions/v1.schema.json',
     'docs/persistence-changes/historical-formats-extra/v1.schema.json',

@@ -1,8 +1,11 @@
-version: 1
-scenario: ptc-turn
-profile: headless
-composition: ptc
-recording: live
-header:
-  class: ptc
-  pin: true
+{
+  "version": 1,
+  "scenario": "ptc-turn",
+  "profile": "headless",
+  "composition": "ptc",
+  "recording": "live",
+  "header": {
+    "class": "ptc",
+    "pin": true
+  }
+}

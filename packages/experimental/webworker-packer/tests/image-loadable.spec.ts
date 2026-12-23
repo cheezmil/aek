@@ -298,7 +298,7 @@ const archive = async (): Promise<Uint8Array> =>
     type Prepared = { readonly value: { readonly version: number; readonly packages: readonly unknown[] } }
     type Prepare = (request: { readonly body: object; readonly signal: AbortSignal }) => Promise<Prepared>
     let prepare: Prepare | undefined
-    const baseUrl = `file://${DEFAULT_ROOT}/config/cordis.yml`
+    const baseUrl = `file://${DEFAULT_ROOT}/config/cordis.json5`
     const tree: { readonly ctx: { readonly baseUrl: string }; entries(): readonly unknown[] } = {
       ctx: { baseUrl },
       entries: () => [entry],

@@ -8,7 +8,7 @@
  * copied to `<AEK_HOME>/skill-manager/aek-system-skill/<name>/`, which is the
  * path the console shows as the copyable skill path.
  *
- * `aek-system-skills.yml` declares the names so `aeksm doctor` / bootstrap
+ * `aek-system-skills.json5` declares the names so `aeksm doctor` / bootstrap
  * never quarantine them as undeclared. We do NOT extend the manifest parser:
  * that package has its own behavior tests and a `seed: false` rule for the
  * manager skill, so a separate, explicit seeder is the smaller and safer seam.

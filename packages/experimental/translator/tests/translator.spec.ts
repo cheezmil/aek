@@ -219,8 +219,8 @@ describe('anonymous translator', () => {
     const { config, requests } = await fixture((_req, res) => { json(res, bingPayload) })
     const root = await mkdtemp(join(tmpdir(), 'dsh-translator-composition-'))
     cleanups.push(async () => { await rm(root, { recursive: true, force: true }) })
-    const source = await readFile(new URL('./fixtures/cordis.yml', import.meta.url), 'utf8')
-    const path = join(root, 'cordis.yml')
+    const source = await readFile(new URL('./fixtures/cordis.json5', import.meta.url), 'utf8')
+    const path = join(root, 'cordis.json5')
     await writeFile(path, source.replace('TRANSLATION_ENDPOINT', config.bingEndpoint))
     const ctx = await boot('translator-composition', path, [], (host) => {
       host.loader.builtins.translator = Translator

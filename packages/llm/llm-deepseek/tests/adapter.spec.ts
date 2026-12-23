@@ -303,8 +303,10 @@ describe('Cordis provider composition', () => {
     const { ctx, home } = await context()
     vi.stubEnv('DEEPSEEK_API_KEY', '')
     await writeFile(join(home, '.credentials.yaml'), 'version: 1\nrefs:\n  DEEPSEEK_API_KEY: stored-key\n', { mode: 0o600 })
-    const template = await readFile(new URL('fixtures/cordis.yml', import.meta.url), 'utf8')
-    await writeFile(join(home, 'cordis.yml'), template.replaceAll('{{endpoint}}', JSON.stringify(http.url)).replaceAll('{{credentials}}', JSON.stringify(join(home, '.credentials.yaml'))))
+    const template = await readFile(new URL('fixtures/cordis.json5', import.meta.url), 'utf8')
+    // The fixture keeps quoted string placeholders so the raw template is
+    // valid JSON5; JSON.stringify produces the same quoted values.
+    await writeFile(join(home, 'cordis.json5'), template.replaceAll('"{{endpoint}}"', JSON.stringify(http.url)).replaceAll('"{{credentials}}"', JSON.stringify(join(home, '.credentials.yaml'))))
     ctx.baseUrl = pathToFileURL(home).href + '/'
     await ctx.plugin(Loader)
     ctx.loader.builtins.include = Include
@@ -325,7 +327,7 @@ describe('Cordis provider composition', () => {
       if (!modules.has(name)) throw new Error(`unexpected module ${name}`)
       return modules.get(name)
     })
-    await profileComposition(ctx, home, join(home, 'cordis.yml'))
+    await profileComposition(ctx, home, join(home, 'cordis.json5'))
     return { ctx, http }
   }
 
@@ -554,7 +556,7 @@ describe('Cordis provider composition', () => {
     expect(JSON.stringify([assistant, result])).toBe(saved)
   })
 
-  it('loads one provider from YAML, rotates settings and credentials, then removes disposed registrations', async () => {
+  it('loads one provider from JSON5, rotates settings and credentials, then removes disposed registrations', async () => {
     const { ctx, http } = await boot()
     expect(ctx.llm.listProviders().map(provider => provider.id)).toEqual(['deepseek-official', 'deepseek-account'])
     expect((await assemble(ctx.llm.stream(options()))).assembler.finish.kind).toBe('stop')

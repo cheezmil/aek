@@ -1,7 +1,7 @@
 /**
  * Shared profile boot for every `dsh` surface: resolve the profile, stack its
  * patch layers (bundle layers in `dsh.profile.bundles` order, the profile's
- * own `cordis.patch.yml`, `--patch` overlays), mount the
+ * own `cordis.patch.json5`, `--patch` overlays), mount the
  * tree over the profile's empty root config, and wire fail-loud plus bounded shutdown.
  *
  * App flags are not the launcher's business: the invocation's inner arguments
@@ -65,7 +65,7 @@ function createAppReady(): { service: AppReady; commit(): void } {
 }
 
 /**
- * The home-level user patch layer (`$DSH_HOME/cordis.patch.yml`), applied
+ * The home-level user patch layer (`$DSH_HOME/cordis.patch.json5`), applied
  * over every profile's own layer. Resolved per call, not at module load:
  * `$DSH_HOME` may be set by the test or launcher after import.
  * @returns the absolute patch-file path.
@@ -78,14 +78,14 @@ export function homePatchPath(): string {
 export const INSTALL_ANCHOR = fileURLToPath(new URL('../package.json', import.meta.url))
 
 /** The empty root entry list every profile tree patches over. */
-const PROFILE_ROOT_CONFIG = `# dsh profile root — an empty entry list. The tree is composed as patches:
-# each bundle in package.json's dsh.profile.bundles, then cordis.patch.yml, then any
-# --patch overlays. Edit cordis.patch.yml, not this file.
+const PROFILE_ROOT_CONFIG = `// dsh profile root — an empty entry list. The tree is composed as patches:
+// each bundle in package.json's dsh.profile.bundles, then cordis.patch.json5, then any
+// --patch overlays. Edit cordis.patch.json5, not this file.
 []
 `
 
 /** Root config filename inside a profile directory. */
-export const PROFILE_ROOT_FILENAME = 'cordis.yml'
+export const PROFILE_ROOT_FILENAME = 'cordis.json5'
 
 /**
  * Replace the named custom profile with a fresh copy of one shipped template.
@@ -186,7 +186,7 @@ export function initializeProfileFromDefault(
  * directory (the config dump anchors on the same file, so both compose over
  * the identical base).
  * @param name - the profile name.
- * @param userLayer - `false` skips parsing `cordis.patch.yml` (the default dump).
+ * @param userLayer - `false` skips parsing `cordis.patch.json5` (the default dump).
  * @param fromDefaultProfile - shipped template that replaces the profile before loading it.
  * @returns the loaded profile.
  * @throws when explicit initialization names an unknown template or a shipped target.
@@ -212,7 +212,7 @@ interface ComposedProfile {
  * Load `name` and compose its effective patch stack: bundle layers in
  * `dsh.profile.bundles` order (a base-backed profile gets the base bundle's
  * platform-gated shell rows), the profile's user layer, the home-level user
- * layer (`$DSH_HOME/cordis.patch.yml` — machine-local preferences that apply
+ * layer (`$DSH_HOME/cordis.patch.json5` — machine-local preferences that apply
  * to every profile, so it outranks the per-profile layer), `--patch` overlays,
  * @param name - the profile name.
  * @param patchFiles - `--patch` overlay paths, in argv order.

@@ -110,7 +110,7 @@ export function usage(): string {
     '',
     'Text may be passed as arguments (joined by spaces) or piped on stdin',
     'when no text argument is given. The provider call runs in THIS process',
-    'against config-llm.yml; the API key never leaves it.',
+    'against config-llm.json5; the API key never leaves it.',
   ].join('\n')
 }
 
@@ -142,7 +142,7 @@ export async function run(argv: string[]): Promise<number> {
     case 'models': {
       const models = resolveModelList(store.llmConfigOrEmpty())
       if (models.length === 0) {
-        console.log(`no usable model in ${store.dataRoot}/config-llm.yml`)
+        console.log(`no usable model in ${store.dataRoot}/config-llm.json5`)
         console.log('fill it in (template):')
         console.log(LLM_CONFIG_SEED_COMMENT)
         return 0
@@ -160,7 +160,7 @@ export async function run(argv: string[]): Promise<number> {
       const doc = store.llmConfigOrEmpty()
       const models = resolveModelList(doc)
       console.log(`data root     : ${store.dataRoot}`)
-      console.log(`llm config    : ${store.dataRoot}/config-llm.yml (SENSITIVE — keys never printed)`)
+      console.log(`llm config    : ${store.dataRoot}/config-llm.json5 (SENSITIVE — keys never printed)`)
       console.log(`default model : ${doc.defaultModelId ?? '(none)'}`)
       console.log(`models        : ${models.length}`)
       return 0
@@ -177,7 +177,7 @@ export async function run(argv: string[]): Promise<number> {
       const doc = store.llmConfigOrEmpty()
       const models = resolveModelList(doc)
       if (models.length === 0) {
-        console.error(`aekt: no usable model in ${store.dataRoot}/config-llm.yml`)
+        console.error(`aekt: no usable model in ${store.dataRoot}/config-llm.json5`)
         console.error('fill it in (template):')
         console.error(LLM_CONFIG_SEED_COMMENT)
         return 1

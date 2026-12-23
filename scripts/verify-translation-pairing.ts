@@ -75,9 +75,9 @@ function repositoryFileExists(file: string): boolean {
 /** Discover source Markdown and pairing sidecars before applying the corpus predicate. */
 const SCOPE_PATTERNS = [
   '**/*.md',
-  '**/*.i18n.yaml',
+  '**/*.i18n.json5',
   '.agents/notes/**/*.md',
-  '.agents/notes/**/*.i18n.yaml',
+  '.agents/notes/**/*.i18n.json5',
 ]
 
 const manifestContent = readRepositoryFile('scripts/translation-pairing.manifest.json')
@@ -122,7 +122,7 @@ if (request.scope === 'pairs') {
   }
 }
 const translations = [...files].filter(f => f.endsWith('.zh.md')).sort()
-const metas = [...files].filter(f => f.endsWith('.i18n.yaml')).sort()
+const metas = [...files].filter(f => f.endsWith('.i18n.json5')).sort()
 const sources = [...files].filter(f => f.endsWith('.md') && !f.endsWith('.zh.md')).sort()
 
 if (request.scope === 'pairs') {
@@ -196,11 +196,11 @@ for (const source of sources) {
 }
 
 // 2. Every pair that exists at all is complete and consistent. Anchor on the
-// union of .zh.md files and .i18n.yaml records so a half-deleted pair is
+// union of .zh.md files and .i18n.json5 records so a half-deleted pair is
 // caught from either remnant.
 const pairAnchors = new Set<string>()
 for (const zh of translations) pairAnchors.add(zh.replace(/\.zh\.md$/, '.md'))
-for (const meta of metas) pairAnchors.add(meta.replace(/\.i18n\.yaml$/, '.md'))
+for (const meta of metas) pairAnchors.add(meta.replace(/\.i18n\.json5$/, '.md'))
 
 for (const source of [...pairAnchors].sort()) {
   const paths = translationPairPaths(source)
@@ -218,7 +218,7 @@ for (const source of [...pairAnchors].sort()) {
   }
   const missing = Object.entries(have).filter(([, ok]) => !ok).map(([k]) => (k === 'source' ? source : k === 'zh' ? zh : meta))
   if (missing.length > 0) {
-    errors.push(`${source}: incomplete pair — missing ${missing.join(', ')} (pairs merge whole: both languages plus the .i18n.yaml record)`)
+    errors.push(`${source}: incomplete pair — missing ${missing.join(', ')} (pairs merge whole: both languages plus the .i18n.json5 record)`)
     continue
   }
 

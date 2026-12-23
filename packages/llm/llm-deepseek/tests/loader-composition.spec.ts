@@ -46,44 +46,29 @@ async function loadComposition(
   const fresh = options.reuseRoot === undefined
   root = options.reuseRoot ?? await mkdtemp(join(tmpdir(), 'dsh-llm-composition-'))
   vi.stubEnv('DSH_HOME', root)
-  const settingsPath = join(root, 'profile', 'cordis.patch.yml')
+  const settingsPath = join(root, 'profile', 'cordis.patch.json5')
   const credentialsPath = join(root, '.credentials.yaml')
   if (options.withDynamic && fresh) {
     await writeFile(credentialsPath, 'version: 1\nrefs:\n  DEEPSEEK_API_KEY: boot-key\n', { mode: 0o600 })
   }
 
-  const configPath = join(root, 'cordis.yml')
-  await writeFile(configPath, [
-    '- id: llm',
-    "  name: '@deepseek-ai/dsh-llm'",
-    '- id: session',
-    "  name: '@deepseek-ai/dsh-session'",
-    '- id: agents',
-    "  name: '@deepseek-ai/dsh-agent'",
-    '- id: deepseek-llm-api-extensions',
-    "  name: '@deepseek-ai/dsh-deepseek-llm-api-extensions'",
-    '- id: session-log-deepseek',
-    "  name: '@deepseek-ai/dsh-session-log-deepseek'",
-    ...options.enableSessionLog !== undefined
-      ? ['  config:', `    enabled: ${String(options.enableSessionLog)}`]
-      : [],
-    '- id: plugin-package-inventory-deepseek',
-    "  name: '@deepseek-ai/dsh-plugin-package-inventory-deepseek'",
-    ...options.withDynamic
-      ? [
-        '- id: credentials',
-        "  name: '@deepseek-ai/dsh-credentials-local'",
-        '  config:',
-        `    path: ${JSON.stringify(credentialsPath)}`,
-        '    debounceMs: 10',
-      ]
-      : [],
-    '- id: llm-deepseek',
-    "  name: '@deepseek-ai/dsh-llm-deepseek-api-key'",
-    '  config:',
-    `    baseURL: ${JSON.stringify(options.baseURL)}`,
-    '',
-  ].join('\n'))
+  const configPath = join(root, 'cordis.json5')
+  const rows: Array<Record<string, unknown>> = [
+    { id: 'llm', name: '@deepseek-ai/dsh-llm' },
+    { id: 'session', name: '@deepseek-ai/dsh-session' },
+    { id: 'agents', name: '@deepseek-ai/dsh-agent' },
+    { id: 'deepseek-llm-api-extensions', name: '@deepseek-ai/dsh-deepseek-llm-api-extensions' },
+    {
+      id: 'session-log-deepseek', name: '@deepseek-ai/dsh-session-log-deepseek',
+      ...(options.enableSessionLog !== undefined ? { config: { enabled: options.enableSessionLog } } : {}),
+    },
+    { id: 'plugin-package-inventory-deepseek', name: '@deepseek-ai/dsh-plugin-package-inventory-deepseek' },
+    ...(options.withDynamic
+      ? [{ id: 'credentials', name: '@deepseek-ai/dsh-credentials-local', config: { path: credentialsPath, debounceMs: 10 } }]
+      : []),
+    { id: 'llm-deepseek', name: '@deepseek-ai/dsh-llm-deepseek-api-key', config: { baseURL: options.baseURL } },
+  ]
+  await writeFile(configPath, JSON.stringify(rows, null, 2) + '\n')
 
   const ctx = new Context()
   context = ctx
@@ -101,7 +86,7 @@ async function loadComposition(
     ['@deepseek-ai/dsh-llm-deepseek-api-key', LlmDeepSeek],
   ])
   // The custom importer bypasses Node resolution; mirror the package manifests
-  // a deployed cordis.yml has beside its declared dependencies.
+  // a deployed cordis.json5 has beside its declared dependencies.
   await Promise.all([...modules.keys()].map(async (packageName) => {
     const packageDir = join(root!, 'node_modules', ...packageName.split('/'))
     await mkdir(packageDir, { recursive: true })
@@ -195,7 +180,7 @@ describe('llm-deepseek real dynamic composition', () => {
     expect(SessionLogDeepSeek.acceptedThrough(session)).toBe(0)
   })
 
-  it('boots from cordis.yml and routes the next request after external settings and credential edits', async () => {
+  it('boots from cordis.json5 and routes the next request after external settings and credential edits', async () => {
     vi.stubEnv('DEEPSEEK_API_KEY', '')
     const serverA = await mockServer([{ kind: 'sse', events: textEvents }])
     const serverB = await mockServer([{ kind: 'sse', events: textEvents }])

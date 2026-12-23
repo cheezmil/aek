@@ -39,7 +39,7 @@ import {
 
 const fakeRuntime = fileURLToPath(new URL('../../../sdk/client/tests/fake-runtime.ts', import.meta.url))
 const existingPatch = fileURLToPath(new URL(
-  './fixtures/loader/child.patch.yml',
+  './fixtures/loader/child.patch.json5',
   import.meta.url,
 ))
 const defaultCreateHarness = runInternals.createHarness.bind(runInternals)
@@ -893,7 +893,7 @@ describe('dsh-subagent-dsh-sdk provider', () => {
   it.each([
     { field: 'dshBin', override: { dshBin: './missing-dsh-bin' } },
     { field: 'dshBin', override: { dshBin: '.' } },
-    { field: 'patches[0]', override: { patches: ['./missing-child-patch.yml'] } },
+    { field: 'patches[0]', override: { patches: ['./missing-child-patch.json5'] } },
   ])('rejects an invalid $field at load', async ({ field, override }) => {
     const ctx = new Context()
     await mountWorkingDirectoryFixture(ctx)

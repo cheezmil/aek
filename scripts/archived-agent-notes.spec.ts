@@ -18,7 +18,7 @@ function fixture(): Map<string, Buffer> {
   return new Map([
     [`process/${base}.md`, source],
     [`process/${base}.zh.md`, zh],
-    [`process/${base}.i18n.yaml`, meta],
+    [`process/${base}.i18n.json5`, meta],
   ])
 }
 
@@ -39,7 +39,7 @@ describe('archived Agent Notes', () => {
     const source = Buffer.from(`${title}\nStatus: implemented\nArchived: 2026-07-26\n[中文版本](${base}.zh.md)\n`)
     artifacts.set(`process/${base}.md`, source)
     const zh = artifacts.get(`process/${base}.zh.md`)!
-    artifacts.set(`process/${base}.i18n.yaml`, Buffer.from(`${base}.md: ${gitBlobHash(source)}\n${base}.zh.md: ${gitBlobHash(zh)}\n`))
+    artifacts.set(`process/${base}.i18n.json5`, Buffer.from(`${base}.md: ${gitBlobHash(source)}\n${base}.zh.md: ${gitBlobHash(zh)}\n`))
     expect(validateArchiveArtifacts(artifacts)).toEqual([])
   })
 
@@ -56,13 +56,13 @@ describe('archived Agent Notes', () => {
     const source = Buffer.from(`# Historical decision\n${metadata}\n`)
     artifacts.set(`process/${base}.md`, source)
     const zh = artifacts.get(`process/${base}.zh.md`)!
-    artifacts.set(`process/${base}.i18n.yaml`, Buffer.from(`${base}.md: ${gitBlobHash(source)}\n${base}.zh.md: ${gitBlobHash(zh)}\n`))
+    artifacts.set(`process/${base}.i18n.json5`, Buffer.from(`${base}.md: ${gitBlobHash(source)}\n${base}.zh.md: ${gitBlobHash(zh)}\n`))
     expect(validateArchiveArtifacts(artifacts).join('\n')).toMatch(error)
   })
 
   it('rejects incomplete triplets and invalid archive headers', () => {
     const artifacts = fixture()
-    artifacts.delete('process/2026-07-26-example.i18n.yaml')
+    artifacts.delete('process/2026-07-26-example.i18n.json5')
     artifacts.set(
       'process/2026-07-26-example.md',
       Buffer.from('# Agent Note: Example\n\nStatus: proposed\nArchived: yesterday\n'),
@@ -124,7 +124,7 @@ describe('archived Agent Notes', () => {
       after: 'sha256:0080859221773122022d5880efa3d52f29c0872b52d63e170250d94f214ff37a',
     },
     {
-      path: 'feature/2026-08-10-durable-workflow-runs-in-chat.i18n.yaml',
+      path: 'feature/2026-08-10-durable-workflow-runs-in-chat.i18n.json5',
       before: 'sha256:0db3c21a3c8785e56d5d7b90df990b158069cd1cea664e62fc4786c6d7588450',
       after: 'sha256:03eadb60c8ba4fde262cd61e3f911d8cd68ea4a58f57adeb8dd7bb9a97d08ca2',
     },

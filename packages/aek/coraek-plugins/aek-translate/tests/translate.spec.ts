@@ -381,18 +381,18 @@ describe('translateText', () => {
 // ---------- 4. store ----------
 
 describe('LlmTranslateStore', () => {
-  it('seeds an empty config-llm.yml once and never overwrites user data', () => {
+  it('seeds an empty config-llm.json5 once and never overwrites user data', () => {
     const root = freshRoot()
     try {
       const store = new LlmTranslateStore(root)
       const first = store.ensureSeeded()
       expect(first.createdLlmConfig).toBe(true)
-      expect(existsSync(join(root, 'config-llm.yml'))).toBe(true)
+      expect(existsSync(join(root, 'config-llm.json5'))).toBe(true)
 
-      writeFileSync(join(root, 'config-llm.yml'), 'user data')
+      writeFileSync(join(root, 'config-llm.json5'), '"user data"')
       const second = new LlmTranslateStore(root)
       expect(second.ensureSeeded().createdLlmConfig).toBe(false)
-      expect(readFileSync(join(root, 'config-llm.yml'), 'utf8')).toBe('user data')
+      expect(readFileSync(join(root, 'config-llm.json5'), 'utf8')).toBe('"user data"')
     } finally {
       rmSync(root, { recursive: true, force: true })
     }
@@ -404,7 +404,7 @@ describe('LlmTranslateStore', () => {
       const store = new LlmTranslateStore(root)
       expect(store.llmConfigOrEmpty()).toEqual({})
 
-      writeFileSync(join(root, 'config-llm.yml'), ': not: valid: yaml:')
+      writeFileSync(join(root, 'config-llm.json5'), '{ this is : not json5')
       expect(store.llmConfigOrEmpty()).toEqual({})
 
       const doc = {

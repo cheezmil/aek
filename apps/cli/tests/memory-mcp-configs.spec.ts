@@ -31,26 +31,26 @@ interface InsertedRow {
 
 const root = resolve(import.meta.dirname, '../../..')
 const exampleDir = resolve(root, 'apps/cli/config/examples/mcp-memory')
-const baseConfig = resolve(import.meta.dirname, 'fixtures/memory-mcp-base.cordis.yml')
+const baseConfig = resolve(import.meta.dirname, 'fixtures/memory-mcp-base.cordis.json5')
 const fixtureServer = resolve(root, 'packages/mcp/mcp-client/tests/fixture-server.ts')
 
 const examples: ExampleContract[] = [
   {
-    file: 'memorix.cordis.yml',
+    file: 'memorix.cordis.json5',
     id: 'memory-memorix',
     serverName: 'memorix',
     transport: 'stdio',
     pin: '1.3.0',
   },
   {
-    file: 'mcp-reference-memory.cordis.yml',
+    file: 'mcp-reference-memory.cordis.json5',
     id: 'memory-mcp-reference',
     serverName: 'reference_memory',
     transport: 'stdio',
     pin: '2026.7.4',
   },
   {
-    file: 'engram.cordis.yml',
+    file: 'engram.cordis.json5',
     id: 'memory-engram',
     serverName: 'engram',
     transport: 'stdio',

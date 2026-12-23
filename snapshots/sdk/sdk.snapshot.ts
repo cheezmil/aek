@@ -4,7 +4,7 @@
  * `@deepseek-ai/dsh-sdk-client`, drives one turn over stdio JSON-RPC,
  * and pins the SDK `RunResult`, the complete notification stream, and the
  * persisted session logs. Replay serves recorded model
- * responses via `llm-replay` (`cordis.snapshot.yml`); `DSH_SNAPSHOT=record`
+ * responses via `llm-replay` (`cordis.snapshot.json5`); `DSH_SNAPSHOT=record`
  * re-records against the live API; `DSH_SNAPSHOT=refresh` replays committed
  * fixtures and rewrites expected outputs.
  */
@@ -88,11 +88,11 @@ const RUNTIME_WORKSPACE_ENTRIES = [
   '.snapshot-patches',
 ] as const
 const dshSdkDiagnosticChildPatch = fileURLToPath(new URL(
-  './subagent-dsh-sdk-diagnostic/child.cordis.yml',
+  './subagent-dsh-sdk-diagnostic/child.cordis.json5',
   import.meta.url,
 ))
 const dshSdkChildConfig = fileURLToPath(new URL(
-  '../../packages/subagent/subagent-dsh-sdk/tests/fixtures/loader/child.patch.yml',
+  '../../packages/subagent/subagent-dsh-sdk/tests/fixtures/loader/child.patch.json5',
   import.meta.url,
 ))
 
@@ -136,28 +136,28 @@ const SDK_ASSERTIONS: Readonly<Record<string, SdkAssertions>> = {
     expectedFinalResponse: 'DONE',
   },
   'tool-scheduler-recovery': {
-    patches: [fileURLToPath(new URL('./tool-scheduler-recovery/runtime.cordis.yml', import.meta.url))],
+    patches: [fileURLToPath(new URL('./tool-scheduler-recovery/runtime.cordis.json5', import.meta.url))],
   },
   'tool-error-details': {
-    patches: [fileURLToPath(new URL('./tool-error-details/runtime.cordis.yml', import.meta.url))],
+    patches: [fileURLToPath(new URL('./tool-error-details/runtime.cordis.json5', import.meta.url))],
     expectedFinalResponse: 'ERROR_DETAILS_OK',
   },
   'ptc-turn': {
-    patches: [fileURLToPath(new URL('./ptc-turn/runtime.cordis.yml', import.meta.url))],
+    patches: [fileURLToPath(new URL('./ptc-turn/runtime.cordis.json5', import.meta.url))],
     expectedFinalResponse: 'CODE_ONE+CODE_TWO',
     expectedTools: { run_code: ['code', 'description'] },
   },
   'subagent-spawn-in-process': {
-    patches: [fileURLToPath(new URL('./subagent-spawn-in-process/runtime.cordis.yml', import.meta.url))],
+    patches: [fileURLToPath(new URL('./subagent-spawn-in-process/runtime.cordis.json5', import.meta.url))],
   },
   'subagent-fork-in-process': {
-    patches: [fileURLToPath(new URL('./subagent-spawn-in-process/runtime.cordis.yml', import.meta.url))],
+    patches: [fileURLToPath(new URL('./subagent-spawn-in-process/runtime.cordis.json5', import.meta.url))],
   },
   'subagent-mixed': {
-    patches: [fileURLToPath(new URL('./subagent-spawn-in-process/runtime.cordis.yml', import.meta.url))],
+    patches: [fileURLToPath(new URL('./subagent-spawn-in-process/runtime.cordis.json5', import.meta.url))],
   },
   'subagent-continuable-inheritance': {
-    patches: [fileURLToPath(new URL('./subagent-spawn-in-process/runtime.cordis.yml', import.meta.url))],
+    patches: [fileURLToPath(new URL('./subagent-spawn-in-process/runtime.cordis.json5', import.meta.url))],
   },
   'subagent-continuable': {
     environment: { DSH_SNAPSHOT_HUMAN_STEER: '1' },
@@ -208,7 +208,7 @@ async function collectCorpus(): Promise<CorpusScenario[]> {
     for (const entry of await readdir(root, { withFileTypes: true })) {
       if (!entry.isDirectory()) continue
       const dir = join(root, entry.name)
-      const manifestPath = join(dir, 'snapshot.yml')
+      const manifestPath = join(dir, 'snapshot.json5')
       if (!existsSync(manifestPath)) continue
       const manifest = parseSnapshotManifest(await readFile(manifestPath, 'utf8'), manifestPath)
       if (manifest.composition === undefined || manifest.recording === undefined || manifest.header === undefined) continue
@@ -232,7 +232,7 @@ const compositionOwners = new Map<string, CorpusScenario>()
 const headerPins = new Map<string, CorpusScenario>()
 for (const scenario of corpus) {
   const { composition, header } = scenario.manifest
-  if (existsSync(join(scenario.dir, 'cordis.yml'))) {
+  if (existsSync(join(scenario.dir, 'cordis.json5'))) {
     if (compositionOwners.has(composition)) throw new Error(`snapshot composition ${composition} has multiple patch owners`)
     compositionOwners.set(composition, scenario)
   }
@@ -245,7 +245,7 @@ for (const scenario of corpus) {
 
 function compositionOwner(scenario: CorpusScenario): CorpusScenario {
   const owner = compositionOwners.get(scenario.manifest.composition)
-  if (owner === undefined) throw new Error(`${scenario.key}: composition has no cordis.yml owner`)
+  if (owner === undefined) throw new Error(`${scenario.key}: composition has no cordis.json5 owner`)
   return owner
 }
 
@@ -551,14 +551,14 @@ async function waitForRootEvent(
 function authoredPatches(scenario: CorpusScenario, replaying: boolean): string[] {
   const owner = compositionOwner(scenario)
   if (scenario.manifest.composition.startsWith('sdk-')) {
-    return [join(owner.dir, 'cordis.yml'), ...(replaying ? [join(owner.dir, 'cordis.snapshot.yml')] : [])]
+    return [join(owner.dir, 'cordis.json5'), ...(replaying ? [join(owner.dir, 'cordis.snapshot.json5')] : [])]
   }
   const base = compositionOwners.get('default')
   if (base === undefined) throw new Error('SDK corpus has no default transport-neutral composition')
   return [
-    join(base.dir, 'cordis.yml'),
-    ...owner === base && !replaying ? [] : [join(owner.dir, replaying ? 'cordis.snapshot.yml' : 'cordis.yml')],
-    join(base.dir, 'model.cordis.yml'),
+    join(base.dir, 'cordis.json5'),
+    ...owner === base && !replaying ? [] : [join(owner.dir, replaying ? 'cordis.snapshot.json5' : 'cordis.json5')],
+    join(base.dir, 'model.cordis.json5'),
   ]
 }
 

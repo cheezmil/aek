@@ -1,6 +1,6 @@
 {
   "name": "@cheezmil/aekpuh",
-  "description": "Host face + shared CLI of the aekpuh global port-usage registry: the slot-scoped YAML record (aekpuh-port-usage-record.yml under the slot data root) served over REST (/api/aek/aekpuh) with the /ui/aekpuh console SPA (port-usage table with inline purpose rename); the aekpuh bin shares the same engine.",
+  "description": "Host face + shared CLI of the aekpuh global port-usage registry: the slot-scoped JSON5 record (aekpuh-port-usage-record.json5 under the slot data root) served over REST (/api/aek/aekpuh) with the /ui/aekpuh console SPA (port-usage table with inline purpose rename); the aekpuh bin shares the same engine.",
   "version": "0.2.1",
   "type": "module",
   "license": "Apache-2.0",
@@ -31,7 +31,8 @@
   ],
   "dependencies": {
     "@cheezmil/coraek": "workspace:*",
-    "yaml": "^2.9.1"
+    "yaml": "^2.9.1",
+    "json5": "^2.2.3"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": ">=4.0.0"

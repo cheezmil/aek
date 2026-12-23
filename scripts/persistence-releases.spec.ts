@@ -83,7 +83,7 @@ function fixture(): Fixture {
       '<!-- persistence-release-index:start -->', '', 'Pending index.', '', '<!-- persistence-release-index:end -->', '',
     ].join('\n'))
   }
-  writeFileSync(join(directory, 'README.i18n.yaml'), 'schemaVersion: 1\n')
+  writeFileSync(join(directory, 'README.i18n.json5'), 'schemaVersion: 1\n')
   const manifest: PersistenceReleaseManifest = {
     schemaVersion: 1, capturedAt: '2026-09-12',
     releases: TAGS.map((tag, index) => ({
@@ -109,7 +109,7 @@ function fixture(): Fixture {
   for (const [index, record] of records.entries()) {
     saveRecord(directory, record)
     writeFileSync(join(directory, record.tag + '.schema.json'), JSON.stringify(snapshots[index]))
-    writeFileSync(join(directory, record.tag + '.i18n.yaml'), 'schemaVersion: 1\n')
+    writeFileSync(join(directory, record.tag + '.i18n.json5'), 'schemaVersion: 1\n')
   }
   return { root, directory, manifest, records, snapshots }
 }
@@ -151,19 +151,19 @@ describe('pinned persistence releases', () => {
     expect(() => parsePersistenceSnapshot(data.snapshots[1])).toThrow('surface metadata')
   })
 
-  it.each(['.md', '.zh.md', '.i18n.yaml', '.schema.json'])('rejects a missing manifest release companion %s', (suffix) => {
+  it.each(['.md', '.zh.md', '.i18n.json5', '.schema.json'])('rejects a missing manifest release companion %s', (suffix) => {
     const data = fixture()
     rmSync(join(data.directory, TAGS[1] + suffix))
     expect(() => loadPersistenceReleases(data.root)).toThrow('missing release artifact')
   })
 
-  it.each(['README.md', 'README.zh.md', 'README.i18n.yaml'])('requires the fixed archive companion %s', (name) => {
+  it.each(['README.md', 'README.zh.md', 'README.i18n.json5'])('requires the fixed archive companion %s', (name) => {
     const data = fixture()
     rmSync(join(data.directory, name))
     expect(() => loadPersistenceReleases(data.root)).toThrow(`missing release artifact ${name}`)
   })
 
-  it.each(['orphan.md', 'orphan.schema.json', 'orphan.zh.md', 'orphan.i18n.yaml'])('rejects an unreferenced archive file %s', (filename) => {
+  it.each(['orphan.md', 'orphan.schema.json', 'orphan.zh.md', 'orphan.i18n.json5'])('rejects an unreferenced archive file %s', (filename) => {
     const data = fixture()
     writeFileSync(join(data.directory, filename), '{}')
     expect(() => loadPersistenceReleases(data.root)).toThrow('unreferenced persistence release artifact')
@@ -316,7 +316,7 @@ describe('release facts', () => {
           .toBe(source.match(/```yaml persistence-release\n[\s\S]*?```/u)?.[0])
       }
     }
-    expect(after[TAGS[1] + '.i18n.yaml']).not.toBe(before[TAGS[1] + '.i18n.yaml'])
+    expect(after[TAGS[1] + '.i18n.json5']).not.toBe(before[TAGS[1] + '.i18n.json5'])
     expect(runPersistenceReleases(['--write'], data.root)).toContain('Refreshed 0 files.')
     expect(directoryBytes(data.directory)).toEqual(after)
   })

@@ -144,7 +144,7 @@ export function loadPersistenceFormats(root: string): PersistenceFormats {
       expected.add(name)
       if (!files.has(name)) throw new Error(`v${version}: missing persistence format artifact ${name}`)
     }
-    expected.add(`v${version}.i18n.yaml`)
+    expected.add(`v${version}.i18n.json5`)
   }
   for (const file of files) {
     if (file.startsWith('v') && !expected.has(file)) throw new Error(`unexpected persistence format artifact ${file}`)

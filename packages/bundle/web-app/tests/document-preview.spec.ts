@@ -30,12 +30,12 @@ it('loads the shipped Office rows with separately patched settings and authorize
     try { await ctx.fiber.dispose() }
     finally { vi.restoreAllMocks(); await rm(directory, { recursive: true, force: true }) }
   })
-  const configPath = join(directory, 'cordis.yml')
+  const configPath = join(directory, 'cordis.json5')
   const expectedRows = {
     'office-to-pdf': '@deepseek-ai/dsh-office-to-pdf',
     'ui-sidebar-documentpreview': '@deepseek-ai/dsh-client-ui-sidebar-documentpreview',
   }
-  const rows = loadOverlayPatches('web-office-test', fileURLToPath(new URL('../cordis.patch.yml', import.meta.url)))
+  const rows = loadOverlayPatches('web-office-test', fileURLToPath(new URL('../cordis.patch.json5', import.meta.url)))
     .flatMap(patch => patch.insert ?? []).filter(row => row.id !== undefined && Object.hasOwn(expectedRows, row.id))
   expect(rows.map(row => [row.id, row.name])).toEqual(Object.entries(expectedRows))
   const providerConfig = { maxInputBytes: 4096, maxConcurrentConversions: 1, fontFallbacks: [['Missing Serif', 'Available Serif']] }

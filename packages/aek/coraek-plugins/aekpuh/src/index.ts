@@ -13,7 +13,7 @@
  * This is a *function plugin*: named exports `name` / `inject` / `apply`,
  * no default export. No `Config` export — the plugin has no host config
  * schema; all data lives in the slot data root
- * (`<activeSlotHome>/aekpuh/aekpuh-port-usage-record.yml`), not in the host
+ * (`<activeSlotHome>/aekpuh/aekpuh-port-usage-record.json5`), not in the host
  * config tree (the loader skips config validation when `Config` is absent).
  *
  * A1 (publishable): scheduled for global internet release. Changing A1 <->

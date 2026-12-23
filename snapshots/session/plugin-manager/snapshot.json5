@@ -1,9 +1,12 @@
-version: 1
-scenario: plugin-manager
-profile: headless
-composition: plugin-manager
-recording: live
-permission: danger-full-access
-header:
-  class: plugin-manager
-  pin: true
+{
+  "version": 1,
+  "scenario": "plugin-manager",
+  "profile": "headless",
+  "composition": "plugin-manager",
+  "recording": "live",
+  "permission": "danger-full-access",
+  "header": {
+    "class": "plugin-manager",
+    "pin": true
+  }
+}

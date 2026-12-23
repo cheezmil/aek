@@ -3,11 +3,11 @@
  *
  * These are the CLEAN first-run values: no user paths, no prompt history,
  * no LLM models or keys. Real user data (including `fixedPromptDirPath`
- * absolute paths, `llmTranslateHistory` prompt records and `config-llm.yml`
+ * absolute paths, `llmTranslateHistory` prompt records and `config-llm.json5`
  * API keys) lives ONLY in the slot data root (`aekHomePath('quick-prompt')`),
  * never in this repository.
  *
- * Key names mirror the aekqp (cheezmil-toolbox) `config.yaml` 1:1 so an
+ * Key names mirror the aekqp (cheezmil-toolbox) `config.json5` 1:1 so an
  * existing user data root keeps working without migration.
  *
  * @module @cheezmil/aek-quick-prompt/defaults
@@ -113,7 +113,7 @@ export interface LlmTranslateHistoryItem {
 }
 
 /**
- * The LLM backend config document (`config-llm.yml` shape). The plugin ships
+ * The LLM backend config document (`config-llm.json5` shape). The plugin ships
  * it EMPTY — no baseUrl, no models, no keys — and seeds the file on first
  * run; the user fills it in through the settings page.
  */
@@ -125,7 +125,7 @@ export interface LlmConfig {
   models?: LlmModel[]
 }
 
-/** One OpenAI-compatible model entry inside `config-llm.yml`. */
+/** One OpenAI-compatible model entry inside `config-llm.json5`. */
 export interface LlmModel {
   id: string
   name?: string
@@ -215,13 +215,13 @@ export const DEFAULT_QUICK_PROMPT_CONFIG: QuickPromptConfig = {
 }
 
 
-/** The empty shipping `config-llm.yml` (structure only, no keys). */
+/** The empty shipping `config-llm.json5` (structure only, no keys). */
 export const DEFAULT_LLM_CONFIG: LlmConfig = {
   defaultModelId: '',
   models: [],
 }
 
-/** YAML header comments explaining the config-llm.yml shape (seed only). */
+/** JSON5 header comments explaining the config-llm.json5 shape (seed only). */
 export const LLM_CONFIG_SEED_COMMENT =
-  '# LLM backend config for quick-prompt translation. Fill in baseUrl + apiKey + models[].\n' +
-  '# Per-model baseUrl/apiKey override the root-level values. SENSITIVE: never commit real keys.\n'
+  '// LLM backend config for quick-prompt translation. Fill in baseUrl + apiKey + models[].\n' +
+  '// Per-model baseUrl/apiKey override the root-level values. SENSITIVE: never commit real keys.\n'

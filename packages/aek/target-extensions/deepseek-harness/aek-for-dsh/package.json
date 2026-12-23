@@ -3,18 +3,18 @@
   "description": "DSh bundle: installing @cheezmil/aek-for-dsh into a dsh profile gives the profile the dsh-facing AEK plugins (coraek, aek-websearch, aek-prompt-manager). Host-specific UI surfaces like @cheezmil/aek-web (the standalone React console) are intentionally not included — the host serves them; wire them in the host that owns them.",
   "version": "0.1.4",
   "type": "module",
-  "main": "cordis.patch.yml",
+  "main": "cordis.patch.json5",
   "dsh": {
     "bundle": {
-      "patch": "./cordis.patch.yml"
+      "patch": "./cordis.patch.json5"
     }
   },
   "exports": {
-    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./cordis.patch.json5": "./cordis.patch.json5",
     "./package.json": "./package.json"
   },
   "files": [
-    "cordis.patch.yml"
+    "cordis.patch.json5"
   ],
   "license": "Apache-2.0",
   "aek": {
@@ -38,6 +38,6 @@
     "@deepseek-ai/cordis": "^4.0.5"
   },
   "scripts": {
-    "check": "cat cordis.patch.yml"
+    "check": "cat cordis.patch.json5"
   }
 }

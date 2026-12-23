@@ -1,6 +1,6 @@
 /**
  * User patch-layer behavior of `dsh-app-boot`: the optional patch-list loader
- * (a profile's `cordis.patch.yml`) and `boot()` applying the user layer over
+ * (a profile's `cordis.patch.json5`) and `boot()` applying the user layer over
  * a real Loader tree with live file watching.
  */
 
@@ -62,8 +62,8 @@ function writeTree(dir: string, id = 'noop', asyncApply = false): string {
     '}',
     '',
   ].join('\n'))
-  writeFileSync(join(dir, 'cordis.yml'), `- id: ${id}\n  name: ./noop.mjs\n  config:\n    value: base\n`)
-  return join(dir, 'cordis.yml')
+  writeFileSync(join(dir, 'cordis.json5'), `[\n  { id: '${id}', name: './noop.mjs', config: { value: 'base' } }\n]\n`)
+  return join(dir, 'cordis.json5')
 }
 
 function entryConfig(ctx: Context, id: string): unknown {
@@ -106,17 +106,17 @@ describe('profile reconciliation', () => {
     expect(watchers).toHaveLength(1)
     const watcher = watchers[0]!
     try {
-      writeFileSync(filename, `- id: ${id}\n  config:\n    value: live\n`)
+      writeFileSync(filename, `[\n  { id: '${id}', config: { value: 'live' } }\n]\n`)
       watcher.emit('add', filename)
       await eventually(() => (entryConfig(ctx, id) as { value?: string }).value === 'live', 'user patch addition was not applied')
 
-      writeFileSync(filename, `- id: ${id}\n  config:\n    fail: true\n`)
+      writeFileSync(filename, `[\n  { id: '${id}', config: { fail: true } }\n]\n`)
       watcher.emit('change', filename)
       await eventually(() => failures.length === 1, 'failed candidate was not reported')
       expect(failures[0]).toBeInstanceOf(Error)
       expect(entryConfig(ctx, id)).toMatchObject({ fail: true })
 
-      writeFileSync(filename, `- id: ${id}\n  disabled: !!js "JSON.parse('invalid')"\n`)
+      writeFileSync(filename, `[\n  { id: '${id}', disabled: { __jsExpr: "JSON.parse('invalid')" } }\n]\n`)
       watcher.emit('change', filename)
       await eventually(() => failures.length === 2, 'disabled expression failure was not reported')
       expect(failures[1]?.message).toContain(`${id} (./noop.mjs): disabled expression failed: SyntaxError`)
@@ -130,7 +130,7 @@ describe('profile reconciliation', () => {
       expect([...ctx.loader.entries()].find(entry => entry.options.id === id)?.options.disabled)
         .toEqual({ __jsExpr: "JSON.parse('invalid')" })
 
-      writeFileSync(filename, `- id: ${id}\n  config:\n    value: recovered\n`)
+      writeFileSync(filename, `[\n  { id: '${id}', config: { value: 'recovered' } }\n]\n`)
       watcher.emit('change', filename)
       await eventually(() => (entryConfig(ctx, id) as { value?: string }).value === 'recovered', 'valid recovery was not applied')
       await ctx.loader.await()
@@ -149,7 +149,7 @@ describe('profile reconciliation', () => {
       })
       expect(watchers).toHaveLength(2)
       try {
-        writeFileSync(filename, `- id: ${id}\n  config:\n    value: identity\n`)
+        writeFileSync(filename, `[\n  { id: '${id}', config: { value: 'identity' } }\n]\n`)
         watchers[1]!.emit('add', filename)
         await eventually(() => (entryConfig(ctx, id) as { value?: string }).value === 'identity', 'default-compose user patch was not applied')
       } finally {

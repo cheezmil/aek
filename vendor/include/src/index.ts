@@ -5,6 +5,7 @@ import { access, constants, readFile, rename, writeFile } from 'node:fs/promises
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import * as yaml from 'js-yaml'
+import JSON5 from 'json5'
 
 const JsExpr = new yaml.Type('tag:yaml.org,2002:js', {
   kind: 'scalar',
@@ -24,10 +25,21 @@ export const entryListSchema = yaml.JSON_SCHEMA.extend(JsExpr)
 
 const schema = entryListSchema
 
+/**
+ * Serialize an entry list to canonical JSON5 (JSON ⊂ JSON5): 2-space indent,
+ * trailing newline, byte-stable round-trips. Expression nodes ship as
+ * `{ "__jsExpr": "<source>" }` objects — the same shape the `!!js` YAML tag
+ * constructs, so `isJsExpr` / `evaluate` downstream are unchanged.
+ */
+export function serializeEntryList(config: EntryOptions[]): string {
+  return JSON.stringify(config, null, 2) + '\n'
+}
+
 const writable: Record<string, string> = {
   '.json': 'application/json',
   '.yaml': 'application/yaml',
   '.yml': 'application/yaml',
+  '.json5': 'application/json5',
 }
 
 const supported = new Set(Object.keys(writable))
@@ -144,7 +156,7 @@ export interface PatchOptions {
 export namespace Include {
   /** Config for a file-backed loader subtree. */
   export interface Config {
-    /** YAML or JSON path resolved from `ctx.baseUrl`. */
+    /** YAML, JSON, or JSON5 path resolved from `ctx.baseUrl`. */
     path: string
     /** Entry list written when the file does not already exist. */
     initial?: any[]
@@ -155,7 +167,7 @@ export namespace Include {
   }
 }
 
-/** Loader entry tree backed by a YAML or JSON file. */
+/** Loader entry tree backed by a YAML, JSON, or JSON5 file. */
 export class Include extends EntryTree {
   static inject = ['loader']
 
@@ -218,6 +230,8 @@ export class Include extends EntryTree {
       data = yaml.load(content, { schema: entryListSchema })
     } else if (this.type === 'application/json') {
       data = JSON.parse(content)
+    } else if (this.type === 'application/json5') {
+      data = JSON5.parse(content)
     } else {
       const module = await import(/* @vite-ignore */ this.filename)
       data = module.default || module
@@ -294,6 +308,8 @@ export class Include extends EntryTree {
       this.content = yaml.dump(config, { schema })
     } else if (this.type === 'application/json') {
       this.content = JSON.stringify(config, null, 2)
+    } else if (this.type === 'application/json5') {
+      this.content = serializeEntryList(config)
     }
     await writeFile(this.filename + '.tmp', this.content!)
     for (let retry = 0; ; retry++) {

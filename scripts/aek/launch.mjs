@@ -95,7 +95,7 @@ function invocation(cmd, args) {
     // 403 and the connection layer retries forever.
     case 'web': return [NODE, [AEK_BIN, 'web', '--port', String(slotCfg.webPort), '--trusted-host', slotCfg.webHost, ...args]]
     case 'dev-web': return [TSX, [join(ROOT, 'scripts', 'dev-web.ts'), '--poll', '--trusted-host', slotCfg.webHost, ...args]]
-    case 'inspector': return [NODE, [AEK_BIN, 'web', '--patch', './packages/experimental/inspector/cordis.source.patch.yml', '--trusted-host', slotCfg.webHost, ...args]]
+    case 'inspector': return [NODE, [AEK_BIN, 'web', '--patch', './packages/experimental/inspector/cordis.source.patch.json5', '--trusted-host', slotCfg.webHost, ...args]]
     case 'demo-ptc': return [NODE, [join(ROOT, 'scripts', 'demo-ptc.mjs'), ...args]]
     case 'verify-web-ui': return [NODE, [join(HERE, 'verify-web-ui.mjs'), ...args]]
     case 'start-dev': return [NODE, [join(HERE, 'start-dev.mjs'), ...args]]

@@ -6,7 +6,7 @@
  * `@cheezmil/aek-quick-prompt`'s `routes.ts`):
  *
  *   GET  /api/aek/translate/meta            { protocol, dataRoot, hosts, models[] }
- *   GET  /api/aek/translate/llm-config      live config-llm.yml document
+ *   GET  /api/aek/translate/llm-config      live config-llm.json5 document
  *   PUT  /api/aek/translate/llm-config      { ...doc } replace + persist
  *   POST /api/aek/translate/translate       { sourceText, from?, to?, modelId?, requestOptions?, localInputLimit? }
  *                                                → 200 { translation, phonetic, raw, model, attempts }
@@ -217,7 +217,7 @@ async function handleLlmTranslate(
       if (models.length === 0) {
         sendJson(res, 404, {
           code: 'model-not-found',
-          message: `no usable model in ${service.dataRoot()}/config-llm.yml (need models[].model + baseUrl or root baseUrl + model)`,
+          message: `no usable model in ${service.dataRoot()}/config-llm.json5 (need models[].model + baseUrl or root baseUrl + model)`,
         })
         return
       }

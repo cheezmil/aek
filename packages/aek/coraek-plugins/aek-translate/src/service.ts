@@ -30,7 +30,7 @@ import {
  * The LLM translate host service. Registered as `ctx.translate`.
  */
 export class LlmTranslateService extends Service {
-  /** The `config-llm.yml` access bound to the shared quick-prompt data root. */
+  /** The `config-llm.json5` access bound to the shared quick-prompt data root. */
   readonly store: LlmTranslateStore
   /** Reserved for future host-resolved plugin config (v1: empty object). */
   #config: object
@@ -60,12 +60,12 @@ export class LlmTranslateService extends Service {
     return this.store.dataRoot
   }
 
-  /** First-run seeding: create dir + empty `config-llm.yml` (never overwrite). */
+  /** First-run seeding: create dir + empty `config-llm.json5` (never overwrite). */
   ensureSeeded(): LlmSeedReport {
     return this.store.ensureSeeded()
   }
 
-  // ---------- llm config (config-llm.yml, SENSITIVE) ----------
+  // ---------- llm config (config-llm.json5, SENSITIVE) ----------
 
   /** The live LLM backend config (empty shape when missing/corrupt). */
   getLlmConfig(): LlmConfigDoc {

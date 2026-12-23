@@ -43,17 +43,26 @@
  * is how a legacy install gets migrated instead of skipped. Version 1 is the
  * implicit baseline: "data written before versioning existed".
  *
- * This is NOT the manifest's `version:` field. `aek.yaml`'s version describes
+ * This is NOT the manifest's `version` field. `aek.json5`'s version describes
  * the manifest format (`paths.mjs` validates it); this one describes the
  * CONTENT of the data directories. They move independently.
  *
  * @module @cheezmil/coraek/schema
  */
 
+import JSON5 from 'json5'
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { aekBackupsPath, resolveAekHome } from './home.mjs'
-import { DEFAULT_DIRS, manifestFor, renderManifest, resolveDir } from './paths.mjs'
+import {
+  AEK_MANIFEST_FILENAME,
+  AEK_MANIFEST_LEGACY_FILENAME,
+  DEFAULT_DIRS,
+  manifestFor,
+  parseYamlSubset,
+  renderManifest,
+  resolveDir,
+} from './paths.mjs'
 import { pruneBackups, snapshotStamp } from './backups.mjs'
 import { runtimesV2MigrationWrites } from './runtimes.mjs'
 
@@ -211,41 +220,79 @@ const registrySourceNormalize = {
 }
 
 /**
- * `aek.yaml` is the document that says WHERE each folder lives. Two ways an
- * install can be out of step with the code, both fixed here:
+ * `aek.json5` is the document that says WHERE each folder lives. Three ways an
+ * install can be out of step with the code, all fixed here:
  *
  * 1. **No manifest at all.** Installs that predate `paths.mjs` never had one;
  *    `manifestFor()` then falls back to the historical defaults, so nothing is
- *    broken — but `paths show` prints "没有 aek.yaml，按历史默认布局运行",
+ *    broken — but `paths show` prints "没有 aek.json5，按历史默认布局运行",
  *    `relocate.mjs` cannot move a slot, and the tools that read the manifest
  *    silently skip it. Writing the default is therefore a behavioural fix, and
  *    safe: the default manifest declares exactly the layout already in use.
  *
- * 2. **A manifest missing folders.** `DEFAULT_DIRS` grows with the code; the
- *    `dirs:` table was written once, at creation. `normaliseManifest()` merges
+ * 2. **A pre-JSON5 `aek.yaml` twin.** The 2026-12-22 JSON5 cutover renamed the
+ *    manifest; the twin is parsed by `parseYamlSubset`, re-emitted as
+ *    canonical JSON5, and unlinked.
+ *
+ * 3. **A manifest missing folders.** `DEFAULT_DIRS` grows with the code; the
+ *    `dirs` table was written once, at creation. `normaliseManifest()` merges
  *    the defaults in, so a missing key still resolves correctly and nothing
  *    breaks — which is exactly why nobody ever notices. What is lost is the
  *    document itself: a user cannot see, and so cannot move, a folder they were
  *    never told about.
  *
- * Appending `key: key` NEVER changes behaviour: an absent key already resolves
- * to exactly that. Comments, ordering and existing overrides are preserved —
- * the missing keys are appended to the end of the `dirs:` block by text edit,
- * not by re-rendering the document (which would drop the user's comments).
+ * Appending `"name": "name"` NEVER changes behaviour: an absent key already
+ * resolves to exactly that. The JSON5 store is machine-owned: the aligned
+ * document is re-serialized canonically (a hand comment the user added to the
+ * manifest, if any, does not survive the align — the read side tolerates it,
+ * this step does not preserve it).
  *
- * Detecting "what the file says" has to read the TEXT: `manifest.dirs` is
- * already merged with the defaults, so it can never report a missing key.
- *
+ * @type {Step}
+ */
+function fillManifestDirs(document) {
+  const raw = document.dirs
+  const dirs = raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? /** @type {Record<string, unknown>} */ (raw) : {}
+  const missing = Object.keys(DEFAULT_DIRS).filter(name => dirs[name] === undefined || dirs[name] === null || dirs[name] === '')
+  if (missing.length === 0) return null
+  for (const name of missing) dirs[name] = name
+  document.dirs = dirs
+  return missing
+}
+
+/**
  * @type {Step}
  */
 const manifestAlign = {
   version: 3,
   id: 'manifest-align',
-  title: 'aek.yaml：缺清单则生成默认清单，否则补全 dirs 表里代码已知的目录',
+  title: 'aek.json5：缺清单则生成默认清单（legacy aek.yaml 先迁移），否则补全 dirs 表里代码已知的目录',
   run({ container, read }) {
-    const file = join(container, 'aek.yaml')
+    const file = join(container, AEK_MANIFEST_FILENAME)
+    const legacyFile = join(container, AEK_MANIFEST_LEGACY_FILENAME)
     const text = read(file)
     if (text === null) {
+      const legacyText = read(legacyFile)
+      if (legacyText !== null) {
+        // Pre-JSON5 manifest: parse the subset, re-emit as canonical JSON5,
+        // retire the twin.
+        let document
+        try {
+          document = parseYamlSubset(legacyText, AEK_MANIFEST_LEGACY_FILENAME)
+        } catch {
+          return []
+        }
+        if (document === null || typeof document !== 'object' || Array.isArray(document)) document = {}
+        const filled = fillManifestDirs(/** @type {Record<string, unknown>} */ (document))
+        return [
+          {
+            file,
+            before: null,
+            after: `${JSON.stringify(document, null, 2)}\n`,
+            reason: `legacy aek.yaml 迁移为 aek.json5${filled === null ? '' : `（补 ${String(filled.length)} 项：${filled.join(', ')}）`}`,
+          },
+          { file: legacyFile, before: legacyText, after: null, reason: '旧清单已迁移，删除 twin' },
+        ]
+      }
       // No manifest: declare the layout the app is already using. Defaults are
       // identity mappings, so this moves nothing.
       return [{
@@ -256,38 +303,22 @@ const manifestAlign = {
       }]
     }
 
-    const lines = text.split('\n')
-    const start = lines.findIndex(l => /^dirs:\s*$/u.test(l))
-    if (start < 0) return []
-    let end = start + 1
-    while (end < lines.length && (lines[end].trim() === '' || /^\s+/u.test(lines[end]))) end++
-
-    /** @type {Set<string>} */
-    const declared = new Set()
-    for (let i = start + 1; i < end; i++) {
-      const key = /^\s+([\w.-]+):/u.exec(lines[i])?.[1]
-      if (key !== undefined) declared.add(key)
+    let document
+    try {
+      document = JSON5.parse(text)
+    } catch {
+      // A corrupt manifest never blocks the schema run: the reader already
+      // falls back to the defaults and says so on stderr.
+      return []
     }
-    const missing = Object.keys(DEFAULT_DIRS).filter(name => !declared.has(name))
-    if (missing.length === 0) return []
-
-    // Append after the last real entry, reusing its indentation — the default
-    // manifest indents two spaces and so does every file written by hand.
-    let lastEntry = start
-    for (let i = end - 1; i > start; i--) {
-      if (/^\s+\S/u.test(lines[i])) {
-        lastEntry = i
-        break
-      }
-    }
-    const indent = /^(\s+)/u.exec(lines[lastEntry])?.[1] ?? '  '
-    lines.splice(lastEntry + 1, 0, ...missing.map(name => `${indent}${name}: ${name}`))
-
+    if (document === null || typeof document !== 'object' || Array.isArray(document)) return []
+    const filled = fillManifestDirs(/** @type {Record<string, unknown>} */ (document))
+    if (filled === null) return []
     return [{
       file,
       before: text,
-      after: lines.join('\n'),
-      reason: `补 ${String(missing.length)} 项：${missing.join(', ')}`,
+      after: `${JSON.stringify(document, null, 2)}\n`,
+      reason: `补 ${String(filled.length)} 项：${filled.join(', ')}（重写为 canonical JSON5，手写注释如有将丢失）`,
     }]
   },
 }

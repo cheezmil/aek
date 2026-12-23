@@ -32,9 +32,9 @@ afterEach(async () => {
 describe('experimental Inspector through a real Loader composition', () => {
   it.each([false, true])('starts inspection with --inspect=%s and opens Chrome only when requested', async (flag) => {
     root = await mkdtemp(join(tmpdir(), 'dsh-inspector-loader-'))
-    const configPath = join(root, 'cordis.yml')
+    const configPath = join(root, 'cordis.json5')
     const entries = composeEntries([loadOverlayPatches('dsh', fileURLToPath(
-      new URL('../../inspector-profile/cordis.patch.yml', import.meta.url),
+      new URL('../../inspector-profile/cordis.patch.json5', import.meta.url),
     ))])
     const inspector = entries.find(entry => entry.id === 'experimental-inspector')!
     await writeFile(configPath, JSON.stringify([

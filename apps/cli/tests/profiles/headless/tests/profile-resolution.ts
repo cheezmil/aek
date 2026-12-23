@@ -76,8 +76,8 @@ export function testProfileResolution(mode: ExampleMode): void {
       const exports = { import: './index.mjs', require: './index.cjs' }
       await writePackage(bundleDir, {
         name: bundleName, version: '1.0.0', dependencies: { [bridgeName]: '*' },
-        dsh: { bundle: { patch: './cordis.patch.yml' } },
-      }, { 'cordis.patch.yml': '[]' })
+        dsh: { bundle: { patch: './cordis.patch.json5' } },
+      }, { 'cordis.patch.json5': '[]' })
       await writePackage(bridgeDir, {
         name: bridgeName, version: '1.0.0', exports, dependencies: { [leafName]: '*' },
       }, {
@@ -223,7 +223,7 @@ export function testProfileResolution(mode: ExampleMode): void {
           "  }), 'profile resolution probe')",
           '}',
         ].join('\n'),
-        'cordis.patch.yml': JSON.stringify([
+        'cordis.patch.json5': JSON.stringify([
           { id: 'headless-startup', disabled: true },
           { id: 'headless-runner', disabled: true },
           { id: 'llm-deepseek', disabled: true },

@@ -172,7 +172,8 @@ export interface Scenario {
   /**
    * Alternate live profile patch (absolute) this scenario boots instead of
    * {@link AgentUnderTest.configPath}. Its basename must still end in
-   * `cordis.yml` so the launcher finds the replay sibling. A scenario whose
+   * `cordis.json5` (or legacy `cordis.yml`) so the launcher finds the replay
+   * sibling. A scenario whose
    * patch changes the composed header also needs its own
    * {@link headerClass}.
    */
@@ -1309,7 +1310,7 @@ export function defineAcpSnapshotSuite(options: SnapshotSuiteOptions): void {
       // `pwshOnly` scenarios skip when the caller's `hasPwsh` probe is false.
       it.skipIf(scenarioSkipped(scenario, RECORDING, process.platform, options.hasPwsh))(`snapshot: ${scenario.name} matches the expected outputs`, async ({ expect }) => {
         const dir = join(snapshotsDir, scenario.name)
-        const manifestPath = join(dir, 'snapshot.yml')
+        const manifestPath = join(dir, 'snapshot.json5')
         const manifest = parseSnapshotManifest(await readFile(manifestPath, 'utf8'), manifestPath)
         const input = JSON.parse(await readFile(join(dir, 'input.json'), 'utf8')) as InputScript
         const overrideFile = join(dir, 'replay.override.json')
@@ -1338,7 +1339,7 @@ export function defineAcpSnapshotSuite(options: SnapshotSuiteOptions): void {
           ...scenario.prepareWorkspace !== undefined ? { prepareWorkspace: scenario.prepareWorkspace } : {},
           ...scenario.workspaceParent !== undefined ? { workspaceParent: scenario.workspaceParent } : {},
           // A scenario passes its live profile patch; the launcher derives
-          // the sibling `*cordis.snapshot.yml` for replay.
+          // the sibling `*cordis.snapshot.json5` for replay.
           ...scenario.configPath !== undefined ? { configPath: scenario.configPath } : {},
         })
 
@@ -1619,8 +1620,8 @@ export function defineAcpSnapshotSuite(options: SnapshotSuiteOptions): void {
         const files = (await readdir(dir, { withFileTypes: true }))
           .filter(entry => entry.isFile())
           .map(entry => entry.name)
-        const manifestPath = join(dir, 'snapshot.yml')
-        expect(existsSync(manifestPath), `${name}/snapshot.yml`).toBe(true)
+        const manifestPath = join(dir, 'snapshot.json5')
+        expect(existsSync(manifestPath), `${name}/snapshot.json5`).toBe(true)
         const manifest = parseSnapshotManifest(await readFile(manifestPath, 'utf8'), manifestPath)
         expect(manifest.profile, `${name}: manifest profile`).toBe(agent.profile ?? 'acp')
         expect(manifest.session, `${name}: ACP scenarios own their session`).toBeUndefined()

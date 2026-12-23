@@ -38,8 +38,8 @@ describe('session-reference real Loader composition', () => {
   it('logs a bounded preview and reads the full immutable spill owned by the target', async () => {
     root = await mkdtemp(join(tmpdir(), 'reference-loader-'))
     const spillRoot = join(root, 'spills')
-    const fixture = await readFile(new URL('./fixtures/cordis.yml', import.meta.url), 'utf8')
-    const configPath = join(root, 'cordis.yml')
+    const fixture = await readFile(new URL('./fixtures/cordis.json5', import.meta.url), 'utf8')
+    const configPath = join(root, 'cordis.json5')
     await writeFile(configPath, fixture.replace('{{spillRoot}}', spillRoot.replaceAll('\\', '/')))
     const ctx = context = new Context()
     ctx.baseUrl = pathToFileURL(root).href + '/'

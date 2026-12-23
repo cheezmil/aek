@@ -21,9 +21,9 @@ quick-prompt 页面搬到 AEK：config / 提示词文件 / LLM 后端配置全�
 
 ```
 GET  /api/aek/quick-prompt/meta                 # 协议 + dataRoot + hosts 标记
-GET  /api/aek/quick-prompt/config               # 读 config.yaml（与默认值合并）
+GET  /api/aek/quick-prompt/config               # 读 config.json5（与默认值合并）
 PUT  /api/aek/quick-prompt/config               # 合并补丁写回
-GET  /api/aek/quick-prompt/llm-config           # 读 config-llm.yml（key-free 视图在 /translate/meta）
+GET  /api/aek/quick-prompt/llm-config           # 读 config-llm.json5（key-free 视图在 /translate/meta）
 PUT  /api/aek/quick-prompt/llm-config           # 写回
 GET|PUT|DELETE /api/aek/quick-prompt/file?path= # 提示词文件读写删（相对路径必须留在数据根内，
                                                 # 越界 → 403 path-escape，与 aekqp 的“拒绝越界路径”一致）
@@ -51,7 +51,7 @@ webui 下优雅降级（navigator.clipboard / no-op）。LLM 翻译走
 
 - 数据根：`<slotHome>/quick-prompt/`（aek slot = `~/.aek/current/quick-prompt/`，
   next slot 在 next 数据根下）。首次 `ensureSeeded()` 只补缺失的
-  `config.yaml` / `config-llm.yml` / `pages/quick-prompt-in-any-program/md/` /
+  `config.json5` / `config-llm.json5` / `pages/quick-prompt-in-any-program/md/` /
   `prompts/`，**永不覆盖**已有用户数据。
 - 敏感数据（提示词历史、LLM API key、`fixedPromptDirPath` 等）**只存在于用户机器上的
   数据根**，仓库里只发空默认值（clean defaults），`.gitignore` 排除数据根。

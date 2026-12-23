@@ -2,8 +2,7 @@
 
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { entryListSchema } from '@deepseek-ai/cordis-plugin-include'
-import * as yaml from 'js-yaml'
+import JSON5 from 'json5'
 
 describe('Inspector profile bundle', () => {
   it('publishes one layer containing both inspectors', () => {
@@ -13,14 +12,12 @@ describe('Inspector profile bundle', () => {
       dependencies: Record<string, string>
     }
     expect(manifest.publishConfig.access).toBe('public')
-    expect(manifest.dsh.bundle.patch).toBe('./cordis.patch.yml')
+    expect(manifest.dsh.bundle.patch).toBe('./cordis.patch.json5')
     expect(manifest.dependencies).toEqual({
       '@deepseek-ai/dsh-experimental-inspector': 'workspace:*',
       '@deepseek-ai/dsh-experimental-session-inspector': 'workspace:*',
     })
-    expect(yaml.load(readFileSync(new URL(`../${manifest.dsh.bundle.patch}`, import.meta.url), 'utf8'), {
-      schema: entryListSchema,
-    })).toEqual([{ insert: [
+    expect(JSON5.parse(readFileSync(new URL(`../${manifest.dsh.bundle.patch}`, import.meta.url), 'utf8'))).toEqual([{ insert: [
       {
         id: 'experimental-inspector', name: '@deepseek-ai/dsh-experimental-inspector',
         disabled: false, config: { captureFetch: true },

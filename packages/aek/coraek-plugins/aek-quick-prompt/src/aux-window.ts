@@ -7,11 +7,11 @@
  * native windows (global hotkey + floating BrowserWindow + `aekAux` bridge).
  * This module declares the quick-prompt window ("aekqg"): the user's
  * original aekqp hotkey window. The hotkey and window options are read from
- * the live `config.yaml` so the settings page's changes apply on the next
+ * the live `config.json5` so the settings page's changes apply on the next
  * shell refresh; the defaults match aekqp (`Alt+Shift+G`, 393x800 since
  * BQ29 export-defaults, floating always-on-top).
  *
- * 声明桌面 aux-window：热键 / 窗口尺寸取自 config.yaml（设置页可改，
+ * 声明桌面 aux-window：热键 / 窗口尺寸取自 config.json5（设置页可改，
  * 下次壳刷新时生效），默认值与 aekqp 一致（Alt+Shift+G，BQ29 起 393x800，置顶浮动）。
  *
  * @module @cheezmil/aek-quick-prompt/aux-window
@@ -60,7 +60,7 @@ export type AuxWindowDeclaration = {
 /** The stable aux-window id ("aekqg" — the original aekqp window). */
 export const QUICK_PROMPT_AUX_ID = 'aekqg'
 
-/** aekqp's default global hotkey (config.yaml `shortcut` absent/empty). */
+/** aekqp's default global hotkey (config.json5 `shortcut` absent/empty). */
 export const QUICK_PROMPT_DEFAULT_HOTKEY = 'Alt+Shift+G'
 
 /**

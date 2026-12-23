@@ -92,7 +92,7 @@ describe('workspace Bundle discovery and product dependency closures', () => {
 describe('package-owned Loader test dependency closures', () => {
   it('requires package test configs to declare each named plugin they load', () => {
     const manifestPath = 'packages/example/owner/package.json'
-    const file = 'packages/example/owner/tests/fixtures/cordis.yml'
+    const file = 'packages/example/owner/tests/fixtures/cordis.json5'
     const manifest = {
       name: '@deepseek-ai/dsh-owner',
       dependencies: {},

@@ -19,7 +19,7 @@
       "types": "./lib/types/index.d.ts",
       "default": "./lib/index.js"
     },
-    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./cordis.patch.json5": "./cordis.patch.json5",
     "./locale/*.json": "./locale/*.json",
     "./src/*": "./src/*",
     "./package.json": "./package.json"
@@ -28,13 +28,13 @@
     "icon.svg",
     "locale/*.json",
     "lib/index.js",
-    "cordis.patch.yml",
+    "cordis.patch.json5",
     "lib/types/**/*.d.ts"
   ],
   "license": "MIT",
   "dsh": {
     "bundle": {
-      "patch": "./cordis.patch.yml"
+      "patch": "./cordis.patch.json5"
     }
   },
   "dependencies": {
@@ -48,6 +48,7 @@
   "devDependencies": {
     "@deepseek-ai/cordis-plugin-include": "workspace:~",
     "@deepseek-ai/cordis": "workspace:~",
-    "js-yaml": "^4.3.2"
+    "js-yaml": "^4.3.2",
+    "json5": "^2.2.3"
   }
 }

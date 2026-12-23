@@ -1,8 +1,11 @@
-version: 1
-scenario: both-mode-turn
-profile: headless
-composition: ptc-shell
-recording: live
-header:
-  class: ptc-shell
-  pin: true
+{
+  "version": 1,
+  "scenario": "both-mode-turn",
+  "profile": "headless",
+  "composition": "ptc-shell",
+  "recording": "live",
+  "header": {
+    "class": "ptc-shell",
+    "pin": true
+  }
+}

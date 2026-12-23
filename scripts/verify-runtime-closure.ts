@@ -8,7 +8,7 @@ import { globSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { isCordisGroupEntry, loadCordisYaml, presetDefinitions } from './cordis-yaml.ts'
+import { isCordisGroupEntry, loadCordisConfig, presetDefinitions } from './cordis-yaml.ts'
 
 interface PackageManifest {
   name?: string
@@ -30,7 +30,7 @@ interface RuntimePlatform {
 
 type RuntimePlatformManifest = Record<string, RuntimePlatform>
 
-const AGENT_PRESET_GLOB = 'packages/bundle/web-app/presets/*.patch.yml'
+const AGENT_PRESET_GLOB = ['packages/bundle/web-app/presets/*.patch.json5', 'packages/bundle/web-app/presets/*.patch.yml']
 
 export interface RuntimeClosureResult {
   failures: string[]
@@ -67,7 +67,7 @@ export async function verifyRuntimeClosure(
   }
 
   const failures: string[] = []
-  if (includePresets && presetPaths.length === 0) failures.push(`no agent presets matched ${AGENT_PRESET_GLOB}`)
+  if (includePresets && presetPaths.length === 0) failures.push(`no agent presets matched ${AGENT_PRESET_GLOB.join(', ')}`)
   if (includePresets && targets.length === 0) failures.push('python/sdk-runtime/platforms.json defines no runtime targets')
   failures.push(...await missingPresetPlugins(root, runtimeDependencies, presetPaths, targets))
   for (let index = 0; index < queue.length; index += 1) {
@@ -95,7 +95,7 @@ export async function verifyRuntimeClosure(
 
   return {
     failures,
-    presetCount: (await Promise.all(presetPaths.map(async path => presetDefinitions(loadCordisYaml(await readFile(resolve(root, path), 'utf8'))).length))).reduce((a, b) => a + b, 0),
+    presetCount: (await Promise.all(presetPaths.map(async path => presetDefinitions(loadCordisConfig(await readFile(resolve(root, path), 'utf8'), path)).length))).reduce((a, b) => a + b, 0),
     workspacePackageCount: queue.length,
   }
 }
@@ -127,7 +127,7 @@ async function missingPresetPlugins(
   const missing = new Map<string, Set<string>>()
   const failures: string[] = []
   for (const presetPath of presetPaths) {
-    const document = loadCordisYaml(await readFile(resolve(root, presetPath), 'utf8'))
+    const document = loadCordisConfig(await readFile(resolve(root, presetPath), 'utf8'), presetPath)
     if (!Array.isArray(document)) {
       failures.push(`${presetPath}: preset root must be a Loader entry array`)
       continue

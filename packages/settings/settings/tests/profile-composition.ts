@@ -1,9 +1,8 @@
 /** Mount source modules through a real profile, patch file, and reload coordinator. */
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import yaml from 'js-yaml'
+import JSON5 from 'json5'
 import type { Context } from '@deepseek-ai/cordis'
-import { entryListSchema } from '@deepseek-ai/cordis-plugin-include'
 import type { EntryOptions } from '@deepseek-ai/cordis-plugin-loader'
 import Timer from '@deepseek-ai/cordis-plugin-timer'
 import { initProfile, mountRootInclude, readProfilePatches, type ProfileContext } from '@deepseek-ai/dsh-app-boot'
@@ -18,20 +17,20 @@ export async function profileComposition(ctx: Context, home: string, baseFile: s
   const bundle = join(dir, 'node_modules', 'test-profile-bundle')
   await mkdir(bundle, { recursive: true })
   await writeFile(join(home, 'package.json'), '{"name":"test-installation"}\n')
-  await writeFile(join(bundle, 'package.json'), JSON.stringify({ name: 'test-profile-bundle', version: '1.0.0', dsh: { bundle: { patch: 'cordis.patch.yml' } } }))
-  const rows = yaml.load(await readFile(baseFile, 'utf8'), { schema: entryListSchema }) as EntryOptions[]
+  await writeFile(join(bundle, 'package.json'), JSON.stringify({ name: 'test-profile-bundle', version: '1.0.0', dsh: { bundle: { patch: 'cordis.patch.json5' } } }))
+  const rows = JSON5.parse(await readFile(baseFile, 'utf8')) as EntryOptions[]
   for (const row of rows) row.id ??= row.name.replace('@deepseek-ai/dsh-', '')
-  await writeFile(join(bundle, 'cordis.patch.yml'), yaml.dump([{ insert: rows }], { schema: entryListSchema }))
-  await writeFile(join(dir, 'cordis.yml'), '[]\n')
+  await writeFile(join(bundle, 'cordis.patch.json5'), JSON.stringify([{ insert: rows }], null, 2))
+  await writeFile(join(dir, 'cordis.json5'), '[]\n')
   const profile: ProfileContext = {
-    name: 'test', startedBundles: ['test-profile-bundle'], dir, patchPath: join(dir, 'cordis.patch.yml'),
+    name: 'test', startedBundles: ['test-profile-bundle'], dir, patchPath: join(dir, 'cordis.patch.json5'),
     installAnchor: join(home, 'package.json'), cwd: home, home, overlays: [],
   }
   ctx.provide('profileContext', profile)
   ctx.provide('appReady', { onReady: (listener: () => void) => { listener(); return () => {} } })
   await ctx.plugin(ConfigEditor)
   await ctx.plugin(Settings)
-  await mountRootInclude(ctx, join(dir, 'cordis.yml'), readProfilePatches('test', profile))
+  await mountRootInclude(ctx, join(dir, 'cordis.json5'), readProfilePatches('test', profile))
   await ctx.loader.await()
   await ctx.plugin(Timer)
   await ctx.plugin(Hmr, { root: [], ignored: [], debounce: 0 })

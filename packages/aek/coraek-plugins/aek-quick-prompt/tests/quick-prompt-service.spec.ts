@@ -122,17 +122,17 @@ describe('QuickPromptConfigStore', () => {
       expect(first.createdConfig).toBe(true)
       expect(first.createdLlmConfig).toBe(true)
       expect(first.createdDirs).toContain('prompts')
-      expect(existsSync(join(root, 'config.yaml'))).toBe(true)
-      expect(existsSync(join(root, 'config-llm.yml'))).toBe(true)
+      expect(existsSync(join(root, 'config.json5'))).toBe(true)
+      expect(existsSync(join(root, 'config-llm.json5'))).toBe(true)
 
-      const user = readFileSync(join(root, 'config.yaml'), 'utf8')
-      const userLlm = readFileSync(join(root, 'config-llm.yml'), 'utf8')
+      const user = readFileSync(join(root, 'config.json5'), 'utf8')
+      const userLlm = readFileSync(join(root, 'config-llm.json5'), 'utf8')
       const second = new QuickPromptConfigStore(root)
       const secondReport = second.ensureSeeded()
       expect(secondReport.createdConfig).toBe(false)
       expect(secondReport.createdLlmConfig).toBe(false)
-      expect(readFileSync(join(root, 'config.yaml'), 'utf8')).toBe(user)
-      expect(readFileSync(join(root, 'config-llm.yml'), 'utf8')).toBe(userLlm)
+      expect(readFileSync(join(root, 'config.json5'), 'utf8')).toBe(user)
+      expect(readFileSync(join(root, 'config-llm.json5'), 'utf8')).toBe(userLlm)
     } finally {
       rmSync(root, { recursive: true, force: true })
     }

@@ -245,7 +245,7 @@ describe('complete persistence format references', () => {
     expect(loadPersistenceFormats(root).entries.map(entry => entry.version)).toEqual([0, 1, 2, 3, 4])
   })
 
-  it.each(['v3.md', 'v9.schema.json', 'v01.md', 'v-1.md', 'v2.schema.yaml', 'v3.i18n.yaml'])('rejects unexpected or duplicate format filename %s', (filename) => {
+  it.each(['v3.md', 'v9.schema.json', 'v01.md', 'v-1.md', 'v2.schema.yaml', 'v3.i18n.json5'])('rejects unexpected or duplicate format filename %s', (filename) => {
     const root = fixture()
     write(root, `docs/persistence-changes/historical-formats/${filename}`, '{}')
     expect(() => loadPersistenceFormats(root)).toThrow(`unexpected persistence format artifact ${filename}`)
@@ -440,7 +440,7 @@ describe('complete persistence format references', () => {
     const root = fixture()
     prepareFacts(root)
     runPersistenceFormats(['--write'], root)
-    const sidecar = 'docs/persistence-changes/historical-formats/v1.i18n.yaml'
+    const sidecar = 'docs/persistence-changes/historical-formats/v1.i18n.json5'
     if (variant === 'missing') rmSync(join(root, sidecar))
     else write(root, sidecar, 'schemaVersion: 1\n')
     expect(() => runPersistenceFormats([], root)).toThrow(`Stale persistence format facts: ${sidecar}`)

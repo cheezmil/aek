@@ -6,9 +6,9 @@
  * `@cheezmil/aek-ui-gallery` and coraek's `ai-release-api.ts`):
  *
  *   GET    /api/aek/quick-prompt/meta              { protocol, dataRoot, home, platform, seeded }
- *   GET    /api/aek/quick-prompt/config             live config.yaml document
+ *   GET    /api/aek/quick-prompt/config             live config.json5 document
  *   PUT    /api/aek/quick-prompt/config             { ...patch } merge + persist
- *   GET    /api/aek/quick-prompt/llm-config         live config-llm.yml (SENSITIVE)
+ *   GET    /api/aek/quick-prompt/llm-config         live config-llm.json5 (SENSITIVE)
  *   PUT    /api/aek/quick-prompt/llm-config         replace + persist
  *   GET    /api/aek/quick-prompt/file?path=…       prompt file read (null → 404)
  *   PUT    /api/aek/quick-prompt/file               { path, content }

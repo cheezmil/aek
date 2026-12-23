@@ -1,3 +1,10 @@
-- insert:
-    - id: persistence-provider-unload
-      name: './provider-unload.ts'
+[
+  {
+    "insert": [
+      {
+        "id": "persistence-provider-unload",
+        "name": "./provider-unload.ts"
+      }
+    ]
+  }
+]

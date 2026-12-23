@@ -350,8 +350,8 @@ describe('task admission and package contracts', () => {
       files?: string[]
       dsh?: { bundle?: { patch?: string } }
     }
-    expect(manifest.dsh?.bundle?.patch).toBe('./cordis.patch.yml')
-    expect(manifest.files).toContain('cordis.patch.yml')
+    expect(manifest.dsh?.bundle?.patch).toBe('./cordis.patch.json5')
+    expect(manifest.files).toContain('cordis.patch.json5')
     expect(manifest.dependencies).toHaveProperty(
       '@anthropic-ai/claude-agent-sdk',
       CLAUDE_AGENT_SDK_VERSION,

@@ -17,7 +17,7 @@ import ts from 'typescript'
 import type { DshBundleManifest } from '../packages/util/package-manifest/src/types.ts'
 import { bundlePatchFiles, bundlePatchPaths } from '../packages/boot/app-boot/src/profile.ts'
 import { cordisConfigFiles } from './cordis-config-files.ts'
-import { isAgentPresetEntry, presetDefinitions, isCordisGroupEntry, isJsExpr, loadCordisYaml } from './cordis-yaml.ts'
+import { isAgentPresetEntry, presetDefinitions, isCordisGroupEntry, isJsExpr, loadCordisConfig } from './cordis-yaml.ts'
 
 export interface PackageManifest {
   name?: string
@@ -36,7 +36,7 @@ const root = resolve(import.meta.dirname, '..')
 // These overlays are consumed by the built dsh app, so their bare specifiers
 // resolve from apps/cli.
 const appOverlayFiles = new Set([
-  ...globSync('apps/cli/config/examples/**/*.yml', { cwd: root }),
+  ...globSync(['apps/cli/config/examples/**/*.json5', 'apps/cli/config/examples/**/*.yml', 'apps/cli/config/examples/**/*.yaml'], { cwd: root }),
 ])
 const metadataFields = ['id', 'name', 'group', 'inject', 'intercept', 'isolate'] as const
 
@@ -63,7 +63,7 @@ if (import.meta.main) {
   const files = cordisConfigFiles(root)
 
   for (const file of files) {
-    const document = loadCordisYaml(readFileSync(resolve(root, file), 'utf8'))
+    const document = loadCordisConfig(readFileSync(resolve(root, file), 'utf8'), file)
     if (!isUnknownArray(document)) {
       errors.push(`${file}: root must be a Loader entry array`)
       continue
@@ -140,7 +140,7 @@ function validatePresetPlaneSeparation(): string[] {
   const problems: string[] = []
   // The shipped Web surface is two bundle layers over an empty root; the web
   // layer is its host patch followed by one patch file per shipped preset.
-  const hostFile = 'packages/bundle/base/cordis.patch.yml'
+  const hostFile = 'packages/bundle/base/cordis.patch.json5'
   const overlayDir = 'packages/bundle/web-app'
   const overlayManifest = JSON.parse(readFileSync(resolve(root, overlayDir, 'package.json'), 'utf8')) as { dsh: { bundle: DshBundleManifest } }
   const overlayFiles = bundlePatchFiles(overlayManifest.dsh.bundle).map(file => `${overlayDir}/${file.replace(/^\.\//, '')}`)
@@ -167,7 +167,7 @@ function validatePresetPlaneSeparation(): string[] {
 
 /** Every entry of one config file, or an empty list when it is not an entry array. */
 function loadEntries(file: string): unknown[] {
-  const document = loadCordisYaml(readFileSync(resolve(root, file), 'utf8'))
+  const document = loadCordisConfig(readFileSync(resolve(root, file), 'utf8'), file)
   return isUnknownArray(document) ? document : []
 }
 
@@ -251,7 +251,7 @@ function validateAppResolution(): string[] {
     ...Object.fromEntries(globSync('packages/bundle/*/package.json', { cwd: root })
       .flatMap(file => Object.entries(readManifest(file).dependencies ?? {}))),
   }
-  const shipped = new Set(globSync('*.cordis.yml', { cwd: resolve(root, 'apps/cli/config') })
+  const shipped = new Set(globSync(['*.cordis.json5', '*.cordis.yml'], { cwd: resolve(root, 'apps/cli/config') })
     .map(file => `apps/cli/config/${file}`))
   const appReferences = pluginReferences.filter(reference => shipped.has(reference.file) || appOverlayFiles.has(reference.file))
   violations.push(...missingPluginDependencies(

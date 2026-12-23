@@ -207,7 +207,8 @@ export interface RunOptions {
   /**
    * Alternate live profile patch (absolute), overriding
    * {@link AgentUnderTest.configPath} for this run. Its basename still ends
-   * in `cordis.yml` so the launcher can select the replay sibling.
+   * in `cordis.json5` (or legacy `cordis.yml`) so the launcher can select the
+   * replay sibling.
    */
   configPath?: string
 }

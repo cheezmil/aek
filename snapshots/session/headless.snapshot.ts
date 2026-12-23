@@ -565,7 +565,7 @@ async function collectScenarios(): Promise<HeadlessScenario[]> {
   for (const entry of await readdir(snapshotsRoot, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue
     const dir = join(snapshotsRoot, entry.name)
-    const manifestPath = join(dir, 'snapshot.yml')
+    const manifestPath = join(dir, 'snapshot.json5')
     if (!existsSync(manifestPath)) continue
     const manifest = parseSnapshotManifest(await readFile(manifestPath, 'utf8'), manifestPath)
     if (manifest.profile !== 'headless' || manifest.composition === undefined) continue
@@ -592,7 +592,7 @@ const compositionOwners = new Map<string, HeadlessScenario>()
 const headerPins = new Map<string, HeadlessScenario>()
 for (const scenario of scenarios) {
   const { composition, header } = scenario.manifest
-  if (existsSync(join(scenario.dir, 'cordis.yml'))) {
+  if (existsSync(join(scenario.dir, 'cordis.json5'))) {
     if (compositionOwners.has(composition)) throw new Error(`headless composition ${composition} has multiple patch owners`)
     compositionOwners.set(composition, scenario)
   }
@@ -605,7 +605,7 @@ for (const scenario of scenarios) {
 
 function ownerOf(scenario: HeadlessScenario): HeadlessScenario {
   const owner = compositionOwners.get(scenario.manifest.composition)
-  if (owner === undefined) throw new Error(`${scenario.name}: composition has no cordis.yml owner`)
+  if (owner === undefined) throw new Error(`${scenario.name}: composition has no cordis.json5 owner`)
   return owner
 }
 
@@ -1253,12 +1253,12 @@ describe('headless recorded-session snapshots', () => {
       const baseComposition = compositionOwners.get('default')
       if (baseComposition === undefined) throw new Error('headless corpus has no default composition')
       const replaying = mode !== 'record'
-      const compositionPatch = join(composition.dir, replaying ? 'cordis.snapshot.yml' : 'cordis.yml')
+      const compositionPatch = join(composition.dir, replaying ? 'cordis.snapshot.json5' : 'cordis.json5')
       const patchSources = [
-        join(baseComposition.dir, 'cordis.yml'),
+        join(baseComposition.dir, 'cordis.json5'),
         ...composition === baseComposition && !replaying ? [] : [compositionPatch],
-        join(baseComposition.dir, 'model.cordis.yml'),
-        ...existsSync(join(scenario.dir, 'runtime.cordis.yml')) ? [join(scenario.dir, 'runtime.cordis.yml')] : [],
+        join(baseComposition.dir, 'model.cordis.json5'),
+        ...existsSync(join(scenario.dir, 'runtime.cordis.json5')) ? [join(scenario.dir, 'runtime.cordis.json5')] : [],
       ]
       const patchRoot = '.snapshot-patches'
       const patches = patchSources.map((source, index) => join(patchRoot, `${String(index)}-${basename(source)}`))
@@ -1278,7 +1278,7 @@ describe('headless recorded-session snapshots', () => {
           ...(scenario.manifest.workspace?.parent === 'outside-temp' ? { tempDirParent: outsideTempWorkspaceParent() } : {}),
           binScript: dshBin,
           sourceImport: 'tsx/esm',
-          configPath: join(baseComposition.dir, 'cordis.yml'),
+          configPath: join(baseComposition.dir, 'cordis.json5'),
           binArgs: [
             '--profile', 'headless',
             ...patches.flatMap(file => ['--patch', file]),
@@ -1322,7 +1322,7 @@ describe('headless recorded-session snapshots', () => {
             if (mcpDemo !== undefined) {
               const profileDir = join(cwd, '.dsh/profiles/headless')
               await mkdir(profileDir, { recursive: true })
-              await copyFile(join(scenario.dir, 'profile.patch.yml'), join(profileDir, 'cordis.patch.yml'))
+              await copyFile(join(scenario.dir, 'profile.patch.json5'), join(profileDir, 'cordis.patch.json5'))
             }
             await seedWorkspace(scenario, cwd)
             initialWorkspace = await captureWorkspaceSnapshot(cwd, {
@@ -1339,9 +1339,10 @@ describe('headless recorded-session snapshots', () => {
               expect(log).toContain('mcp__demo__ping')
               expect(log).toContain('pong')
               expect(mcpDemo.calls).toEqual(['ping'])
-              const saved = await readFile(join(cwd, '.dsh/profiles/headless/cordis.patch.yml'), 'utf8')
-              expect(saved).toContain('id: demo')
-              expect(saved).toContain('disabled: false')
+              const saved = await readFile(join(cwd, '.dsh/profiles/headless/cordis.patch.json5'), 'utf8')
+              // The plugin-manager toggle re-serializes the shipped JSON5 canonically.
+              expect(saved).toContain('"id": "demo"')
+              expect(saved).toContain('"disabled": false')
             }
             if (scenario.name.startsWith('office-progressive-')) {
               const log = actualLogs[0]!.content

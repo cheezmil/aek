@@ -123,7 +123,7 @@ describe('collectConfigSchemas', () => {
     expect(restored.properties!.port).toMatchObject({ default: 3080, description: 'Listening port' })
     expect(new Set(result['x-cordis'].entries.map(entry => entry.configRef)).size).toBe(1)
     expect(apply).not.toHaveBeenCalled()
-    expect(importModule).toHaveBeenCalledWith('namespace', pathToFileURL(join(dir, 'cordis.yml')).href, {})
+    expect(importModule).toHaveBeenCalledWith('namespace', pathToFileURL(join(dir, 'cordis.json5')).href, {})
     expect(installRuntimeInterception).toHaveBeenCalledWith(resolution)
     expect(dispose).toHaveBeenCalledOnce()
   })
@@ -153,7 +153,7 @@ describe('collectConfigSchemas', () => {
     expect(result['x-cordis'].complete).toBe(false)
     expect(result['x-cordis'].entries[0]!.status).toBe('error')
     expect(result['x-cordis'].diagnostics.map(item => item.path)).toEqual(['/0', '/1'])
-    expect(importModule).toHaveBeenCalledWith('missing-disabled-plugin', pathToFileURL(join(dir, 'cordis.yml')).href, {})
+    expect(importModule).toHaveBeenCalledWith('missing-disabled-plugin', pathToFileURL(join(dir, 'cordis.json5')).href, {})
   })
 
   it('records dormant carriers without config as childless trees and names a missing config otherwise', async () => {

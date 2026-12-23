@@ -23,7 +23,8 @@
   ],
   "dependencies": {
     "@cheezmil/coraek": "workspace:*",
-    "yaml": "^2.9.1"
+    "yaml": "^2.9.1",
+    "json5": "^2.2.3"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": ">=4.0.0"

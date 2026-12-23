@@ -10,7 +10,7 @@ author) and of its OpenAI-compatible provider workflow.
 
 Dependencies:
   - @cheezmil/coraek (workspace) — slot data-root resolution
-  - yaml — config-llm.yml parsing
+  - yaml — config-llm.json5 parsing
   - @deepseek-ai/cordis (peer) — the host plugin runtime
 
 Sensitive data (provider API keys, prompt/translation history) lives ONLY

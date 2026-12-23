@@ -1,7 +1,12 @@
-/** Comment-preserving profile plugin enablement edits and the entry flattening they compare against. */
+/** Profile plugin enablement edits and the entry flattening they compare against.
+ * Legacy `.yml`/`.yaml` patch files keep their comment-preserving YAML Document
+ * edits; shipped `.json5` patch files are re-serialized in canonical JSON (comments in
+ * the machine-managed file are not preserved, matching the `@cheezmil/coraek/json5`
+ * store convention), with expression values surviving as `{ __jsExpr }` objects. */
 import { readFile } from 'node:fs/promises'
+import { extname } from 'node:path'
 import { isMap, isNode, isScalar, isSeq, parseDocument } from 'yaml'
-import type { EntryOptions } from '@deepseek-ai/cordis-plugin-loader'
+import { isJsExpr, type EntryOptions } from '@deepseek-ai/cordis-plugin-loader'
 import { composeEntries, loadOptionalPatches, readBundlePatches, type ProfileContext } from '@deepseek-ai/dsh-app-boot'
 import { writeFileAtomic } from '@deepseek-ai/dsh-atomic-write'
 
@@ -16,6 +21,8 @@ export function flatten(rows: EntryOptions[]): EntryOptions[] {
 /** Replace the last matching override or append one after existing insertions. An override that holds only `id` and
  * `disabled`, without anchors, is removed, or not appended, when the bundle layers and the remaining profile patches
  * already give the entry the requested literal `disabled` value; home patches and launch overlays are not consulted.
+ * Shipped `.json5` patch files are edited as JSON and re-serialized canonically (expression values keep their
+ * `{ __jsExpr }` objects); legacy `.yml`/`.yaml` files keep the comment-preserving Document edits.
  * @param profile Profile whose patch file is edited and whose selected bundles supply the compared composition.
  * @param id Unique composition entry id.
  * @param name Module name used to match name-qualified overrides.
@@ -24,6 +31,7 @@ export function flatten(rows: EntryOptions[]): EntryOptions[] {
  */
 export async function writePluginEnabled(profile: ProfileContext, id: string, name: string, enabled: boolean): Promise<boolean> {
   const filename = profile.patchPath
+  if (isJson5Filename(filename)) return writePluginEnabledJson5(profile, filename, id, name, enabled)
   let text: string
   try {
     text = await readFile(filename, 'utf8')
@@ -74,5 +82,50 @@ export async function writePluginEnabled(profile: ProfileContext, id: string, na
     document.add({ id, disabled: !enabled })
   }
   await writeFileAtomic(filename, String(document), { mode: 0o600 })
+  return true
+}
+
+/** Shipped patch files keep the JSON5 dialect (canonical JSON on write, JSON5-tolerant reads upstream of the edit). */
+function isJson5Filename(filename: string): boolean {
+  const extension = extname(filename)
+  return extension === '.json5' || extension === '.json'
+}
+
+/** The shipped JSON5 variant of {@link writePluginEnabled}; expression values keep their `{ __jsExpr }` objects. */
+async function writePluginEnabledJson5(
+  profile: ProfileContext, filename: string, id: string, name: string, enabled: boolean,
+): Promise<boolean> {
+  const patches = loadOptionalPatches('dsh', filename) ?? []
+  const bundlePatches = readBundlePatches('dsh', profile)
+  const targetIndex = patches.findLastIndex(row =>
+    row.id === id && row.insert === undefined
+    && (row.name === undefined || row.name === name))
+  // Compares the entry's own literal `disabled`; an expression value never matches, so its override is kept.
+  const implied = (index: number): boolean => {
+    const row = flatten(composeEntries([[...bundlePatches, ...patches.toSpliced(index, 1)]]))
+      .findLast(entry => entry.id === id)
+    return row !== undefined && (row.disabled ?? false) === !enabled
+  }
+  if (targetIndex < 0) {
+    if (implied(patches.length)) return false
+    patches.push({ id, disabled: !enabled })
+  } else {
+    const target = patches[targetIndex]
+    // The index was found by the predicate above; the reload between the lookup and this guard is impossible
+    // (no await between them), so a missing or insert-qualified row is a caller bug, not a concurrent edit.
+    if (target === undefined || target.insert !== undefined) throw new Error(`Profile patch row ${id} no longer matches`)
+    // A row holding only literal `id`/`disabled` switches can be removed when the compared composition already
+    // implies it; expression values count as scalars, as their `!!js` YAML twins did.
+    const onlySwitch = Object.keys(target).every(key => key === 'id' || key === 'disabled')
+      && Object.values(target).every(value => value === null || typeof value !== 'object' || isJsExpr(value))
+    if (onlySwitch && implied(targetIndex)) {
+      patches.splice(targetIndex, 1)
+    } else if (target.disabled === !enabled) {
+      return false
+    } else {
+      target.disabled = !enabled
+    }
+  }
+  await writeFileAtomic(filename, JSON.stringify(patches, null, 2) + '\n', { mode: 0o600 })
   return true
 }

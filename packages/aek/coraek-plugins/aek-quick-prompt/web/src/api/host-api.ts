@@ -25,14 +25,14 @@ import { aekAux, type TriggerClickAutomation } from '../types/host'
 // ---------- raw REST (typed loosely: the config doc is a big bag of keys) ----------
 
 /**
- * Loose shape of the config.yaml document (SPA-side view).
+ * Loose shape of the config.json5 document (SPA-side view).
  * aekqp typed the electronAPI config as `any`; keep that so the ~80 keys the
  * pages read/write need no per-site casts. / 保持 any 语义：页面读写的约 80 个键
  * 无需逐处断言。
  */
 export type ConfigDoc = Record<string, any>
 
-/** A model entry of the config-llm.yml document. / config-llm.yml 模型条目。 */
+/** A model entry of the config-llm.json5 document. / config-llm.json5 模型条目。 */
 export interface LlmModelEntry {
   id?: string
   name?: string
@@ -46,7 +46,7 @@ export interface LlmModelEntry {
   temperature?: number
 }
 
-/** The config-llm.yml document served by `GET /llm-config`. */
+/** The config-llm.json5 document served by `GET /llm-config`. */
 export interface LlmConfigDoc {
   defaultModelId?: string
   baseUrl?: string
@@ -125,7 +125,7 @@ async function getJson(url: string): Promise<unknown> {
 
 /** The raw REST mapping. / 裸 REST 映射。 */
 export const hostApi = {
-  /** GET /config — the whole config.yaml document. */
+  /** GET /config — the whole config.json5 document. */
   async getConfig(): Promise<ConfigDoc> {
     return (await getJson(`${API}/config`)) as ConfigDoc
   },
@@ -139,7 +139,7 @@ export const hostApi = {
     if (!res.ok) throw new Error(`PUT /config → HTTP ${res.status}`)
     return (await res.json()) as ConfigDoc
   },
-  /** GET /llm-config — the config-llm.yml document (host-side keys). */
+  /** GET /llm-config — the config-llm.json5 document (host-side keys). */
   async getLlmConfig(): Promise<LlmConfigDoc> {
     return (await getJson(`${API}/llm-config`)) as LlmConfigDoc
   },

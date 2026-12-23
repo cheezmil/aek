@@ -7,6 +7,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { EntryOptions } from '@deepseek-ai/cordis-plugin-loader'
 import { applyEntryPatches, entryListSchema, type PatchOptions } from '@deepseek-ai/cordis-plugin-include'
 import { load } from 'js-yaml'
+import JSON5 from 'json5'
 import { resolvePluginResource } from './package-meta.ts'
 import { barePackageName } from './profile-resolution/resolver.ts'
 import type {} from './profile-resolution/service.ts'
@@ -141,7 +142,7 @@ function preflight(
   /** Whether a native Include reaches a denied plugin; an unreadable one has no compatibility opinion. */
   const includedConflicts = (row: EntryOptions, base: string): string | undefined => {
     const config = row.config as { path?: unknown; patches?: PatchOptions[]; initial?: EntryOptions[] } | undefined
-    if (typeof config?.path !== 'string' || !['.yml', '.yaml', '.json'].includes(extname(config.path))) {
+    if (typeof config?.path !== 'string' || !['.json5', '.json', '.yml', '.yaml'].includes(extname(config.path))) {
       // A dynamic Include is resolved by the Include plugin itself; this walk cannot judge its rows.
       return undefined
     }
@@ -150,9 +151,13 @@ function preflight(
     if (includes.has(filename)) return undefined
     includes.add(filename)
     try {
+      const content = readFileSync(filename, 'utf8')
       let data: unknown
-      try { data = load(readFileSync(filename, 'utf8'), { schema: entryListSchema }) }
-      catch (error) {
+      try {
+        data = extname(filename) === '.yml' || extname(filename) === '.yaml'
+          ? load(content, { schema: entryListSchema })
+          : JSON5.parse(content)
+      } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT' || config.initial === undefined) return undefined
         data = config.initial
       }
@@ -161,6 +166,15 @@ function preflight(
       return check(children, pathToFileURL(filename).href)
         ? `its included file ${filename} reaches an incompatible plugin, and that file is never rewritten`
         : undefined
+    } catch (error) {
+      // A missing file defers to `initial` when one is declared; without it the walk cannot judge the row.
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT' && config.initial !== undefined) {
+        const children = applyEntryPatches(config.initial, config.patches, patchWarning(ctx))
+        return check(children, pathToFileURL(filename).href)
+          ? 'its initial entries reach an incompatible plugin, and they are never rewritten'
+          : undefined
+      }
+      return undefined
     } finally {
       includes.delete(filename)
     }

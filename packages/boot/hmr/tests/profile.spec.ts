@@ -27,9 +27,9 @@ async function fixture(beforeWatch?: (profile: ProfileContext) => void) {
   const home = realpathSync(mkdtempSync(join(tmpdir(), 'hmr-profile-')))
   const dir = join(home, 'profiles', 'test')
   initProfile(dir, [])
-  writeFileSync(join(dir, 'cordis.yml'), '[]\n')
+  writeFileSync(join(dir, 'cordis.json5'), '[]\n')
   const profile: ProfileContext = {
-    name: 'test', dir, patchPath: join(dir, 'cordis.patch.yml'), home, cwd: home,
+    name: 'test', dir, patchPath: join(dir, 'cordis.patch.json5'), home, cwd: home,
     installAnchor: join(home, 'package.json'), startedBundles: [], overlays: [],
   }
   const rows = [{ insert: [
@@ -40,7 +40,7 @@ async function fixture(beforeWatch?: (profile: ProfileContext) => void) {
   writeFileSync(profile.patchPath, JSON.stringify(rows))
   let commit: (() => void) | undefined
   const start = watchers.length
-  const ctx = await boot('test', join(dir, 'cordis.yml'), readProfilePatches('test', profile), (host) => {
+  const ctx = await boot('test', join(dir, 'cordis.json5'), readProfilePatches('test', profile), (host) => {
     beforeWatch?.(profile)
     host.provide('profileContext', profile)
     host.provide('appReady', { onReady(listener) { commit = listener; return () => { commit = undefined } } })
@@ -71,8 +71,8 @@ it('waits for application readiness and applies profile, home and manifest chang
   f.commit()
   await drained
   expect(f.ctx.get('profileProbe')).toBe('edited')
-  const homePatch = join(f.home, 'cordis.patch.yml')
-  writeFileSync(homePatch, '- id: probe\n  config: { value: home }\n')
+  const homePatch = join(f.home, 'cordis.patch.json5')
+  writeFileSync(homePatch, `${JSON.stringify([{ id: 'probe', config: { value: 'home' } }])}\n`)
   f.emit(1, homePatch)
   await f.drain()
   expect(f.ctx.get('profileProbe')).toBe('home')

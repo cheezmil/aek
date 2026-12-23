@@ -39,7 +39,7 @@ const controllerCases: readonly {
   {
     name: 'image-compaction',
     hasModelTurn: true,
-    configPath: join(corpusDir, 'image-compaction', 'cordis.yml'),
+    configPath: join(corpusDir, 'image-compaction', 'cordis.json5'),
   },
 ] as const
 
@@ -48,7 +48,7 @@ function localScenarioSource(source: string | undefined): string | undefined {
 }
 
 const scenarios: Scenario[] = controllerCases.map((controller) => {
-  const manifestPath = join(corpusDir, controller.name, 'snapshot.yml')
+  const manifestPath = join(corpusDir, controller.name, 'snapshot.json5')
   const manifest = parseSnapshotManifest(readFileSync(manifestPath, 'utf8'), manifestPath)
   if (manifest.recording === undefined || manifest.header === undefined) {
     throw new Error(`${controller.name}: ACP snapshot manifest lacks recording or header metadata`)
@@ -82,7 +82,7 @@ const scenarios: Scenario[] = controllerCases.map((controller) => {
 defineAcpSnapshotSuite({
   agent: {
     binScript: fileURLToPath(new URL('../../apps/cli/src/bin.ts', import.meta.url)),
-    configPath: fileURLToPath(new URL('./escalation-approved/cordis.yml', import.meta.url)),
+    configPath: fileURLToPath(new URL('./escalation-approved/cordis.json5', import.meta.url)),
     profile: 'acp',
     tsconfigPath: fileURLToPath(new URL('../../tsconfig.json', import.meta.url)),
   },

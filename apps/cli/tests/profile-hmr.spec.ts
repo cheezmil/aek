@@ -10,7 +10,7 @@ const REPOSITORY_ROOT = fileURLToPath(new URL('../../../', import.meta.url))
 
 /** Load one shipped bundle patch through the same parser as profile boot. */
 function bundle(name: 'acp-app' | 'base' | 'headless' | 'sdk-app' | 'sdk-minimal' | 'web-app'): PatchOptions[] {
-  return loadOverlayPatches('profile-hmr test', join(REPOSITORY_ROOT, 'packages', 'bundle', name, 'cordis.patch.yml'))
+  return loadOverlayPatches('profile-hmr test', join(REPOSITORY_ROOT, 'packages', 'bundle', name, 'cordis.patch.json5'))
 }
 
 /** Resolve the effective HMR row after the supplied layers. */
@@ -20,7 +20,7 @@ function hmr(layers: PatchOptions[][]) {
   return row
 }
 
-describe('YAML-owned profile HMR', () => {
+describe('JSON5-owned profile HMR', () => {
   it('enables configuration watching in the base and web compositions', () => {
     expect(hmr([bundle('base'), bundle('web-app')])).toMatchObject({ config: { root: [] } })
     expect(hmr([bundle('base')]).disabled).not.toBe(true)
@@ -33,7 +33,7 @@ describe('YAML-owned profile HMR', () => {
     })
   })
 
-  it('selects module roots through a later YAML layer', () => {
+  it('selects module roots through a later JSON5 layer', () => {
     expect(hmr([bundle('base'), [{ id: 'hmr', config: { root: ['.'] } }]])).toMatchObject({
       config: { root: ['.'] },
     })

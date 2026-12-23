@@ -178,9 +178,9 @@ describe('runScenario', () => {
   it('builds dsh profile argv and rebases relative modules in live and replay patches', async () => {
     const { dir, fixtureFile } = await scenario({})
     const patchDir = join(dir, 'patches')
-    const basePatch = join(patchDir, 'base.cordis.yml')
-    const selectedPatch = join(patchDir, 'selected.cordis.yml')
-    const replayPatch = join(patchDir, 'selected.cordis.snapshot.yml')
+    const basePatch = join(patchDir, 'base.cordis.json5')
+    const selectedPatch = join(patchDir, 'selected.cordis.json5')
+    const replayPatch = join(patchDir, 'selected.cordis.snapshot.json5')
     const packageDir = join(dir, 'node_modules', 'example-package')
     const scopedPackageDir = join(dir, 'node_modules', '@fixture', 'example-package')
     await Promise.all([
@@ -190,25 +190,24 @@ describe('runScenario', () => {
     ])
     await Promise.all([
       writeFile(basePatch, [
-        '- id: asserted',
-        '  name: ./plugin.mjs',
-        '  disabled: true',
-        '- insert:',
-        '    - id: relative',
-        '      name: ./plugin.mjs',
-        '    - id: package',
-        '      name: example-package',
-        '    - id: scoped-package',
-        "      name: '@fixture/example-package/subpath'",
-        '    - id: builtin',
-        '      name: fs',
-        '    - id: group',
-        '      name: cordis:group',
-        '      group: true',
-        '      config:',
-        '        - id: nested',
-        '          name: ../nested.mjs',
-        '',
+        '[',
+        '  {',
+        "    id: 'asserted',",
+        "    name: './plugin.mjs',",
+        '    disabled: true,',
+        '  },',
+        '  {',
+        '    insert: [',
+        "      { id: 'relative', name: './plugin.mjs' },",
+        "      { id: 'package', name: 'example-package' },",
+        "      { id: 'scoped-package', name: '@fixture/example-package/subpath' },",
+        "      { id: 'builtin', name: 'fs' },",
+        "      { id: 'group', name: 'cordis:group', group: true, config: [",
+        "        { id: 'nested', name: '../nested.mjs' },",
+        '      ] },',
+        '    ],',
+        '  },',
+        ']',
       ].join('\n')),
       writeFile(selectedPatch, '[]\n'),
       writeFile(replayPatch, '[]\n'),
@@ -227,7 +226,7 @@ describe('runScenario', () => {
     await live.spawned
     await live.close()
     const materializedRoot = join(dir, '.dsh-profile-patches')
-    const materialized = await readFile(await materializedPatch(materializedRoot, '0-base.cordis.yml'), 'utf8')
+    const materialized = await readFile(await materializedPatch(materializedRoot, '0-base.cordis.json5'), 'utf8')
     expect(materialized).toContain(pathToFileURL(join(patchDir, 'plugin.mjs')).href)
     expect(materialized).toContain(pathToFileURL(join(dir, 'nested.mjs')).href)
     expect(materialized).toContain('example-package')
@@ -235,7 +234,7 @@ describe('runScenario', () => {
       .toBe(await realpath(packageDir))
     expect(await realpath(join(dir, '.dsh', 'profiles', 'acp', 'node_modules', '@fixture', 'example-package')))
       .toBe(await realpath(scopedPackageDir))
-    expect(await readFile(await materializedPatch(materializedRoot, '1-selected.cordis.yml'), 'utf8')).toContain('[]')
+    expect(await readFile(await materializedPatch(materializedRoot, '1-selected.cordis.json5'), 'utf8')).toContain('[]')
 
     const replay = launchAcpTestAgent({
       agent: profileAgent,
@@ -245,19 +244,19 @@ describe('runScenario', () => {
     })
     await replay.spawned
     await replay.close()
-    expect(await readFile(await materializedPatch(materializedRoot, '1-selected.cordis.snapshot.yml'), 'utf8'))
+    expect(await readFile(await materializedPatch(materializedRoot, '1-selected.cordis.snapshot.json5'), 'utf8'))
       .toContain('[]')
     expect((await readdir(materializedRoot, { withFileTypes: true })).filter(entry => entry.isDirectory()))
       .toHaveLength(2)
 
-    const conflictPatch = join(dir, 'conflict.cordis.yml')
+    const conflictPatch = join(dir, 'conflict.cordis.json5')
     const conflictPackage = join(dir, 'node_modules', 'conflict-package')
     const otherPackage = join(dir, 'other-conflict-package')
     const conflictLink = join(dir, '.dsh', 'profiles', 'acp', 'node_modules', 'conflict-package')
     await Promise.all([
       mkdir(conflictPackage, { recursive: true }),
       mkdir(otherPackage, { recursive: true }),
-      writeFile(conflictPatch, '- id: conflict\n  name: conflict-package\n'),
+      writeFile(conflictPatch, JSON.stringify([{ id: 'conflict', name: 'conflict-package' }]) + '\n'),
     ])
     await Promise.all([
       writeFile(join(conflictPackage, 'package.json'), '{"name":"conflict-package","version":"1.0.0"}\n'),
@@ -270,8 +269,8 @@ describe('runScenario', () => {
       env: { DSH_SNAPSHOT: 'record', DSH_SNAPSHOT_FILE: fixtureFile },
     })).toThrow('snapshot profile package conflict-package resolves to two directories')
 
-    const invalidPatch = join(dir, 'invalid.cordis.yml')
-    await writeFile(invalidPatch, 'not: a-list\n')
+    const invalidPatch = join(dir, 'invalid.cordis.json5')
+    await writeFile(invalidPatch, '{}\n')
     expect(() => launchAcpTestAgent({
       agent: { ...profileAgent, configPath: invalidPatch },
       cwd: dir,

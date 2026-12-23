@@ -4,10 +4,10 @@
  *
  * A profile is a directory under `$DSH_HOME/profiles/<name>` holding a
  * `package.json` (out-of-tree plugin dependencies plus the profile manifest
- * `dsh.profile` with its ordered `bundles` list) and a `cordis.patch.yml`
+ * `dsh.profile` with its ordered `bundles` list) and a `cordis.patch.json5`
  * (the user's own patch layer, applied after every bundle layer). Bundles are
  * npm packages whose manifest declares
- * `"dsh": { "bundle": { "patch": "./cordis.patch.yml" } }` (one file, or an
+ * `"dsh": { "bundle": { "patch": "./cordis.patch.json5" } }` (one file, or an
  * ordered list of files); the tree is composed by applying each bundle's patch
  * lists in `dsh.profile.bundles` order over an empty entry list, then the
  * profile's own patches, then any launcher layers (`--patch` files and
@@ -37,7 +37,7 @@ import { realModuleDirectory } from './profile-resolution/legacy-links.ts'
 export const PROFILES_DIR = 'profiles'
 
 /** The user patch layer inside a profile directory (hot-reloaded on long-lived surfaces). */
-export const PROFILE_PATCH_FILENAME = 'cordis.patch.yml'
+export const PROFILE_PATCH_FILENAME = 'cordis.patch.json5'
 
 /** Installation-owned defaults used when a shipped profile is first opened. */
 export interface ProfileTemplate {
@@ -235,9 +235,10 @@ export const OPTIONAL_BUNDLES: readonly string[] = [
   '@deepseek-ai/dsh-experimental-tool-worktree',
 ]
 
-const PROFILE_PATCH_TEMPLATE = `# Your patch layer for this dsh profile, applied after every bundle layer:
-# a top-level YAML array of loader patch entries (id-targeted config
-# overrides, disables, and insert lists; \`!!js\` expressions allowed).
+const PROFILE_PATCH_TEMPLATE = `// Your patch layer for this dsh profile, applied after every bundle layer:
+// a top-level array of loader patch entries (id-targeted config
+// overrides, disables, and insert lists; config expressions as { __jsExpr }
+// objects; legacy YAML files allow !!js scalars).
 []
 `
 
@@ -264,6 +265,7 @@ export function initProfile(
   bundles: readonly string[],
 ): void {
   mkdirSync(dir, { recursive: true })
+  migrateProfileLegacyYml(dir)
   const manifestPath = join(dir, 'package.json')
   if (!existsSync(manifestPath)) {
     const manifest: ProfileManifest & { private: boolean } = {
@@ -278,6 +280,39 @@ export function initProfile(
   if (!existsSync(patchPath)) writeFileSync(patchPath, PROFILE_PATCH_TEMPLATE)
   const workspacePath = join(dir, 'pnpm-workspace.yaml')
   if (!existsSync(workspacePath)) writeFileSync(workspacePath, PROFILE_PNPM_WORKSPACE)
+}
+
+/**
+ * Pre-JSON5 profiles stored their layers as `cordis.patch.yml` / `cordis.yml`
+ * (YAML with `!!js` expression scalars). The loader now ships JSON5 (`{ __jsExpr }`
+ * objects), reading legacy YAML only as a read-only fallback. This one-shot
+ * cutover re-emits a surviving legacy layer as canonical JSON5 and retires the
+ * twin, so hand-edited content is never orphaned when the JSON5 file is absent.
+ *
+ * It is intentionally loss-tolerant: a legacy file that fails to parse is left
+ * in place untouched, and a JSON5 file that already exists is never clobbered —
+ * so a re-run on a healthy profile is a no-op and no user data is ever wiped.
+ * @param dir - absolute profile directory.
+ */
+export function migrateProfileLegacyYml(dir: string): void {
+  const LEGACY_PATCH = ['cordis.patch.yml', 'cordis.patch.yaml']
+  const LEGACY_ROOT = ['cordis.yml', 'cordis.yaml']
+  const migrate = (legacyNames: readonly string[], json5Name: string): void => {
+    const json5Path = join(dir, json5Name)
+    if (existsSync(json5Path)) return
+    const legacyPath = legacyNames.map(name => join(dir, name)).find(file => existsSync(file))
+    if (legacyPath === undefined) return
+    let entries
+    try {
+      entries = loadOverlayPatches('dsh', legacyPath)
+    } catch {
+      return // unparseable — keep the legacy file, never wipe it
+    }
+    writeFileSync(json5Path, JSON.stringify(entries, null, 2) + '\n')
+    unlinkSync(legacyPath)
+  }
+  migrate(LEGACY_PATCH, PROFILE_PATCH_FILENAME)
+  migrate(LEGACY_ROOT, 'cordis.json5')
 }
 
 /** Directory where the link backend of the dsh 0.1.5 releases projected bundle-carried packages into a profile. */
@@ -734,7 +769,7 @@ export function resolveBundleDir(
  * @param binName - the diagnostic prefix on thrown errors.
  * @param dir - absolute profile package directory.
  * @param installAnchor - absolute path of the owning dsh app's package.json.
- * @param options - `userLayer: false` skips reading `cordis.patch.yml`.
+ * @param options - `userLayer: false` skips reading `cordis.patch.json5`.
  * @returns the successfully loaded bundle layers and optional user patch layer.
  */
 export function loadProfileDirectory(
@@ -743,6 +778,7 @@ export function loadProfileDirectory(
   installAnchor: string,
   options: { userLayer?: boolean } = {},
 ): Profile {
+  migrateProfileLegacyYml(dir)
   const manifest = dropRetiredBundles(dir, readProfileManifest(binName, dir))
   const bundles = manifest.dsh?.profile?.bundles ?? []
   const layers: ProfileLayer[] = []
@@ -781,7 +817,7 @@ export function loadProfileDirectory(
  * @param name - the profile name.
  * @param installAnchor - absolute path of the dsh app's package.json (first resolution anchor).
  * @param home - the Harness home; defaults to {@link resolveDshHome}.
- * @param options - `userLayer: false` skips reading `cordis.patch.yml`, so a
+ * @param options - `userLayer: false` skips reading `cordis.patch.json5`, so a
  * bundles-only consumer (`--dump-default-config`, a recovery diagnostic)
  * cannot fail on a broken user layer.
  * @returns the loaded profile (empty `patches` when the user layer is skipped).
@@ -791,6 +827,7 @@ export function loadProfile(
   options: { userLayer?: boolean } = {},
 ): Profile {
   const dir = resolveProfileDir(name, home)
+  migrateProfileLegacyYml(dir)
   if (!existsSync(join(dir, 'package.json'))) {
     const template = PROFILE_TEMPLATES[name]
     if (template === undefined) {

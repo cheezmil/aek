@@ -634,11 +634,11 @@ it('stores signed application consent in the current profile and refuses unavail
   await mkdir(bundle, { recursive: true })
   await writeFile(join(home, 'package.json'), '{"name":"test-installation"}\n')
   await writeFile(join(bundle, 'package.json'), JSON.stringify({ name: 'permission-fixture-bundle', version: '1.0.0',
-    dsh: { bundle: { patch: 'cordis.patch.yml' } } }))
-  await writeFile(join(bundle, 'cordis.patch.yml'), JSON.stringify([{ insert: [{ id: 'cua', name: 'cordis:cua', config }] }]))
-  await writeFile(join(dir, 'cordis.yml'), '[]\n')
+    dsh: { bundle: { patch: 'cordis.patch.json5' } } }))
+  await writeFile(join(bundle, 'cordis.patch.json5'), JSON.stringify([{ insert: [{ id: 'cua', name: 'cordis:cua', config }] }]))
+  await writeFile(join(dir, 'cordis.json5'), '[]\n')
   const profile: ProfileContext = { name: 'test', startedBundles: ['permission-fixture-bundle'], dir,
-    patchPath: join(dir, 'cordis.patch.yml'), installAnchor: join(home, 'package.json'), cwd: home, home,
+    patchPath: join(dir, 'cordis.patch.json5'), installAnchor: join(home, 'package.json'), cwd: home, home,
     overlays: [] }
   f.ctx.baseUrl = pathToFileURL(home).href + '/'
   f.ctx.provide('profileContext', profile)
@@ -646,7 +646,7 @@ it('stores signed application consent in the current profile and refuses unavail
   await f.ctx.plugin(Loader)
   f.ctx.loader.builtins.cua = NativeProvider
   await f.ctx.plugin(ConfigEditor)
-  await mountRootInclude(f.ctx, join(dir, 'cordis.yml'), readProfilePatches('test', profile))
+  await mountRootInclude(f.ctx, join(dir, 'cordis.json5'), readProfilePatches('test', profile))
   await f.ctx.loader.await()
   await f.ctx.plugin(UserQuestions)
   const answer = vi.fn(async () => ({ answers: [{ id: 'cua-app-access', selected: ['Allow for this task'] }] }))
@@ -666,7 +666,7 @@ it('stores signed application consent in the current profile and refuses unavail
   expect(await readFile(profile.patchPath, 'utf8')).toContain(authorization.id)
   const settings = f.ctx.settings.describe().find(row => row.ns === 'cua')!
   await f.ctx.settings.mutate('cua', [{ op: 'set', path: ['allowedApps'], value: [] }], settings.revision)
-  expect(await readFile(profile.patchPath, 'utf8')).toContain('allowedApps: []')
+  expect(await readFile(profile.patchPath, 'utf8')).toContain('"allowedApps": []')
   const revoked = await f.execute('getState', { appHandle: 'signed-app' })
   expect(revoked.isError).toBe(true)
   expect(JSON.stringify(revoked.content)).toContain('APP_ACCESS_REVOKED')

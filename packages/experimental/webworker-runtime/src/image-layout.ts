@@ -29,7 +29,7 @@ export const IMAGE_HOME_DIRECTORY = 'home'
 
 /**
  * Config fields the Worker requires on Loader rows, by row id. The packer writes them into the image's home patch
- * (`home/cordis.patch.yml`) over each row's composed config: the Worker carries no Zstandard codec, so JSONL Session
+ * (`home/cordis.patch.json5`) over each row's composed config: the Worker carries no Zstandard codec, so JSONL Session
  * logs stay plaintext.
  */
 export const PLATFORM_ENTRY_CONFIG: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {

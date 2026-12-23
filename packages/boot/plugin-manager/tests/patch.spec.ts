@@ -22,7 +22,9 @@ async function fixture(text?: string, rows: object[] = []): Promise<ProfileConte
   await writeFile(join(bundle, 'package.json'), JSON.stringify({ name: 'bundle', version: '1.0.0', dsh: { bundle: { patch: './cordis.patch.yml' } } }))
   await writeFile(join(bundle, 'cordis.patch.yml'), JSON.stringify([{ insert: rows }]))
   const patchPath = join(dir, 'cordis.patch.yml')
-  await (text === undefined ? rm(patchPath) : writeFile(patchPath, text))
+  // initProfile already created the shipped `cordis.patch.json5`; this spec exercises the legacy `.yml` path, so
+  // remove the (possibly absent) `.yml` twin forcefully rather than assume initProfile created it.
+  await (text === undefined ? rm(patchPath, { force: true }) : writeFile(patchPath, text))
   return { name: 'test', dir, patchPath, installAnchor, cwd: home, home, startedBundles: ['bundle'], overlays: [] }
 }
 

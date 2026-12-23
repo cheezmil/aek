@@ -5,7 +5,7 @@
  * the generator injects each page's Cordis API reference between its GENERATED markers —
  * into both language sides of the pair, localizing paired document paths for
  * the Chinese side while retaining every other byte — and re-records a pair's
- * `.i18n.yaml` only when nothing outside the region changed. The
+ * `.i18n.json5` only when nothing outside the region changed. The
  * projection enforces event modes, JSDoc parameter/return completeness, and
  * signature type-link coverage; the inherited (vendor) tier renders to
  * `docs/cordis-api/inherited.md`. `--check` verifies every generated artifact.

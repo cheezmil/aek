@@ -236,7 +236,7 @@ export function createWorkerHost(options: WorkerHostOptions): WorkerHost {
       const started = Promise.withResolvers<void>()
 
       const { patches, profile, environment } = prepareProfile(appBoot, mounted, manifest, root)
-      const profileConfig = join(profile.dir, 'cordis.yml')
+      const profileConfig = join(profile.dir, 'cordis.json5')
       const ctx = await appBoot.boot(BIN_NAME, profileConfig, patches, async (hostCtx) => {
         hostCtx.provide('profileContext', profile)
         hostCtx.provide(DSH_LAUNCH_ENVIRONMENT_KEY, environment)
@@ -435,7 +435,7 @@ function prepareProfile(
   const loaded = appBoot.loadProfile(BIN_NAME, manifest.profile, installAnchor, home)
   appBoot.reportSkippedBundles(BIN_NAME, loaded)
   // The empty root list the include anchors at; the launcher rewrites it on every boot.
-  vfs.writeFileSync(join(loaded.dir, 'cordis.yml'), '[]\n')
+  vfs.writeFileSync(join(loaded.dir, 'cordis.json5'), '[]\n')
   const profile: ProfileContext = {
     name: loaded.name, dir: loaded.dir, patchPath: loaded.patchPath, installAnchor, cwd: root, home,
     startedBundles: loaded.layers.map(layer => layer.packageName),

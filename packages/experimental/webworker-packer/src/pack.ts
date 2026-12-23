@@ -17,7 +17,7 @@
  */
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs'
-import { dirname, join, relative } from 'node:path'
+import { dirname, extname, join, relative } from 'node:path'
 import { gzipSync } from 'node:zlib'
 
 import {
@@ -28,6 +28,7 @@ import {
   type ImageLazyArchive, type ImageManifest,
 } from '@deepseek-ai/dsh-experimental-webworker-runtime'
 import picomatch from 'picomatch'
+import JSON5 from 'json5'
 import yaml from 'js-yaml'
 import { entryListSchema, type PatchOptions } from '@deepseek-ai/cordis-plugin-include'
 import { PROFILE_PATCH_FILENAME } from '@deepseek-ai/dsh-app-boot'
@@ -39,7 +40,7 @@ export { DEFAULT_ROOT } from '@deepseek-ai/dsh-experimental-webworker-runtime'
 /** Image path of the manifest; the layout contract's name, re-exported for callers. */
 export const MANIFEST_PATH: string = IMAGE_MANIFEST_PATH
 
-/** Image path of the home patch: `$DSH_HOME/cordis.patch.yml` under the Worker home. */
+/** Image path of the home patch: `$DSH_HOME/cordis.patch.json5` under the Worker home. */
 export const HOME_PATCH_PATH = `${IMAGE_HOME_DIRECTORY}/${PROFILE_PATCH_FILENAME}`
 
 /** Exclude matcher over tree-root-relative paths ({@link EXCLUDE}). */
@@ -62,9 +63,9 @@ export interface ImageTree {
 /** One configuration tree whose plugin rows may extend the package roster. */
 export interface ConfigTree extends ImageTree {
   /**
-   * Whether plugin names inside its `.yml` files join the materialization closure.
-   * An agent preset mounts plugins the base composition never lists, and creating a
-   * session fails if any of them is missing from the image.
+   * Whether plugin names inside its `.json5` configuration files join the materialization
+   * closure. An agent preset mounts plugins the base composition never lists, and
+   * creating a session fails if any of them is missing from the image.
    */
   readonly scanRoster?: boolean
 }
@@ -206,8 +207,13 @@ function treeRosterOf(root: string): string[] {
         walk(absolute)
         continue
       }
-      if (!entry.name.endsWith('.yml') && !entry.name.endsWith('.yaml')) continue
-      collectModuleNames(yaml.load(readFileSync(absolute, 'utf8'), { schema: entryListSchema }), names)
+      const extension = extname(absolute)
+      if (extension !== '.json5' && extension !== '.yml' && extension !== '.yaml') continue
+      const content = readFileSync(absolute, 'utf8')
+      const parsed: unknown = extension === '.json5'
+        ? JSON5.parse(content)
+        : yaml.load(content, { schema: entryListSchema })
+      collectModuleNames(parsed, names)
     }
   }
   walk(root)
@@ -696,7 +702,7 @@ export function packVfsImage(options: PackOptions): PackResult {
     files[`node_modules/${installation.name}/package.json`] = readFileSync(installation.manifest)
   }
   if (options.homePatch !== undefined && options.homePatch.length > 0) {
-    files[HOME_PATCH_PATH] = encoder.encode(yaml.dump(options.homePatch, { schema: entryListSchema, noRefs: true }))
+    files[HOME_PATCH_PATH] = encoder.encode(`${JSON.stringify(options.homePatch, null, 2)}\n`)
   }
 
   for (const tree of configTrees) collectTree(tree.directory, files, tree.mount, relativePath => !excluded(relativePath))

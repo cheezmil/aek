@@ -1,11 +1,15 @@
-version: 1
-scenario: session-query-spill
-profile: headless
-composition: session-query
-recording: authored
-header:
-  class: session-query
-  pin: true
-replay:
-  override: true
-platform: posix
+{
+  "version": 1,
+  "scenario": "session-query-spill",
+  "profile": "headless",
+  "composition": "session-query",
+  "recording": "authored",
+  "header": {
+    "class": "session-query",
+    "pin": true
+  },
+  "replay": {
+    "override": true
+  },
+  "platform": "posix"
+}

@@ -42,21 +42,13 @@ async function loadComposition(): Promise<{ ctx: Context; settingsPath: string }
   root = await mkdtemp(join(tmpdir(), 'dsh-pi-composition-'))
   await writeFile(join(root, '.credentials.yaml'), 'version: 1\nrefs:\n  PI_COMPOSITION_KEY: key-from-store\n', { mode: 0o600 })
 
-  const configPath = join(root, 'cordis.yml')
-  await writeFile(configPath, [
-    '- id: llm',
-    "  name: 'test-llm-service'",
-    '- id: credentials',
-    "  name: '@deepseek-ai/dsh-credentials-local'",
-    '  config:',
-    `    path: ${JSON.stringify(join(root, '.credentials.yaml'))}`,
-    '    debounceMs: 10',
-    '- id: authorization',
-    "  name: '@deepseek-ai/dsh-authorization'",
-    '- id: llm-pi-ai',
-    "  name: '@deepseek-ai/dsh-llm-pi-ai'",
-    '',
-  ].join('\n'))
+  const configPath = join(root, 'cordis.json5')
+  await writeFile(configPath, JSON.stringify([
+    { id: 'llm', name: 'test-llm-service' },
+    { id: 'credentials', name: '@deepseek-ai/dsh-credentials-local', config: { path: join(root, '.credentials.yaml'), debounceMs: 10 } },
+    { id: 'authorization', name: '@deepseek-ai/dsh-authorization' },
+    { id: 'llm-pi-ai', name: '@deepseek-ai/dsh-llm-pi-ai' },
+  ], null, 2) + '\n')
 
   const ctx = new Context()
   context = ctx
@@ -103,15 +95,10 @@ describe('llm-pi-ai real dormant composition', () => {
     expect(directory.find(entry => entry.provider === 'opencode')?.defaultBaseURL).toBeUndefined()
 
     // Exactly what the web Models page leaves on disk.
-    await writeFile(settingsPath, [
-      '- id: llm-pi-ai',
-      '  config:',
-      '    providers:',
-      '      deepseek:',
-      '        apiKeyEnv: PI_COMPOSITION_KEY',
-      `        baseURL: ${server.url}`,
-      '',
-    ].join('\n'))
+    await writeFile(settingsPath, JSON.stringify([{
+      id: 'llm-pi-ai',
+      config: { providers: { deepseek: { apiKeyEnv: 'PI_COMPOSITION_KEY', baseURL: server.url } } },
+    }]))
     await vi.waitFor(() => {
       expect(ctx.llm.listProviders().map(provider => provider.id)).toEqual(['deepseek'])
     }, { timeout: 5000 })
@@ -137,22 +124,16 @@ describe('llm-pi-ai real dormant composition', () => {
     const server = await mockServer([{ body: JSON.stringify({ data: [{ id: 'acme-private' }] }) }])
     const { ctx, settingsPath } = await loadComposition()
 
-    await writeFile(settingsPath, [
-      '- id: llm-pi-ai',
-      '  config:',
-      '    providers:',
-      '      acme-gateway:',
-      '        apiKeyEnv: PI_COMPOSITION_KEY',
-      '        api: openai-completions',
-      `        baseURL: ${server.url}`,
-      '        headers:',
-      '          X-Company-Code: private-tenant',
-      '          Accept: text/plain',
-      '          User-Agent: deployment-owned',
-      '        models:',
-      '          - id: acme-bootstrap',
-      '',
-    ].join('\n'))
+    await writeFile(settingsPath, JSON.stringify([{
+      id: 'llm-pi-ai',
+      config: { providers: { 'acme-gateway': {
+        apiKeyEnv: 'PI_COMPOSITION_KEY',
+        api: 'openai-completions',
+        baseURL: server.url,
+        headers: { 'X-Company-Code': 'private-tenant', Accept: 'text/plain', 'User-Agent': 'deployment-owned' },
+        models: [{ id: 'acme-bootstrap' }],
+      } } },
+    }]))
     await vi.waitFor(() => {
       expect(ctx.llm.listProviders().map(provider => provider.id)).toEqual(['acme-gateway'])
     }, { timeout: 5000 })
@@ -176,15 +157,10 @@ describe('llm-pi-ai real dormant composition', () => {
       { events: textEvents },
     ])
     const { ctx, settingsPath } = await loadComposition()
-    await writeFile(settingsPath, [
-      '- id: llm-pi-ai',
-      '  config:',
-      '    providers:',
-      '      deepseek:',
-      '        apiKeyEnv: PI_COMPOSITION_KEY',
-      `        baseURL: ${server.url}`,
-      '',
-    ].join('\n'))
+    await writeFile(settingsPath, JSON.stringify([{
+      id: 'llm-pi-ai',
+      config: { providers: { deepseek: { apiKeyEnv: 'PI_COMPOSITION_KEY', baseURL: server.url } } },
+    }]))
     await vi.waitFor(() => {
       expect(ctx.llm.listProviders().map(provider => provider.id)).toEqual(['deepseek'])
     }, { timeout: 5000 })
@@ -237,15 +213,10 @@ describe('llm-pi-ai real dormant composition', () => {
     vi.stubEnv('PI_COMPOSITION_KEY', '')
     const server = await mockServer([{ events: textEvents }])
     const { ctx, settingsPath } = await loadComposition()
-    await writeFile(settingsPath, [
-      '- id: llm-pi-ai',
-      '  config:',
-      '    providers:',
-      '      deepseek:',
-      '        apiKeyEnv: PI_COMPOSITION_KEY',
-      `        baseURL: ${server.url}`,
-      '',
-    ].join('\n'))
+    await writeFile(settingsPath, JSON.stringify([{
+      id: 'llm-pi-ai',
+      config: { providers: { deepseek: { apiKeyEnv: 'PI_COMPOSITION_KEY', baseURL: server.url } } },
+    }]))
     await vi.waitFor(() => {
       expect(ctx.llm.listProviders().map(provider => provider.id)).toEqual(['deepseek'])
     }, { timeout: 5000 })

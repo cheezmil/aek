@@ -14,7 +14,7 @@
  *                new plugin can never silently pretend to support the webui.
  *
  *   web-profile  every plugin that the web profile actually loads
- *                (coraek-profile/cordis.patch.yml insert rows) must declare
+ *                (coraek-profile/cordis.patch.json5 insert rows) must declare
  *                `aek.hosts.webui: true`. A webui-incompatible plugin is
  *                never wired into the webui — that is exactly the bug
  *                class this rule prevents.
@@ -38,6 +38,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import JSON5 from 'json5'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 
@@ -118,22 +119,30 @@ export function checkHosts(root = repoRoot()) {
 }
 
 /**
- * The packages the web profile loads: the `name:` rows of every `insert`
- * section in coraek-profile/cordis.patch.yml, reduced to the root package
+ * The packages the web profile loads: the `name` rows of every `insert`
+ * section in coraek-profile/cordis.patch.json5, reduced to the root package
  * (an `/admin` sub-entry belongs to its root package's host support).
  * @param {string} root - repository root.
  * @returns {string[]} root package names, in file order.
  */
 export function webProfilePackages(root = repoRoot()) {
-  const file = join(root, 'packages', 'aek', 'base', 'coraek-profile', 'cordis.patch.yml')
+  const file = join(root, 'packages', 'aek', 'base', 'coraek-profile', 'cordis.patch.json5')
   if (!existsSync(file)) return []
-  const text = readFileSync(file, 'utf8')
+  let rows
+  try {
+    rows = JSON5.parse(readFileSync(file, 'utf8'))
+  } catch {
+    return []
+  }
+  if (!Array.isArray(rows)) return []
   const names = []
-  for (const line of text.split('\n')) {
-    const match = line.match(/^\s*name:\s*['"]([^'"]+)['"]/)
-    if (match !== null) {
+  for (const row of rows) {
+    if (row === null || typeof row !== 'object') continue
+    for (const entry of row.insert ?? []) {
+      if (entry === null || typeof entry !== 'object') continue
+      if (typeof entry.name !== 'string') continue
       // An `/admin` (or any sub-entry) row inherits its root package's hosts.
-      const rootPkg = match[1].split('/').slice(0, 2).join('/')
+      const rootPkg = entry.name.split('/').slice(0, 2).join('/')
       if (!names.includes(rootPkg)) names.push(rootPkg)
     }
   }
@@ -161,7 +170,7 @@ export function checkWebProfile(root = repoRoot()) {
     checked += 1
     if (aek?.hosts?.webui === false) {
       problems.push(
-        `${pkg} (${dir}): 在 web profile (coraek-profile/cordis.patch.yml) 里，但 aek.hosts.webui=false —— webui 不支持的插件不能挂进 webui`,
+        `${pkg} (${dir}): 在 web profile (coraek-profile/cordis.patch.json5) 里，但 aek.hosts.webui=false —— webui 不支持的插件不能挂进 webui`,
       )
     } else if (aek?.hosts?.webui === undefined || typeof aek?.hosts?.webui !== 'boolean') {
       problems.push(
@@ -174,7 +183,7 @@ export function checkWebProfile(root = repoRoot()) {
 
 /**
  * The BQ19 plugin packages carry real user data at runtime (provider API
- * keys in config-llm.yml, prompt records in config.yaml, personal data
+ * keys in config-llm.json5, prompt records in config.json5, personal data
  * directories on disk). Those files live ONLY in the slot data root
  * (<slotHome>/quick-prompt/), never in the repository — and the repository
  * is what gets pushed to github. The scan is scoped to exactly those

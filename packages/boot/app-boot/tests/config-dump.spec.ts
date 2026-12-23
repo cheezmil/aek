@@ -196,6 +196,6 @@ describe('renderConfigDump', () => {
     const scalar = join(dir, 'scalar.yml')
     writeFileSync(scalar, 'id: not-a-list\n')
     expect(() => renderConfigDump(NAME, scalar, [], () => {}))
-      .toThrow('must be a top-level YAML array of entries')
+      .toThrow('must be a top-level array of entries')
   })
 })

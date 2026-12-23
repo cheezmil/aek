@@ -21,7 +21,7 @@ LLM 翻译页面搬到 AEK。核心设计：**OpenAI 兼容的翻译请求在 ho
 ```
 GET  /api/aek/translate/meta          # 协议 + dataRoot + hosts 标记 + defaultModelId
                                        # + models[]（key-free 视图：只暴露 hasApiKey 布尔，绝不暴露 apiKey 值）
-GET  /api/aek/translate/llm-config    # 读 config-llm.yml
+GET  /api/aek/translate/llm-config    # 读 config-llm.json5
 PUT  /api/aek/translate/llm-config    # 写回（非对象 → 400）
 POST /api/aek/translate/translate     # { sourceText, from?, to?, modelId, requestOptions?, localInputLimit? }
                                        # → 200 { translation, phonetic, raw, model, attempts }
@@ -37,14 +37,14 @@ aekt models                          # 列出可解析后端（key 仅显示 已
 aekt translate "hello" --model m1 --from auto --to English \
      --max-tokens 512 --temperature 0.3 --limit 6000 [--json]
 echo "hello" | aekt translate --model m1    # 无位置参数时从 stdin 读
-aekt config                            # 打印数据根 + config-llm.yml 路径（不打印 key）
+aekt config                            # 打印数据根 + config-llm.json5 路径（不打印 key）
 ```
 
 ### 引擎（`src/engine.ts`，runtime 无关，无 cordis 依赖）
 
 1:1 移植 aekqp 页面的翻译管线（可单测）：
 
-- `resolveModelList` — 展平 `config-llm.yml` 的 `models[]`（root 回退 + 过滤 `baseUrl && model`）
+- `resolveModelList` — 展平 `config-llm.json5` 的 `models[]`（root 回退 + 过滤 `baseUrl && model`）
 - `splitTextByLimit` — 按 `maxLocalInputTokens` 切块
 - `buildSystemPrompt` — normal / literal 两档严格「翻译引擎」提示词（sentinel 标记）
 - `stripLlmNoise` / `parseMarkedSections` / `extractFirstJsonObject` / `parseTranslateResult`
@@ -56,8 +56,8 @@ aekt config                            # 打印数据根 + config-llm.yml 路径
 
 ## 数据与安全
 
-- LLM 后端配置：`<slotHome>/quick-prompt/config-llm.yml`（aekqp 原文件位置）。
-- `ensureSeeded()` 只补缺失的 `config-llm.yml`（空模板：`defaultModelId: ''` + `models: []`，
+- LLM 后端配置：`<slotHome>/quick-prompt/config-llm.json5`（aekqp 原文件位置）。
+- `ensureSeeded()` 只补缺失的 `config-llm.json5`（空模板：`defaultModelId: ''` + `models: []`，
   **零用户数据、零 key**），**永不覆盖**已有文件。
 - 敏感数据（API key、模型后端）**只存在于用户机器的数据根**，仓库里只发空模板。
 - 翻译在 host 侧执行，webui / SPA **拿不到 apiKey**；`/meta` 只给 key-free 视图。
