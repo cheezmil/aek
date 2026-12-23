@@ -1,9 +1,12 @@
 /**
- * Cordis YAML parsing and Loader-entry classification shared by repository checks.
+ * Cordis config parsing (JSON5 or legacy YAML) and Loader-entry classification
+ * shared by repository checks.
  * @module scripts/cordis-yaml
  */
 
+import JSON5 from 'json5'
 import * as yaml from 'js-yaml'
+import { extname } from 'node:path'
 
 /** A Loader `!!js` expression preserved as data instead of executed. */
 export interface JsExpr {
@@ -21,12 +24,28 @@ const jsExprType = new yaml.Type('tag:yaml.org,2002:js', {
 const schema = yaml.JSON_SCHEMA.extend(jsExprType)
 
 /**
- * Parse a Cordis config while preserving Loader `!!js` expressions as data.
+ * Parse a legacy Cordis YAML config while preserving Loader `!!js` expressions as data.
  * @param source - Cordis YAML source text.
  * @returns the parsed YAML value.
  */
 export function loadCordisYaml(source: string): unknown {
   return yaml.load(source, { schema })
+}
+
+/**
+ * Parse a Cordis config in the dialect named by its file extension: JSON5 (and
+ * plain JSON) files parse with JSON5, where expression nodes ship as the
+ * `{ __jsExpr }` objects the Loader already understands; legacy `.yml` /
+ * `.yaml` files keep the `!!js` scalar tag.
+ * @param source - Cordis config source text.
+ * @param filename - config file path used to pick the dialect; omitted or an
+ *   unrecognized extension falls back to legacy YAML.
+ * @returns the parsed entry array or value.
+ */
+export function loadCordisConfig(source: string, filename?: string): unknown {
+  const extension = extname(filename ?? '')
+  if (extension === '.json5' || extension === '.json') return JSON5.parse(source)
+  return loadCordisYaml(source)
 }
 
 /**
