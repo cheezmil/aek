@@ -15,12 +15,17 @@
  *   own ≥1 favorited entry).
  * - Family-level matching is unchanged: the needle hits the family's label /
  *   id / keywords / entry labels / entry ids and keeps the whole family.
+ * - The haystacks also carry the family's PUBLISHED tree-extras groups
+ *   (nested agent lists, e.g. 「各个 agent」, m00509): the extras group
+ *   keys/titles and row ids/labels are indexed too, so a needle that only
+ *   matches an extras row still reveals its family.
  *
  * Callers build the haystacks (localizable labels, entry labels, ids,
  * keywords); this module only matches, so it stays spec-able without React
  * or i18n.
  */
 import type { NavGroup } from './NavTree.tsx'
+import type { TreeExtrasGroup } from './tree-extras.ts'
 
 export type RailRootKey = NavGroup['key']
 
@@ -32,7 +37,8 @@ export interface RailSearchFamily {
   id: string
   /** The root group the family's HOME copy lives under. */
   homeRoot: Exclude<RailRootKey, 'favorites'>
-  /** Lowercased match target: label + id + keywords + entry labels/ids. */
+  /** Lowercased match target — label + id + keywords + entry labels/ids +
+   * the published extras groups (see {@link buildFamilyHaystack}). */
   haystack: string
   /** Whether the family owns ≥1 favorited entry (its 收藏项 mirror). */
   hasFavorite: boolean
@@ -45,6 +51,39 @@ export interface RailSearchInput {
   families: RailSearchFamily[]
   /** Root-group key → lowercased root-group NAME haystack (both locales). */
   rootHaystacks: Record<RailRootKey, string>
+}
+
+/** The per-family haystack source (raw values; the join + lowercasing happen here). */
+export interface RailFamilyHaystackInput {
+  /** The family label (active locale). */
+  label: string
+  /** The family id. */
+  id: string
+  /** The family's search aliases (catalog `keywords`). */
+  keywords: readonly string[]
+  /** The family's L2 entries (label + id each). */
+  entries: ReadonlyArray<{ label: string; id: string }>
+  /** The tree-extras groups the family publishes (agent lists, ...) — may be absent. */
+  extras?: readonly TreeExtrasGroup[]
+}
+
+/**
+ * Build a family's lowercased haystack: label + id + keywords + entry
+ * labels/ids + (optionally) the published extras groups' keys/titles and
+ * row ids/labels. Keeping the join in ONE place is what makes the extras
+ * indexable — m00509: 「各个 agent」and the agent rows under it must be
+ * findable from the rail search box.
+ * @param input - See {@link RailFamilyHaystackInput}. @returns the lowercased haystack.
+ */
+export function buildFamilyHaystack(input: RailFamilyHaystackInput): string {
+  const parts: string[] = [
+    input.label, input.id, ...input.keywords,
+    ...input.entries.map(entry => entry.label), ...input.entries.map(entry => entry.id),
+  ]
+  for (const group of input.extras ?? []) {
+    parts.push(group.key, group.title, ...group.rows.map(row => row.label), ...group.rows.map(row => row.id))
+  }
+  return parts.join(' ').toLowerCase()
 }
 
 export interface RailSearchResult {

@@ -65,7 +65,7 @@ import { parseBaseTheme, setBaseAppearance } from './base-theme.ts'
 import type { BaseTheme } from './base-theme.ts'
 import { cn } from '@/lib/utils'
 import { RAIL_SEARCH_INPUT as NAV_SEARCH_INPUT, RAIL_SEARCH_ICON as NAV_SEARCH_ICON, RAIL_SEARCH_WRAP as NAV_SEARCH_WRAP } from './rail-searchbox.ts'
-import { railSearchVisibility, type RailRootKey } from './rail-search.ts'
+import { buildFamilyHaystack, railSearchVisibility, type RailRootKey } from './rail-search.ts'
 
 /** i18n label keys of the five root groups (m05137's L0 level). */
 const ROOT_GROUP_LABEL_KEYS: Record<RailRootKey, string> = {
@@ -547,22 +547,31 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
     })
   }
   const needle = query.trim().toLowerCase()
-  /** Lowercased per-family haystack: label + id + search aliases + entry labels/ids. */
-  const familyHaystack = (family: RailFamily): string =>
-    [family.label, family.id, ...family.keywords,
-      ...family.entries.map(item => item.label), ...family.entries.map(item => item.id),
-    ].join(' ').toLowerCase()
+  /** M round: the active panel's nested tree-extras groups (agent lists, ...) —
+   *  attached to each family's subgroups so NavTree renders them as L2 folders
+   *  with reactive rows underneath.
+   *  m00509: read BEFORE the haystack below — the extras group/row names are
+   *  part of the searchable index, so the needle also finds nested agent lists. */
+  const treeExtras = useAllTreeExtras()
   /**
    * The rail-search decision (rail-search.ts): which root groups render and
-   * which families survive — the needle indexes EVERY level of the tree, and
-   * a hit on a root group's OWN name reveals its whole group.
+   * which families survive — the needle indexes EVERY level of the rail tree,
+   * including each family's published tree-extras groups/rows (the nested
+   * agent lists, m00509), via the per-family haystack from
+   * buildFamilyHaystack (label + id + keywords + entry labels/ids + extras).
    */
   const railSearch = railSearchVisibility({
     needle,
     families: families.map(family => ({
       id: family.id,
       homeRoot: family.homeRoot,
-      haystack: familyHaystack(family),
+      haystack: buildFamilyHaystack({
+        label: family.label,
+        id: family.id,
+        keywords: family.keywords,
+        entries: family.entries.map(entry => ({ label: entry.label, id: entry.id })),
+        extras: treeExtras.get(family.id),
+      }),
       hasFavorite: family.entries.some(entry => favorites.includes(entry.id)),
     })),
     rootHaystacks: ROOT_GROUP_HAYSTACKS,
@@ -581,10 +590,6 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
     const rest = list.filter(entry => !entry.isHome).sort(byEntryOrder)
     return home !== undefined ? [home, ...rest] : rest
   }
-  /** M round: the active panel's nested tree-extras groups (agent lists, ...) —
-   *  attached to each family's subgroups so NavTree renders them as L2 folders
-   *  with reactive rows underneath. */
-  const treeExtras = useAllTreeExtras()
   /**
    * @param root - a home root group. @returns its level-1 family folders, each
    * holding its L2 entries — families AND entries both sorted by the global

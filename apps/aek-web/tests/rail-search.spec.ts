@@ -4,13 +4,18 @@
  * groups and the L2 entries. A needle that hits a root group's OWN name
  * (either locale) reveals the whole group; a root group renders under a
  * needle iff its name hit or a family inside hit; with no needle all five
- * root groups always render (m05137), even when empty.
+ * root groups always render (m05137), even when empty. PUBLISHED tree-extras
+ * groups (the nested agent lists, 「各个 agent」, m00509) are indexed too:
+ * their group keys/titles and row ids/labels are part of the family haystack
+ * (buildFamilyHaystack), so a needle matching only an extras row still
+ * reveals its family.
  *
  * @module aek-web/tests/rail-search.spec
  */
 import { describe, expect, it } from 'vitest'
 import { i18nText } from '../src/i18n.tsx'
-import { railSearchVisibility, RAIL_ROOTS, type RailRootKey, type RailSearchFamily } from '../src/rail-search.ts'
+import { buildFamilyHaystack, railSearchVisibility, RAIL_ROOTS, type RailRootKey, type RailSearchFamily } from '../src/rail-search.ts'
+import type { TreeExtrasGroup } from '../src/tree-extras.ts'
 
 const ZH = 'zh-CN'
 const EN = 'en-US'
@@ -90,5 +95,57 @@ describe('rail-search: families and entries stay indexable', () => {
     const miss = run('skill')
     // "skill" hit keeps the exclusive root; the favorites root has no matching family
     expect(miss.visibleRoots).toEqual(['exclusive'])
+  })
+})
+
+describe('rail-search: published tree-extras groups are indexable (m00509)', () => {
+  /** The skill-manager panel's nested agent list — group + a few rows. */
+  const agents: readonly TreeExtrasGroup[] = [
+    {
+      key: 'agents',
+      title: '各个 agent',
+      icon: 'book',
+      rows: [
+        { id: 'all', label: '概览' },
+        { id: 'claude-code', label: 'Claude Code' },
+        { id: 'codex', label: 'Codex' },
+      ],
+    },
+  ]
+  const skillFamily: RailSearchFamily = {
+    id: 'skills',
+    homeRoot: 'official',
+    haystack: buildFamilyHaystack({
+      label: 'Skill Manager', id: 'skills', keywords: ['技能', 'skill'],
+      entries: [{ label: '首页', id: 'skills' }, { label: '设置', id: 'skillsSettings' }],
+      extras: agents,
+    }),
+    hasFavorite: false,
+  }
+  const runSkill = (needle: string) => railSearchVisibility({ needle, families: [skillFamily], rootHaystacks })
+
+  it('indexes the extras GROUP title (「各个 agent」)', () => {
+    expect(runSkill('各个 agent').visibleFamilyIds.has('skills')).toBe(true)
+    expect(runSkill('各个').visibleRoots).toContain('official')
+  })
+
+  it('indexes the extras ROW labels and ids (「Claude Code」, "codex")', () => {
+    expect(runSkill('claude code').visibleFamilyIds.has('skills')).toBe(true)
+    expect(runSkill('codex').visibleFamilyIds.has('skills')).toBe(true)
+  })
+
+  it('stays case/locale-agnostic: a zh row label matches a zh needle', () => {
+    expect(runSkill('概览').visibleFamilyIds.has('skills')).toBe(true)
+  })
+
+  it('a needle hitting neither the family nor any extras row hides it', () => {
+    const out = runSkill('zzzz')
+    expect(out.visibleRoots).toEqual([])
+    expect(out.visibleFamilyIds.size).toBe(0)
+  })
+
+  it('buildFamilyHaystack without extras is the plain family haystack', () => {
+    expect(buildFamilyHaystack({ label: 'Web 搜索', id: 'web', keywords: ['websearch'], entries: [{ label: '首页', id: 'web' }] }))
+      .toBe('web 搜索 web websearch 首页 web')
   })
 })
