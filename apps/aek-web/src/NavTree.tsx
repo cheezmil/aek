@@ -281,7 +281,9 @@ export function NavTree({
    */
   const hl = (label: string): ReactNode => {
     const segments = highlightSegments(label, searchNeedle)
-    if (segments.length === 1) return label
+    // A lone segment is the bare label ONLY when it is not itself the hit
+    // (a whole-label match still paints its mark — m01246).
+    if (segments.length === 1 && !segments[0].hit) return label
     return segments.map((segment, index) => (
       segment.hit
         ? <mark key={index} className={HIGHLIGHT_MARK}>{segment.text}</mark>
