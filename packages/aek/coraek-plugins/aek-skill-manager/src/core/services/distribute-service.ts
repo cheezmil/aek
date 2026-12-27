@@ -30,14 +30,11 @@ export type DistributeRequest = {
   agents?: readonly string[]
   mode?: DistributeMode
   force?: boolean
-  /** Archive an unmanaged (foreign) same-name runtime path to the hub's
-   *  `.skills/distribute-takeovers/` and replace it with the managed entry,
-   *  reported in the result's `takenOver` list, instead of refusing the whole
-   *  write with `distribute_foreign_exists`. The foreign path's pre-takeover
-   *  state is archived (a recovery point, never auto-restored). Without it,
-   *  the write is strict: one foreign path refuses the whole request.
-   *  `force` (when set) also archives foreign paths before overwriting. */
-  takeOverForeign?: boolean
+  /** Report a foreign (unmanaged) same-name runtime path in the result's
+   *  `skipped` list and continue around it, instead of refusing the whole
+   *  write with `distribute_foreign_exists`. Skipped paths are left
+   *  untouched on disk; `force` (when also set) still overwrites them. */
+  skipForeign?: boolean
 }
 
 type TargetRef = {
@@ -63,47 +60,17 @@ type ApplyOutcome =
   | {
     request: DistributeRequest
     error: null
-    result: {
-      target: TargetRef
-      mode: DistributeMode
-      agents: string[]
-      entries: DistributionIndexEntry[]
-      takenOver: DistributionTakenOver[]
-    }
+    result: { target: TargetRef; mode: DistributeMode; agents: string[]; entries: DistributionIndexEntry[]; skipped: DistributionSkip[] }
   }
   | { request: DistributeRequest; error: SkillsManagerError; result: null }
 
-/** The kind of unmanaged runtime path a takeover archived before replacing it. */
-export type DistributionForeignKind = 'symlink' | 'directory' | 'file' | 'other'
-
-/** A runtime path a `takeOverForeign` (or `force`) request took over: an
- *  unmanaged same-name skill that was archived to the hub's
- *  `.skills/distribute-takeovers/<target>/<ts>/` before the managed entry
- *  replaced it. The archive is a recovery point — never auto-restored. */
-export type DistributionTakenOver = {
+/** A runtime path a `skipForeign` request went around: an unmanaged same-name
+ *  skill the write refused to overwrite (strict mode's `distribute_foreign_exists`,
+ *  reported instead of thrown). The path is untouched on disk. */
+export type DistributionSkip = {
   skill: SkillName
   agents: string[]
   runtimePath: string
-  previous: DistributionForeignKind
-  /** Where the foreign path pointed when it was a symlink (archive restore). */
-  previousTarget?: string
-}
-
-/** One foreign path a request took over, so a later request failure can
- *  restore it from its archive (a failed request destroys no foreign state). */
-type TakeoverRecord = {
-  runtimePath: string
-  archivePath: string
-  kind: DistributionForeignKind
-}
-
-/** The per-request takeover bookkeeping: what was reported, what can be
- *  undone, and where the archives live. */
-type TakeoverContext = {
-  takenOver: DistributionTakenOver[]
-  takenBack: TakeoverRecord[]
-  /** Timestamped archive dir under the target's takeover root (lazily created). */
-  archiveDir: string
 }
 
 /** Index entries are keyed by (skill, physical runtime path). */
@@ -119,8 +86,6 @@ export type CategoryApplyPathOutcome = {
   removed: SkillName[]
   /** Managed entries already on the path that the set keeps (manager skill included). */
   retained: number
-  /** Unmanaged same-name skills this apply archived and replaced on the path. */
-  takeovers: SkillName[]
 }
 
 export type CategoryApplyResult = {
@@ -153,9 +118,6 @@ type SnapshotManifest = {
 
 /** How many user-target restore points to keep before pruning the oldest. */
 const RESTORE_POINTS_KEPT = 5
-/** Takeover archives outlive restore points: a foreign skill's pre-takeover
- *  state is the only recovery point for it. */
-const TAKEOVER_POINTS_KEPT = 10
 
 export class DistributeService {
   constructor(
@@ -186,9 +148,8 @@ export class DistributeService {
    * claims behind (sibling requests in the batch are untouched). A replaced
    * prior entry's old path is not restored: the next distribute for the same
    * skill/agents re-lays it, and `status()` flags the gap until then.
-   * `takeOverForeign` requests archive a foreign (unmanaged) same-name path
-   * to the hub's takeover dir and replace it, reported in `result.takenOver`;
-   * a request that later fails restores its takeovers from that archive.
+   * `skipForeign` requests go around foreign paths (reported in
+   * `result.skipped`) instead of failing.
    */
   applyMany(requests: ReadonlyArray<DistributeRequest>): { target: TargetRef; applies: ApplyOutcome[] } {
     if (requests.length === 0) {
@@ -225,37 +186,31 @@ export class DistributeService {
       if (!item.plan) return { request: item.request, error: item.error, result: null }
       const plan = item.plan
       const entries: DistributionIndexEntry[] = []
-      const takenOver: DistributionTakenOver[] = []
-      const takenBack: TakeoverRecord[] = []
+      const skipped: DistributionSkip[] = []
       const requestKeys: string[] = []
-      // One archive dir per request (lazily created on first takeover): every
-      // foreign path this request takes over is archived there so a mid-request
-      // failure can restore it.
-      const archiveDir = path.join(this.takeoverRoot(target), new Date().toISOString().replace(/[:.]/g, '-'))
       try {
         const appliedAt = new Date().toISOString()
         const groups = this.physicalGroups(plan.agents, target)
         for (const skill of plan.skills) {
           const fingerprint = this.fingerprint(skill)
           for (const group of groups) {
-            const entry = this.applyOne(
-              skill,
-              group,
-              plan.mode,
-              fingerprint,
-              appliedAt,
-              Boolean(item.request.force),
-              merged,
-              item.request.takeOverForeign,
-              { takenOver, takenBack, archiveDir },
-            )
+            let entry: DistributionIndexEntry
+            try {
+              entry = this.applyOne(skill, group, plan.mode, fingerprint, appliedAt, Boolean(item.request.force), merged)
+            } catch (error) {
+              if (item.request.skipForeign && error instanceof SkillsManagerError && error.code === 'distribute_foreign_exists') {
+                skipped.push({ skill, agents: group.agents, runtimePath: path.join(group.runtimeDir, skill) })
+                continue
+              }
+              throw error
+            }
             entries.push(entry)
             const key = applyEntryKey(entry.skill, entry.runtimePath)
             requestKeys.push(key)
             merged.set(key, entry)
           }
         }
-        return { request: item.request, error: null, result: { target, mode: plan.mode, agents: plan.agents, entries, takenOver } }
+        return { request: item.request, error: null, result: { target, mode: plan.mode, agents: plan.agents, entries, skipped } }
       } catch (error) {
         // Roll back this request's partial progress (the JSDoc contract):
         // drop the index entries it added and remove the paths it laid down.
@@ -264,15 +219,11 @@ export class DistributeService {
           this.removeManagedPath(entries[index]!.runtimePath)
         })
         entries.length = 0
-        // A failed request must not destroy foreign state: every path this
-        // request took over is restored from its archive.
-        for (const record of takenBack.splice(0)) this.restoreTakeover(record)
         return { request: item.request, error: error as SkillsManagerError, result: null }
       }
     })
 
     this.writeRecord(target, [...merged.values()])
-    if (validated.some(item => item.request.takeOverForeign === true || item.request.force === true)) this.pruneTakeoverPoints(target)
     return { target, applies }
   }
 
@@ -381,6 +332,7 @@ export class DistributeService {
     const merged = new Map((record?.entries ?? []).map(entry => [applyEntryKey(entry.skill, entry.runtimePath), entry]))
 
     const plans = this.planPathRewrites(groups, wanted, record?.entries ?? [])
+    this.assertNoForeignCollisions(plans)
 
     // The path now serves the selected agents: fold them into every entry that
     // stays on it, so agent coverage never disagrees with the applied selection.
@@ -412,39 +364,21 @@ export class DistributeService {
     const hubStateChanged = runtimeChanged || entriesChanged || setsChanged
     if (hubStateChanged) this.snapshotRestorePoint(target)
     const appliedAt = new Date().toISOString()
-    // A categories apply takes over unmanaged same-name paths exactly like an
-    // explicit distribute (operator policy: no exceptions): each foreign
-    // collision is archived into this apply's takeover dir before being
-    // replaced, and a mid-apply failure restores what it already took.
-    const takeover: TakeoverContext = {
-      takenOver: [],
-      takenBack: [],
-      archiveDir: path.join(this.takeoverRoot(target), new Date().toISOString().replace(/[:.]/g, '-')),
-    }
-    try {
-      for (const plan of plans) {
-        // Strict per-path semantics: the entry goes even when an unselected
-        // family agent still references it — undistribute's per-agent reference
-        // counting cannot express "rewrite this whole path" (ADR-0015).
-        for (const entry of plan.removed) {
-          this.removeManagedPath(entry.runtimePath)
-          merged.delete(applyEntryKey(entry.skill, entry.runtimePath))
-        }
-        for (const skill of plan.distributed) {
-          const entry = this.applyOne(skill, plan.group, 'symlink', this.fingerprint(skill), appliedAt, false, merged, true, takeover)
-          merged.set(applyEntryKey(entry.skill, entry.runtimePath), entry)
-        }
+    for (const plan of plans) {
+      // Strict per-path semantics: the entry goes even when an unselected
+      // family agent still references it — undistribute's per-agent reference
+      // counting cannot express "rewrite this whole path" (ADR-0015).
+      for (const entry of plan.removed) {
+        this.removeManagedPath(entry.runtimePath)
+        merged.delete(applyEntryKey(entry.skill, entry.runtimePath))
       }
-    } catch (error) {
-      // The apply must stay rerunnable after a mid-rewrite failure and must
-      // not destroy foreign state: restore everything it took over so the next
-      // run starts from the original layout.
-      for (const record of takeover.takenBack.splice(0)) this.restoreTakeover(record)
-      throw error
+      for (const skill of plan.distributed) {
+        const entry = this.applyOne(skill, plan.group, 'symlink', this.fingerprint(skill), appliedAt, false, merged)
+        merged.set(applyEntryKey(entry.skill, entry.runtimePath), entry)
+      }
     }
 
     if (hubStateChanged) this.rewriteRecord(target, [...merged.values()], categorySets)
-    if (takeover.takenOver.length > 0) this.pruneTakeoverPoints(target)
 
     return {
       agents: agentIds,
@@ -456,7 +390,6 @@ export class DistributeService {
         distributed: plan.distributed,
         removed: plan.removed.map(entry => entry.skill),
         retained: plan.kept.length,
-        takeovers: takeover.takenOver.filter(item => path.resolve(path.dirname(item.runtimePath)) === plan.dir).map(item => item.skill),
       })),
     }
   }
@@ -474,6 +407,22 @@ export class DistributeService {
       })
       return { group, dir, removed, kept, distributed }
     })
+  }
+
+  /**
+   * Fail fast on foreign name collisions before anything is written — an
+   * apply that throws mid-rewrite must stay rerunnable as-is (interruption
+   * recovery is "run it again", spec story 17).
+   */
+  private assertNoForeignCollisions(plans: ReadonlyArray<{ group: PhysicalGroup; distributed: SkillName[] }>) {
+    const collisions = plans.flatMap(plan =>
+      plan.distributed
+        .filter(skill => this.fs.kind(path.join(plan.group.runtimeDir, skill)) !== 'missing')
+        .map(skill => path.join(plan.group.runtimeDir, skill)),
+    )
+    if (collisions.length > 0) {
+      throw new SkillsManagerError('distribute_foreign_exists', `Refusing to overwrite unmanaged skill(s): ${collisions.join(', ')}`)
+    }
   }
 
   /** Read the applied category set for one physical runtime dir; null when the path was never applied (ADR-0015). */
@@ -823,9 +772,7 @@ export class DistributeService {
     return result
   }
 
-  /** Lay down one skill in one runtime group. Pure w.r.t. the index: the caller owns record persistence.
-   *  `takeOver` archives an unmanaged same-name path (into `takeover.archiveDir`) before
-   *  replacing it; without it (and without `force`) a foreign path still refuses the write. */
+  /** Lay down one skill in one runtime group. Pure w.r.t. the index: the caller owns record persistence. */
   private applyOne(
     skill: SkillName,
     group: PhysicalGroup,
@@ -834,23 +781,14 @@ export class DistributeService {
     appliedAt: string,
     force: boolean,
     existing: ReadonlyMap<string, DistributionIndexEntry>,
-    takeOver?: boolean,
-    takeover?: TakeoverContext,
   ): DistributionIndexEntry {
     const runtimePath = path.join(group.runtimeDir, skill)
     this.fs.makeDirectory(group.runtimeDir)
     assertPathInside(runtimePath, group.runtimeDir)
     const kind = this.fs.kind(runtimePath)
     const prior = existing.get(applyEntryKey(skill, runtimePath))
-    const foreign = kind !== 'missing' && !prior
-    if (foreign && !force && !takeOver) {
+    if (kind !== 'missing' && !prior && !force) {
       throw new SkillsManagerError('distribute_foreign_exists', `Refusing to overwrite unmanaged skill at ${runtimePath}`, { runtimePath, skill, agents: group.agents })
-    }
-    let previous: DistributionForeignKind | undefined
-    let previousTarget: string | undefined
-    if (foreign && takeover) {
-      if (kind === 'symlink') previousTarget = this.fs.readlink(runtimePath)
-      previous = this.archiveForeignPath(runtimePath, takeover)
     }
     this.replacePath(runtimePath)
     const hubSkill = this.registry.skillDir(skill)
@@ -872,15 +810,6 @@ export class DistributeService {
     } else {
       this.fs.copyDirectoryContents(hubSkill, runtimePath)
       concreteMode = 'copy'
-    }
-    if (previous !== undefined && takeover) {
-      takeover.takenOver.push({
-        skill,
-        agents: group.agents,
-        runtimePath,
-        previous,
-        ...(previousTarget !== undefined ? { previousTarget } : {}),
-      })
     }
     const agents = [...new Set([...(prior?.agents || []), ...group.agents])].sort()
     return { skill, runtimePath, mode: concreteMode, fingerprint, managed: true, agents, appliedAt }
@@ -1034,51 +963,6 @@ export class DistributeService {
 
   private backupRoot(target: TargetRef) {
     return path.join(this.home.root, '.skills', 'distribute-backups', this.safeId(target.id))
-  }
-
-  /** Takeover archives live next to the restore points but keep their own retention. */
-  private takeoverRoot(target: TargetRef) {
-    return path.join(this.home.root, '.skills', 'distribute-takeovers', this.safeId(target.id))
-  }
-
-  /** Move a foreign (unmanaged) path into the request's archive dir and record the removal for rollback.
-   *  Callers pass existing paths; a raced-away path simply isn't archived. */
-  private archiveForeignPath(runtimePath: string, ctx: TakeoverContext): DistributionForeignKind | undefined {
-    const kind = this.fs.kind(runtimePath)
-    if (kind === 'missing') return undefined
-    if (kind === 'other') {
-      // FIFO / socket / device: clear it so the managed entry can land, but
-      // there is no meaningful archive of a non-regular foreign path.
-      this.fs.removeTree(runtimePath)
-      return 'other'
-    }
-    const dest = path.join(ctx.archiveDir, this.safeId(runtimePath))
-    this.fs.makeDirectory(path.dirname(dest))
-    this.fs.move(runtimePath, dest)
-    ctx.takenBack.push({ runtimePath, archivePath: dest, kind })
-    return kind
-  }
-
-  /** Put one archived foreign path back (the rollback half of a failed request). */
-  private restoreTakeover(record: TakeoverRecord) {
-    if (this.fs.kind(record.archivePath) === 'missing') return
-    this.fs.makeDirectory(path.dirname(record.runtimePath))
-    this.fs.move(record.archivePath, record.runtimePath)
-  }
-
-  /** Keep only the newest populated takeover archives; empty ones (a request that took over nothing) always go. */
-  private pruneTakeoverPoints(target: TargetRef) {
-    const root = this.takeoverRoot(target)
-    if (this.fs.kind(root) !== 'directory') return
-    const dirs = this.fs.readDirectory(root)
-      .filter(entry => entry.kind === 'directory')
-      .map(entry => path.join(root, entry.name))
-      .sort() // ISO-timestamped names sort chronologically
-    const populated = dirs.filter(dir => this.fs.readDirectory(dir).length > 0)
-    const keep = new Set(populated.slice(-TAKEOVER_POINTS_KEPT))
-    for (const dir of dirs) {
-      if (!keep.has(dir)) this.fs.removeTree(dir)
-    }
   }
 
   private safeId(id: string) {

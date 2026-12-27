@@ -23,8 +23,7 @@
  *
  * Presentation layer (2026-12-12, house-style rewrite, flat-sheet round):
  * the page speaks the skill-manager library face — a quiet glyph-tile
- * header, a flat hairline KPI sheet (the beUI Card wrapper was dropped in the
-  * 2026-12-24 卡片包卡片 round), a QUIET frosted search /
+ * header, a beUI Card-wrapped hairline KPI band, a QUIET frosted search /
  * filter strip (no boxed card — the user's ruling) and the whole ranked
  * board as ONE bordered sheet with tier section-header rows (no per-tier
  * card boxes). Every control comes from the component library
@@ -50,6 +49,7 @@ import { StatefulButton } from '@/components/beui/stateful-button'
 import { Switch } from '@/components/beui/switch'
 import { Alert, AlertContent, AlertDescription, AlertIcon } from '@/components/beui/alert'
 import { Loader } from '@/components/beui/loader'
+import { Card, CardContent } from '@/components/beui/card'
 import { Input } from '@/components/ui/input'
 import { AnimatedBadge, type AnimatedBadgeStatus } from '@/components/beui/animated-badge'
 import { CopyButton, FilterPill, StatCell, StatusCell, ViewHeader } from '../../ui-kit.tsx'
@@ -593,17 +593,19 @@ export function WebSearchPanel({ state, refreshSignal, facts }: WebSearchPanelPr
         </Button>
       </ViewHeader>
 
-      {/* Quiet KPI band: one flat sheet — the hairline grid owns the only
-          border, 1px gaps read as dividers. The beUI Card wrapper was
-          dropped (2026-12-24 「卡片包卡片」 round): its rounded-2xl frame
-          stacked a second border around this grid's own rounded-xl
-          border, and doubled the padding. */}
-      <div className={KPI_GRID}>
-        <StatCell label={t('websearch.stat.providers')} value={allProviders.length} />
-        <StatCell label={t('websearch.stat.keys')} value={totalKeys} hot={totalKeys > 0} />
-        <StatCell label={t('websearch.stat.enabled')} value={enabledCount} />
-        <StatusCell label={t('websearch.stat.status')} status={statusBadge.status} text={statusBadge.text} />
-      </div>
+      {/* Quiet KPI band: one beUI Card wrapping the hairline grid, four
+          cells — 1px gaps read as dividers (the skill-manager Overview-band
+          pattern, which keeps the grid's border INSIDE the card). */}
+      <Card size="compact" className="gap-0">
+        <CardContent>
+          <div className={KPI_GRID}>
+            <StatCell label={t('websearch.stat.providers')} value={allProviders.length} />
+            <StatCell label={t('websearch.stat.keys')} value={totalKeys} hot={totalKeys > 0} />
+            <StatCell label={t('websearch.stat.enabled')} value={enabledCount} />
+            <StatusCell label={t('websearch.stat.status')} status={statusBadge.status} text={statusBadge.text} />
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Search + pill-filter toolbar: quiet frosted chrome (NOT a boxed
           card) — a shadcn `Input` with a leading search icon and a live

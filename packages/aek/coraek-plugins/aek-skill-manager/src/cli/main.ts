@@ -2,7 +2,6 @@
 import { createRequire } from 'node:module'
 import { Command } from 'commander'
 import { createRuntimeServices, projectRootFromImportMeta } from '../infra/runtime.js'
-import { readTakeOverForeignPref } from '../infra/aeksm-prefs.js'
 import { isInsecureHttpSource, normalizeGitSourceUrl } from '../core/services/source-service.js'
 import { isUpdatableSourceType } from '../core/services/update-service.js'
 import { parseFormatFlag } from '../core/services/url-payload.js'
@@ -1131,9 +1130,8 @@ const distribute = program.command('distribute')
   .option('-s, --skill <skill...>', 'canonical skill names')
   .option('-a, --agent <id...>', 'catalog agent ids (repeatable); default: detected set minus shared-pool agents (user target only)')
   .option('--mode <mode>', 'auto (symlink preferred, falls back to copy), symlink or copy')
-  .option('--force', 'overwrite unmanaged runtime paths (they are archived to the takeover dir first)')
-  .option('--take-over-foreign', 'archive unmanaged same-name paths and replace them (default follows the settings switch, which is ON)')
-  .option('--no-take-over-foreign', 'never take over unmanaged same-name paths: one foreign path refuses the whole write')
+  .option('--force', 'overwrite unmanaged runtime paths')
+  .option('--skip-foreign', 'report unmanaged same-name paths as skipped instead of refusing (they stay untouched)')
   .option('--shared-pool', 'include the shared agents pool in the default target set (default: excluded)')
   .enablePositionalOptions()
   .action((opts, cmd) => {
@@ -1142,12 +1140,6 @@ const distribute = program.command('distribute')
     // Shared-pool policy (AEK deviation, user decision 2026-11-04): default user
     // targets = detected agents minus pool agents. Explicit -a always wins.
     const agents = opts.agent ?? (opts.to === 'user' && !opts.sharedPool ? defaultDistributeAgents(s.catalog) : undefined)
-    const explicit =
-      opts.takeOverForeign !== undefined
-        ? opts.takeOverForeign
-        : opts.noTakeOverForeign !== undefined
-          ? !opts.noTakeOverForeign
-          : undefined
     const result = s.distribute.apply({
       to: opts.to,
       projectRoot: opts.project,
@@ -1155,9 +1147,9 @@ const distribute = program.command('distribute')
       agents,
       mode: opts.mode,
       force: Boolean(opts.force),
-      takeOverForeign: explicit ?? readTakeOverForeignPref(),
+      skipForeign: Boolean(opts.skipForeign),
     })
-    s.activity.record({ action: 'cli-distribute', summary: `Distributed ${(opts.skill || []).join(', ')} to ${opts.to} for ${result.agents.join(', ')}${result.takenOver.length > 0 ? ` (took over ${result.takenOver.length} unmanaged path(s))` : ''}`, details: opts })
+    s.activity.record({ action: 'cli-distribute', summary: `Distributed ${(opts.skill || []).join(', ')} to ${opts.to} for ${result.agents.join(', ')}${result.skipped.length > 0 ? ` (skipped ${result.skipped.length} unmanaged path(s))` : ''}`, details: opts })
     print(result)
   })
 

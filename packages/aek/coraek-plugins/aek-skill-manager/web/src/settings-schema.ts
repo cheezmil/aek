@@ -62,11 +62,6 @@ export const SKILLS_SETTINGS_SCHEMA: readonly SettingField[] = [
       { value: 'copy', labelKey: 'settings.skillsDistributeMode.copy' },
     ],
   },
-  {
-    key: 'aek-home.aeksm.takeOverForeign', kind: 'toggle', group: 'skills',
-    labelKey: 'settings.skillsTakeOverForeign', hintKey: 'settings.skillsTakeOverForeignHint',
-    default: true,
-  },
 ]
 
 /**

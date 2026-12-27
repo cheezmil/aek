@@ -248,7 +248,7 @@ export function registerSkillsManagerApi(ctx: Context, svc: SkillsManagerService
           const to = asTarget(body.to)
           const skills = asStringArray(body.skills)
           if (to === undefined || skills === undefined) {
-            sendJson(res, 400, { code: 'bad-request', message: 'body { to: "user" | "project", skills: string[], agents?, mode?, force?, takeOverForeign?, confirm: true } is required' })
+            sendJson(res, 400, { code: 'bad-request', message: 'body { to: "user" | "project", skills: string[], agents?, mode?, force?, skipForeign?, confirm: true } is required' })
             return
           }
           const result = engineCall(() =>
@@ -259,7 +259,7 @@ export function registerSkillsManagerApi(ctx: Context, svc: SkillsManagerService
               agents: asStringArray(body.agents),
               mode: body.mode === 'symlink' || body.mode === 'copy' || body.mode === 'auto' ? body.mode : undefined,
               force: asBoolean(body.force),
-              takeOverForeign: asBoolean(body.takeOverForeign),
+              skipForeign: asBoolean(body.skipForeign),
             }),
           )
           sendWriteResult(res, result)

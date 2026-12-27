@@ -159,24 +159,21 @@ export interface AddOptions {
   allowInsecureHttp?: boolean
 }
 
-/** One runtime path a distribute took over (`takeOverForeign`): an
- *  unmanaged same-name skill that was archived to the hub's takeover dir
- *  before the managed entry replaced it. */
-export interface DistributeTakenOver {
+/** One runtime path a distribute went around (`skipForeign`): an unmanaged
+ *  same-name skill the write refused to overwrite, reported not thrown. */
+export interface DistributeSkipped {
   skill: string
   agents: string[]
   runtimePath: string
-  previous: 'symlink' | 'directory' | 'file' | 'other'
-  previousTarget?: string
 }
 
-/** The host's write-response envelope: `data.takenOver` carries the
- *  distribute takeover report (absent on non-distribute writes). */
+/** The host's write-response envelope: `data.skipped` carries the
+ *  distribute skip report (absent on non-distribute writes). */
 export interface WriteResponseDoc {
   ok?: boolean
   message?: string
   code?: string
-  data?: { takenOver?: DistributeTakenOver[] }
+  data?: { skipped?: DistributeSkipped[] }
 }
 
 /** The live skill-hub state. */
@@ -195,10 +192,10 @@ export interface SkillsState {
   /** The last completed write's outcome without waiting for the re-render
    *  (reads the same ref `lastWrite` state projects): failure toasts and
    *  skip notes need the current write's data, not the previous render's. */
-  lastWriteNow: () => { ok: boolean; message: string; takenOver: DistributeTakenOver[] } | undefined
+  lastWriteNow: () => { ok: boolean; message: string; skipped: DistributeSkipped[] } | undefined
   refresh: () => void
   refreshDetail: (skill: string) => Promise<SkillDetail | undefined>
-  distribute: (request: { to: 'user' | 'project'; skills: string[]; agents?: string[]; projectRoot?: string; mode?: 'symlink' | 'copy' | 'auto'; force?: boolean; takeOverForeign?: boolean }) => Promise<{ ok: boolean; takenOver: DistributeTakenOver[] }>
+  distribute: (request: { to: 'user' | 'project'; skills: string[]; agents?: string[]; projectRoot?: string; mode?: 'symlink' | 'copy' | 'auto'; force?: boolean; skipForeign?: boolean }) => Promise<{ ok: boolean; skipped: DistributeSkipped[] }>
   undistribute: (request: { to: 'user' | 'project'; skills: string[]; agents?: string[]; projectRoot?: string }) => Promise<boolean>
   add: (source: string, options?: AddOptions) => Promise<boolean>
   update: (options: { skills?: string[]; source?: string }) => Promise<boolean>
@@ -224,10 +221,10 @@ export function useSkills(refreshSignal = 0): SkillsState {
   const [unsupported, setUnsupported] = useState(false)
   const [busy, setBusy] = useState(false)
   const [lastWrite, setLastWrite] = useState<{ ok: boolean; message: string } | undefined>(undefined)
-  // The non-reactive twin of `lastWrite` (plus the distribute takeover report):
+  // The non-reactive twin of `lastWrite` (plus the distribute skip report):
   // in-flight action closures read the CURRENT write's outcome, not the
   // stale render snapshot.
-  const lastWriteRef = useRef<{ ok: boolean; message: string; takenOver: DistributeTakenOver[] } | undefined>(undefined)
+  const lastWriteRef = useRef<{ ok: boolean; message: string; skipped: DistributeSkipped[] } | undefined>(undefined)
   const seq = useRef(0)
   // BL round: the Skill Manager settings' distribution mode rides every panel
   // distribute call (a caller-specified mode still wins).
@@ -293,14 +290,14 @@ export function useSkills(refreshSignal = 0): SkillsState {
       })
       const doc = (await response.json().catch(() => undefined)) as WriteResponseDoc | undefined
       const ok = response.ok && doc?.ok !== false
-      const takenOver = ok ? doc?.data?.takenOver ?? [] : []
-      const last = { ok, message: ok ? doc?.message ?? 'done' : doc?.message ?? doc?.code ?? `HTTP ${response.status}`, takenOver }
+      const skipped = ok ? doc?.data?.skipped ?? [] : []
+      const last = { ok, message: ok ? doc?.message ?? 'done' : doc?.message ?? doc?.code ?? `HTTP ${response.status}`, skipped }
       lastWriteRef.current = last
       setLastWrite({ ok: last.ok, message: last.message })
       if (ok) refresh()
       return ok
     } catch {
-      const last = { ok: false, message: 'network', takenOver: [] as DistributeTakenOver[] }
+      const last = { ok: false, message: 'network', skipped: [] as DistributeSkipped[] }
       lastWriteRef.current = last
       setLastWrite({ ok: false, message: 'network' })
       return false
@@ -321,7 +318,7 @@ export function useSkills(refreshSignal = 0): SkillsState {
     lastWriteNow: () => lastWriteRef.current,
     refresh,
     refreshDetail,
-    distribute: request => write('distribute', { mode: distributeMode, ...request }).then(ok => ({ ok, takenOver: lastWriteRef.current?.takenOver ?? [] })),
+    distribute: request => write('distribute', { mode: distributeMode, ...request }).then(ok => ({ ok, skipped: lastWriteRef.current?.skipped ?? [] })),
     undistribute: request => write('undistribute', request),
     add: (source, options = {}) => write('add', { source, ...options }),
     update: options => write('update', options),
