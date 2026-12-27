@@ -132,3 +132,52 @@ export function railSearchVisibility(input: RailSearchInput): RailSearchResult {
   }
   return { visibleRoots, visibleFamilyIds }
 }
+
+/** One slice of a displayed label: the raw text plus whether it is a hit. */
+export interface RailHighlightSegment {
+  text: string
+  hit: boolean
+}
+
+/**
+ * Split a VISIBLE label into segments marking every occurrence of the needle
+ * (m01061: the rail search highlights what it finds, not just filters).
+ * The compare is the SAME whitespace- AND case-insensitive one as
+ * {@link railSearchVisibility} — but the ranges map back onto the ORIGINAL
+ * text (spacing and case preserved), so a needle 「各个 agent」 marks the
+ * whole 「各个agent」 label, and a needle 「claude」 marks 「Claude」 in
+ * 「Claude Code」.
+ * @param text - the label as displayed.
+ * @param needle - the rail search needle, already lowercased ('' = idle).
+ * @returns one plain segment (never a hit) when the needle is idle or misses.
+ */
+export function highlightSegments(text: string, needle: string): RailHighlightSegment[] {
+  const probe = noSpace(needle.toLowerCase())
+  if (probe.length === 0) return [{ text, hit: false }]
+  // Compact the label char-by-char; `origin` maps each compact index back to
+  // its original index so hit ranges can span spaces inside the label.
+  let compact = ''
+  const origin: number[] = []
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text.charAt(i)
+    if (/\s/.test(ch)) continue
+    compact += ch.toLowerCase()
+    origin.push(i)
+  }
+  if (!compact.includes(probe)) return [{ text, hit: false }]
+  const segments: RailHighlightSegment[] = []
+  let cursor = 0
+  let from = 0
+  for (;;) {
+    const at = compact.indexOf(probe, from)
+    if (at < 0) break
+    const start = origin[at]
+    const end = origin[at + probe.length - 1] + 1
+    if (start > cursor) segments.push({ text: text.slice(cursor, start), hit: false })
+    segments.push({ text: text.slice(start, end), hit: true })
+    cursor = end
+    from = at + probe.length
+  }
+  if (cursor < text.length) segments.push({ text: text.slice(cursor), hit: false })
+  return segments
+}

@@ -43,7 +43,7 @@
  * is deliberately NOT used — between rows it fragmented into a column of
  * tiny dots behind the entry labels (m02714 ④, withdrawn with the mask).
  */
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import type { DragEvent as ReactDragEvent, ReactNode } from 'react'
 import { Tree, TreeItem, TreeItemLabel } from '@/components/reui/tree'
 import { hotkeysCoreFeature, syncDataLoaderFeature } from '@headless-tree/core'
@@ -55,6 +55,7 @@ import type { PanelId, RootGroupKey } from './nav-model.ts'
 import type { TreeExtrasGroup } from './tree-extras.ts'
 import { familiesWithActiveExtras } from './nav-active.ts'
 import { RowActionsFloat } from './RowActionsFloat.tsx'
+import { highlightSegments } from './rail-search.ts'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 
@@ -180,6 +181,12 @@ interface NavTreeProps {
   /** While the rail's search box has a needle, keep every group open so a
    * matching entry is visible. */
   searchActive: boolean
+  /**
+   * The lowercased rail-search needle ('' = idle, m01061). Every visible row
+   * label paints the needle's occurrences with a `mark` wash, so the tree
+   * shows WHERE the box found its hits, not only WHICH rows survived.
+   */
+  searchNeedle: string
   /** Compact (icon-only) rail mode: the family-group icons, centred. */
   compact: boolean
   /** The active panel id. */
@@ -228,6 +235,7 @@ export function NavTree({
   groups,
   expandedByDefault,
   searchActive,
+  searchNeedle,
   compact,
   active,
   onSelect,
@@ -258,6 +266,28 @@ export function NavTree({
    * because it made en-US labels render as "WEB SEARCH" / "HOME" / "SETTINGS".
    */
   const GROUP_LABEL = 'text-2xs font-bold tracking-aek-label'
+  /**
+   * m01061: the needle wash inside a row label — the search box shows not
+   * only WHICH rows survived but WHERE it matched. A plain tinted `mark`
+   * behind the hit slice (label color + bold are inherited).
+   */
+  const HIGHLIGHT_MARK = 'rounded-3xs bg-primary/30 px-px text-inherit'
+  /**
+   * Paint the needle's occurrences inside one visible label (m01061).
+   * `searchNeedle` is the lowercased needle; idle ('') or a miss returns
+   * the bare label string (no wrapper, zero reflow cost for the common
+   * no-search case).
+   * @param label - the row's display label. @returns the label, marked.
+   */
+  const hl = (label: string): ReactNode => {
+    const segments = highlightSegments(label, searchNeedle)
+    if (segments.length === 1) return label
+    return segments.map((segment, index) => (
+      segment.hit
+        ? <mark key={index} className={HIGHLIGHT_MARK}>{segment.text}</mark>
+        : <Fragment key={index}>{segment.text}</Fragment>
+    ))
+  }
   /** Compact (icon-only) row: one centred glyph in a slim centred band. */
   const COMPACT_ROW = 'relative flex items-center justify-center w-full h-9 m-0.5 rounded-sm text-text-secondary cursor-pointer hover:text-text hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2'
   /**
@@ -787,7 +817,7 @@ export function NavTree({
               {level === 0
                 /* The root-group folder's caption — the unified L0 heading
                    treatment, now owned by the tree's own row. */
-                ? <span className={cn(GROUP_LABEL, 'flex-1 min-w-0 truncate')}>{data.label}</span>
+                ? <span className={cn(GROUP_LABEL, 'flex-1 min-w-0 truncate')}>{hl(data.label)}</span>
                 : (
                   /* m05137: an entry / family-group caption uses the SAME L0
                      treatment as the root groups above — no big/small mix.
@@ -797,7 +827,7 @@ export function NavTree({
                      the NAME). M round: an extras row's count badge (agent
                      skill count) rides the label row, right of the name. */
                   <span className="flex-1 min-w-0 flex items-center gap-1">
-                    <span data-aek-label className={cn(GROUP_LABEL, 'min-w-0 truncate')}>{data.label}</span>
+                    <span data-aek-label className={cn(GROUP_LABEL, 'min-w-0 truncate')}>{hl(data.label)}</span>
                     {badge > 0 && data.kind === 'extras-row'
                       && <span className="shrink-0 text-2xs font-medium tabular-nums text-text-muted">{badge}</span>}
                   </span>

@@ -882,6 +882,7 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
     groups,
     expandedByDefault,
     searchActive: needle.length > 0,
+    searchNeedle: needle,
     compact,
     active,
     onSelect,

@@ -14,7 +14,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { i18nText } from '../src/i18n.tsx'
-import { buildFamilyHaystack, railSearchVisibility, RAIL_ROOTS, type RailRootKey, type RailSearchFamily } from '../src/rail-search.ts'
+import { buildFamilyHaystack, highlightSegments, railSearchVisibility, RAIL_ROOTS, type RailRootKey, type RailSearchFamily } from '../src/rail-search.ts'
 import type { TreeExtrasGroup } from '../src/tree-extras.ts'
 
 const ZH = 'zh-CN'
@@ -182,5 +182,55 @@ describe('rail-search: published tree-extras groups are indexable (m00509)', () 
   it('buildFamilyHaystack without extras is the plain family haystack', () => {
     expect(buildFamilyHaystack({ label: 'Web 搜索', id: 'web', keywords: ['websearch'], entries: [{ label: '首页', id: 'web' }] }))
       .toBe('web 搜索 web websearch 首页 web')
+  })
+})
+
+describe('rail-search: needle highlighting (m01061)', () => {
+  it('an idle needle leaves the label whole and unmarked', () => {
+    expect(highlightSegments('Claude Code', '')).toEqual([{ text: 'Claude Code', hit: false }])
+  })
+
+  it('marks the hit slice and keeps the surrounding text unmarked', () => {
+    expect(highlightSegments('Claude Code', 'claude'))
+      .toEqual([{ text: 'Claude', hit: true }, { text: ' Code', hit: false }])
+  })
+
+  // The compare is whitespace-insensitive but the RANGES map back onto the
+  // original text: a needle typed with a space still marks a label written
+  // without one, span intact.
+  it('marks 「各个agent」 for a spaced needle 「各个 agent」 (m00509 pair)', () => {
+    expect(highlightSegments('各个agent', '各个 agent'))
+      .toEqual([{ text: '各个agent', hit: true }])
+  })
+
+  it('spans whitespace INSIDE the label: the mark stays contiguous over it', () => {
+    expect(highlightSegments('Deep  Seek Harness', 'deepseek'))
+      .toEqual([
+        { text: 'Deep  Seek', hit: true },
+        { text: ' Harness', hit: false },
+      ])
+  })
+
+  it('is case-insensitive: an upper needle marks the lower-cased slice', () => {
+    expect(highlightSegments('skill manager', 'SKILL'))
+      .toEqual([{ text: 'skill', hit: true }, { text: ' manager', hit: false }])
+  })
+
+  it('a miss returns the whole label unmarked', () => {
+    expect(highlightSegments('Codex', 'zzz')).toEqual([{ text: 'Codex', hit: false }])
+  })
+
+  it('marks EVERY occurrence, not just the first', () => {
+    expect(highlightSegments('aa bb aa', 'aa'))
+      .toEqual([
+        { text: 'aa', hit: true },
+        { text: ' bb ', hit: false },
+        { text: 'aa', hit: true },
+      ])
+  })
+
+  it('marks the tail slice after unmarked CJK prefix characters', () => {
+    expect(highlightSegments('各个agent', 'agent'))
+      .toEqual([{ text: '各个', hit: false }, { text: 'agent', hit: true }])
   })
 })
