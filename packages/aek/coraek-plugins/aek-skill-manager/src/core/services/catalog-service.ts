@@ -6,6 +6,7 @@ import type { FileSystemPort } from '../ports/filesystem.js'
 import { SkillsManagerError } from '../../shared/errors.js'
 import { detectAgents } from '../catalog/evaluate-detection.js'
 import { extractCatalogSnapshot } from '../catalog/extract.js'
+import { withLocalAdditions } from '../catalog/local-additions.js'
 import { resolveCatalogTemplate } from '../catalog/resolve-path.js'
 import { validateCatalogSnapshot } from '../catalog/validate-snapshot.js'
 
@@ -100,7 +101,16 @@ export class CatalogService {
     ])
     const [entry] = JSON.parse(commitJson) as Array<{ sha: string; commit: { committer: { date: string } } }>
     if (!entry) throw new SkillsManagerError('catalog_refresh_failed', 'Upstream commit endpoint returned no entries')
-    const snapshot = extractCatalogSnapshot({ agentsTs, detectAgentTs, commit: entry.sha, date: entry.commit.committer.date })
+    // Re-apply the aek local additions on top of the pure upstream extraction so
+    // they survive the hub override this refresh writes (agents-consensus,
+    // workbuddy, workbuddy-ai are not part of the upstream table).
+    const upstream = extractCatalogSnapshot({
+      agentsTs,
+      detectAgentTs,
+      commit: entry.sha,
+      date: entry.commit.committer.date,
+    })
+    const snapshot = withLocalAdditions(upstream)
     const wroteTo = this.overridePath()
     this.fs.makeDirectory(path.dirname(wroteTo))
     this.fs.writeText(wroteTo, `${JSON.stringify(snapshot, null, 2)}\n`)
