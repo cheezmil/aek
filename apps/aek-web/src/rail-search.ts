@@ -1,0 +1,82 @@
+/**
+ * Rail search visibility — the pure decision module behind the sidebar's
+ * search box. The box indexes EVERY level of the rail tree:
+ *
+ *   L0 root groups (收藏项 / 官方插件 / 社区插件 / 独享插件 / 其他),
+ *   L1 family groups, L2 entries.
+ *
+ * Semantics:
+ * - No needle → everything is visible; ALL FIVE root groups render even when
+ *   empty (m05137 铁律).
+ * - A needle matching a root group's OWN name (either locale) "reveals" the
+ *   whole group: its families stop being filtered individually.
+ * - A root group renders under a needle iff its name matched OR at least one
+ *   family inside it survived (the 收藏项 group mirrors only families that
+ *   own ≥1 favorited entry).
+ * - Family-level matching is unchanged: the needle hits the family's label /
+ *   id / keywords / entry labels / entry ids and keeps the whole family.
+ *
+ * Callers build the haystacks (localizable labels, entry labels, ids,
+ * keywords); this module only matches, so it stays spec-able without React
+ * or i18n.
+ */
+import type { NavGroup } from './NavTree.tsx'
+
+export type RailRootKey = NavGroup['key']
+
+/** The five root groups, top-down rail order. */
+export const RAIL_ROOTS: readonly RailRootKey[] = ['favorites', 'official', 'community', 'exclusive', 'other']
+
+export interface RailSearchFamily {
+  /** The family id (one L1 GROUP folder). */
+  id: string
+  /** The root group the family's HOME copy lives under. */
+  homeRoot: Exclude<RailRootKey, 'favorites'>
+  /** Lowercased match target: label + id + keywords + entry labels/ids. */
+  haystack: string
+  /** Whether the family owns ≥1 favorited entry (its 收藏项 mirror). */
+  hasFavorite: boolean
+}
+
+export interface RailSearchInput {
+  /** The trimmed, lowercased query ('' = search idle). */
+  needle: string
+  /** Every rail family, in rail order. */
+  families: RailSearchFamily[]
+  /** Root-group key → lowercased root-group NAME haystack (both locales). */
+  rootHaystacks: Record<RailRootKey, string>
+}
+
+export interface RailSearchResult {
+  /** The root groups rendered under this needle (rail order). */
+  visibleRoots: RailRootKey[]
+  /** The family ids rendered somewhere in the tree. */
+  visibleFamilyIds: ReadonlySet<string>
+}
+
+/**
+ * Decide which root groups and families the rail shows for a needle.
+ * @param input - See {@link RailSearchInput}. @returns visible roots + families.
+ */
+export function railSearchVisibility(input: RailSearchInput): RailSearchResult {
+  const { needle, families, rootHaystacks } = input
+  const visibleRoots: RailRootKey[] = []
+  const visibleFamilyIds = new Set<string>()
+  for (const root of RAIL_ROOTS) {
+    // The 收藏项 group mirrors the families that own ≥1 favorited entry; the
+    // other four hold every family homed in that root.
+    const candidates = families.filter(family => (root === 'favorites' ? family.hasFavorite : family.homeRoot === root))
+    if (needle.length === 0) {
+      visibleRoots.push(root)
+      for (const family of candidates) visibleFamilyIds.add(family.id)
+      continue
+    }
+    const nameHit = rootHaystacks[root].includes(needle)
+    const kept = nameHit ? candidates : candidates.filter(family => family.haystack.includes(needle))
+    if (nameHit || kept.length > 0) {
+      visibleRoots.push(root)
+      for (const family of kept) visibleFamilyIds.add(family.id)
+    }
+  }
+  return { visibleRoots, visibleFamilyIds }
+}

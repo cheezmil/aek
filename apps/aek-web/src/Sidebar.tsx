@@ -49,7 +49,7 @@ import type { ErrorInfo, ReactNode } from 'react'
 import type { CSSProperties, DragEvent as ReactDragEvent, PointerEvent as ReactPointerEvent } from 'react'
 import { BrandMark, Icon } from './Icons.tsx'
 import type { BrandVariant, IconName } from './Icons.tsx'
-import { useI18n } from './i18n.tsx'
+import { i18nText, useI18n } from './i18n.tsx'
 import type { Locale } from './i18n.tsx'
 import { NAV, NAV_TOP, subEntriesOf, useLastSubMemory } from './nav-model.ts'
 import type { NavEntry, PanelId } from './nav-model.ts'
@@ -65,6 +65,26 @@ import { parseBaseTheme, setBaseAppearance } from './base-theme.ts'
 import type { BaseTheme } from './base-theme.ts'
 import { cn } from '@/lib/utils'
 import { RAIL_SEARCH_INPUT as NAV_SEARCH_INPUT, RAIL_SEARCH_ICON as NAV_SEARCH_ICON, RAIL_SEARCH_WRAP as NAV_SEARCH_WRAP } from './rail-searchbox.ts'
+import { railSearchVisibility, type RailRootKey } from './rail-search.ts'
+
+/** i18n label keys of the five root groups (m05137's L0 level). */
+const ROOT_GROUP_LABEL_KEYS: Record<RailRootKey, string> = {
+  favorites: 'nav.group.favorites',
+  official: 'nav.group.official',
+  community: 'nav.group.community',
+  exclusive: 'nav.group.exclusive',
+  other: 'nav.group.other',
+}
+/** Lowercased BOTH-locale name haystacks of the root groups — a needle finds a
+ *  group whichever locale the rail speaks (pure `i18nText` lookups, so they
+ *  can live at module level). */
+const ROOT_GROUP_HAYSTACKS: Record<RailRootKey, string> = (() => {
+  const out = {} as Record<RailRootKey, string>
+  for (const key of Object.keys(ROOT_GROUP_LABEL_KEYS) as RailRootKey[]) {
+    out[key] = [i18nText(ROOT_GROUP_LABEL_KEYS[key], 'zh-CN'), i18nText(ROOT_GROUP_LABEL_KEYS[key], 'en-US')].join(' ').toLowerCase()
+  }
+  return out
+})()
 
 export type { PanelId } from './nav-model.ts'
 
@@ -527,15 +547,26 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
     })
   }
   const needle = query.trim().toLowerCase()
-  /** @param family - @returns whether the rail search keeps the family visible. */
-  const visibleFamily = (family: RailFamily): boolean => {
-    if (needle.length === 0) return true
-    const haystack = [
-      family.label, family.id, ...family.keywords,
+  /** Lowercased per-family haystack: label + id + search aliases + entry labels/ids. */
+  const familyHaystack = (family: RailFamily): string =>
+    [family.label, family.id, ...family.keywords,
       ...family.entries.map(item => item.label), ...family.entries.map(item => item.id),
     ].join(' ').toLowerCase()
-    return haystack.includes(needle)
-  }
+  /**
+   * The rail-search decision (rail-search.ts): which root groups render and
+   * which families survive — the needle indexes EVERY level of the tree, and
+   * a hit on a root group's OWN name reveals its whole group.
+   */
+  const railSearch = railSearchVisibility({
+    needle,
+    families: families.map(family => ({
+      id: family.id,
+      homeRoot: family.homeRoot,
+      haystack: familyHaystack(family),
+      hasFavorite: family.entries.some(entry => favorites.includes(entry.id)),
+    })),
+    rootHaystacks: ROOT_GROUP_HAYSTACKS,
+  })
   const byFamilyOrder = (a: RailFamily, b: RailFamily): number => rankOf(a.id) - rankOf(b.id)
   const byEntryOrder = (a: NavEntryLeaf, b: NavEntryLeaf): number => rankOf(a.id) - rankOf(b.id)
   /**
@@ -561,7 +592,7 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
    */
   const subgroupsOfRoot = (root: RailFamily['homeRoot']): NavSubgroup[] =>
     families
-      .filter(family => family.homeRoot === root && visibleFamily(family))
+      .filter(family => family.homeRoot === root && railSearch.visibleFamilyIds.has(family.id))
       .sort(byFamilyOrder)
       .map(family => ({
         key: `f:${family.id}`,
@@ -578,7 +609,8 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
    */
   const favoritesSubgroups = (): NavSubgroup[] =>
     families
-      .filter(family => family.entries.some(entry => favorites.includes(entry.id)))
+      .filter(family => family.entries.some(entry => favorites.includes(entry.id))
+        && railSearch.visibleFamilyIds.has(family.id))
       .sort(byFamilyOrder)
       .map(family => ({
         key: `fv:${family.id}`,
@@ -588,16 +620,17 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
         entries: entriesHomeFirst(family.entries.filter(entry => favorites.includes(entry.id))),
       }))
   /**
-   * The five ROOT GROUP folders, top-down — ALL FIVE ALWAYS RENDER (even when
-   * empty), each nesting its level-1 family folders.
+   * The five ROOT GROUP folders, top-down — WITHOUT a needle ALL FIVE always
+   * render (even when empty, m05137); under a needle a root group renders
+   * only when the search kept it (its own name hit, or a family inside hit).
    */
-  const groups: NavGroup[] = [
+  const groups: NavGroup[] = ([
     { key: 'favorites', label: t('nav.group.favorites'), icon: 'star', subgroups: favoritesSubgroups() },
     { key: 'official', label: t('nav.group.official'), icon: 'puzzle', subgroups: subgroupsOfRoot('official') },
     { key: 'community', label: t('nav.group.community'), icon: 'globe', subgroups: subgroupsOfRoot('community') },
     { key: 'exclusive', label: t('nav.group.exclusive'), icon: 'lock', subgroups: subgroupsOfRoot('exclusive') },
     { key: 'other', label: t('nav.group.other'), icon: 'layers', subgroups: subgroupsOfRoot('other') },
-  ]
+  ] as NavGroup[]).filter(group => railSearch.visibleRoots.includes(group.key))
   /** X round: the base setting that restores the bottom horizontal scrollbar (default off). */
   const hScroll = prefs[H_SCROLL_KEY] === true
   /** Y round: fade the floating refresh/pin box in and out (default on; off = instant). */
@@ -691,11 +724,12 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
   }, [compact, railWidth, locale, query, prefLanded, orderIds, favorites])
 
   /**
-   * The families that survive the rail search — the needle filters WHOLE family
-   * groups (label / id / keywords / entry labels); search never lands on a
-   * group itself, so Enter selects the first visible family's home entry.
+   * The families that survive the rail search (rail-search.ts: the needle
+   * filters whole family groups, and a root group's own name reveals its
+   * families). Search never lands on a group itself, so Enter selects the
+   * first surviving family's home entry.
    */
-  const visibleFamilies = families.filter(visibleFamily)
+  const visibleFamilies = families.filter(family => railSearch.visibleFamilyIds.has(family.id))
 
   /** @param id - the entry to favorite / unfavorite (entries only — groups never are). */
   const toggleFavorite = (id: PanelId): void => {
@@ -1015,7 +1049,7 @@ export function Sidebar({ active, onSelect, currentSlot, onRefresh, panels }: Si
             <NavTree {...navTreeProps} />
           </RailTreeBoundary>
 
-          {needle.length > 0 && visibleFamilies.length === 0
+          {needle.length > 0 && railSearch.visibleRoots.length === 0
             ? <div className={cn(NAV_NO_MATCH, compact && 'basis-0 w-0 max-w-0 p-0 overflow-hidden opacity-0 pointer-events-none')}>{t('nav.noMatch')}</div>
             : null}
         </div>
