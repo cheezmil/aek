@@ -19,6 +19,7 @@ import { Input } from '@/components/ui/input'
 
 const HOME_KEY = 'aek-home.aeksm.home'
 const MODE_KEY = 'aek-home.aeksm.distributeMode'
+const TAKEOVER_KEY = 'aek-home.aeksm.takeOverForeign'
 
 function fieldOf(key: string): SettingField {
   const field = SKILLS_SETTINGS_SCHEMA.find(item => item.key === key)
@@ -36,6 +37,7 @@ export function SkillsSettingsView({ refreshSignal }: { refreshSignal: number })
 
   const home = fieldOf(HOME_KEY)
   const mode = fieldOf(MODE_KEY)
+  const takeover = fieldOf(TAKEOVER_KEY)
 
   /** One settings row: label + hint on the left, the control on the right,
    *  undo/save affordances once the key is dirty. */
@@ -59,6 +61,16 @@ export function SkillsSettingsView({ refreshSignal }: { refreshSignal: number })
                 <option key={option.value} value={option.value}>{t(option.labelKey)}</option>
               ))}
             </select>
+          ) : field.kind === 'toggle' ? (
+            <label className="flex cursor-pointer items-center gap-2 text-sm text-text">
+              <input
+                type="checkbox"
+                checked={value === true}
+                onChange={(e) => { draftSet(field.key, e.target.checked) }}
+                className="size-4 accent-primary"
+              />
+              {t('settings.skillsToggleOn')}
+            </label>
           ) : (
             <Input
               value={String(value)}
@@ -114,7 +126,7 @@ export function SkillsSettingsView({ refreshSignal }: { refreshSignal: number })
       <section className="flex flex-col gap-2">
         <PanelCard className="flex flex-col gap-3 p-4">
           <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{t('settings.skills.distribution')}</div>
-          <ul className="m-0 flex flex-col gap-3 p-0">{renderRow(mode)}</ul>
+          <ul className="m-0 flex flex-col gap-3 p-0">{renderRow(mode)}{renderRow(takeover)}</ul>
         </PanelCard>
       </section>
     </div>

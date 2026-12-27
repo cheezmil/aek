@@ -125,10 +125,12 @@ function DashboardSkeleton() {
         <Pulse className="h-8 w-24 flex-none" />
       </div>
 
-      {/* Overview band: the quiet stat grid (one bordered band, hairline
-          cells — the loaded face's layout, m04015 v3) + the quick-action row. */}
-      <div className="flex shrink-0 flex-col gap-3 rounded-xl border border-border bg-card p-3.5 shadow-sm">
-        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border/70 bg-border/50 sm:grid-cols-4">
+      {/* Overview band: one flat sheet mirroring the loaded face (the
+          2026-12-24 卡片包卡片 round dropped the nested bordered box +
+          shadow) — the quiet stat grid with hairline gaps, no inner box,
+          plus the quick-action row under a single hairline. */}
+      <div className="flex shrink-0 flex-col overflow-hidden rounded-xl border border-border/70 bg-background">
+        <div className="grid grid-cols-2 gap-px bg-border/50 sm:grid-cols-4">
           {Array.from({ length: 4 }, (_, i) => (
             <div key={i} className="flex flex-col gap-1.5 bg-background px-4 py-3">
               <Pulse className="h-3 w-16" />
@@ -136,7 +138,7 @@ function DashboardSkeleton() {
             </div>
           ))}
         </div>
-        <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
+        <div className="flex flex-wrap items-center gap-2 border-t border-border/70 px-4 py-3">
           {Array.from({ length: 5 }, (_, i) => (
             <Pulse key={i} className="h-8 w-28" />
           ))}

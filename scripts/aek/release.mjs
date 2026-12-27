@@ -636,6 +636,11 @@ console.log('[release] 冒烟通过：候选代码可启动')
 // The ONLY swap point: candidate built + smoked. Now (dev-cycle order):
 if (!runStep(RELEASE_DIR, 'service.mjs', ['uninstall', 'all', '--yes'])) fail('卸 LaunchAgent 失败；current 已停但 agent 未卸——手动：node scripts/aek/service.mjs uninstall all --yes（release 树）')
 if (!runStep(RELEASE_DIR, 'slots.mjs', ['--stop-all', '--yes'])) fail('stop-all 失败；current 已停——手动：node scripts/aek/slots.mjs --stop-all --yes（release 树）')
+// 2026-12-27 教训（用户震怒 m00982）：上面若把 current 壳报为 stuck，那是设计内
+// 的预期状态（BQ12：current 壳故意留着，等下方 LaunchAgent 重启后端后 reconnect
+// 自愈），绝不是"残留实例"。任何 AI / 操作员都不得在此手动 kill 它；要重启壳
+// 唯一入口 = node scripts/aek/launch-shell.mjs aek（内置先净旧实例再拉新）。
+console.log('[release] 提示：若 stop-all 把 current 壳报为仍存活（stuck），属预期——不要手动 kill；后端重启后它会自动 reconnect，要重拉壳用 node scripts/aek/launch-shell.mjs aek')
 // BQ12: stop-all SIGTERMs both slots' shells with a short 3s bounded wait and
 // reports a survivor as `stuck` without escalating. The CURRENT slot's web is
 // re-claimed by the LaunchAgent right below, so a current shell self-heals —

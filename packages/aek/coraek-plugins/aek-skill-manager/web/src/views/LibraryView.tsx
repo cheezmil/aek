@@ -344,14 +344,15 @@ export function LibraryView() {
   }, [detailSkill, picker, undistribute, categorizing, groupMgr, catMgr])
 
   // Selection-bar writes exit the selection mode on success. A distribute
-  // that went around unmanaged same-name paths (skipForeign) announces the
-  // skips in the same toast as the success — the write half happened.
+  // that took over unmanaged same-name paths announces the takeovers in the
+  // same toast as the success — the archived foreign state is the write's
+  // own recovery point.
   const runSelectionWrite = (label: string, action: () => Promise<boolean>): void => {
     void runWrite(label, async () => {
       const ok = await action()
       if (ok) {
-        const skipped = skills.lastWriteNow()?.skipped ?? []
-        if (skipped.length > 0) notify('ok', tf('skills.writeSkippedNote', { n: skipped.length, path: skipped[0].runtimePath }))
+        const takenOver = skills.lastWriteNow()?.takenOver ?? []
+        if (takenOver.length > 0) notify('ok', tf('skills.writeTakenOverNote', { n: takenOver.length, path: takenOver[0].runtimePath }))
         setSelection(exitSelection)
       }
       return ok
@@ -372,8 +373,8 @@ export function LibraryView() {
     if (names.length === 0) return
     if (defaultAgentIds.length > 0) {
       runSelectionWrite(tf('skills.distributeDone', { n: names.length }), async () => {
-        const ok = await skills.distribute({ to: 'user', skills: names, agents: defaultAgentIds, skipForeign: true })
-        return ok
+        const result = await skills.distribute({ to: 'user', skills: names, agents: defaultAgentIds })
+        return result.ok
       })
       return
     }
@@ -385,8 +386,8 @@ export function LibraryView() {
      default group is seeded with the known agent set (see agentGroups). */
   const distributeToDefaultGroup = (): void => {
     if (rows.length === 0 || defaultAgentIds.length === 0) return
-    void runWrite(tf('skills.distributeDone', { n: rows.length }), () =>
-      skills.distribute({ to: 'user', skills: rows.map(row => row.name), agents: defaultAgentIds, skipForeign: true }),
+    void runWrite(tf('skills.distributeDone', { n: rows.length }), async () =>
+      (await skills.distribute({ to: 'user', skills: rows.map(row => row.name), agents: defaultAgentIds })).ok,
     )
   }
 
@@ -417,8 +418,8 @@ export function LibraryView() {
           })
         } else {
           runSelectionWrite(tf('skills.distributeDone', { n: names.length }), async () => {
-            const ok = await skills.distribute({ to: 'user', skills: names, skipForeign: true })
-            return ok
+            const result = await skills.distribute({ to: 'user', skills: names })
+            return result.ok
           })
         }
         return
@@ -559,103 +560,105 @@ export function LibraryView() {
       </ViewHeader>
 
       {/* The page entrance is the beUI ScrollReveal choreography (fade +
-          rise + a ≤8px blur, reduced-motion aware): the overview card, the
+          rise + a ≤8px blur, reduced-motion aware): the overview sheet, the
           sticky toolbar and the table list reveal in staggered order.
-          shrink-0 so the card doesn't collapse inside the face's
+          shrink-0 so the sheet doesn't collapse inside the face's
           `flex min-h-0 flex-1 flex-col`. */}
       <ScrollReveal delay={0.05} className="shrink-0">
-        <Card size="compact" className="gap-0">
-          <CardContent className="flex flex-col">
-            {/* The quiet stat band: 2×2 on the narrow shell (~574px), 4-up
-                when roomy; hairline gaps, no inner boxes. */}
-            <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border/70 bg-border/50 sm:grid-cols-4">
-              <StatCell label={t('skills.stat.label.skills')} value={rows.length} />
-              <StatCell label={t('skills.stat.label.agents')} value={overview.agents.length} />
-              <StatCell label={t('skills.stat.label.updatable')} value={updatableCount} hot={updatableCount > 0} />
-              <StatusCell
-                label={t('skills.stat.label.status')}
-                warnings={doctor.warnings.length}
-                onOpen={() => { setDoctorOpen(true) }}
-              />
-            </div>
+        {/* One flat sheet: the quiet stat band (2×2 on the narrow shell
+            ~574px, 4-up when roomy; 1px gaps read as dividers) plus the
+            bulk-action row under a single hairline. The beUI Card wrapper
+            was dropped (2026-12-24 「卡片包卡片」 round): its rounded-2xl
+            frame stacked a second border around the band's own
+            rounded-xl border and doubled the padding. */}
+        <div className="overflow-hidden rounded-xl border border-border/70 bg-background">
+          <div className="grid grid-cols-2 gap-px bg-border/50 sm:grid-cols-4">
+            <StatCell label={t('skills.stat.label.skills')} value={rows.length} />
+            <StatCell label={t('skills.stat.label.agents')} value={overview.agents.length} />
+            <StatCell label={t('skills.stat.label.updatable')} value={updatableCount} hot={updatableCount > 0} />
+            <StatusCell
+              label={t('skills.stat.label.status')}
+              warnings={doctor.warnings.length}
+              onOpen={() => { setDoctorOpen(true) }}
+            />
+          </div>
 
-            {/* Contextual bulk actions + the quiet admin pair, over a hairline. */}
-            <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border/70 pt-3">
-              {/* m05772: ghost like every sibling; the write runs only after
+          {/* Contextual bulk actions + the quiet admin pair, over a hairline. */}
+          <div className="flex flex-wrap items-center gap-2 border-t border-border/70 px-4 py-3">
+            {/* m05772: ghost like every sibling; the write runs only after
                   the explicit confirmation modal. */}
-              {showUpdateStrip(updatableCount) && (
-                <BeuiButton
-                  size="sm"
-                  variant="ghost"
-                  className="whitespace-nowrap"
-                  disabled={skills.busy}
-                  onClick={() => { setUpdateAllOpen(true) }}
-                >
-                  <Icon name="refresh" size={14} />
-                  {t('skills.updateAll')}
-                </BeuiButton>
-              )}
-              <Tooltip delayDuration={300}>
-                <TooltipTrigger asChild>
-                  <BeuiButton
-                    size="sm"
-                    variant="ghost"
-                    className="whitespace-nowrap"
-                    disabled={skills.busy || rows.length === 0 || overview.agents.length === 0}
-                    onClick={distributeToDefaultGroup}
-                  >
-                    <Icon name="star" size={14} />
-                    {t('skills.distributeAll')}
-                  </BeuiButton>
-                </TooltipTrigger>
-                <TooltipContent>{t('skills.tooltip.distributeAll')}</TooltipContent>
-              </Tooltip>
+            {showUpdateStrip(updatableCount) && (
               <BeuiButton
                 size="sm"
                 variant="ghost"
                 className="whitespace-nowrap"
-                disabled={skills.busy || rows.length === 0 || overview.agents.length === 0}
-                onClick={() => {
-                  const all = rows.map(row => row.name)
-                  if (all.length > 0) setPicker({ skills: all })
-                }}
+                disabled={skills.busy}
+                onClick={() => { setUpdateAllOpen(true) }}
               >
-                <Icon name="link2" size={14} />
-                {t('skills.distributeOther')}
+                <Icon name="refresh" size={14} />
+                {t('skills.updateAll')}
               </BeuiButton>
-              <span className="h-4 w-px flex-none bg-border" aria-hidden="true" />
-              <BeuiButton size="sm" variant="ghost" onClick={() => { setGroupMgr(true) }}>
-                <Icon name="folderTree" size={14} />
-                {t('skills.group.manage')}
-              </BeuiButton>
-              <BeuiButton size="sm" variant="ghost" onClick={() => { setCatMgr(true) }}>
-                <Icon name="tags" size={14} />
-                {t('skills.category.manage')}
-              </BeuiButton>
-              <div className="ml-auto flex flex-wrap items-center gap-1.5 text-2xs text-text-muted">
-                {showCostLine(cost ?? null) && cost !== undefined && caliber !== null && (
-                  <Tooltip delayDuration={300}>
-                    <TooltipTrigger asChild>
-                      <span className="cursor-help tabular-nums">{t('skills.cost')} {formatApproxTokens(caliber.max)} {t('skills.costUnit')}</span>
-                    </TooltipTrigger>
-                    <TooltipContent>
-                      {tf('skills.costCaliber', {
-                        n: caliber.dirs,
-                        avg: formatApproxTokens(caliber.avg),
-                        max: formatApproxTokens(caliber.max),
-                      })}
-                    </TooltipContent>
-                  </Tooltip>
-                )}
-                {overview.distribution.status.outdated > 0 && <AnimatedBadge status="warning" size="sm">{tf('skills.outdated', { n: overview.distribution.status.outdated })}</AnimatedBadge>}
-                {!overview.bootstrapped && <AnimatedBadge status="danger" size="sm">{t('skills.notBootstrapped')}</AnimatedBadge>}
-              </div>
+            )}
+            <Tooltip delayDuration={300}>
+              <TooltipTrigger asChild>
+                <BeuiButton
+                  size="sm"
+                  variant="ghost"
+                  className="whitespace-nowrap"
+                  disabled={skills.busy || rows.length === 0 || overview.agents.length === 0}
+                  onClick={distributeToDefaultGroup}
+                >
+                  <Icon name="star" size={14} />
+                  {t('skills.distributeAll')}
+                </BeuiButton>
+              </TooltipTrigger>
+              <TooltipContent>{t('skills.tooltip.distributeAll')}</TooltipContent>
+            </Tooltip>
+            <BeuiButton
+              size="sm"
+              variant="ghost"
+              className="whitespace-nowrap"
+              disabled={skills.busy || rows.length === 0 || overview.agents.length === 0}
+              onClick={() => {
+                const all = rows.map(row => row.name)
+                if (all.length > 0) setPicker({ skills: all })
+              }}
+            >
+              <Icon name="link2" size={14} />
+              {t('skills.distributeOther')}
+            </BeuiButton>
+            <span className="h-4 w-px flex-none bg-border" aria-hidden="true" />
+            <BeuiButton size="sm" variant="ghost" onClick={() => { setGroupMgr(true) }}>
+              <Icon name="folderTree" size={14} />
+              {t('skills.group.manage')}
+            </BeuiButton>
+            <BeuiButton size="sm" variant="ghost" onClick={() => { setCatMgr(true) }}>
+              <Icon name="tags" size={14} />
+              {t('skills.category.manage')}
+            </BeuiButton>
+            <div className="ml-auto flex flex-wrap items-center gap-1.5 text-2xs text-text-muted">
+              {showCostLine(cost ?? null) && cost !== undefined && caliber !== null && (
+                <Tooltip delayDuration={300}>
+                  <TooltipTrigger asChild>
+                    <span className="cursor-help tabular-nums">{t('skills.cost')} {formatApproxTokens(caliber.max)} {t('skills.costUnit')}</span>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    {tf('skills.costCaliber', {
+                      n: caliber.dirs,
+                      avg: formatApproxTokens(caliber.avg),
+                      max: formatApproxTokens(caliber.max),
+                    })}
+                  </TooltipContent>
+                </Tooltip>
+              )}
+              {overview.distribution.status.outdated > 0 && <AnimatedBadge status="warning" size="sm">{tf('skills.outdated', { n: overview.distribution.status.outdated })}</AnimatedBadge>}
+              {!overview.bootstrapped && <AnimatedBadge status="danger" size="sm">{t('skills.notBootstrapped')}</AnimatedBadge>}
             </div>
+          </div>
 
-            {/* m05772: the in-page hub-health strip is deleted — the findings
+          {/* m05772: the in-page hub-health strip is deleted — the findings
                 open the warnings modal from the status band's badge. */}
-          </CardContent>
-        </Card>
+        </div>
       </ScrollReveal>
 
       {/* m03871 v2: the not-bootstrapped banner is a beUI Alert (destructive
@@ -807,9 +810,9 @@ export function LibraryView() {
           groups={agentGroups}
           onConfirm={(agentsSel, projectRoot, scope) => {
             runSelectionWrite(tf('skills.distributeDone', { n: picker.skills.length }), async () => {
-              const ok = await skills.distribute({ to: scope, skills: picker.skills, agents: agentsSel, projectRoot, skipForeign: true })
-              if (ok) setPicker(null)
-              return ok
+              const result = await skills.distribute({ to: scope, skills: picker.skills, agents: agentsSel, projectRoot })
+              if (result.ok) setPicker(null)
+              return result.ok
             })
             return agentsSel
           }}
