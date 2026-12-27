@@ -144,6 +144,41 @@ describe('rail-search: published tree-extras groups are indexable (m00509)', () 
     expect(out.visibleFamilyIds.size).toBe(0)
   })
 
+  /** The live label is 「各个agent」 (NO space, i18n skills.nav.globalWorkspace);
+   *  the user types it WITH a space (「各个 agent」, m00509). Matching is
+   *  whitespace-insensitive on BOTH sides. */
+  const noSpaceTitle: readonly TreeExtrasGroup[] = [
+    {
+      key: 'agents',
+      title: '各个agent',
+      icon: 'book',
+      rows: [{ id: 'all', label: '概览' }],
+    },
+  ]
+  const runNoSpace = (needle: string) =>
+    railSearchVisibility({
+      needle,
+      families: [
+        {
+          id: 'skills',
+          homeRoot: 'official',
+          haystack: buildFamilyHaystack({
+            label: 'Skill Manager', id: 'skills', keywords: ['技能', 'skill'],
+            entries: [{ label: '首页', id: 'skills' }],
+            extras: noSpaceTitle,
+          }),
+          hasFavorite: false,
+        },
+      ],
+      rootHaystacks,
+    })
+
+  it('is whitespace-insensitive: 「各个 agent」 finds the label 「各个agent」', () => {
+    expect(runNoSpace('各个 agent').visibleFamilyIds.has('skills')).toBe(true)
+    expect(runNoSpace('各个agent').visibleFamilyIds.has('skills')).toBe(true)
+    expect(runNoSpace('各个').visibleFamilyIds.has('skills')).toBe(true)
+  })
+
   it('buildFamilyHaystack without extras is the plain family haystack', () => {
     expect(buildFamilyHaystack({ label: 'Web 搜索', id: 'web', keywords: ['websearch'], entries: [{ label: '首页', id: 'web' }] }))
       .toBe('web 搜索 web websearch 首页 web')

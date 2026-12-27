@@ -15,6 +15,10 @@
  *   own ≥1 favorited entry).
  * - Family-level matching is unchanged: the needle hits the family's label /
  *   id / keywords / entry labels / entry ids and keeps the whole family.
+ * - Matching is WHITESPACE-INSENSITIVE: all whitespace is stripped from both
+ *   the needle and every haystack before comparison, so a needle typed with
+ *   a space still finds labels written without one (「各个 agent」 → the
+ *   label 「各个agent」, m00509).
  * - The haystacks also carry the family's PUBLISHED tree-extras groups
  *   (nested agent lists, e.g. 「各个 agent」, m00509): the extras group
  *   keys/titles and row ids/labels are indexed too, so a needle that only
@@ -94,6 +98,14 @@ export interface RailSearchResult {
 }
 
 /**
+ * Strip every whitespace run, so matching ignores spacing on BOTH sides
+ * (needle "各个 agent" vs label "各个agent").
+ */
+function noSpace(value: string): string {
+  return value.replace(/\s+/g, '')
+}
+
+/**
  * Decide which root groups and families the rail shows for a needle.
  * @param input - See {@link RailSearchInput}. @returns visible roots + families.
  */
@@ -110,8 +122,9 @@ export function railSearchVisibility(input: RailSearchInput): RailSearchResult {
       for (const family of candidates) visibleFamilyIds.add(family.id)
       continue
     }
-    const nameHit = rootHaystacks[root].includes(needle)
-    const kept = nameHit ? candidates : candidates.filter(family => family.haystack.includes(needle))
+    const probe = noSpace(needle)
+    const nameHit = noSpace(rootHaystacks[root]).includes(probe)
+    const kept = nameHit ? candidates : candidates.filter(family => noSpace(family.haystack).includes(probe))
     if (nameHit || kept.length > 0) {
       visibleRoots.push(root)
       for (const family of kept) visibleFamilyIds.add(family.id)
