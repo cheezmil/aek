@@ -170,6 +170,8 @@ switch (command) {
     }
     break
   }
+  case '--help':
+  case '-h':
   case undefined:
     console.log(USAGE)
     break

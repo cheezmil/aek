@@ -51,6 +51,13 @@ export function parseArgs(argv: string[]): CliOptions {
     json: false,
     help: false,
   }
+  // A leading `--help` / `-h` is a flag, not the command word: `aekt --help`
+  // must print the usage and exit 0 (the cicd smoke contract for every
+  // known bin), not fall into the "unknown command" branch.
+  if (opts.command === '--help' || opts.command === '-h') {
+    opts.help = true
+    opts.command = ''
+  }
   const positionals: string[] = []
   for (let i = 1; i < argv.length; i++) {
     const arg = argv[i]
