@@ -102,6 +102,10 @@
       "types": "./i18n-resources.d.mts",
       "default": "./i18n-resources.mjs"
     },
+    "./i18n-usage": {
+      "types": "./i18n-usage.d.mts",
+      "default": "./i18n-usage.mjs"
+    },
     "./logging": {
       "types": "./logging.d.mts",
       "default": "./logging.mjs"
@@ -190,6 +194,8 @@
     "icon-sets.d.mts",
     "i18n-resources.mjs",
     "i18n-resources.d.mts",
+    "i18n-usage.mjs",
+    "i18n-usage.d.mts",
     "web-storage.mjs",
     "web-storage.d.mts",
     "ops.mjs",

@@ -17,6 +17,11 @@
 
 import { Command, CommanderError, InvalidArgumentError } from 'commander'
 
+import { execFileSync } from 'node:child_process'
+import { appendFileSync, mkdirSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+
 /** Boot a named profile and hand it the invocation's inner arguments. */
 interface ProfileInvocation {
   mode: 'profile'
@@ -136,6 +141,56 @@ function resolveBoot(program: Command, profile: string, options: BootOptions, ar
 }
 
 /**
+ * M6 breadcrumb — self-identifying capture for bare launcher launches.
+ *
+ * `error: --profile <name> is required` (this module's error line) was seen
+ * once inside the `cqg acp` finish window with no identifiable spawner (the
+ * M6 line in aek-todos.md). That message fires ONLY when this script is
+ * launched with neither a positional name nor a `--profile` flag, so we
+ * record who did that — argv, pid/ppid, the parent's command line, cwd and
+ * the home pins — into the AEK log directory just before raising. The next
+ * occurrence self-identifies its spawner without needing a repro.
+ * Best-effort: capture must never change the CLI's behavior.
+ */
+function recordBareLauncherLaunch(): void {
+  try {
+    let parentCmdline = ''
+    try {
+      // `ps` exists on macOS/Linux; on Windows this stays '' (ENOENT) —
+      // the parent's command line is best-effort diagnostic, not a contract.
+      parentCmdline = execFileSync('ps', ['-o', 'command=', '-p', String(process.ppid)], {
+        encoding: 'utf8',
+        timeout: 2000,
+      }).trim()
+    } catch {
+      // leave empty
+    }
+    // AEK_HOME first; never fall back to DSH_HOME — that pin belongs to the
+    // DSH software (this repo's fork), and its home must not receive AEK
+    // diagnostics. Plain `~/.aek` is the container.
+    const root = process.env.AEK_HOME || join(homedir(), '.aek')
+    const logDir = join(root, 'logs')
+    mkdirSync(logDir, { recursive: true })
+    const record = {
+      ts: new Date().toISOString(),
+      argv: process.argv,
+      pid: process.pid,
+      ppid: process.ppid,
+      parentCmdline,
+      cwd: process.cwd(),
+      execPath: process.execPath,
+      script: process.argv[1] ?? '',
+      aekHome: process.env.AEK_HOME ?? '',
+      dshHome: process.env.DSH_HOME ?? '',
+      nodeVersion: process.version,
+    }
+    appendFileSync(join(logDir, 'aek-bare-launcher.jsonl'), JSON.stringify(record) + '\n', 'utf8')
+  } catch {
+    // breadcrumb capture must never change the CLI's behavior
+  }
+}
+
+/**
  * Resolve argv into one invocation, or print and exit for help, version, or an
  * error.
  * @param argv - arguments after the Node binary and script.
@@ -176,6 +231,9 @@ export function parseDshArgs(argv: readonly string[], version: string, manageDes
       // `dsh -h` (no profile to hand it to) must print.
       if (options.profile === undefined) {
         if (args.some(argument => argument === '-h' || argument === '--help')) program.help()
+        // M6: a bare launch is the only trigger of this error — capture who
+        // did it before raising (see recordBareLauncherLaunch).
+        recordBareLauncherLaunch()
         program.error('error: --profile <name> is required')
       }
       const profile = options.profile
