@@ -1,7 +1,7 @@
 import path from 'node:path'
 import type { SkillHome } from '../model/index.js'
 import type { FileSystemPort } from '../ports/filesystem.js'
-import { assertSafeSkillName } from '../../shared/validation.js'
+import { assertSafeSkillName, checkSkillFrontmatter } from '../../shared/validation.js'
 import type { ActivityService } from './activity-service.js'
 import type { CatalogService } from './catalog-service.js'
 import type { DistributeService } from './distribute-service.js'
@@ -130,6 +130,24 @@ export class AgentAdoptService {
       }
       for (const entry of this.fs.readDirectory(dir)) {
         items.push(this.classifyEntry(id, dir, entry.name))
+      }
+    }
+    // Fail-closed (2026-12-29 macos-launchd-diagnose incident): an unparseable
+    // SKILL.md frontmatter (e.g. a plain scalar containing `:`, which trips
+    // `YAML.parse` with BLOCK_AS_IMPLICIT_KEY) must never be moved into the
+    // hub — it would later take down whole-library read paths (cost ledger /
+    // doctor / check). Skip the item and point at the offending line.
+    for (const item of items) {
+      if (item.action !== 'move-new' && item.action !== 'ingest-link' && item.action !== 'overwrite-hub') continue
+      const itemPath = path.join(item.agentDir, item.name)
+      const viaLink = this.fs.kind(itemPath) === 'symlink'
+      const source = viaLink ? path.resolve(path.dirname(itemPath), this.fs.readlink(itemPath)) : itemPath
+      const skillMd = path.join(source, 'SKILL.md')
+      if (this.fs.kind(skillMd) !== 'file') continue
+      const check = checkSkillFrontmatter(this.fs.readText(skillMd))
+      if (!check.ok) {
+        item.action = 'skip'
+        item.detail = `SKILL.md frontmatter unparseable at ${skillMd}:${check.fileLine} — not moved into hub; fix the YAML (wrap scalars containing ':' in double quotes) and re-adopt (${check.message})`
       }
     }
     const wouldRegister = [...new Set(items.filter(item => item.action === 'move-new' || item.action === 'ingest-link').map(item => item.name))].sort()

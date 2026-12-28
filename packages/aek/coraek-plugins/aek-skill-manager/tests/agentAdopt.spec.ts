@@ -149,6 +149,35 @@ describe('agent-dir adopt (take over skills an agent holds that the hub lacks)',
     expect(holders(services, 'dup')).toContain(DSH)
   })
 
+  it('fail-closed: an unparseable SKILL.md frontmatter is skipped with the offending line, never moved into the hub', () => {
+    home = mkTmp('aeksm-adopt-')
+    userHome = mkTmp('aeksm-adopt-user-')
+    const dir = path.join(userHome, '.dsh/skills', 'broken')
+    mkdirSync(dir, { recursive: true })
+    // The 2026-12-29 macos-launchd-diagnose payload: an unquoted plain scalar
+    // containing ':' (`Bootstrap failed: 5:`) trips YAML.parse with
+    // BLOCK_AS_IMPLICIT_KEY — exactly the file that took the library down.
+    writeFileSync(
+      path.join(dir, 'SKILL.md'),
+      ['---', 'name: broken', 'description: 诊断与修复 LaunchAgent。当出现「Bootstrap failed: 5: Input/output error」时使用。', '---', '# broken\n'].join('\n'),
+    )
+    const services = createRuntimeServices({ home, userHome, env: {} })
+
+    const preview = services.agentAdopt.preview(DSH)
+    const item = preview.items.find(i => i.name === 'broken')
+    expect(item?.action).toBe('skip')
+    expect(item?.detail).toContain('SKILL.md:3')
+    expect(item?.detail).toContain('unparseable')
+    expect(preview.wouldRegister).not.toContain('broken')
+
+    const result = services.agentAdopt.adopt(DSH)
+    expect(result.applied.map(i => i.name)).not.toContain('broken')
+    expect(result.registered).not.toContain('broken')
+    // The agent keeps its copy: nothing moved, hub stayed clean.
+    expect(existsSync(path.join(userHome, '.dsh/skills/broken/SKILL.md'))).toBe(true)
+    expect(existsSync(path.join(home, 'skills/broken'))).toBe(false)
+  })
+
   function mkTmp(prefix: string): string {
     const dir = path.join(tmpdir(), prefix + Date.now() + Math.random().toString(36).slice(2))
     mkdirSync(dir, { recursive: true })

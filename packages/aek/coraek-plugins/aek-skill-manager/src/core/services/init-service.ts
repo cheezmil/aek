@@ -2,7 +2,7 @@ import path from 'node:path'
 import type { RegistryEntry, SkillHome, SkillName } from '../model/index.js'
 import type { FileSystemPort } from '../ports/filesystem.js'
 import { SkillsManagerError } from '../../shared/errors.js'
-import { assertSafeSkillName, parseSkillMarkdownMetadata } from '../../shared/validation.js'
+import { assertSafeSkillName, checkSkillFrontmatter } from '../../shared/validation.js'
 import type { CatalogService } from './catalog-service.js'
 import type { DistributeRequest, DistributeService } from './distribute-service.js'
 import type { RegistryService } from './registry-service.js'
@@ -413,12 +413,20 @@ export class InitService {
         let title: string
         let description: string
         try {
-          const metadata = parseSkillMarkdownMetadata(this.fs.readText(skillFile))
+          const check = checkSkillFrontmatter(this.fs.readText(skillFile))
+          if (!check.ok) {
+            // An unusable SKILL.md fails this one directory, never the whole
+            // scan — and points at the offending line (2026-12-29 incident:
+            // an unquoted scalar with `:` tripped YAML.parse and the reason
+            // must let the operator fix that exact line).
+            invalid.push({ skill: entry.name, reason: `SKILL.md frontmatter unparseable at line ${check.fileLine}: ${check.message} — fix the YAML and re-run \`aeksm init\`` })
+            continue
+          }
+          const metadata = check.metadata
           name = String(metadata.name || entry.name).trim()
           title = String(metadata.title || name)
           description = String(metadata.description || '')
         } catch (error) {
-          // An unusable SKILL.md fails this one directory, never the whole scan.
           invalid.push({ skill: entry.name, reason: (error as Error).message })
           continue
         }

@@ -15,6 +15,7 @@ import { readFileSync, writeFileSync, unlinkSync, existsSync } from 'node:fs'
 import { confirmInsecureHttp } from './insecure-http-confirm.js'
 import { SkillsManagerError } from '../shared/errors.js'
 import { redactCheckout, redactDiscovered } from '../shared/redact.js'
+import { checkSkillFrontmatter } from '../shared/validation.js'
 import { NodeFileSystem } from '../infra/fs-skill-home.js'
 import { GitHubApiClient } from '../infra/github-api-client.js'
 import { HttpDownloadClient } from '../infra/http-download-client.js'
@@ -845,7 +846,7 @@ function skillWhatItDoes(fs: NodeFileSystem, s: ReturnType<typeof services>, nam
 // (high findings never fail the run) and aek-* framework skills are whitelisted
 // from it; provenance (and the opt-in gates) are error-level and drive exit 1.
 program.command('check')
-  .description('Run the hub CI gates in one go: security (high, WARN-only, aek-* whitelisted) + provenance (imported-without-source, fails), plus optional --budget, --freshness, --overlap and --descriptions; exit 1 if any error-level gate fails')
+  .description('Run the hub CI gates in one go: security (high, WARN-only, aek-* whitelisted) + provenance (imported-without-source, fails) + frontmatter (every hub SKILL.md must parse, fails with the offending line), plus optional --budget, --freshness, --overlap and --descriptions; exit 1 if any error-level gate fails')
   .option('--budget <tokens>', 'also fail when total resident tokens exceed this budget (same as cost --budget)')
   .option('--freshness', 'also run update --check (network) and fail on stale or failed detection')
   .option('--overlap', 'also fail when any two skill descriptions compete (same as audit overlap --strict, threshold 0.3)')
@@ -885,6 +886,27 @@ program.command('check')
     gates.push({ gate: 'security', ok: high === 0, level: 'warn', detail: `${high} high finding(s) in ${skillsWithHigh.length} of ${names.length} scanned skill(s)${wlNote}`, details: securityDetails })
     const imported = s.provenance.pending().importedWithoutSource.length
     gates.push({ gate: 'provenance', ok: imported === 0, detail: `${imported} imported skill(s) missing a source${imported ? ' — run `aeksm provenance adopt`' : ''}` })
+    // Fail-closed frontmatter gate (2026-12-29 macos-launchd-diagnose
+    // incident): an unparseable SKILL.md used to take down the whole-library
+    // read paths (cost ledger / doctor → the skills library UI); the gate now
+    // names the offending file line so one bad file is fixable in place.
+    const frontmatterFails: string[] = []
+    for (const skill of s.registry.listSkills()) {
+      const md = s.registry.skillMdPath(skill.name)
+      if (fs.kind(md) !== 'file') continue
+      const check = checkSkillFrontmatter(fs.readText(md))
+      if (!check.ok) {
+        frontmatterFails.push(`${skill.name}: SKILL.md:${check.fileLine} — ${check.message} (wrap unquoted scalars containing ':' in double quotes)`)
+      }
+    }
+    gates.push({
+      gate: 'frontmatter',
+      ok: frontmatterFails.length === 0,
+      detail: frontmatterFails.length === 0
+        ? `all ${allNames.length} SKILL.md frontmatter(s) parse`
+        : `${frontmatterFails.length} SKILL.md frontmatter(s) unparseable — fix the pointed line(s); the hub read paths fail-closed on these`,
+      details: frontmatterFails.length === 0 ? undefined : frontmatterFails,
+    })
     if (budget !== null) {
       const total = s.cost.ledger(0).totalTokens
       gates.push({ gate: 'budget', ok: total <= budget, detail: `${total} / ${budget} resident tokens${total > budget ? ' — run `aeksm cost` for recalls' : ''}` })

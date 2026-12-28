@@ -99,6 +99,63 @@ export function parseSkillMarkdownMetadata(text: string): SkillMarkdownMetadata 
   return metadata
 }
 
+/**
+ * Non-throwing frontmatter parseability check (fail-closed twin of
+ * `parseSkillMarkdownMetadata`, added after the 2026-12-29 macos-launchd-diagnose
+ * incident: an unquoted YAML scalar containing `:` — e.g. `description: …
+ * Bootstrap failed: 5: …` — makes `YAML.parse` throw `BLOCK_AS_IMPLICIT_KEY`,
+ * and one such file must be pinpointed, never allowed to take a whole-scan or
+ * whole-library read path down. Callers: the `aeksm check` gate, agent-adopt
+ * (rejects moving an unparseable skill into the hub), init's per-directory
+ * `invalid` report, and the cost ledger (degrades the entry instead of throwing).
+ */
+export type SkillFrontmatterCheck =
+  | { ok: true; metadata: SkillMarkdownMetadata }
+  | { ok: false; message: string; fileLine: number; fileColumn: number }
+
+export function checkSkillFrontmatter(text: string): SkillFrontmatterCheck {
+  try {
+    return { ok: true, metadata: parseSkillMarkdownMetadata(text) }
+  } catch (error) {
+    return {
+      ok: false,
+      message: error instanceof Error ? error.message : String(error),
+      ...frontmatterErrorPosition(text, error),
+    }
+  }
+}
+
+/**
+ * File coordinates of a frontmatter parse failure. The parser sees the text
+ * between the opening `---` and closing `---` as its own line 1+, so the file
+ * line is parser line + 1 (the opening `---`). YAMLError carries `linePos`;
+ * the message embeds `at line N, column M` as a fallback. A name-assertion
+ * failure (no yaml position) points at the frontmatter start.
+ */
+function frontmatterErrorPosition(text: string, error: unknown): { fileLine: number; fileColumn: number } {
+  const err = error as { linePos?: Array<{ line?: unknown; column?: unknown }> }
+  let parserLine: number | undefined
+  let parserColumn: number | undefined
+  if (Array.isArray(err?.linePos) && err.linePos.length > 0) {
+    if (typeof err.linePos[0].line === 'number') parserLine = err.linePos[0].line
+    if (typeof err.linePos[0].column === 'number') parserColumn = err.linePos[0].column
+  }
+  if (parserLine === undefined) {
+    const embedded = String(error instanceof Error ? error.message : error).match(/at line (\d+), column (\d+)/)
+    if (embedded !== null) {
+      parserLine = Number(embedded[1])
+      parserColumn = Number(embedded[2])
+    }
+  }
+  if (parserLine === undefined) {
+    // No parse position (e.g. `invalid_skill_name` from assertSafeSkillName):
+    // point at the frontmatter's `name:` line when present, else its start.
+    const nameLine = text.split('\n').findIndex(line => /^name:/.test(line))
+    return { fileLine: nameLine >= 0 ? nameLine + 1 : 1, fileColumn: 1 }
+  }
+  return { fileLine: parserLine + 1, fileColumn: parserColumn ?? 1 }
+}
+
 export type RegistrySafePatch = Pick<RegistryEntry, 'title' | 'category' | 'tags' | 'categories' | 'consumers' | 'source' | 'description'>
 
 export function validateRegistrySafePatch(patch: Partial<RegistrySafePatch>): Partial<RegistrySafePatch> {

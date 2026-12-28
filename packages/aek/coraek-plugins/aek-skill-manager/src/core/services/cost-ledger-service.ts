@@ -1,7 +1,7 @@
 import path from 'node:path'
 import type { DistributionTargetKind, CostSkillLine, CostPathGroup, CostLedgerError, CostSuggestion, CostScatteredSuggestion, CostSuggestions, CostLedger } from '../model/index.js'
 import { isBrokenSymlink, type FileSystemPort } from '../ports/filesystem.js'
-import { parseSkillFrontmatter } from './frontmatter-mirror.js'
+import { checkSkillFrontmatter } from '../../shared/validation.js'
 import type { DistributeService } from './distribute-service.js'
 
 /**
@@ -154,7 +154,14 @@ export class CostLedgerService {
     if (text === null) {
       return { error: { skill, runtimePath, reason: broken ? 'broken symlink' : 'SKILL.md unreadable' } }
     }
-    const { data } = parseSkillFrontmatter(text)
+    // One bad frontmatter must never take the ledger (and doctor, which embeds
+    // it) down: an unparseable SKILL.md degrades to a 0-count error row, the
+    // same posture as unreadable/broken entries above (2026-12-29 incident).
+    const check = checkSkillFrontmatter(text)
+    if (!check.ok) {
+      return { error: { skill, runtimePath, reason: `SKILL.md frontmatter unparseable at line ${check.fileLine} — ${check.message}` } }
+    }
+    const data = check.metadata
     const name = readableString(data.name) ?? skill
     const description = readableString(data.description)
     // Count the session-catalog form (what the model receives per message),
