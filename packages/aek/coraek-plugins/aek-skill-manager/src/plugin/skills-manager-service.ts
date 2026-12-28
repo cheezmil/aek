@@ -1,4 +1,6 @@
 import { Service } from '@deepseek-ai/cordis'
+import { homedir } from 'node:os'
+import { sep } from 'node:path'
 import type { Context } from '@cheezmil/coraek/types'
 import { resolveConfig, snapshotsOf, type AeksmPluginConfig } from '../config.js'
 import { createRuntimeServices, projectRootFromImportMeta, type RuntimeServices } from '../infra/runtime.js'
@@ -58,8 +60,8 @@ function engineFor(home: string | undefined): RuntimeServices {
  * The community-consensus dir convention: a global skills dir whose last two
  * path segments are `agents/skills` or `.agents/skills` (the multi-tool Agent
  * Skills location, e.g. `~/.agents/skills`). Such a dir is a SHARED location,
- * not one agent's runtime dir, so the console surfaces it as its own group —
- * it never renders as a per-agent row.
+ * not one agent's runtime dir — the console surfaces it as a FLAT row under
+ * the skill-manager family node (sibling of 首页/设置), never a per-agent row.
  */
 function lastPathSegments(p: string, n: number): string[] {
   return p.split(/[\\/]/).filter(Boolean).slice(-n)
@@ -68,6 +70,18 @@ function isCommunityDir(dir: string | null): boolean {
   if (dir === null) return false
   const segs = lastPathSegments(dir, 2)
   return segs.length === 2 && segs[1] === 'skills' && (segs[0] === 'agents' || segs[0] === '.agents')
+}
+
+/**
+ * Render a community dir's path in the copyable form the user expects
+ * (`~/.agents/skills/`): home-relative when under this host's home, plus a
+ * trailing directory separator. `undefined` for a non-community / unresolvable dir.
+ */
+function communityDirDisplay(dir: string | null): string | undefined {
+  if (dir === null) return undefined
+  const home = homedir()
+  const base = dir === home ? '~' : dir.startsWith(home + sep) ? '~' + dir.slice(home.length) : dir
+  return base + sep
 }
 
 export class SkillsManagerService extends Service {
@@ -131,12 +145,17 @@ export class SkillsManagerService extends Service {
     const detected = new Set(s.catalog.detected())
     return snapshot.agents
       .filter(agent => agent.id !== MANAGER_SKILL_NAME)
-      .map(agent => ({
-        id: agent.id,
-        label: agent.label,
-        detected: detected.has(agent.id),
-        community: isCommunityDir(agent.globalSkillsDir ? s.catalog.resolveGlobalDir(agent.id) : null),
-      }))
+      .map((agent) => {
+        const resolvedDir = agent.globalSkillsDir ? s.catalog.resolveGlobalDir(agent.id) : null
+        const community = isCommunityDir(resolvedDir)
+        return {
+          id: agent.id,
+          label: agent.label,
+          detected: detected.has(agent.id),
+          community,
+          communityPath: community ? communityDirDisplay(resolvedDir) : undefined,
+        }
+      })
   }
 
   /** Known project roots, newest distribution record first (the picker's prefill). */

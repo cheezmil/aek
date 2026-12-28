@@ -318,6 +318,11 @@ export function NavTree({
     const exGroupByTreeId = new Map<string, { group: TreeExtrasGroup; subgroup: NavSubgroup & { rootKey: NavGroup['key'] } }>()
     const exRowByTreeId = new Map<string, { row: TreeExtrasGroup['rows'][number]; group: TreeExtrasGroup; subgroup: NavSubgroup & { rootKey: NavGroup['key'] } }>()
     const exGroupIdsBySubgroup = new Map<string, string[]>()
+    /** Flat extras groups (m04192③ extension): their rows attach DIRECTLY to
+        the family group node (siblings of the host-published entries) — no
+        folder of their own. The row tree ids keep the group key as namespace
+        so a flat group and a folder group never collide under one family. */
+    const exFlatRowIdsBySubgroup = new Map<string, string[]>()
     for (const group of groups) {
       const prefixed = group.key === 'favorites'
       for (const subgroup of group.subgroups) {
@@ -331,15 +336,23 @@ export function NavTree({
         if (extras !== undefined && extras.length > 0) {
           const withRoot: NavSubgroup & { rootKey: NavGroup['key'] } = { ...subgroup, rootKey: group.key }
           const ids: string[] = []
+          const flatIds: string[] = []
           for (const extra of extras) {
-            const gid = exGroupId(subgroup.key, extra.key)
-            ids.push(gid)
-            exGroupByTreeId.set(gid, { group: extra, subgroup: withRoot })
             for (const row of extra.rows) {
               exRowByTreeId.set(exRowId(subgroup.key, extra.key, row.id), { row, group: extra, subgroup: withRoot })
             }
+            if (extra.flat === true) {
+              /* A flat group: no folder id — its rows join the family's direct
+                 children (after the entries, before the folder groups). */
+              flatIds.push(...extra.rows.map(row => exRowId(subgroup.key, extra.key, row.id)))
+            } else {
+              const gid = exGroupId(subgroup.key, extra.key)
+              ids.push(gid)
+              exGroupByTreeId.set(gid, { group: extra, subgroup: withRoot })
+            }
           }
-          exGroupIdsBySubgroup.set(subgroup.key, ids)
+          if (flatIds.length > 0) exFlatRowIdsBySubgroup.set(subgroup.key, flatIds)
+          if (ids.length > 0) exGroupIdsBySubgroup.set(subgroup.key, ids)
         }
       }
     }
@@ -355,6 +368,7 @@ export function NavTree({
       exGroupByTreeId,
       exRowByTreeId,
       exGroupIdsBySubgroup,
+      exFlatRowIdsBySubgroup,
       activeExtraFamilies,
       groupIds: groups.map(group => `${GROUP_PREFIX}${group.key}`),
     }
@@ -391,14 +405,16 @@ export function NavTree({
         const prefixed = subgroup.rootKey === 'favorites'
         const entryIds = subgroup.entries.map(entry => (prefixed ? `${FAV_ENTRY_PREFIX}${entry.id}` : entry.id))
         /* M round: after the entries, the family's published extras groups
-           (收藏项 has none — the view skips them). */
+           (收藏项 has none — the view skips them). Flat-group rows join the
+           family's direct children between the entries and the folder groups. */
+        const flatIds = prefixed ? [] : (current.exFlatRowIdsBySubgroup.get(subgroup.key) ?? [])
         const exIds = prefixed ? [] : (current.exGroupIdsBySubgroup.get(subgroup.key) ?? [])
         return {
           id: itemId,
           kind: 'group',
           label: subgroup.label,
           icon: subgroup.icon,
-          children: [...entryIds, ...exIds],
+          children: [...entryIds, ...flatIds, ...exIds],
           familyId: subgroup.familyId,
           rootKey: subgroup.rootKey,
         }
@@ -497,8 +513,9 @@ export function NavTree({
       if (subgroup !== undefined) {
         const prefixed = subgroup.rootKey === 'favorites'
         const entryIds = subgroup.entries.map(entry => (prefixed ? `${FAV_ENTRY_PREFIX}${entry.id}` : entry.id))
+        const flatIds = prefixed ? [] : (viewRef.current.exFlatRowIdsBySubgroup.get(subgroup.key) ?? [])
         const exIds = prefixed ? [] : (viewRef.current.exGroupIdsBySubgroup.get(subgroup.key) ?? [])
-        return [...entryIds, ...exIds]
+        return [...entryIds, ...flatIds, ...exIds]
       }
       if (itemId.startsWith(EX_GROUP_PREFIX)) {
         const exGroup = viewRef.current.exGroupByTreeId.get(itemId)
@@ -533,8 +550,9 @@ export function NavTree({
         if (group.subgroups.length > 0) folders.push(`${GROUP_PREFIX}${group.key}`)
         for (const subgroup of group.subgroups) {
           if (subgroup.entries.length > 0) folders.push(subgroup.key)
-          /* M round: the family's published extras groups open too. */
-          if (group.key !== 'favorites') for (const extra of subgroup.extras ?? []) folders.push(exGroupId(subgroup.key, extra.key))
+          /* M round: the family's published extras groups open too (flat
+             groups have no folder of their own — their rows ride the family). */
+          if (group.key !== 'favorites') for (const extra of subgroup.extras ?? []) if (extra.flat !== true) folders.push(exGroupId(subgroup.key, extra.key))
         }
       }
       return folders
@@ -547,7 +565,7 @@ export function NavTree({
       if (group.key === 'favorites') continue
       const owning = group.subgroups.find(sub => sub.entries.some(entry => entry.id === active))
       if (owning !== undefined) {
-        for (const extra of owning.extras ?? []) folders.push(exGroupId(owning.key, extra.key))
+        for (const extra of owning.extras ?? []) if (extra.flat !== true) folders.push(exGroupId(owning.key, extra.key))
         break
       }
     }
@@ -687,6 +705,9 @@ export function NavTree({
       if (group.key === 'favorites') continue
       for (const sub of group.subgroups) {
         for (const extra of sub.extras ?? []) {
+          /* A flat group has no folder of its own — its active row shows as
+             soon as the family group is open (the active-chain effect above). */
+          if (extra.flat === true) continue
           if (!extra.rows.some(row => row.active === true)) continue
           const instance = tree.getItemInstance(exGroupId(sub.key, extra.key)) as ItemInstance<NavItemData> | undefined
           if (instance !== undefined && instance.isFolder() && !instance.isExpanded()) instance.expand()
@@ -703,7 +724,7 @@ export function NavTree({
         `${GROUP_PREFIX}${group.key}`,
         ...group.subgroups.flatMap(sub => [
           sub.key,
-          ...(group.key === 'favorites' ? [] : (sub.extras ?? []).map(extra => exGroupId(sub.key, extra.key))),
+          ...(group.key === 'favorites' ? [] : (sub.extras ?? []).filter(extra => extra.flat !== true).map(extra => exGroupId(sub.key, extra.key))),
         ]),
       ]
       for (const id of ids) {
@@ -729,7 +750,9 @@ export function NavTree({
     const data = item.getItemData()
     if (data === undefined || data.id === VROOT) return null
     /* 0 = ROOT GROUP folder, 1 = family GROUP folder, 2 = ENTRY or an
-       extras-group folder (M round), 3 = an extras row (M round). */
+       extras-group folder (M round) or a FLAT extras row (it attaches to the
+       family directly, no folder of its own), 3 = an extras row under a
+       non-flat extras-group folder (M round). */
     const level = item.getItemMeta().level
     const isEntry = data.kind === 'entry'
     /** The raw id the row represents (entries: their panel id; groups: the family id). */

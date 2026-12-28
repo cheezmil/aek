@@ -247,6 +247,16 @@ export function AgentWorkspaceView() {
       notify('error', t('skills.ws.addSkills'))
     }
   }
+  // The community-consensus dir notice: copy its `~/.agents/skills/`-style
+  // path to the clipboard (the SPA iframe is a secure context, so the
+  // clipboard API is available; a failure just skips the toast).
+  const copyCommunityPath = async (): Promise<void> => {
+    if (agent?.communityPath === undefined) return
+    try {
+      await navigator.clipboard.writeText(agent.communityPath)
+      notify('ok', t('skills.copied'))
+    } catch { /* clipboard unavailable — no toast */ }
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -266,6 +276,30 @@ export function AgentWorkspaceView() {
         <PanelCard className="flex items-center gap-2 p-3 text-sm text-danger">
           <Icon name="shield" size={15} />
           {t('skills.nav.agentUnknown')}
+        </PanelCard>
+      )}
+
+      {/* The community-consensus dir (the multi-tool Agent Skills location,
+          `~/.agents/skills/`): aeksm has TAKEN IT OVER — the path is shown
+          with a copy affordance so the user can point other tools at it. */}
+      {agent?.community === true && agent.communityPath !== undefined && (
+        <PanelCard className="flex items-center gap-2.5 p-3 text-sm">
+          <Icon name="shield" size={15} className="shrink-0 text-muted-foreground" />
+          <span className="min-w-0 flex-1 truncate text-muted-foreground">
+            {tf('skills.community.takenOver', { label: agent.label })}
+          </span>
+          <code className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-2xs text-foreground">
+            {agent.communityPath}
+          </code>
+          <button
+            type="button"
+            onClick={copyCommunityPath}
+            aria-label={t('skills.copyPath')}
+            title={t('skills.copyPath')}
+            className="shrink-0 rounded p-1 text-muted-foreground transition-[color] duration-150 ease-aek-out hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+          >
+            <Icon name="copy" size={13} />
+          </button>
         </PanelCard>
       )}
 

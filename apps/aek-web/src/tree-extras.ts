@@ -46,10 +46,20 @@ export type TreeExtrasRow = {
 export type TreeExtrasGroup = {
   /** Stable group key within the family (e.g. 'agents'). */
   key: string
-  /** Folder title (already translated). */
+  /** Folder title (already translated). Ignored when `flat` (a flat group
+   *  renders no folder of its own — its rows attach directly to the family). */
   title: string
   /** Folder icon. */
   icon: IconName
+  /**
+   * A FLAT group renders NO folder of its own: its rows attach directly to
+   * the family group node, as siblings of the family's host-published
+   * entries (首页 / 设置 / …) and the non-flat extras-group folders. Use for
+   * a single conceptual row that belongs to the family itself (e.g. the
+   * skill-manager's shared community-consensus dir) rather than a named
+   * sub-collection.
+   */
+  flat?: boolean
   rows: TreeExtrasRow[]
 }
 

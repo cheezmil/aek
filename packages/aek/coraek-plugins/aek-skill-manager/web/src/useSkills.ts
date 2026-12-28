@@ -51,9 +51,15 @@ export interface AgentInfo {
   label: string
   detected: boolean
   /** A community/consensus dir (the Agent Skills convention `…/agents/skills`
-   *  or `…/.agents/skills`): a SHARED location, surfaced as its own group,
-   *  never as a per-agent runtime row. */
+   *  or `…/.agents/skills`): a SHARED location, surfaced flat under the
+   *  family node, never as a per-agent runtime row. */
   community?: boolean
+  /**
+   * The community dir's path, rendered for copy (`~/.agents/skills/`-style,
+   * home-relative when under the host's home). Set ONLY for community
+   * agents — the SPA's "已被接管" notice shows it with a copy affordance.
+   */
+  communityPath?: string
 }
 
 /** One physical distribution target for a skill (the `DistributionTarget` wire shape). */

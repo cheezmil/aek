@@ -55,10 +55,16 @@ export interface TreeExtrasRow {
 export interface TreeExtrasGroup {
   /** Stable group key within the family (e.g. 'agents'). */
   key: string
-  /** Folder title (already translated). */
+  /** Folder title (already translated). Ignored when `flat`. */
   title: string
   /** Folder glyph name. */
   icon?: string
+  /**
+   * A FLAT group renders no folder of its own: its rows attach directly to
+   * the family group node, as siblings of the family's host-published
+   * entries (mirrors the host's `TreeExtrasGroup.flat`).
+   */
+  flat?: boolean
   rows: TreeExtrasRow[]
 }
 

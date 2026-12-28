@@ -58,6 +58,16 @@ import {
 } from '@/components/beui/animated-toast-stack'
 
 /**
+ * The catalog id of the dedicated 社区共识中心目录 handle (the aek local
+ * addition `agents-consensus`, `~/.agents/skills`). When several catalog
+ * agents share the same community dir, that handle is the ONE row we surface
+ * (its label is the consensus dir's display name); the other sharing agents
+ * are subsumed under it. A stable catalog local-addition id, not a magic
+ * path — see `src/core/catalog/local-additions.ts`.
+ */
+const CONSENSUS_AGENT_ID = 'agents-consensus'
+
+/**
  * The skill-manager panel — the SPA root face (m04192③).
  *
  * The host embeds this document at its declared `aek.panels` URL
@@ -254,7 +264,25 @@ function SkillsPanelBody({ skills }: { skills: ReturnType<typeof useSkills> }) {
       className: agent.detected ? undefined : 'opacity-60',
     })
     const perAgent = overview.agents.filter(agent => !agent.community)
+    // The multi-tool Agent Skills location (`~/.agents/skills`) is SHARED by
+    // many catalog agents (zed, cline, codex, warp, … all resolve there), so
+    // surface it as ONE row — never one per sharing agent. Collapse the
+    // community agents to a single representative per distinct community dir,
+    // preferring the dedicated `agents-consensus` 社区共识中心目录 handle when
+    // it covers the dir so the row carries that label (its iconUrl falls back
+    // to the group's `icon` glyph; `communityPath` is the copyable notice path).
     const community = overview.agents.filter(agent => agent.community)
+    const communityRows = (() => {
+      const byPath = new Map<string, TreeExtrasRow>()
+      for (const agent of community) {
+        const key = agent.communityPath ?? agent.id
+        const row = makeRow(agent)
+        // The consensus handle overwrites any earlier row for its dir; every
+        // other sharing agent lands only if it is the first seen for that dir.
+        if (agent.id === CONSENSUS_AGENT_ID || byPath.get(key) === undefined) byPath.set(key, row)
+      }
+      return [...byPath.values()]
+    })()
     const groups: TreeExtrasGroup[] = [{
       key: 'agents',
       title: t('skills.nav.globalWorkspace'),
@@ -270,13 +298,17 @@ function SkillsPanelBody({ skills }: { skills: ReturnType<typeof useSkills> }) {
     }]
     // Community / consensus dirs (the multi-tool Agent Skills location,
     // `…/agents/skills` or `…/.agents/skills`) are SHARED, not per-agent
-    // runtime dirs — they get their own group, never under 各个agent.
-    if (community.length > 0) {
+    // runtime dirs — they publish as a FLAT group: their rows attach directly
+    // to the family node (siblings of the 首页/设置 entries), never nested
+    // inside the 各个agent folder. The folder title is unused (flat renders
+    // no folder); `icon` still feeds the row's glyph fallback.
+    if (communityRows.length > 0) {
       groups.push({
         key: 'community',
-        title: t('skills.nav.sharedDir'),
+        title: '',
+        flat: true,
         icon: 'globe',
-        rows: community.map(makeRow),
+        rows: communityRows,
       })
     }
     setTreeExtras('skills', groups)

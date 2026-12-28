@@ -87,10 +87,16 @@ export interface SerializedExtrasRow {
 export interface SerializedExtrasGroup {
   /** Stable group key within the family (e.g. 'agents'). */
   key: string
-  /** Folder title (translated). */
+  /** Folder title (translated). Ignored when `flat`. */
   title: string
   /** Folder glyph (a console `IconName`; unknown degrades to the family's). */
   icon?: string
+  /**
+   * A FLAT group renders no folder of its own — its rows attach directly to
+   * the family group node, as siblings of the family's host-published
+   * entries. (The host's `TreeExtrasGroup.flat`; see `tree-extras.ts`.)
+   */
+  flat?: boolean
   rows: SerializedExtrasRow[]
 }
 
@@ -182,6 +188,10 @@ function publish(panelId: string, family: string, groups: SerializedExtrasGroup[
       key: group.key,
       title: group.title,
       icon: isKnownIcon(groupIcon) ? groupIcon : 'puzzle',
+      /* A flat group (its rows attach directly to the family, no folder of
+         their own) carries the flag across the boundary; the SPA's `flat`
+         key is plain data. */
+      flat: group.flat === true,
       rows: group.rows.map((row) => {
         const rowIcon = row.icon ?? ''
         return ({
