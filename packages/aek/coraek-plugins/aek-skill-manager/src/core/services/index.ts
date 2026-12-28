@@ -9,6 +9,7 @@ import { InstallService } from './install-service.js'
 import { UpdateService } from './update-service.js'
 import { DoctorService } from './doctor-service.js'
 import { ActivityService } from './activity-service.js'
+import { AgentAdoptService } from './agent-adopt-service.js'
 import { PackageService } from './package-service.js'
 import { SkillHomeResolver } from './skill-home-resolver.js'
 import { AdoptService } from './adopt-service.js'
@@ -85,6 +86,9 @@ export function createCoreServices(options: CoreServicesOptions) {
   const security = new SecurityScanService(options.fs, home)
   const doctor = new DoctorService(options.fs, options.git, home, registry, distribute, catalog, cost, security)
   const activity = new ActivityService(options.fs, options.git, home)
+  // Agent-dir adopt (m03318②): takes foreign skills out of DETECTED agents'
+  // own dirs into the hub; pool agents are refused here (pool-discovery).
+  const agentAdopt = new AgentAdoptService(options.fs, home, registry, catalog, distribute, activity)
   const adopt = new AdoptService()
   const migration = new MigrationService(options.fs, home, distribute, catalog)
   const backups = new BackupService(options.fs, home, registry, distribute)
@@ -111,6 +115,7 @@ export function createCoreServices(options: CoreServicesOptions) {
     update,
     doctor,
     activity,
+    agentAdopt,
     adopt,
     migration,
     init,
@@ -136,6 +141,8 @@ export { InstallService } from './install-service.js'
 export { UpdateService } from './update-service.js'
 export { DoctorService } from './doctor-service.js'
 export { ActivityService } from './activity-service.js'
+export { AgentAdoptService } from './agent-adopt-service.js'
+export type { AgentAdoptAction, AgentAdoptItem, AgentAdoptPreview, AgentAdoptResult, AgentAdoptSkippedAgent } from './agent-adopt-service.js'
 export { PackageService } from './package-service.js'
 export { SkillHomeResolver } from './skill-home-resolver.js'
 export { AdoptService } from './adopt-service.js'

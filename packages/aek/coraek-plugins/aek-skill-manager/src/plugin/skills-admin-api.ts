@@ -19,6 +19,8 @@
  *   - `POST /api/aek/skills/update`      → update one source group or selected skills (428 without `confirm`)
   *   - `GET  /api/aek/skills/categories`  → the hub's category vocabulary with per-category counts
   *   - `POST /api/aek/skills/categories`  → one category-axis change `{ action: set|add|remove|rename|delete, … }` (428 without `confirm`)
+ *   - `GET  /api/aek/skills/agent-adopt`  → which detected agents' own dirs hold skills the hub lacks (read-only preview)
+ *   - `POST /api/aek/skills/agent-adopt`   → take those skills over into the hub + re-link the agents (428 without `confirm`)
  *
  * The write surface follows the console's write-confirm rule: a mutating call
  * without `confirm: true` is a `428 confirm-required`, mirroring
@@ -403,6 +405,44 @@ export function registerSkillsManagerApi(ctx: Context, svc: SkillsManagerService
           if (req.method === 'GET') {
             const result = engineCall(() => svc.categoryCounts())
             sendReadResult(res, result, data => ({ categories: data }))
+            return
+          }
+          res.setHeader('allow', 'GET, POST')
+          sendJson(res, 405, { code: 'method-not-allowed', message: 'GET or POST only' })
+        },
+      }),
+      server.register({
+        kind: 'exact',
+        path: `${SKILLS_API}/agent-adopt`,
+        handler: async (req, res) => {
+          if (req.method === 'POST') {
+            const body = await readJsonBody(req)
+            if (body?.confirm !== true) {
+              sendJson(res, 428, { code: 'confirm-required', message: 'agent-dir adopt is a write operation: resend with confirm: true' })
+              return
+            }
+            const agent = typeof body.agent === 'string' ? body.agent : undefined
+            const result = engineCall(() => svc.agentAdopt(agent))
+            sendWriteResult(res, result)
+            return
+          }
+          if (req.method === 'GET') {
+            // Parse the optional `?agent=<id>` off the raw request URL (no node:url import).
+            let agent: string | undefined
+            const rawUrl = (req as unknown as { url?: string }).url
+            if (typeof rawUrl === 'string') {
+              const qIndex = rawUrl.indexOf('?')
+              if (qIndex >= 0) {
+                for (const pair of rawUrl.slice(qIndex + 1).split('&')) {
+                  const eq = pair.indexOf('=')
+                  if (eq <= 0 || pair.slice(0, eq) !== 'agent') continue
+                  agent = decodeURIComponent(pair.slice(eq + 1))
+                  break
+                }
+              }
+            }
+            const result = engineCall(() => svc.agentAdoptPreview(agent))
+            sendReadResult(res, result, data => ({ ...data }))
             return
           }
           res.setHeader('allow', 'GET, POST')

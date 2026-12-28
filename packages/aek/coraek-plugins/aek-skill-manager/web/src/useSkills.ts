@@ -189,6 +189,41 @@ export interface WriteResponseDoc {
   data?: { takenOver?: DistributeTakenOver[] }
 }
 
+/** One agent-adopt plan item: an entry in a detected agent's OWN skills dir,
+ *  classified against the hub (`GET /api/aek/skills/agent-adopt`). */
+export interface AgentAdoptItem {
+  agent: string
+  agentDir: string
+  name: string
+  action: 'move-new' | 'ingest-link' | 'overwrite-hub' | 'drop-stale' | 'keep-foreign' | 'skip'
+  detail: string
+}
+
+/** The read-only agent-adopt preview. */
+export interface AgentAdoptPreview {
+  items: AgentAdoptItem[]
+  skippedAgents: Array<{ agent: string; reason: string }>
+  wouldRegister: string[]
+}
+
+/** The agent-adopt execution report (`POST /api/aek/skills/agent-adopt`). */
+export interface AgentAdoptResult {
+  applied: AgentAdoptItem[]
+  registered: string[]
+  redistributed: Array<{ agent: string; skills: string[] }>
+  backupDir: string | null
+  skippedAgents: Array<{ agent: string; reason: string }>
+  noChange: boolean
+}
+
+/** The host write-response envelope for the agent-adopt POST. */
+export interface AgentAdoptWriteDoc {
+  ok?: boolean
+  message?: string
+  code?: string
+  data?: AgentAdoptResult
+}
+
 /** The live skill-hub state. */
 export interface SkillsState {
   overview: SkillsOverview | undefined
@@ -218,6 +253,13 @@ export interface SkillsState {
   renameCategory: (from: string, to: string) => Promise<boolean>
   /** ⑥ (m00001): delete one domain category from every skill (host-authoritative). */
   deleteCategory: (category: string) => Promise<boolean>
+  /** m03318②: the read-only agent-adopt preview (which agents' own dirs hold skills the hub lacks). */
+  agentAdoptPreview: () => Promise<AgentAdoptPreview | undefined>
+  /** The last successful agent-adopt preview (fetched on load + after writes; undefined until then). */
+  agentAdoptPreviewNow: AgentAdoptPreview | undefined
+  /** m03318②: take the foreign skills over into the hub and re-link the agents.
+   *  Pass `agentId` to scope the adopt to a single agent's own dir. */
+  agentAdopt: (agentId?: string) => Promise<{ ok: boolean; result: AgentAdoptResult | undefined }>
 }
 
 /**
@@ -291,6 +333,57 @@ export function useSkills(refreshSignal = 0): SkillsState {
     return (await response.json()) as SkillDetail
   }, [])
 
+  // m03318②: the agent-adopt preview — a READ face, re-fetched whenever the
+  // overview lands (so the per-agent adopt banner never goes stale after a
+  // distribute/undistribute).
+  const [agentAdoptPreviewNow, setAgentAdoptPreviewNow] = useState<AgentAdoptPreview | undefined>(undefined)
+  const agentAdoptPreview = useCallback(async (): Promise<AgentAdoptPreview | undefined> => {
+    try {
+      const response = await fetch(`${SKILLS_API}/agent-adopt`)
+      if (!response.ok) return undefined
+      const doc = (await response.json()) as Partial<AgentAdoptPreview>
+      return { items: doc.items ?? [], skippedAgents: doc.skippedAgents ?? [], wouldRegister: doc.wouldRegister ?? [] }
+    } catch {
+      return undefined
+    }
+  }, [])
+  const refreshAgentAdoptPreview = useCallback((): void => {
+    void agentAdoptPreview().then(setAgentAdoptPreviewNow)
+  }, [agentAdoptPreview])
+  useEffect(() => {
+    if (overview !== undefined) refreshAgentAdoptPreview()
+  }, [overview, refreshAgentAdoptPreview])
+
+  const agentAdopt = useCallback(async (agentId?: string): Promise<{ ok: boolean; result: AgentAdoptResult | undefined }> => {
+    setBusy(true)
+    setLastWrite(undefined)
+    lastWriteRef.current = undefined
+    try {
+      const response = await fetch(`${SKILLS_API}/agent-adopt`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(agentId !== undefined ? { confirm: true, agent: agentId } : { confirm: true }),
+      })
+      const doc = (await response.json().catch(() => undefined)) as AgentAdoptWriteDoc | undefined
+      const ok = response.ok && doc?.ok !== false
+      const last = { ok, message: ok ? 'done' : doc?.message ?? doc?.code ?? `HTTP ${response.status}`, takenOver: [] as DistributeTakenOver[] }
+      lastWriteRef.current = last
+      setLastWrite({ ok: last.ok, message: last.message })
+      if (ok) {
+        refresh()
+        refreshAgentAdoptPreview()
+      }
+      return { ok, result: ok ? (doc?.data ?? undefined) : undefined }
+    } catch {
+      const last = { ok: false, message: 'network', takenOver: [] as DistributeTakenOver[] }
+      lastWriteRef.current = last
+      setLastWrite({ ok: false, message: 'network' })
+      return { ok: false, result: undefined }
+    } finally {
+      setBusy(false)
+    }
+  }, [refresh, refreshAgentAdoptPreview])
+
   const write = useCallback(async (action: string, body: Record<string, unknown>): Promise<boolean> => {
     setBusy(true)
     setLastWrite(undefined)
@@ -340,6 +433,9 @@ export function useSkills(refreshSignal = 0): SkillsState {
     lastWriteNow: () => lastWriteRef.current,
     refresh,
     refreshDetail,
+    agentAdoptPreview,
+    agentAdoptPreviewNow,
+    agentAdopt,
     distribute: request =>
       write('distribute', { mode: distributeMode, ...request }).then(ok => ({
         ok,

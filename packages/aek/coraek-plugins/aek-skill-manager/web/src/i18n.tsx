@@ -163,6 +163,12 @@ const ZH: Record<string, string | undefined> = {
   // m02891①: the community dir is a shared multi-tool location aeksm took
   //  over — its empty state must not read like a per-agent install list.
   'skills.community.empty': '该共享目录由 aeksm 接管：其他工具写入此目录的技能会被自动收编进技能库；当前没有技能分发到这里',
+  // m03318②: a detected agent's OWN skills dir can hold skills the hub lacks;
+  //  the per-agent banner names them and offers the one-shot adopt.
+  'skills.adopt.banner': '该 Agent 目录里有 {n} 个技能尚未归入技能中心，将被自动接管',
+  'skills.adopt.hint': '接管后会归入技能中心，此 Agent 通过托管分发条目继续使用它们',
+  'skills.adopt.button': '现在接管',
+  'skills.adopt.ok': '已接管 {n} 个外域技能',
   'skills.ws.addSkills': '添加 Skills',
   'skills.ws.addTitle': '为 {agent} 添加 Skills',
   'skills.ws.remove': '移除',
@@ -464,6 +470,11 @@ const EN: Record<string, string | undefined> = {
   // m02891①: the community dir is a shared multi-tool location aeksm took
   //  over — its empty state must not read like a per-agent install list.
   'skills.community.empty': 'This shared directory is managed by aeksm: skills written to it by other tools are adopted into the skill library; no skill is distributed here yet',
+  // m03318②: a detected agent's OWN skills dir can hold skills the hub lacks.
+  'skills.adopt.banner': '{n} skill(s) in this agent\'s dir aren\'t in the skill center — they will be taken over',
+  'skills.adopt.hint': 'After adoption they live in the skill center; this agent keeps access through a managed distribution entry',
+  'skills.adopt.button': 'Take over now',
+  'skills.adopt.ok': 'Took over {n} foreign skill(s)',
   'skills.ws.addSkills': 'Add Skills',
   'skills.ws.addTitle': 'Add Skills to {agent}',
   'skills.ws.remove': 'Remove',

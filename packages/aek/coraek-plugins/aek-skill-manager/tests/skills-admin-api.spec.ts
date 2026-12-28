@@ -305,8 +305,9 @@ describe('admin-face route bookkeeping', () => {
       `${SKILLS_API}/add`,
       `${SKILLS_API}/update`,
       `${SKILLS_API}/categories`,
+      `${SKILLS_API}/agent-adopt`,
     ])
-    expect(routes.length).toBe(9)
+    expect(routes.length).toBe(10)
     for (const path of expected) expect(routes.some(route => route.path === path), path).toBe(true)
   })
 })

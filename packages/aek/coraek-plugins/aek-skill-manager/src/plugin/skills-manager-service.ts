@@ -239,6 +239,28 @@ export class SkillsManagerService extends Service {
     return this.services().distribute.undistribute(request)
   }
 
+  /**
+   * Agent-dir adopt preview (operator ask m03318②): every DETECTED agent's own
+   * skills dir scanned against the hub — which entries the hub would take over
+   * (move-new / ingest-link / overwrite-hub / drop-stale) and which agents are
+   * skipped (shared-pool ones stay owned by `pool reconcile`). Read-only.
+   * Pass `agentId` to scope the plan to a single agent.
+   */
+  agentAdoptPreview(agentId?: string) {
+    return this.services().agentAdopt.preview(agentId)
+  }
+
+  /**
+   * Agent-dir adopt: take the foreign skills out of the detected agents' own
+   * dirs into the hub (backed up under `.backups/agent-adopt-<stamp>`),
+   * register them, and re-distribute them to the adopting agents so each
+   * agent keeps its access through a managed entry. Scoped to one agent
+   * when `agentId` is passed.
+   */
+  agentAdopt(agentId?: string) {
+    return this.services().agentAdopt.adopt(agentId)
+  }
+
   /** `aeksm add <source>` — discover + install; `all` = empty selector list = everything discovered. */
   add(source: string, options?: { all?: boolean; skills?: string[]; overwrite?: boolean; allowInsecureHttp?: boolean }) {
     const s = this.services()

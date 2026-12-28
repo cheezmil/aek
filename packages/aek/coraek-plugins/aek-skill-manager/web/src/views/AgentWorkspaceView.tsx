@@ -258,6 +258,18 @@ export function AgentWorkspaceView() {
     } catch { /* clipboard unavailable — no toast */ }
   }
 
+  // m03318②: this agent's OWN dir may hold skills the hub lacks — the read-only
+  //  preview (refetched on every overview load) is filtered to THIS agent and
+  //  to the mutating actions, so the banner names exactly what the one-shot
+  //  adopt would take over.
+  const previewItems = skills.agentAdoptPreviewNow?.items ?? []
+  const foreignHere = previewItems.filter(item => item.agent === agentId && item.action !== 'skip' && item.action !== 'keep-foreign')
+  const adoptForeignHere = async () => {
+    const { ok } = await skills.agentAdopt(agentId)
+    if (ok) notify('ok', tf('skills.adopt.ok', { n: String(foreignHere.length) }))
+    else notify('error', skills.lastWrite?.message ?? skills.lastWriteNow()?.message ?? 'agent adopt failed')
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <ViewHeader
@@ -276,6 +288,26 @@ export function AgentWorkspaceView() {
         <PanelCard className="flex items-center gap-2 p-3 text-sm text-danger">
           <Icon name="shield" size={15} />
           {t('skills.nav.agentUnknown')}
+        </PanelCard>
+      )}
+
+      {/* m03318②: foreign skills in THIS agent's own dir (not yet in the skill
+          center) — flagged for automatic takeover, with a one-shot adopt. */}
+      {foreignHere.length > 0 && agent !== undefined && (
+        <PanelCard className="flex flex-col gap-2 p-3 text-sm">
+          <div className="flex items-center gap-2">
+            <Icon name="shield" size={15} className="shrink-0 text-muted-foreground" />
+            <span className="min-w-0 flex-1 text-muted-foreground">{tf('skills.adopt.banner', { n: String(foreignHere.length) })}</span>
+            <Button variant="secondary" size="sm" disabled={skills.busy} onClick={() => { void adoptForeignHere() }}>
+              {t('skills.adopt.button')}
+            </Button>
+          </div>
+          <div className="flex flex-wrap gap-1">
+            {foreignHere.map(item => (
+              <Badge key={item.name} variant="secondary" className="tabular-nums text-2xxs">{item.name}</Badge>
+            ))}
+          </div>
+          <p className="text-2xs text-text-muted">{t('skills.adopt.hint')}</p>
         </PanelCard>
       )}
 
