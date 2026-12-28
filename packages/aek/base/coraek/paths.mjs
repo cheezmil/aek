@@ -24,29 +24,23 @@
  * The on-disk format is JSON5 (2026-12-22: no more YAML anywhere in AEK):
  * machine writes are canonical JSON with a `//` comment header, and the read
  * side is JSON5-tolerant, so a hand edit that adds a comment, a trailing
- * comma, an unquoted key or a single-quoted string still parses. A legacy
- * `aek.yaml` (pre-JSON5) is migrated on the first read: it is parsed by the
- * subset parser below, re-serialized as JSON5, and the twin is unlinked.
+ * comma, an unquoted key or a single-quoted string still parses.
  *
  * The module stays plain ESM and dependency-light: `@cheezmil/coraek/home`
  * is imported directly by bin bootstraps and installed tarballs. The only
  * runtime import is `json5` (a declared coraek dependency) for the tolerant
- * read side; the legacy writer path keeps the tiny `parseYamlSubset` reader so
- * pre-JSON5 installs keep working without any other tooling.
+ * read side.
  *
  * @module @cheezmil/coraek/paths
  */
 
 import JSON5 from 'json5'
-import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import { homedir } from 'node:os'
 
 /** File name of the manifest inside the container. */
 export const AEK_MANIFEST_FILENAME = 'aek.json5'
-
-/** Pre-JSON5 legacy manifest twin (migrated on first read, then unlinked). */
-export const AEK_MANIFEST_LEGACY_FILENAME = 'aek.yaml'
 
 /** Manifest schema version understood by this module. */
 export const AEK_MANIFEST_VERSION = 1
@@ -121,175 +115,9 @@ export function resolveManifestPath(base, value) {
 }
 
 /**
- * Drop a trailing comment from a YAML line, honouring quotes.
- * @param {string} line - raw line.
- * @returns {string} the line without its comment.
- */
-function stripComment(line) {
-  let inSingle = false
-  let inDouble = false
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i]
-    if (ch === "'" && !inDouble) inSingle = !inSingle
-    else if (ch === '"' && !inSingle) inDouble = !inDouble
-    else if (ch === '#' && !inSingle && !inDouble && (i === 0 || /\s/u.test(line[i - 1]))) {
-      return line.slice(0, i)
-    }
-  }
-  return line
-}
-
-/**
- * Interpret a scalar token.
- * @param {string} raw - trimmed token.
- * @returns {string | number | boolean | null} the value.
- */
-function parseScalar(raw) {
-  const text = raw.trim()
-  if (text === '' || text === '~' || text === 'null') return null
-  if (text === 'true') return true
-  if (text === 'false') return false
-  if (/^-?\d+$/u.test(text)) return Number.parseInt(text, 10)
-  if (/^-?\d*\.\d+$/u.test(text)) return Number.parseFloat(text)
-  if ((text.startsWith('"') && text.endsWith('"') && text.length > 1)) {
-    // BI round: a double-quoted scalar is a JSON string — JSON escapes
-    // (\", \\, \n, \uXXXX) are valid in YAML double-quoted style too, and
-    // JSON.parse round-trips all of them. The web-storage dumper writes
-    // exactly these scalars; the legacy slice+replace below is only a
-    // fallback for a double-quoted token that is not valid JSON.
-    try {
-      return JSON.parse(text)
-    } catch {
-      return text.slice(1, -1).replace(/\\"/gu, '"')
-    }
-  }
-  if ((text.startsWith("'") && text.endsWith("'") && text.length > 1)) {
-    return text.slice(1, -1).replace(/''/gu, "'")
-  }
-  return text
-}
-
-/**
- * Parse the YAML subset used by the manifest.
- *
- * Supported: nested mappings by indentation, `<key>: <scalar>` pairs, `- item`
- * lists, `#` comments, single/double quoted strings, `~`/`null`, booleans and
- * numbers. Anything else (anchors, flow collections, multi-line scalars) is
- * rejected with a line number instead of being silently misread — a manifest
- * that half-works is worse than one that refuses.
- * @param {string} text - file contents.
- * @param {string} [file] - file name used in error messages.
- * @returns {Record<string, unknown>} the parsed document.
- */
-export function parseYamlSubset(text, file = '<manifest>') {
-  const trimmedAll = text.trimStart()
-  if (trimmedAll.startsWith('{')) {
-    try {
-      return /** @type {Record<string, unknown>} */ (JSON.parse(text))
-    } catch (error) {
-      throw new SyntaxError(`${file}: 看起来是 JSON 但解析失败 — ${String(error)}`)
-    }
-  }
-
-  /** @type {{ indent: number, text: string, line: number }[]} */
-  const rows = []
-  text.split(/\r?\n/u).forEach((raw, index) => {
-    const withoutComment = stripComment(raw)
-    if (withoutComment.trim() === '') return
-    rows.push({
-      indent: withoutComment.length - withoutComment.trimStart().length,
-      text: withoutComment.trim(),
-      line: index + 1,
-    })
-  })
-
-  let cursor = 0
-
-  /** @param {number} indent @returns {unknown} */
-  function parseBlock(indent) {
-    if (rows[cursor] && /^-\s|^-$/u.test(rows[cursor].text)) return parseList(indent)
-    /** @type {Record<string, unknown>} */
-    const obj = {}
-    while (cursor < rows.length && rows[cursor].indent === indent) {
-      const row = rows[cursor]
-      if (row.text.startsWith('- ')) {
-        throw new SyntaxError(`${file}:${row.line}: 同一层混用了映射和列表`)
-      }
-      let key
-      let rest
-      if (row.text.startsWith('"')) {
-        // BI round: a double-quoted key (`"a:b": "v"`) — the plain `[^:]+`
-        // regex below would stop at the colon INSIDE the quotes. Scan the
-        // JSON-quoted token (honouring \" escapes), then expect `:`.
-        let i = 1
-        let token = '"'
-        while (i < row.text.length) {
-          const ch = row.text[i]
-          if (ch === '\\' && i + 1 < row.text.length) {
-            token += row.text.slice(i, i + 2)
-            i += 2
-            continue
-          }
-          token += ch
-          i += 1
-          if (ch === '"') break
-        }
-        if (!token.endsWith('"')) {
-          throw new SyntaxError(`${file}:${row.line}: 双引号键没有闭合（"${row.text}"）`)
-        }
-        const after = /^\s*:(?:\s+(.*))?$/u.exec(row.text.slice(i))
-        if (!after) {
-          throw new SyntaxError(`${file}:${row.line}: 期望 "key: value"，实际 "${row.text}"`)
-        }
-        key = String(parseScalar(token) ?? '')
-        rest = (after[1] ?? '').trim()
-      } else {
-        const match = /^([^:]+):(?:\s+(.*))?$/u.exec(row.text)
-        if (!match) throw new SyntaxError(`${file}:${row.line}: 期望 "key: value"，实际 "${row.text}"`)
-        key = String(parseScalar(match[1].trim()) ?? '').trim()
-        rest = (match[2] ?? '').trim()
-      }
-      cursor++
-      if (rest === '') {
-        if (cursor < rows.length && rows[cursor].indent > indent) {
-          obj[key] = parseBlock(rows[cursor].indent)
-        } else {
-          obj[key] = null
-        }
-      } else {
-        obj[key] = parseScalar(rest)
-        if (cursor < rows.length && rows[cursor].indent > indent) {
-          throw new SyntaxError(`${file}:${rows[cursor].line}: 意外的缩进（"${key}" 已经有了标量值）`)
-        }
-      }
-    }
-    return obj
-  }
-
-  /** @param {number} indent @returns {unknown[]} */
-  function parseList(indent) {
-    /** @type {unknown[]} */
-    const list = []
-    while (cursor < rows.length && rows[cursor].indent === indent && rows[cursor].text.startsWith('-')) {
-      const row = rows[cursor]
-      cursor++
-      list.push(parseScalar(row.text.replace(/^-\s*/u, '')))
-    }
-    return list
-  }
-
-  const document = parseBlock(rows.length > 0 ? rows[0].indent : 0)
-  if (cursor < rows.length) {
-    const row = rows[cursor]
-    throw new SyntaxError(`${file}:${row.line}: 无法解析 "${row.text}"（缩进不一致？）`)
-  }
-  return /** @type {Record<string, unknown>} */ (document && typeof document === 'object' ? document : {})
-}
-
-/**
  * Normalise a parsed document into a manifest.
  * @param {string} file - manifest path.
- * @param {Record<string, unknown>} document - parsed YAML/JSON.
+ * @param {Record<string, unknown>} document - parsed JSON5 document.
  * @returns {AekManifest} the normalised manifest.
  */
 function normaliseManifest(file, document) {
@@ -343,15 +171,11 @@ function normaliseManifest(file, document) {
  * so editing `aek.json5` takes effect on the next process without a restart of
  * anything long-lived.
  *
- * A pre-JSON5 `aek.yaml` twin is migrated on the first read: it is parsed by
- * `parseYamlSubset`, re-serialized as canonical JSON5, and unlinked. A broken
- * legacy twin is left in place and the defaults apply (as before).
  * @param {string} container - directory that may hold `aek.json5`.
  * @returns {AekManifest | null} the manifest, or null when the file is absent.
  */
 export function readAekManifest(container) {
   const file = join(resolve(container), AEK_MANIFEST_FILENAME)
-  if (!existsSync(file)) migrateLegacyManifest(container)
   if (!existsSync(file)) return null
 
   let stat
@@ -380,41 +204,10 @@ export function readAekManifest(container) {
 }
 
 /**
- * One-shot legacy migration: when the container still holds a pre-JSON5
- * `aek.yaml` manifest and no `aek.json5` yet, copy its parsed document into
- * the new location (byte-verbatim values, no re-derivation) and unlink the
- * twin. A corrupt or unparseable legacy file is left in place untouched.
- * @param {string} container
- */
-function migrateLegacyManifest(container) {
-  const root = resolve(container)
-  const legacy = join(root, AEK_MANIFEST_LEGACY_FILENAME)
-  const target = join(root, AEK_MANIFEST_FILENAME)
-  if (!existsSync(legacy) || existsSync(target)) return
-  let document
-  try {
-    document = parseYamlSubset(readFileSync(legacy, 'utf8'), AEK_MANIFEST_LEGACY_FILENAME)
-  } catch {
-    return
-  }
-  if (document === null || typeof document !== 'object' || Array.isArray(document)) {
-    document = {}
-  }
-  writeFileSync(target, `${JSON.stringify(document, null, 2)}\n`, 'utf8')
-  try {
-    unlinkSync(legacy)
-  } catch {
-    /* best effort: the .json5 copy is the truth now */
-  }
-  MANIFEST_CACHE.delete(target)
-}
-
-/**
  * Find the container a slot data root belongs to.
  *
- * Walks up to four ancestor levels looking for an `aek.json5` (or its
- * pre-JSON5 `aek.yaml` twin, which is migrated in place) that declares the
- * given path as one of its slots. This is what makes nested parents work: with
+ * Walks up to four ancestor levels looking for an `aek.json5` that declares
+ * the given path as one of its slots. This is what makes nested parents work: with
  * `slots.aek: v2/current`, a process that only knows `~/.aek/v2/current` can
  * still find `~/.aek/aek.json5` — and therefore the sibling slot — instead of
  * guessing from the directory name.
@@ -526,12 +319,6 @@ export function writeDefaultManifest(container, options = {}) {
   const dir = resolve(container)
   const file = join(dir, AEK_MANIFEST_FILENAME)
   if (existsSync(file) && options.force !== true) return { file, written: false }
-  if (!existsSync(file) && existsSync(join(dir, AEK_MANIFEST_LEGACY_FILENAME))) {
-    // A pre-JSON5 manifest holds the user's layout choices: migrate it, don't
-    // clobber it with the defaults.
-    migrateLegacyManifest(dir)
-    if (existsSync(file)) return { file, written: true }
-  }
   mkdirSync(dir, { recursive: true })
   writeFileSync(file, renderManifest(), 'utf8')
   MANIFEST_CACHE.delete(file)

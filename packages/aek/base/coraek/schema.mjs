@@ -56,10 +56,8 @@ import { basename, dirname, join } from 'node:path'
 import { aekBackupsPath, resolveAekHome } from './home.mjs'
 import {
   AEK_MANIFEST_FILENAME,
-  AEK_MANIFEST_LEGACY_FILENAME,
   DEFAULT_DIRS,
   manifestFor,
-  parseYamlSubset,
   renderManifest,
   resolveDir,
 } from './paths.mjs'
@@ -230,11 +228,7 @@ const registrySourceNormalize = {
  *    silently skip it. Writing the default is therefore a behavioural fix, and
  *    safe: the default manifest declares exactly the layout already in use.
  *
- * 2. **A pre-JSON5 `aek.yaml` twin.** The 2026-12-22 JSON5 cutover renamed the
- *    manifest; the twin is parsed by `parseYamlSubset`, re-emitted as
- *    canonical JSON5, and unlinked.
- *
- * 3. **A manifest missing folders.** `DEFAULT_DIRS` grows with the code; the
+ * 2. **A manifest missing folders.** `DEFAULT_DIRS` grows with the code; the
  *    `dirs` table was written once, at creation. `normaliseManifest()` merges
  *    the defaults in, so a missing key still resolves correctly and nothing
  *    breaks — which is exactly why nobody ever notices. What is lost is the
@@ -265,34 +259,11 @@ function fillManifestDirs(document) {
 const manifestAlign = {
   version: 3,
   id: 'manifest-align',
-  title: 'aek.json5：缺清单则生成默认清单（legacy aek.yaml 先迁移），否则补全 dirs 表里代码已知的目录',
+  title: 'aek.json5：缺清单则生成默认清单，否则补全 dirs 表里代码已知的目录',
   run({ container, read }) {
     const file = join(container, AEK_MANIFEST_FILENAME)
-    const legacyFile = join(container, AEK_MANIFEST_LEGACY_FILENAME)
     const text = read(file)
     if (text === null) {
-      const legacyText = read(legacyFile)
-      if (legacyText !== null) {
-        // Pre-JSON5 manifest: parse the subset, re-emit as canonical JSON5,
-        // retire the twin.
-        let document
-        try {
-          document = parseYamlSubset(legacyText, AEK_MANIFEST_LEGACY_FILENAME)
-        } catch {
-          return []
-        }
-        if (document === null || typeof document !== 'object' || Array.isArray(document)) document = {}
-        const filled = fillManifestDirs(/** @type {Record<string, unknown>} */ (document))
-        return [
-          {
-            file,
-            before: null,
-            after: `${JSON.stringify(document, null, 2)}\n`,
-            reason: `legacy aek.yaml 迁移为 aek.json5${filled === null ? '' : `（补 ${String(filled.length)} 项：${filled.join(', ')}）`}`,
-          },
-          { file: legacyFile, before: legacyText, after: null, reason: '旧清单已迁移，删除 twin' },
-        ]
-      }
       // No manifest: declare the layout the app is already using. Defaults are
       // identity mappings, so this moves nothing.
       return [{

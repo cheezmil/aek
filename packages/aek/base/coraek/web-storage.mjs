@@ -28,9 +28,6 @@
  * values themselves — arbitrary strings (newlines, quotes, unicode) round
  * trip exactly.
  *
- * A pre-JSON5 `web-storage.yml` twin is migrated on the first read: parsed by
- * the legacy subset reader, re-serialized as JSON5, and unlinked.
- *
  * This module is the ONLY place that knows the file location. The web-server
  * half (`@cheezmil/aek-websearch` web-storage routes) and every resolver go
  * through it, so renaming the folder is still a one-line manifest edit.
@@ -38,17 +35,13 @@
  * @module @cheezmil/coraek/web-storage
  */
 import JSON5 from 'json5'
-import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { aekHomePath } from './home.mjs'
-import { parseYamlSubset } from './paths.mjs'
 
 /** The settings directory + file name (relative to the AEK data root). */
 export const WEB_STORAGE_DIR = 'preferences'
 export const WEB_STORAGE_FILENAME = 'web-storage.json5'
-
-/** Pre-JSON5 legacy twin (migrated on first read, then unlinked). */
-export const WEB_STORAGE_LEGACY_FILENAME = 'web-storage.yml'
 
 /**
  * Absolute path of the web-storage file for the current data root.
@@ -62,9 +55,6 @@ export function webStorageFile() {
  * Read every stored entry. A missing or malformed file is the normal
  * first-run state and reads as "no entries yet" — the console keeps working
  * on its in-memory values.
- *
- * A pre-JSON5 `web-storage.yml` twin is migrated on the first read: its
- * legacy document is parsed, re-serialized as JSON5, and the twin unlinked.
  * @returns {Record<string, string>} the entries (string values, as Web
  *   Storage mandates).
  */
@@ -77,8 +67,6 @@ export function readWebStorageEntries() {
     } catch {
       return {}
     }
-  } else {
-    document = migrateLegacyWebStorage()
   }
   const entries = extractEntries(document)
   if (entries === null) return {}
@@ -88,27 +76,6 @@ export function readWebStorageEntries() {
     out[key] = String(value ?? '')
   }
   return out
-}
-
-/**
- * Migrate a pre-JSON5 `web-storage.yml` twin into the JSON5 store (canonical
- * re-serialization + twin unlink). Returns the parsed document, or `null` when
- * no twin exists or it was unreadable.
- */
-function migrateLegacyWebStorage() {
-  const target = webStorageFile()
-  const legacy = aekHomePath(WEB_STORAGE_DIR, WEB_STORAGE_LEGACY_FILENAME)
-  if (!existsSync(legacy) || existsSync(target)) return null
-  let document
-  try {
-    document = parseYamlSubset(readFileSync(legacy, 'utf8'), WEB_STORAGE_LEGACY_FILENAME)
-  } catch {
-    return null
-  }
-  if (document === null || typeof document !== 'object' || Array.isArray(document)) document = {}
-  const entries = extractEntries(document)
-  writeWebStorageEntries(entries ?? {})
-  return document
 }
 
 /**
@@ -146,21 +113,6 @@ export function dumpWebStorageJson5(entries) {
 }
 
 /**
- * Write the store from an already-parsed document (used by the legacy
- * migration; preserves whatever `entries` shape the legacy file carried).
- * @param {Record<string, unknown>} document
- * @returns {string} the written file path.
- */
-function writeWebStorageEntriesFromDocument(document) {
-  const file = webStorageFile()
-  mkdirSync(dirname(file), { recursive: true })
-  const tmp = `${file}.tmp`
-  writeFileSync(tmp, `${JSON.stringify(document, null, 2)}\n`, 'utf8')
-  renameSync(tmp, file)
-  return file
-}
-
-/**
  * Replace the whole entry map (the shim posts the full map on every flush,
  * so a replace is the natural atomic unit).
  * @param {Record<string, string>} entries - the full entry map.
@@ -172,18 +124,5 @@ export function writeWebStorageEntries(entries) {
   const tmp = `${file}.tmp`
   writeFileSync(tmp, dumpWebStorageJson5(entries), 'utf8')
   renameSync(tmp, file)
-  try {
-    const legacy = aekHomePath(WEB_STORAGE_DIR, WEB_STORAGE_LEGACY_FILENAME)
-    if (existsSync(legacy)) unlinkSync(legacy)
-  } catch {
-    /* best effort: the .json5 store itself is already the truth */
-  }
   return file
-}
-
-/**
- * @deprecated pre-JSON5 writer, kept so in-flight consumers keep compiling.
- */
-export function dumpWebStorageYaml(entries) {
-  return dumpWebStorageJson5(entries)
 }

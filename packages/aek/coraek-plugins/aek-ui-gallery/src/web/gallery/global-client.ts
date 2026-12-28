@@ -6,7 +6,7 @@
  * the spec data now lives in the SPA, the host can no longer resolve ids
  * against it) under `GLOBAL_KEY` in localStorage. That storage is the
  * host-storage Proxy (src/web/host-storage.ts, installed by main.tsx), so the
- * write converges on `<AEK_HOME>/preferences/web-storage.yml` and the host's
+ * write converges on `<AEK_HOME>/preferences/web-storage.json5` and the host's
  * own `bootGlobalTheme` reads it back on the next boot.
  *
  * For the LIVE session the SPA additionally posts the spec to the embedding

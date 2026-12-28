@@ -1,8 +1,5 @@
 /**
  * The path manifest: `~/.aek/aek.json5` is where "which folder is where" lives.
- * The pre-JSON5 `aek.yaml` twin is auto-migrated to `aek.json5` on the first
- * read (one-shot, then unlinked), so the fixtures below write the legacy file
- * on purpose to exercise that path.
  *
  * The behaviour under test is the whole point of the manifest — adding a parent
  * folder must be a ONE-LINE edit with no code change — so the tests build real
@@ -15,13 +12,12 @@
  *   - two slots on one path → reported, because it would cross-write data.
  */
 
-import { existsSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   findManifestFor,
-  parseYamlSubset,
   readAekManifest,
   renderManifest,
   resolveManifestPath,
@@ -43,64 +39,22 @@ const created = []
 
 /**
  * Make a throwaway container with the given manifest body.
- * @param {string} [body] - legacy `aek.yaml` contents (one-shot migrated to
- *   `aek.json5` on first read); omit for "no manifest".
+ * @param {string} [body] - `aek.json5` contents (a JSON5 document); omit for
+ *   "no manifest".
  * @returns {string} the container path.
  */
 function makeContainer(body) {
   const dir = mkdtempSync(join(tmpdir(), 'aek-paths-'))
   created.push(dir)
-  if (body !== undefined) writeFileSync(join(dir, 'aek.yaml'), body, 'utf8')
+  if (body !== undefined) writeFileSync(join(dir, 'aek.json5'), body, 'utf8')
   return dir
 }
-
-describe('legacy aek.yaml auto-migrates to aek.json5', () => {
-  it('re-writes the twin as canonical JSON5 and unlinks it', () => {
-    const container = makeContainer(['version: 1', 'slots:', '  aek: v2/current', '  next: v2/next'].join('\n'))
-    const manifest = readAekManifest(container)
-    expect(manifest?.slots.aek).toBe(join(container, 'v2', 'current'))
-    expect(manifest?.slots.next).toBe(join(container, 'v2', 'next'))
-    expect(existsSync(join(container, 'aek.json5'))).toBe(true)
-    expect(existsSync(join(container, 'aek.yaml'))).toBe(false)
-  })
-})
 
 afterEach(() => {
   while (created.length > 0) {
     const dir = created.pop()
     if (dir) rmSync(dir, { recursive: true, force: true })
   }
-})
-
-describe('parseYamlSubset', () => {
-  it('reads nested maps, comments and quoted scalars', () => {
-    const parsed = parseYamlSubset(
-      [
-        '# top comment',
-        'version: 1',
-        'root: "."   # trailing comment',
-        'slots:',
-        '  aek: current',
-        "  next: 'v2/next'",
-        'dirs:',
-        '  websearch: search',
-      ].join('\n'),
-    )
-    expect(parsed).toEqual({
-      version: 1,
-      root: '.',
-      slots: { aek: 'current', next: 'v2/next' },
-      dirs: { websearch: 'search' },
-    })
-  })
-
-  it('accepts JSON, because JSON is a subset of YAML', () => {
-    expect(parseYamlSubset('{"slots":{"aek":"v3/current"}}')).toEqual({ slots: { aek: 'v3/current' } })
-  })
-
-  it('reports the line number instead of guessing', () => {
-    expect(() => parseYamlSubset('slots:\n  aek: current\n    broken: x\n', 'aek.yaml')).toThrow(/aek\.yaml:3/u)
-  })
 })
 
 describe('resolveManifestPath', () => {
@@ -124,7 +78,7 @@ describe('without a manifest', () => {
 
 describe('with a nested manifest', () => {
   it('follows the manifest instead of hardcoding `current`', () => {
-    const container = makeContainer(['version: 1', 'slots:', '  aek: v2/current', '  next: v2/next'].join('\n'))
+    const container = makeContainer(JSON.stringify({ version: 1, slots: { aek: 'v2/current', next: 'v2/next' } }))
     mkdirSync(join(container, 'v2', 'current'), { recursive: true })
     const env = { AEK_ROOT: container }
 
@@ -134,7 +88,7 @@ describe('with a nested manifest', () => {
   })
 
   it('recovers the container from a bare data root', () => {
-    const container = makeContainer(['version: 1', 'slots:', '  aek: v2/current', '  next: v2/next'].join('\n'))
+    const container = makeContainer(JSON.stringify({ version: 1, slots: { aek: 'v2/current', next: 'v2/next' } }))
     const home = join(container, 'v2', 'current')
     mkdirSync(home, { recursive: true })
 
@@ -145,7 +99,7 @@ describe('with a nested manifest', () => {
   })
 
   it('lets a slot live outside the container', () => {
-    const container = makeContainer(['version: 1', 'slots:', '  aek: current', '  next: /tmp/../tmp/aek-next-test'].join('\n'))
+    const container = makeContainer(JSON.stringify({ version: 1, slots: { aek: 'current', next: '/tmp/../tmp/aek-next-test' } }))
     const manifest = readAekManifest(container)
     expect(manifest?.slots.next).toBe('/tmp/aek-next-test')
     expect(manifest?.slots.aek).toBe(join(container, 'current'))
@@ -154,9 +108,7 @@ describe('with a nested manifest', () => {
 
 describe('dirs mapping', () => {
   it('makes aekHomePath follow a renamed folder', () => {
-    const container = makeContainer(
-      ['version: 1', 'slots:', '  aek: current', '  next: next', 'dirs:', '  websearch: search'].join('\n'),
-    )
+    const container = makeContainer(JSON.stringify({ version: 1, slots: { aek: 'current', next: 'next' }, dirs: { websearch: 'search' } }))
     const previous = process.env.AEK_ROOT
     const previousHome = process.env.AEK_HOME
     process.env.AEK_ROOT = container
@@ -178,9 +130,7 @@ describe('safety', () => {
     // The packaged app is launched with AEK_HOME alone, and with the manifest in
     // a container two levels up: the manifest must still be found, otherwise
     // `aekHomePath` silently falls back to the default folder names.
-    const container = makeContainer(
-      ['version: 1', 'slots:', '  aek: v2/current', '  next: v2/next', 'dirs:', '  websearch: search'].join('\n'),
-    )
+    const container = makeContainer(JSON.stringify({ version: 1, slots: { aek: 'v2/current', next: 'v2/next' }, dirs: { websearch: 'search' } }))
     const home = join(container, 'v2', 'next')
     mkdirSync(home, { recursive: true })
     const previousRoot = process.env.AEK_ROOT
@@ -198,7 +148,7 @@ describe('safety', () => {
   })
 
   it('reports two slots sharing one directory', () => {
-    const container = makeContainer(['version: 1', 'slots:', '  aek: current', '  next: current'].join('\n'))
+    const container = makeContainer(JSON.stringify({ version: 1, slots: { aek: 'current', next: 'current' } }))
     expect(readAekManifest(container)?.warnings.some((w: string) => w.includes('同一个目录'))).toBe(true)
   })
 
@@ -318,7 +268,7 @@ describe('strict resolvers refuse foreign AEK_HOME values', () => {
   it('the incident shape: a relative AEK_HOME falls back to the declared slot', () => {
     const outside = mkdtempSync(join(tmpdir(), 'aek-strict-slot-'))
     created.push(outside)
-    const container = makeContainer(['version: 1', 'slots:', `  aek: ${outside}`, `  next: ${outside}-next`].join('\n'))
+    const container = makeContainer(JSON.stringify({ version: 1, slots: { aek: outside, next: `${outside}-next` } }))
     const env = { AEK_ROOT: container, AEK_HOME: '.aekws-home' }
     // Strict: the foreign (now $HOME-anchored) value is refused…
     expect(resolveAekHomeStrict(env)).toBe(outside)
@@ -335,7 +285,7 @@ describe('strict resolvers refuse foreign AEK_HOME values', () => {
   it('a declared slot outside the container is accepted', () => {
     const outside = mkdtempSync(join(tmpdir(), 'aek-strict-outside-'))
     created.push(outside)
-    const container = makeContainer(['version: 1', 'slots:', `  aek: ${outside}`].join('\n'))
+    const container = makeContainer(JSON.stringify({ version: 1, slots: { aek: outside } }))
     const env = { AEK_ROOT: container, AEK_HOME: outside }
     expect(isAekSlotRoot(outside, env)).toBe(true)
     expect(resolveAekHomeStrict(env)).toBe(outside)
@@ -363,9 +313,7 @@ describe('strict resolvers refuse foreign AEK_HOME values', () => {
   })
 
   it('still follows the manifest dirs table under the strict root', () => {
-    const container = makeContainer(
-      ['version: 1', 'slots:', '  aek: current', '  next: next', 'dirs:', '  websearch: search'].join('\n'),
-    )
+    const container = makeContainer(JSON.stringify({ version: 1, slots: { aek: 'current', next: 'next' }, dirs: { websearch: 'search' } }))
     const restore = pinEnv(container, {})
     try {
       expect(strictAekHomePath('websearch', 'providers.yml')).toBe(join(container, 'current', 'search', 'providers.yml'))

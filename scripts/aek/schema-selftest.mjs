@@ -308,7 +308,7 @@ const noManifest = layout('no-manifest', { 'skill-manager/registry.yaml': REGIST
 at(noManifest, () => {
   const plan = planSchema(noManifest.home)
   check('9a 无清单：命中生成步骤', plan.pending.some(p => p.id === 'manifest-align'), JSON.stringify(plan.pending.map(p => p.id)))
-  check('9b 无清单：确实没有 aek.json5（也无 legacy aek.yaml）', !existsSync(join(noManifest.container, 'aek.json5')) && !existsSync(join(noManifest.container, 'aek.yaml')))
+  check('9b 无清单：确实没有 aek.json5', !existsSync(join(noManifest.container, 'aek.json5')))
   applySchema(noManifest.home, { apply: true })
   const created = join(noManifest.container, 'aek.json5')
   check('9c 生成了 aek.json5', existsSync(created))

@@ -29,7 +29,7 @@
  * and each plugin SPA that installs its own copy of the proxy (ui-gallery and
  * quick-prompt, see their `web/src|src/web` `host-storage.ts`) replace
  * `window.localStorage` with a proxy that persists to the host data root
- * (`<AEK_HOME>/preferences/web-storage.yml` via `@cheezmil/coraek/web-storage`
+ * (`<AEK_HOME>/preferences/web-storage.json5` via `@cheezmil/coraek/web-storage`
  * and the `/api/aek/web-storage` routes), so the code-position calls in the
  * proxy-backed files below are transparently redirected and no value ever
  * lives in a browser profile. The exemptions are per-file, listed below with
@@ -71,7 +71,7 @@ const EXT = new Set(['.ts', '.tsx', '.js', '.mjs'])
  * C11+ exemption (BI round): files whose `localStorage` calls are transparently
  * redirected to the host data root by the `host-storage.ts` proxy installed in
  * the same bundle (host console or a plugin SPA) — the values land in
- * `<AEK_HOME>/preferences/web-storage.yml`, never in a browser profile.
+ * `<AEK_HOME>/preferences/web-storage.json5`, never in a browser profile.
  * The exemptions are per-file and listed here on purpose: anything else that
  * calls the Web Storage APIs is a red-line violation.
  * @type {Record<string, string>}

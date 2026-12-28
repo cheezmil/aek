@@ -14,11 +14,11 @@
  *      native storage of THIS window (one-shot legacy migration).
  *   2. Hydration then fetches the shared map from the host —
  *      `GET /api/aek/web-storage`, backed by
- *      `<AEK_HOME>/preferences/web-storage.yml` (`@cheezmil/coraek/web-storage`)
+ *      `<AEK_HOME>/preferences/web-storage.json5` (`@cheezmil/coraek/web-storage`)
  *      — and merges it OVER the native seed, so every window and machine
  *      serving the same data root converges on one value set.
  *   3. Every mutation is flushed back (debounced full-map POST, plus a
- *      sendBeacon on pagehide). Values persist in the yml, never in a
+ *      sendBeacon on pagehide). Values persist in the json5 store, never in a
  *      browser profile.
  *
  * SPA code keeps calling `localStorage.setItem / getItem / ...` unchanged —
@@ -240,7 +240,7 @@ export const hostStorageReady: Promise<void> = (async () => {
     map.set(key, typeof value === 'string' ? value : '')
   }
   // Legacy keys that exist only in THIS window's native storage are imported
-  // into the shared map exactly once (they now live in the yml, so the next
+  // into the shared map exactly once (they now live in the json5 store, so the next
   // boot's seed will find them there instead).
   for (const key of map.keys()) {
     if (!hostKeys.has(key)) {

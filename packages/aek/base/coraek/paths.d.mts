@@ -28,15 +28,6 @@ export interface AekManifest {
 /** Expand `~` and resolve a manifest value against a base directory. */
 export declare function resolveManifestPath(base: string, value: unknown): string
 
-/**
- * Parse the YAML subset the manifest uses (nested maps, scalars, comments,
- * simple lists). A file starting with `{` is parsed as JSON instead.
- */
-export declare function parseYamlSubset(
-  text: string,
-  file?: string,
-): Record<string, unknown>
-
 /** Read (and mtime-cache) `<container>/aek.json5`; null when absent. */
 export declare function readAekManifest(container: string): AekManifest | null
 

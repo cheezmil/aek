@@ -3,7 +3,7 @@
  *
  * The web console's `window.localStorage` is redirected at boot by
  * `@cheezmil/aek-web`'s `host-storage.ts` shim: every value lands in the
- * data root as `<AEK_HOME>/preferences/web-storage.yml` (written by
+ * data root as `<AEK_HOME>/preferences/web-storage.json5` (written by
  * `@cheezmil/coraek/web-storage`), served back through this module's routes.
  * Plugin code keeps calling `localStorage.*` unchanged — the redirect is the
  * architecture, not an opt-in.
