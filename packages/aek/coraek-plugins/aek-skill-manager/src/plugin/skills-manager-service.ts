@@ -4,6 +4,7 @@ import { resolveConfig, snapshotsOf, type AeksmPluginConfig } from '../config.js
 import { createRuntimeServices, projectRootFromImportMeta, type RuntimeServices } from '../infra/runtime.js'
 import { MANAGER_SKILL_NAME } from '../core/services/manager-skill-service.js'
 import { SkillsManagerError } from '../shared/errors.js'
+import { readTakeOverForeignPref } from '../infra/aeksm-prefs.js'
 import type { DistributeRequest } from '../core/services/distribute-service.js'
 
 export type { AeksmPluginConfig }
@@ -51,6 +52,22 @@ function engineFor(home: string | undefined): RuntimeServices {
     cachedEngineHome = home
   }
   return cachedEngine
+}
+
+/**
+ * The community-consensus dir convention: a global skills dir whose last two
+ * path segments are `agents/skills` or `.agents/skills` (the multi-tool Agent
+ * Skills location, e.g. `~/.agents/skills`). Such a dir is a SHARED location,
+ * not one agent's runtime dir, so the console surfaces it as its own group —
+ * it never renders as a per-agent row.
+ */
+function lastPathSegments(p: string, n: number): string[] {
+  return p.split(/[\\/]/).filter(Boolean).slice(-n)
+}
+function isCommunityDir(dir: string | null): boolean {
+  if (dir === null) return false
+  const segs = lastPathSegments(dir, 2)
+  return segs.length === 2 && segs[1] === 'skills' && (segs[0] === 'agents' || segs[0] === '.agents')
 }
 
 export class SkillsManagerService extends Service {
@@ -118,6 +135,7 @@ export class SkillsManagerService extends Service {
         id: agent.id,
         label: agent.label,
         detected: detected.has(agent.id),
+        community: isCommunityDir(agent.globalSkillsDir ? s.catalog.resolveGlobalDir(agent.id) : null),
       }))
   }
 
@@ -181,9 +199,13 @@ export class SkillsManagerService extends Service {
     return s.security.scanSkills(names)
   }
 
-  /** `aeksm distribute` — apply one distribution request (symlink/copy, user/project). */
+  /** `aeksm distribute` — apply one distribution request (symlink/copy, user/project).
+   *  An omitted `takeOverForeign` follows the settings switch (default ON,
+   *  operator ruling 2026-12-23): foreign same-name paths are archived, not
+   *  turned into half-written distributions. */
   distribute(request: DistributeRequest) {
-    return this.services().distribute.apply(request)
+    const { takeOverForeign, ...rest } = request
+    return this.services().distribute.apply({ ...rest, takeOverForeign: takeOverForeign ?? readTakeOverForeignPref() })
   }
 
   /** `aeksm undistribute` — remove managed runtime entries without deleting hub skills. */
