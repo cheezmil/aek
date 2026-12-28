@@ -1,9 +1,14 @@
 #!/bin/sh
 # dev-trees-wait.sh <agent> [timeout_ms] — block until a dev-trees notice
-# wakes you. ZERO node while waiting (m01503 重做；m01501 并发维度订正):
-# the waiting side is only tail(1) + sleep, each ~1MB RSS (measured
-# 2026-12-29: `tail -F` = 1056KB vs one node watch process = 49MB). 100
-# parallel agents ≈ 100MB here, ~4.7GB if each held a node watcher.
+# wakes you. PORTABLE FALLBACK for shell-only waiters (m01503 重做；m01501
+# 并发维度订正；m01617 地板分析后降级为 fallback): the waiting side is only
+# tail(1) + sleep, ~1MB RSS each (measured 2026-12-29: `tail -F` = 1056KB
+# vs one node watch process = 49MB). 100 shell waiters ≈ 100MB, ~4.7GB if
+# each held a node watcher.
+# PRIMARY when the waiting side is a LIVE agent/harness (zero extra
+# processes, 0MB marginal): use its in-process wait on the SAME event file
+# (DSH: wait_until kind=log path=<root>/.broker/events.<agent> matches=/.*/)
+# or an agent-messaging push; this script is only for waiters without that.
 #
 # How it works: `node scripts/aek/dev-trees.mjs watch --agent <agent>` arms
 # a fan-out cursor under <root>/.broker/watching/<agent>; every state-

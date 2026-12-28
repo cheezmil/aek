@@ -59,9 +59,18 @@
  *       v2 "transient, 3 agents ≈ negligible" — fixed the TIME axis,
  *         missed the CONCURRENCY axis (m01501「100 个 agent 岂不是瞬间要
  *         几个 G」): 100 watchers × 48MB node = 4.7GB.
- *       NOW (m01503「方案不合理」→ 重做): the blocking half is non-node —
+ *       NOW v3 (m01503「方案不合理」→ 重做): the blocking half is non-node —
  *         `tail -F` measured 1MB, so 100 watchers ≈ 100MB (48× better).
  *         Node only appears in one-shot verbs (<0.5s, then exits).
+ *       v4 (m01617「为啥还要100MB」→ 地板分析): 100MB is only the floor of
+ *         the "one watcher process per waiting side" model. The TRUE floor
+ *         is ZERO extra processes: the waiting side is usually a LIVE
+ *         agent runtime — absorb the block into it (its own in-process wait
+ *         on the event file, or an agent-messaging push that pokes its
+ *         turn) and waiting is free. That is the PRIMARY path; `dev-trees-
+ *         wait.sh` is the portable fallback for shell-only waiters.
+ *         Measured 2026-12-29: in-process = 0, sh+tail floor ≈ 1MB/waiter,
+ *         node = 48MB/waiter.
  *   - All trees share ONE .git object store: a merge notice carries the
  *     pre..head range, so any tree can inspect what landed:
  *     `git diff --stat <pre>..<head>`.
@@ -308,10 +317,15 @@ function usage() {
   node scripts/aek/dev-trees.mjs note <name> <message…> --yes      # what I am working on
   node scripts/aek/dev-trees.mjs announce <message…> [--as <label>] --yes
   node scripts/aek/dev-trees.mjs inbox [--agent <label>]           # one-shot: print + ack pending, exit
-  node scripts/aek/dev-trees.mjs watch [--agent <label>]            # one-shot arm: print pending + set fan-out cursor, exit
-  sh scripts/aek/dev-trees-wait.sh <agent> [timeout_ms]             # block on notices: ZERO node (tail -F, ~1MB RSS), default 30min
-  node scripts/aek/dev-trees.mjs unwatch [--agent <label>]           # disarm: drop cursor + event file
-  node scripts/aek/dev-trees.mjs root                                # print the dev-trees root (used by dev-trees-wait.sh)
+   node scripts/aek/dev-trees.mjs watch [--agent <label>]            # one-shot arm: print pending + set fan-out cursor, exit
+   # block until woken — pick by waiting-side context (v4, m01617):
+   #   live agent / harness (PRIMARY, 0 extra processes): wait on the fan-out
+   #     file IN-PROCESS — DSH: wait_until kind=log path=<root>/.broker/events.<agent>
+   #     matches=/.*/ (≤2s poll) — or just be poked by an agent-messaging push;
+   #     <root> = 'node scripts/aek/dev-trees.mjs root'
+   #   shell-only (FALLBACK, ~1MB per waiter):  sh scripts/aek/dev-trees-wait.sh <agent> [timeout_ms]
+   node scripts/aek/dev-trees.mjs unwatch [--agent <label>]           # disarm: drop cursor + event file
+   node scripts/aek/dev-trees.mjs root                                # print the dev-trees root
 
   no args = list (read-only). State-changing verbs need --yes, else they
   print the plan and exit 0.
@@ -344,8 +358,9 @@ function cmdList(args) {
     for (const n of recent) console.log('  ' + noticeLine(n))
   }
   console.log('cross-agent: `dev-trees note <name> <msg> --yes` says what you are doing; `dev-trees inbox` = one-shot catch-up;')
-  console.log('             `dev-trees watch --agent X` arms, then `sh scripts/aek/dev-trees-wait.sh X [ms]` blocks (ZERO node, ~1MB RSS each);')
-  console.log('             `dev-trees unwatch --agent X` disarms. Merges carry pre..head + file list.')
+  console.log('             `dev-trees watch --agent X` arms, then block on notices — PRIMARY (live agent, 0 extra processes):')
+  console.log('             your in-process wait on <root>/.broker/events.X (DSH: wait_until kind=log matches=/.*/); FALLBACK (shell-only, ~1MB):')
+  console.log('             `sh scripts/aek/dev-trees-wait.sh X [ms]`. `dev-trees unwatch --agent X` disarms. Merges carry pre..head + file list.')
   if (args.includes('--prune') && prunable.length > 0) {
     if (args.includes('--yes')) {
       git(cwd, 'worktree', 'prune')
@@ -595,10 +610,13 @@ function cmdInbox(rest) {
 }
 
 /** ONE-SHOT arm (m01503): print pending, ack the marker, set this agent's
- * fan-out cursor, exit. The blocking half is `scripts/aek/dev-trees-wait.sh`
- * — ZERO node (tail -F + sleep, ~1MB RSS measured; 100 watchers ≈ 100MB
- * versus ~4.7GB if each held a 48MB node process). No --poll: the write
- * side pushes, there is nothing left to poll. */
+ * fan-out cursor, exit. No --poll: the write side pushes, there is nothing
+ * left to poll. The blocking half, by waiting-side context (v4, m01617):
+ * PRIMARY = absorb the block into the waiting side's OWN live runtime
+ * (agent / harness in-process wait on the event file, or an agent-
+ * messaging push) — ZERO extra processes, 0MB marginal; FALLBACK =
+ * `scripts/aek/dev-trees-wait.sh` (tail -F, ZERO node, ~1MB RSS measured —
+ * 100 shell waiters ≈ 100MB, ~4.7GB if each held a 48MB node watcher). */
 function cmdWatch(rest) {
   const agent = agentLabelFrom(rest)
   const all = readNotices()
@@ -615,7 +633,9 @@ function cmdWatch(rest) {
   const events = join(devTreesRoot(), '.broker', `events.${agent}`)
   if (!existsSync(events)) writeFileSync(events, '', 'utf8')
   console.log(`armed agent="${agent}" (fan-out cursor=${cursor}, ${pending.length} pending notice(s) printed + ack'd)`)
-  console.log(`block until woken — ZERO node, ~1MB RSS each:  sh scripts/aek/dev-trees-wait.sh ${agent} [timeout_ms]   # default 30min, 0 = until killed`)
+  console.log(`block until woken — PRIMARY (live agent/harness, 0 extra processes): your in-process wait on`)
+  console.log(`  <root>/.broker/events.${agent}   (DSH: wait_until kind=log path=<root>/.broker/events.${agent} matches=/.*/)`)
+  console.log(`FALLBACK (shell-only, ~1MB RSS):  sh scripts/aek/dev-trees-wait.sh ${agent} [timeout_ms]   # default 30min, 0 = until killed`)
   console.log(`catch up without blocking: node scripts/aek/dev-trees.mjs inbox --agent ${agent}`)
 }
 
