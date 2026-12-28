@@ -43,8 +43,9 @@ import {
   ViewHeader,
   wiringOf,
 } from './shared.tsx'
-import { AgentPickerSheet, CategorizeSheet, CategoryManagerSheet, DetailSheet, GroupManagerSheet, UndistributeSheet } from './sheets.tsx'
+import { AgentPickerSheet, CategorizeSheet, CategoryManagerSheet, DetailSheet, GroupManagerSheet, SkillGroupManagerSheet, UndistributeSheet } from './sheets.tsx'
 import { useAgentGroups } from './useAgentGroups.ts'
+import { useSkillGroups } from './useSkillGroups.ts'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/beui/card'
@@ -300,6 +301,10 @@ export function LibraryView() {
   /** ⑥ (m00001): the category MANAGEMENT sheet — the home face owns the hub
    *  category vocabulary CRUD (list / rename / delete, host-authoritative). */
   const [catMgr, setCatMgr] = useState(false)
+  /** ⑤-b (m02060⑤): the SKILL-group management sheet (增删改查 + 分发) — a
+   *  separate axis from the agent groups; a skill group is a named set of
+   *  hub skills (enabled or 未启用). */
+  const [sgMgr, setSgMgr] = useState(false)
   /** m05772: the status band's yellow badge opens the warnings MODAL —
    *  the in-page collapsible strip (DoctorStrip) is deleted. */
   const [doctorOpen, setDoctorOpen] = useState(false)
@@ -312,6 +317,9 @@ export function LibraryView() {
    *  Host-persisted, pruned against the live agent catalog. */
   const agentGroups = useAgentGroups(overview.agents.map(agent => agent.id))
   const defaultAgentIds = agentGroups.state.defaultAgents
+  /** ⑤-b (m02060⑤): the persisted SKILL grouping — pruned against the live
+   *  skill catalog so a deleted skill leaves every group. */
+  const skillGroups = useSkillGroups(rows.map(row => row.name))
   const catPills = useMemo(() => buildCategoryPills(skills.categories), [skills.categories])
   const linkTally = useMemo(() => linkCounts(rows), [rows])
 
@@ -328,20 +336,21 @@ export function LibraryView() {
   useEffect(() => {
     const onKeydown = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape') return
-      if (detailSkill !== null || picker !== null || undistribute !== null || categorizing !== null || groupMgr || catMgr) {
+      if (detailSkill !== null || picker !== null || undistribute !== null || categorizing !== null || groupMgr || catMgr || sgMgr) {
         setDetailSkill(null)
         setPicker(null)
         setUndistribute(null)
         setCategorizing(null)
         setGroupMgr(false)
         setCatMgr(false)
+        setSgMgr(false)
         return
       }
       setSelection(exitSelection)
     }
     window.addEventListener('keydown', onKeydown)
     return () => { window.removeEventListener('keydown', onKeydown) }
-  }, [detailSkill, picker, undistribute, categorizing, groupMgr, catMgr])
+  }, [detailSkill, picker, undistribute, categorizing, groupMgr, catMgr, sgMgr])
 
   // Selection-bar writes exit the selection mode on success. A distribute
   // that took over unmanaged same-name paths announces the takeovers in the
@@ -385,9 +394,24 @@ export function LibraryView() {
      the DEFAULT GROUP's agents (defaultAgentIds), not the whole catalog. The
      default group is seeded with the known agent set (see agentGroups). */
   const distributeToDefaultGroup = (): void => {
-    if (rows.length === 0 || defaultAgentIds.length === 0) return
-    void runWrite(tf('skills.distributeDone', { n: rows.length }), async () =>
-      (await skills.distribute({ to: 'user', skills: rows.map(row => row.name), agents: defaultAgentIds })).ok,
+    // m02060④ (2026-12-28 user ruling): a 未启用 (not-wired) skill is NEVER
+    // enabled by this one-click — it re-points only the skills already wired
+    // to ≥1 agent/target; disabled skills stay disabled.
+    const enabledRows = rows.filter(row => rowLinked(row))
+    if (enabledRows.length === 0 || defaultAgentIds.length === 0) return
+    void runWrite(tf('skills.distributeDone', { n: enabledRows.length }), async () =>
+      (await skills.distribute({ to: 'user', skills: enabledRows.map(row => row.name), agents: defaultAgentIds })).ok,
+    )
+  }
+
+  /** ⑤-b (m02060⑤): 分发 a SKILL GROUP's members to the default agent group.
+   *  Unlike the one-click toolbar action above, this is an EXPLICIT group
+   *  operation — a 未启用 member is intentionally enabled here, because the
+   *  group exists to collect skills for exactly this write. */
+  const distributeSkillGroup = (skillNames: string[]): void => {
+    if (skillNames.length === 0 || defaultAgentIds.length === 0) return
+    void runWrite(tf('skills.distributeDone', { n: skillNames.length }), async () =>
+      (await skills.distribute({ to: 'user', skills: skillNames, agents: defaultAgentIds })).ok,
     )
   }
 
@@ -632,6 +656,11 @@ export function LibraryView() {
               <Icon name="folderTree" size={14} />
               {t('skills.group.manage')}
             </BeuiButton>
+            {/* ⑤-b (m02060⑤): the SKILL-group management entry point. */}
+            <BeuiButton size="sm" variant="ghost" onClick={() => { setSgMgr(true) }}>
+              <Icon name="list" size={14} />
+              {t('skills.sg.manage')}
+            </BeuiButton>
             <BeuiButton size="sm" variant="ghost" onClick={() => { setCatMgr(true) }}>
               <Icon name="tags" size={14} />
               {t('skills.category.manage')}
@@ -856,6 +885,17 @@ export function LibraryView() {
       {catMgr && (
         <CategoryManagerSheet
           onClose={() => { setCatMgr(false) }}
+        />
+      )}
+      {/* ⑤-b (m02060⑤): skill-group management — CRUD + one-click 分发 that
+          wires the group's skills (enabled or 未启用) to the default agent
+          group. */}
+      {sgMgr && (
+        <SkillGroupManagerSheet
+          skills={rows.map(row => ({ name: row.name, title: row.title, linked: rowLinked(row) }))}
+          groups={skillGroups}
+          onDistribute={distributeSkillGroup}
+          onClose={() => { setSgMgr(false) }}
         />
       )}
       {/* m05772: the hub warnings open a MODAL (the in-page DoctorStrip is

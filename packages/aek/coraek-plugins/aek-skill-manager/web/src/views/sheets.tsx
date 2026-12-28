@@ -29,6 +29,7 @@ import { SheetFrame, useRunWrite, useSkillView, wiringOf } from './shared.tsx'
 import { renderMarkdownLite } from './markdown.ts'
 import { AgentIcon } from './AgentIcon.tsx'
 import { type AgentGroupsController } from './useAgentGroups.ts'
+import { type SkillGroupsController } from './useSkillGroups.ts'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -185,9 +186,11 @@ export function GroupManagerSheet({ agents, groups, onClose }: {
   const [nameDrafts, setNameDrafts] = useState<Record<string, string>>({})
   const [groupQuery, setGroupQuery] = useState('')
   const [agentQuery, setAgentQuery] = useState('')
-  /** m02356: no group selected on open — the member pane stays a hint until
-   *  the user picks one. */
-  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null)
+  /** m02060④ (2026-12-28): the 默认分组 is selected on open so its member
+   *  pane shows immediately and the user knows a group is selectable —
+   *  「默认选中这个默认分组，要不然用户都不知道能选啥」. (Supersedes the
+   *  m02356 "nothing auto-selects on open" hint.) */
+  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(DEFAULT_GROUP_ID)
   const defaultIds = groups.state.defaultAgents
   const agentLabel = useMemo(() => new Map(agents.map(agent => [agent.id, agent.label])), [agents])
   const selectableAgents = useMemo(() => agents.filter(agent => agent.invalidReason === null), [agents])
@@ -415,6 +418,225 @@ function GroupChip({ agent, active, hint, onToggle }: {
         </button>
       </TooltipTrigger>
       <TooltipContent>{hint}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+/** ⑤-b (m02060⑤, 2026-12-28): the SKILL-group MANAGEMENT sheet — a SEPARATE
+ *  axis from the agent GroupManagerSheet: a named set of HUB SKILLS (enabled
+ *  or 未启用). CRUD + a one-click 分发 that wires the group's skills to the
+ *  default agent group (a 未启用 skill gets enabled on distribute). The skill
+ *  list is passed in; the distribute action is delegated to the host face via
+ *  `onDistribute`. */
+export function SkillGroupManagerSheet({ skills, groups, onDistribute, onClose }: {
+  skills: Array<{ name: string; title: string; linked: boolean }>
+  groups: SkillGroupsController
+  onDistribute: (skillNames: string[]) => void
+  onClose: () => void
+}) {
+  const { t, tf } = useI18n()
+  const [newName, setNewName] = useState('')
+  const [nameDrafts, setNameDrafts] = useState<Record<string, string>>({})
+  const [groupQuery, setGroupQuery] = useState('')
+  const [skillQuery, setSkillQuery] = useState('')
+  /** m02060④: nothing selected on open — the member pane hints until the user
+    *  picks a group (there is no default skill group to pre-select). */
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+
+  const commitRename = (groupId: string, groupName: string): void => {
+    // `Record<string,string>` without noUncheckedIndexedAccess: guard with a
+    // property-presence check; an absent draft means no rename was typed.
+    if (Object.hasOwn(nameDrafts, groupId)) {
+      const draft = nameDrafts[groupId]
+      if (draft.trim() !== '' && draft.trim() !== groupName) groups.rename(groupId, draft.trim())
+    }
+    setNameDrafts(prev => Object.fromEntries(Object.entries(prev).filter(([key]) => key !== groupId)))
+  }
+
+  /** The skill-group rows, filtered by the group search box. */
+  const groupRows = useMemo(() => {
+    const q = groupQuery.trim().toLowerCase()
+    const base = groups.state.groups.map(group => ({ id: group.id, name: group.name, count: group.skills.length }))
+    if (q === '') return base
+    return base.filter(row => row.name.toLowerCase().includes(q))
+  }, [groups.state, groupQuery])
+
+  const selected = selectedId === null ? undefined : groups.state.groups.find(group => group.id === selectedId)
+
+  /** Skills already in the picked group (查 / 删), filtered by the skill box. */
+  const inGroup = useMemo(() => {
+    if (selected === undefined) return []
+    const q = skillQuery.trim().toLowerCase()
+    const names = new Set(selected.skills)
+    return skills
+      .filter(skill => names.has(skill.name))
+      .filter(skill => q === '' || skill.name.toLowerCase().includes(q) || skill.title.toLowerCase().includes(q))
+  }, [selected, skills, skillQuery])
+
+  /** Skills not yet in the picked group (增) — disabled ones marked, since a
+    *  skill group exists to collect 未启用 skills before distributing them. */
+  const addable = useMemo(() => {
+    if (selected === undefined) return []
+    const q = skillQuery.trim().toLowerCase()
+    const names = new Set(selected.skills)
+    return skills
+      .filter(skill => !names.has(skill.name))
+      .filter(skill => q === '' || skill.name.toLowerCase().includes(q) || skill.title.toLowerCase().includes(q))
+  }, [selected, skills, skillQuery])
+
+  return (
+    <SheetFrame title={t('skills.sg.manageTitle')} wide onClose={onClose}>
+      <div className="flex flex-col gap-4">
+        <div className="text-2xxs text-muted-foreground">{t('skills.sg.subTitle')}</div>
+
+        {/* 增 — the new skill-group row (host-persisted). */}
+        <form
+          className="flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            groups.add(newName.trim())
+            setNewName('')
+          }}
+        >
+          <Input value={newName} onChange={(e) => { setNewName(e.target.value) }} placeholder={t('skills.sg.namePlaceholder')} className="h-8 min-w-0 flex-1 text-xs" />
+          <Button size="sm" type="submit" variant="secondary" disabled={newName.trim() === ''}>
+            <Icon name="plus" size={14} />
+            {t('skills.sg.add')}
+          </Button>
+        </form>
+
+        {/* The group list: each a SELECTABLE row (查 the search + 改 rename + 删
+            trash + 分发 link2). */}
+        <div className="flex flex-col gap-2">
+          <div className="relative">
+            <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground">
+              <Icon name="search" size={14} />
+            </span>
+            <Input value={groupQuery} onChange={(e) => { setGroupQuery(e.target.value) }} onKeyDown={(e) => { if (e.key === 'Escape') setGroupQuery('') }} placeholder={t('skills.sg.search')} className="h-9 pl-8 text-sm" />
+          </div>
+          {groupRows.length === 0 && <div className="text-2xxs text-muted-foreground">{t('skills.sg.empty')}</div>}
+          <div className="flex flex-col gap-1.5">
+            {groupRows.map((row) => {
+              const members = groups.state.groups.find(group => group.id === row.id)?.skills ?? []
+              return (
+                <div
+                  key={row.id}
+                  onClick={() => { setSelectedId(row.id) }}
+                  className={cn('flex cursor-pointer items-center gap-2 rounded-lg border p-2.5 transition-colors', selectedId === row.id ? 'border-primary/50 bg-primary/10' : 'border-border bg-card hover:border-accent/40')}
+                >
+                  <Icon name="sparkles" size={14} className="shrink-0 text-muted-foreground" />
+                  <span className="inline-flex min-w-0 flex-1" onClick={(e) => { e.stopPropagation() }}>
+                    <Input
+                      value={nameDrafts[row.id] ?? row.name}
+                      onChange={(e) => { setNameDrafts(prev => ({ ...prev, [row.id]: e.target.value })) }}
+                      onBlur={() => { commitRename(row.id, row.name) }}
+                      onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
+                      className="h-7 min-w-0 flex-1 text-xs"
+                    />
+                  </span>
+                  <Badge variant="secondary" className="tabular-nums text-2xxs">{tf('skills.sg.skillCount', { n: members.length })}</Badge>
+                  <Tooltip delayDuration={300}>
+                    <TooltipTrigger asChild>
+                      <Button size="xs" variant="ghost" aria-label={t('skills.sg.distribute')} disabled={members.length === 0} onClick={(e) => { e.stopPropagation(); onDistribute(members) }}>
+                        <Icon name="link2" size={13} />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>{t('skills.sg.distributeHint')}</TooltipContent>
+                  </Tooltip>
+                  <Tooltip delayDuration={300}>
+                    <TooltipTrigger asChild>
+                      <Button size="xs" variant="ghost" aria-label={t('skills.sg.remove')} onClick={(e) => { e.stopPropagation(); groups.remove(row.id); if (selectedId === row.id) setSelectedId(null) }}>
+                        <Icon name="trash" size={13} />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>{t('skills.sg.remove')}</TooltipContent>
+                  </Tooltip>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+
+        {/* The member pane: ONLY after a group is picked. */}
+        {selected === undefined
+          ? (
+            <div className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
+              {t('skills.sg.pickFirst')}
+            </div>
+          )
+          : (
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center gap-1.5">
+                <Icon name="sparkles" size={14} className="text-accent-ink" />
+                <span className="min-w-0 truncate text-xs font-bold text-text">{tf('skills.sg.memberPane', { name: selected.name })}</span>
+                <Badge variant="secondary" className="tabular-nums text-2xxs">{tf('skills.sg.skillCount', { n: selected.skills.length })}</Badge>
+              </div>
+              <div className="relative">
+                <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground">
+                  <Icon name="search" size={14} />
+                </span>
+                <Input value={skillQuery} onChange={(e) => { setSkillQuery(e.target.value) }} onKeyDown={(e) => { if (e.key === 'Escape') setSkillQuery('') }} placeholder={t('skills.sg.searchSkill')} className="h-9 pl-8 text-sm" />
+              </div>
+              {inGroup.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {inGroup.map(skill => (
+                    <SkillChip key={skill.name} skill={skill} onRemove={() => { groups.toggleSkill(selected.id, skill.name) }} />
+                  ))}
+                </div>
+              )}
+              <div className="text-2xxs text-muted-foreground">{t('skills.sg.addSkill')}</div>
+              {addable.length === 0
+                ? <div className="text-2xxs text-muted-foreground">{t('skills.noMatch')}</div>
+                : (
+                  <div className="flex flex-col gap-1">
+                    {addable.map(skill => (
+                      <button
+                        key={skill.name}
+                        type="button"
+                        onClick={() => { groups.toggleSkill(selected.id, skill.name) }}
+                        className="flex items-center gap-2 rounded-md border border-border bg-card px-2.5 py-1.5 text-left text-xs transition-colors hover:border-accent/40"
+                      >
+                        <Icon name="plus" size={12} className="shrink-0 text-muted-foreground" />
+                        <span className="min-w-0 flex-1 truncate text-text">{skill.title || skill.name}</span>
+                        {!skill.linked && <Badge variant="outline" className="tabular-nums text-2xxs">{t('skills.sg.disabledBadge')}</Badge>}
+                      </button>
+                    ))}
+                  </div>
+                )}
+            </div>
+          )}
+
+        <div className="flex justify-end">
+          <Button size="sm" variant="ghost" onClick={onClose}>{t('skills.cancel')}</Button>
+        </div>
+      </div>
+    </SheetFrame>
+  )
+}
+
+/** One in-group skill: a pressable chip (click = 移出此分组); a 未启用 skill
+ *  carries a disabled badge so the user sees it was collected before being
+ *  distributed. */
+function SkillChip({ skill, onRemove }: {
+  skill: { name: string; title: string; linked: boolean }
+  onRemove: () => void
+}) {
+  const { t } = useI18n()
+  return (
+    <Tooltip delayDuration={300}>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          onClick={onRemove}
+          aria-label={t('skills.sg.removeSkill')}
+          className="inline-flex items-center gap-1.5 rounded-full border border-primary/60 bg-primary/10 px-2.5 py-0.5 text-2xs font-bold text-foreground transition-colors"
+        >
+          <span className="max-w-40 truncate">{skill.title || skill.name}</span>
+          {!skill.linked && <span className="font-normal text-muted-foreground">{t('skills.sg.disabledBadge')}</span>}
+          <Icon name="close" size={11} />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>{t('skills.sg.removeSkill')}</TooltipContent>
     </Tooltip>
   )
 }
