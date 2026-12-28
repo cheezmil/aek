@@ -5,7 +5,9 @@
 // (`SLOTS.<slot>.cdpPort`: 1686 / 1688). This store lets the operator pick a
 // different port per slot from the console's 运行实例 panel: the override
 // lives in the slot's own home root (`<AEK_HOME>/shell-cdp-port.json5`,
-// sibling of ai-release.json5) and is read by the launcher
+// a per-slot fact file in the same zero-dep store family as the
+// ai-release manifest section, see ai-release.mjs) and is
+// read by the launcher
 // (`launchShellForSlot`) and the kill/inspect paths (`slotOwnedPids` /
 // `slotShellPids`) so a restarted shell is found on its custom port.
 //

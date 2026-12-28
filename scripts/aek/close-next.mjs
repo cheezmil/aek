@@ -15,7 +15,10 @@
  * it carries no data-root / port / CDP marker — so the one-instance rule and
  * the user's own running prod shell are preserved.
  *
- * Gate: the `autoCloseNext` switch (S9) in `<slot home>/ai-release.json`
+ * Gate: the `autoCloseNext` switch (S9) in the container manifest's
+ * `aiRelease` section (`<AEK_ROOT>/aek.json5`, see `ai-release.mjs` —
+ * the switch is a GLOBAL fact, not per-slot; legacy slot-root
+ * `ai-release.json5` files are migrated into it on first sight).
  * (default: the current slot's home, i.e. the switch the running console
  * shows; `--gate next` reads the next slot's own file). `--yes` refuses to
  * kill anything when the gate is OFF; the default call (no `--yes`) is a

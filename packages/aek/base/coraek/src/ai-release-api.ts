@@ -4,10 +4,10 @@
  *
  * The operator can pre-authorize the AI agent to merge a finished current
  * tree build into the release tree and run it (`release.mjs --yes`, which
- * interrupts the live release-tree instance). The authorizations themselves are a
- * persisted file read directly by scripts and the AI agent (`<AEK_HOME>/
- * ai-release.json`, see `ai-release.mjs`); this route only serves the
- * console's switches:
+ * interrupts the live release-tree instance). The authorizations are a
+ * GLOBAL fact, persisted in the container manifest's `aiRelease` section
+ * (`<AEK_ROOT>/aek.json5`, see `ai-release.mjs`) and read directly by
+ * scripts and the AI agent; this route only serves the console's switches:
  *   - `GET  /api/aek/ai-release`  `{ protocol, allowed, autoCloseNext }`
  *     (per-key defaults when the file is missing / corrupt:
  *     `allowed: false`, `autoCloseNext: true`);

@@ -5,7 +5,8 @@
  * persists `<AEK_HOME>/build-flags.json` through the host route
  * (`@cheezmil/coraek/build-flags-api`); the build scripts read the same
  * fact file directly so the toggle takes effect on the NEXT build without a
- * host running — the zero-dep fact-file pattern `ai-release.json` set.
+ * host running — the zero-dep fact-file pattern the ai-release manifest
+ * section (ai-release.mjs) set.
  *
  * @module scripts/aek/build-flags
  */
