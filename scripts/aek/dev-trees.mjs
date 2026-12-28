@@ -37,6 +37,18 @@
  *   - The merge lock lives at `<AEK_ROOT>/.dev-trees.lock.d/` (pid + ts);
  *     a lock whose pid is dead OR older than 5 minutes is stolen.
  *
+ * Cross-agent notice board (m01313)
+ *   - Every state-changing verb auto-broadcasts a notice to
+ *     `<root>/notices.jsonl` (a plain JSONL sibling of the tree dirs —
+ *     invisible to the git worktree registry and to AEK itself).
+ *   - `note <name> <msg>` = "here is what I am working on" (per-tree file,
+ *     shown in `list`); `announce <msg>` = free-form broadcast; `watch`
+ *     = read-only long-poll from the agent's last-seen marker, so parallel
+ *     agents get woken on each other's new/note/merge/remove events.
+ *   - All trees share ONE .git object store: a merge notice carries the
+ *     pre..head range, so any tree can inspect what landed:
+ *     `git diff --stat <pre>..<head>`.
+ *
  * This script is repo-local: run it from inside any worktree of this repo
  * (the agents live in `~/MyDurio/aek` or one of the dev trees).
  */
@@ -176,6 +188,66 @@ function lockStatus() {
 }
 
 // ---------------------------------------------------------------------------
+// notice board (cross-agent coordination, 2026-12-29 m01313)
+//
+// Plain-file JSONL at <root>/notices.jsonl — a sibling of the tree dirs, so
+// the git worktree registry and AEK itself stay inert. Concurrency is
+// best-effort (read-all → append → rewrite; the merge lock already serializes
+// the only heavy event, merges). Per-agent last-seen markers: .watched.<agent>
+// ---------------------------------------------------------------------------
+
+const NOTICES_MAX = 500
+const POLL_MS = 2000
+
+function noticesPath() {
+  return join(devTreesRoot(), 'notices.jsonl')
+}
+
+function readNotices() {
+  try {
+    return readFileSync(noticesPath(), 'utf8')
+      .split('\n').filter(Boolean)
+      .map((line) => { try { return JSON.parse(line) } catch { return null } })
+      .filter(Boolean)
+  } catch {
+    return []
+  }
+}
+
+function appendNotice(fields) {
+  const entry = { ts: new Date().toISOString(), ...fields }
+  const root = devTreesRoot()
+  mkdirSync(root, { recursive: true })
+  const lines = [...readNotices(), JSON.stringify(entry)]
+  writeFileSync(join(root, 'notices.jsonl'), lines.slice(-NOTICES_MAX).join('\n') + '\n', 'utf8')
+  return entry
+}
+
+function watchMarkerPath(agent) {
+  return join(devTreesRoot(), `.watched.${agent}`)
+}
+
+function lastSeen(agent) {
+  try { return readFileSync(watchMarkerPath(agent), 'utf8').trim() } catch { return null }
+}
+
+function noticeLine(n) {
+  return `${n.ts.slice(11, 19)}  ${n.kind.padEnd(7)} ${n.agent ? `${n.agent}: ` : ''}${n.message}`
+}
+
+/** Who is running THIS invocation: the owning tree's name, `main`, or a fallback. */
+function callerAgent() {
+  const cwd = resolve(process.cwd())
+  const { dev, main } = worktrees(process.cwd())
+  const root = devTreesRoot()
+  for (const t of dev) {
+    if (resolve(t.path) === cwd) return t.path.slice(root.length + 1).split(sep)[0]
+  }
+  if (main && resolve(main.path) === cwd) return 'main'
+  return 'unknown-' + os.hostname()
+}
+
+// ---------------------------------------------------------------------------
 // commands
 // ---------------------------------------------------------------------------
 
@@ -185,6 +257,9 @@ function usage() {
   node scripts/aek/dev-trees.mjs new <name> --yes [--install]
   node scripts/aek/dev-trees.mjs merge <name> --yes
   node scripts/aek/dev-trees.mjs remove <name> --yes [--force]
+  node scripts/aek/dev-trees.mjs note <name> <message…> --yes      # what I am working on
+  node scripts/aek/dev-trees.mjs announce <message…> [--as <label>] --yes
+  node scripts/aek/dev-trees.mjs watch [--agent <label>] [--timeout <ms>]  # read-only long-poll
 
   no args = list (read-only). State-changing verbs need --yes, else they
   print the plan and exit 0.
@@ -200,7 +275,9 @@ function cmdList(args) {
   for (const t of dev) {
     const name = t.path.slice(root.length + 1).split(sep)[0]
     const branch = (t.branch ?? 'detached').replace('refs/heads/', '')
-    console.log(`  ${name.padEnd(12)} ${t.path}  [${branch}${t.head ? `, HEAD ${t.head}` : ''}]`)
+    const noteFile = join(root, `${name}.note`)
+    const note = existsSync(noteFile) ? readFileSync(noteFile, 'utf8').trim().split('\n')[0] : null
+    console.log(`  ${name.padEnd(12)} ${t.path}  [${branch}${t.head ? `, HEAD ${t.head}` : ''}]${note ? `  note: ${note}` : ''}`)
   }
   for (const t of prunable) {
     console.log(`  (prunable registration: ${t.path} — run with --prune to clean)`)
@@ -209,6 +286,13 @@ function cmdList(args) {
   console.log(`main worktree: ${main ? main.path : '(NOT FOUND on branch main — merges disabled)'}`)
   console.log(`merge lock: ${lock.held ? `held (pid ${lock.pid}, ${lock.ageMin} min)` : lock.stale ? 'stale (stealable)' : 'free'}`)
   console.log('ports: dev trees allocate NONE (build/test in-tree); acceptance on the shared next backend 1687 + shell 1688.')
+  const recent = readNotices().slice(-5)
+  if (recent.length > 0) {
+    console.log('recent notices (last 5):')
+    for (const n of recent) console.log('  ' + noticeLine(n))
+  }
+  console.log('cross-agent: `dev-trees watch` (from inside your tree, or `--agent <label>`) wakes you on new/note/merge/remove;')
+  console.log('             `dev-trees note <name> <msg> --yes` tells the others what you are working on; merges carry pre..head + files.')
   if (args.includes('--prune') && prunable.length > 0) {
     if (args.includes('--yes')) {
       git(cwd, 'worktree', 'prune')
@@ -250,6 +334,7 @@ function cmdNew(name, args) {
   // worktree this invocation runs from.
   git(main.path, 'worktree', 'add', path, '-b', `dev/${name}`)
   console.log(`created dev tree: ${path}  [dev/${name}]`)
+  appendNotice({ kind: 'new', agent: name, message: `created dev tree ${name} [dev/${name}] (base ${main.head ?? git(main.path, 'rev-parse', '--short', 'HEAD').trim()})` })
   if (args.includes('--install')) {
     console.log('installing deps in the new tree (pnpm global store, hardlinks)…')
     try {
@@ -292,10 +377,25 @@ function cmdMerge(name, args) {
   }
   const lock = acquireLock()
   if (lock.stolen) console.log(`(stole merge lock: ${lock.holder})`)
+  const preSha = git(main.path, 'rev-parse', 'HEAD').trim()
   try {
     const out = git(main.path, 'merge', '--no-ff', branch, '-m', `merge dev tree: ${name}`)
     console.log(out.trim())
     console.log(`merged ${branch} → main worktree (${main.path})`)
+    const headSha = git(main.path, 'rev-parse', 'HEAD').trim()
+    let files = 0
+    let topFiles = []
+    if (preSha !== headSha) {
+      const changed = git(main.path, 'diff', '--name-only', preSha, headSha).split('\n').filter(Boolean)
+      files = changed.length
+      topFiles = changed.slice(0, 5)
+    }
+    appendNotice({
+      kind: 'merge', agent: name, pre: preSha.slice(0, 8), head: headSha.slice(0, 8), files,
+      message: preSha === headSha
+        ? `dev/${name} already up to date with main — nothing merged`
+        : `merged dev/${name} → main (${preSha.slice(0, 8)}..${headSha.slice(0, 8)}, ${files} file${files === 1 ? '' : 's'}${topFiles.length ? `: ${topFiles.join(', ')}${files > topFiles.length ? ' …' : ''}` : ''}) — inspect: git diff --stat ${preSha.slice(0, 8)}..${headSha.slice(0, 8)}`,
+    })
   } catch (err) {
     // A failed merge leaves the index mid-merge (MERGE_HEAD set) — back it out
     // so the tree is left clean, then say WHY it failed. Classify by the actual
@@ -338,6 +438,7 @@ function cmdRemove(name, args) {
   }
   const wtArgs = ['worktree', 'remove', tree.path]
   if (args.includes('--force')) wtArgs.push('--force')
+  let branchDeleted = false
   try {
     git(cwd, ...wtArgs)
     console.log(`removed worktree ${tree.path}`)
@@ -346,11 +447,102 @@ function cmdRemove(name, args) {
     console.error('hint: a dirty tree refuses — commit the work first (or pass --force to discard it)')
     process.exit(1)
   }
-  if (gitOk(cwd, 'branch', forceBranch ? '-D' : '-d', branch)) {
+  branchDeleted = gitOk(cwd, 'branch', forceBranch ? '-D' : '-d', branch)
+  if (branchDeleted) {
     console.log(`deleted branch ${branch}`)
   } else {
     console.log(`branch ${branch} kept (not fully merged — use --force to discard it)`)
   }
+  rmSync(join(devTreesRoot(), `${name}.note`), { force: true })
+  appendNotice({ kind: 'remove', agent: name, message: `removed dev tree ${name} (branch ${branch} ${branchDeleted ? 'deleted' : 'kept'})` })
+}
+
+// ---------------------------------------------------------------------------
+// notice-board verbs (m01313)
+// ---------------------------------------------------------------------------
+
+function cmdNote(name, rest) {
+  if (!NAME_RE.test(name)) {
+    console.error(`bad tree name "${name}" — kebab-case, 1-32 chars`)
+    process.exit(1)
+  }
+  const msg = rest.filter((a) => !a.startsWith('--')).join(' ')
+  const { dev } = worktrees(process.cwd())
+  if (!dev.some((t) => t.path === join(devTreesRoot(), name))) {
+    console.error(`no dev tree named "${name}" (run: node scripts/aek/dev-trees.mjs list)`)
+    process.exit(1)
+  }
+  if (msg === '') {
+    console.error('note: empty message — give the other agents something to read')
+    process.exit(1)
+  }
+  if (!rest.includes('--yes')) {
+    console.log(`plan: write ${join(devTreesRoot(), `${name}.note`)}: "${msg}" + broadcast a notice to the board`)
+    console.log('add --yes to run')
+    return
+  }
+  mkdirSync(devTreesRoot(), { recursive: true })
+  writeFileSync(join(devTreesRoot(), `${name}.note`), msg.slice(0, 500) + '\n', 'utf8')
+  appendNotice({ kind: 'note', agent: name, message: `note: ${msg.slice(0, 80)}${msg.length > 80 ? '…' : ''}` })
+  console.log(`note written for ${name}; every watching agent gets woken`)
+}
+
+function cmdAnnounce(rest) {
+  const asIdx = rest.indexOf('--as')
+  const agent = asIdx >= 0 && rest[asIdx + 1] ? rest[asIdx + 1] : callerAgent()
+  const msg = []
+  for (let i = 0; i < rest.length; i++) {
+    if (rest[i] === '--as') { i++; continue }
+    if (rest[i] === '--yes') continue
+    msg.push(rest[i])
+  }
+  const text = msg.join(' ').trim()
+  if (text === '') {
+    console.error('announce: empty message')
+    process.exit(1)
+  }
+  if (!rest.includes('--yes')) {
+    console.log(`plan: broadcast to the notice board (agent="${agent}"): "${text}"`)
+    console.log('add --yes to run')
+    return
+  }
+  appendNotice({ kind: 'announce', agent, message: text })
+  console.log(`announced (agent="${agent}"); every watching agent gets woken`)
+}
+
+function cmdWatch(rest) {
+  const agentIdx = rest.indexOf('--agent')
+  const agent = agentIdx >= 0 && rest[agentIdx + 1] ? rest[agentIdx + 1] : callerAgent()
+  if (!/^[a-zA-Z0-9._-]{1,32}$/.test(agent)) {
+    console.error(`bad agent label "${agent}" — [A-Za-z0-9._-], 1-32 chars (unique per agent)`)
+    process.exit(1)
+  }
+  const tIdx = rest.indexOf('--timeout')
+  const timeoutMs = tIdx >= 0 && rest[tIdx + 1] !== undefined ? Number(rest[tIdx + 1]) : 30 * 60 * 1000
+  if (!Number.isFinite(timeoutMs) || timeoutMs < 0) {
+    console.error('bad --timeout value (milliseconds; 0 = run until killed)')
+    process.exit(1)
+  }
+  mkdirSync(devTreesRoot(), { recursive: true })
+  let since = lastSeen(agent)
+  let pending = since ? readNotices().filter((n) => n.ts > since) : readNotices().slice(-10)
+  console.log(`watching dev-trees notice board (agent="${agent}", poll ${POLL_MS / 1000}s, ${timeoutMs === 0 ? 'until killed' : `timeout ${Math.round(timeoutMs / 1000)}s`})${since ? '' : ' — no marker, showing last 10'}`)
+  const flush = () => {
+    for (const n of pending) {
+      console.log(noticeLine(n))
+      since = n.ts
+      writeFileSync(watchMarkerPath(agent), since + '\n', 'utf8')
+    }
+    pending = []
+  }
+  flush()
+  const deadline = timeoutMs === 0 ? Infinity : Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, POLL_MS)
+    pending = readNotices().filter((n) => n.ts > since)
+    if (pending.length > 0) flush()
+  }
+  if (timeoutMs !== 0) console.log(`(watch timed out after ${Math.round(timeoutMs / 1000)}s — re-run to keep watching)`)
 }
 
 // ---------------------------------------------------------------------------
@@ -375,6 +567,13 @@ try {
     case 'remove':
       if (!name || !/^[\w-]+$/.test(name)) { usage(); process.exit(1) }
       cmdRemove(name, rest.slice(1)); break
+    case 'note':
+      if (!name || !/^[\w-]+$/.test(name)) { usage(); process.exit(1) }
+      cmdNote(name, rest.slice(1)); break
+    case 'announce':
+      cmdAnnounce(rest); break
+    case 'watch':
+      cmdWatch(rest); break
     default:
       console.error(`unknown command: ${cmd}`)
       usage()
