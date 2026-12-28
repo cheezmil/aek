@@ -297,15 +297,20 @@ function cmdMerge(name, args) {
     console.log(out.trim())
     console.log(`merged ${branch} → main worktree (${main.path})`)
   } catch (err) {
-    // A conflicted merge leaves the index mid-merge; back it out, keep the tree clean.
-    if (/MERGE/i.test(String(err.stderr ?? err.message))) {
-      git(main.path, 'merge', '--abort')
-      console.error(`merge conflicted — aborted cleanly. Resolve manually in ${main.path}, then re-run the merge.`)
-      process.exitCode = 1
+    // A failed merge leaves the index mid-merge (MERGE_HEAD set) — back it out
+    // so the tree is left clean, then say WHY it failed. Classify by the actual
+    // index state, not by grepping stderr: a lefthook pre-merge-commit crash
+    // mentions "pre-merge-commit" and would masquerade as a conflict otherwise.
+    const unmerged = git(main.path, 'ls-files', '--unmerged').trim()
+    if (gitOk(main.path, 'rev-parse', '--verify', 'MERGE_HEAD')) git(main.path, 'merge', '--abort')
+    if (unmerged !== '') {
+      console.error(`merge conflicted — aborted cleanly. Resolve manually in ${main.path}, then re-run the merge:\n${unmerged}`)
     } else {
-      console.error(String(err.stderr ?? err.message))
-      process.exitCode = 1
+      const raw = String(err.stderr ?? err.message)
+      console.error(`merge did not commit (no file conflicts). Most likely a git hook failure (lefthook pre-merge-commit) or a dirty worktree.\n${raw}`)
+      console.error(`fix the cause, then re-run: node scripts/aek/dev-trees.mjs merge ${name} --yes`)
     }
+    process.exitCode = 1
   } finally {
     releaseLock()
   }
