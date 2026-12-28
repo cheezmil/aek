@@ -120,8 +120,8 @@ describe('coraek-plugin CLI entries (--help smoke)', () => {
     {
       bin: 'packages/aek/coraek-plugins/aek-translate/bin/aekt.js',
       label: 'aekt',
-      exit: 2,
-      stream: 'error' as const,
+      exit: 0,
+      stream: 'out' as const,
       markers: ['Usage:', 'aekt — host-side LLM translate'],
     },
     {
