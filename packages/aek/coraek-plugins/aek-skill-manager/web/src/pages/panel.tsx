@@ -272,17 +272,22 @@ function SkillsPanelBody({ skills }: { skills: ReturnType<typeof useSkills> }) {
     // it covers the dir so the row carries that label (its iconUrl falls back
     // to the group's `icon` glyph; `communityPath` is the copyable notice path).
     const community = overview.agents.filter(agent => agent.community)
-    const communityRows = (() => {
+    // The multi-tool Agent Skills location is SHARED by many catalog agents, so
+    // surface it as a SINGLE 社区共识中心目录 row — the dedicated `agents-consensus`
+    // handle (`~/.agents/skills`), never one row per sharing agent. If the handle
+    // is somehow absent, fall back to one row per distinct community dir.
+    const consensus = community.find(agent => agent.id === CONSENSUS_AGENT_ID)
+    let communityRows: TreeExtrasRow[]
+    if (consensus) {
+      communityRows = [makeRow(consensus)]
+    } else {
       const byPath = new Map<string, TreeExtrasRow>()
       for (const agent of community) {
         const key = agent.communityPath ?? agent.id
-        const row = makeRow(agent)
-        // The consensus handle overwrites any earlier row for its dir; every
-        // other sharing agent lands only if it is the first seen for that dir.
-        if (agent.id === CONSENSUS_AGENT_ID || byPath.get(key) === undefined) byPath.set(key, row)
+        if (byPath.get(key) === undefined) byPath.set(key, makeRow(agent))
       }
-      return [...byPath.values()]
-    })()
+      communityRows = [...byPath.values()]
+    }
     const groups: TreeExtrasGroup[] = [{
       key: 'agents',
       title: t('skills.nav.globalWorkspace'),
