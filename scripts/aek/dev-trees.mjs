@@ -43,16 +43,25 @@
  *     invisible to the git worktree registry and to AEK itself).
  *   - `note <name> <msg>` = "here is what I am working on" (per-tree file,
  *     shown in `list`); `announce <msg>` = free-form broadcast; `watch`
- *     = blocking read from the agent's last-seen marker, so parallel
- *     agents get woken on each other's new/note/merge/remove events.
- *   - `watch` resource profile (user asked m01337; m01409 订正——第一版答复
- *     把「常驻进程 RSS 50–80MB」当成真成本，数字没实测过、「常驻」也定性
- *     错了，别再照那个说法设计/解释): 没有 busy loop —— fs.watch
- *     (FSEvents/inotify) 推 + 轮询兜底。等待期间的成本 = 一个小 node 进程、
- *     CPU ≈ 0；它是**瞬态**的：--timeout（默认 30min）到点或进程被杀就退出，
- *     不是常驻挂载。3 个 agent 同时等 = 至多 3 个小瞬态进程，对开发机可忽略。
- *     `inbox` 是一次性读取（打印未读 + 推进标记即退出）的便捷形态，
- *     不是资源优化——别把 watch 当贵的东西。
+ *     = ONE-SHOT arm (print pending + advance the marker + set the fan-out
+ *     cursor, exit in <0.5s); the BLOCKING half is `dev-trees-wait.sh`,
+ *     which is ZERO-NODE — `tail -F` on `<root>/.broker/events.<agent>`
+ *     plus `sleep`, ~1MB RSS each (measured 2026-12-29). Parallel agents
+ *     get woken on each other's new/note/merge/remove events by the
+ *     WRITE-side fan-out: every appendNotice synchronously appends the
+ *     fresh lines into each armed watcher's event file. No broker process.
+ *   - Resource profile, three user corrections (m01337 → m01409 →
+ *     m01501/m01503, each wider than the last; do NOT design from any of
+ *     the earlier numbers — all three are wrong in their own era):
+ *       v1 "one RESIDENT node per watcher, RSS 50–80MB" — UNMEASURED and
+ *         mislabeled resident (m01409「完全错误」); actually transient,
+ *         48MB measured.
+ *       v2 "transient, 3 agents ≈ negligible" — fixed the TIME axis,
+ *         missed the CONCURRENCY axis (m01501「100 个 agent 岂不是瞬间要
+ *         几个 G」): 100 watchers × 48MB node = 4.7GB.
+ *       NOW (m01503「方案不合理」→ 重做): the blocking half is non-node —
+ *         `tail -F` measured 1MB, so 100 watchers ≈ 100MB (48× better).
+ *         Node only appears in one-shot verbs (<0.5s, then exits).
  *   - All trees share ONE .git object store: a merge notice carries the
  *     pre..head range, so any tree can inspect what landed:
  *     `git diff --stat <pre>..<head>`.
@@ -61,7 +70,7 @@
  * (the agents live in `~/MyDurio/aek` or one of the dev trees).
  */
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, rmSync, watch as watchFs, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, resolve, sep } from 'node:path'
 import process from 'node:process'
 import os from 'node:os'
@@ -205,8 +214,6 @@ function lockStatus() {
 // ---------------------------------------------------------------------------
 
 const NOTICES_MAX = 500
-const POLL_DEFAULT_MS = 2000
-const POLL_MIN_MS = 500
 
 function noticesPath() {
   return join(devTreesRoot(), 'notices.jsonl')
@@ -225,6 +232,7 @@ function readNotices() {
 
 function appendNotice(fields) {
   const entry = { ts: new Date().toISOString(), ...fields }
+  entry.seq = boardMaxSeq() + 1 // monotonic, trim-safe (the 500-line cap shifts line counts)
   const root = devTreesRoot()
   mkdirSync(root, { recursive: true })
   // Stringify EVERY line uniformly: readNotices() returns parsed objects, and
@@ -232,7 +240,35 @@ function appendNotice(fields) {
   // `[object Object]`, corrupting every older notice on the next append.
   const lines = [...readNotices().map((n) => JSON.stringify(n)), JSON.stringify(entry)]
   writeFileSync(join(root, 'notices.jsonl'), lines.slice(-NOTICES_MAX).join('\n') + '\n', 'utf8')
+  fanOutEvents()
   return entry
+}
+
+function boardMaxSeq() {
+  return readNotices().reduce((m, n) => Math.max(m, Number(n.seq) || 0), 0)
+}
+
+/** Write-side fan-out (m01503): deliver every new notice into each armed
+ * watcher's event file `<root>/.broker/events.<agent>`. Armed set =
+ * `<root>/.broker/watching/<agent>` files (cursor = last delivered seq,
+ * written by `watch`). The durable record stays in notices.jsonl + the
+ * `.watched.<agent>` markers; the event file is only the nudge channel the
+ * zero-node `dev-trees-wait.sh` tails. Event files are append-only (never
+ * trimmed), so `tail -F` never replays. */
+function fanOutEvents() {
+  const root = devTreesRoot()
+  const watchDir = join(root, '.broker', 'watching')
+  if (!existsSync(watchDir)) return
+  const fresh = readNotices()
+  const maxSeq = fresh.reduce((m, n) => Math.max(m, Number(n.seq) || 0), 0)
+  for (const f of readdirSync(watchDir)) {
+    if (!/^[a-zA-Z0-9._-]{1,32}$/.test(f)) continue
+    const cursor = Number(readFileSync(join(watchDir, f), 'utf8').trim() || 0)
+    const due = fresh.filter((n) => (Number(n.seq) || 0) > cursor)
+    if (due.length === 0) continue
+    appendFileSync(join(root, '.broker', `events.${f}`), due.map((n) => JSON.stringify(n)).join('\n') + '\n', 'utf8')
+    writeFileSync(join(watchDir, f), String(maxSeq) + '\n', 'utf8')
+  }
 }
 
 function watchMarkerPath(agent) {
@@ -272,7 +308,10 @@ function usage() {
   node scripts/aek/dev-trees.mjs note <name> <message…> --yes      # what I am working on
   node scripts/aek/dev-trees.mjs announce <message…> [--as <label>] --yes
   node scripts/aek/dev-trees.mjs inbox [--agent <label>]           # one-shot: print + ack pending, exit
-  node scripts/aek/dev-trees.mjs watch [--agent <label>] [--timeout <ms>] [--poll <ms>]  # block until woken (fs.watch push, CPU ~0, exits on --timeout)
+  node scripts/aek/dev-trees.mjs watch [--agent <label>]            # one-shot arm: print pending + set fan-out cursor, exit
+  sh scripts/aek/dev-trees-wait.sh <agent> [timeout_ms]             # block on notices: ZERO node (tail -F, ~1MB RSS), default 30min
+  node scripts/aek/dev-trees.mjs unwatch [--agent <label>]           # disarm: drop cursor + event file
+  node scripts/aek/dev-trees.mjs root                                # print the dev-trees root (used by dev-trees-wait.sh)
 
   no args = list (read-only). State-changing verbs need --yes, else they
   print the plan and exit 0.
@@ -304,8 +343,9 @@ function cmdList(args) {
     console.log('recent notices (last 5):')
     for (const n of recent) console.log('  ' + noticeLine(n))
   }
-  console.log('cross-agent: `dev-trees note <name> <msg> --yes` says what you are doing; `dev-trees inbox` = one-shot read + ack;')
-  console.log('             `dev-trees watch` = block until woken (fs.watch push, CPU ~0, exits on --timeout); merges carry pre..head + file list.')
+  console.log('cross-agent: `dev-trees note <name> <msg> --yes` says what you are doing; `dev-trees inbox` = one-shot catch-up;')
+  console.log('             `dev-trees watch --agent X` arms, then `sh scripts/aek/dev-trees-wait.sh X [ms]` blocks (ZERO node, ~1MB RSS each);')
+  console.log('             `dev-trees unwatch --agent X` disarms. Merges carry pre..head + file list.')
   if (args.includes('--prune') && prunable.length > 0) {
     if (args.includes('--yes')) {
       git(cwd, 'worktree', 'prune')
@@ -554,75 +594,39 @@ function cmdInbox(rest) {
   console.log(`(agent="${agent}" marker advanced to ${pending[pending.length - 1].ts} — ${pending.length} notice(s) ack'd)`)
 }
 
-/** Blocking form: fs.watch (FSEvents/inotify) push on the board file,
- * plus a poll backstop every `pollMs` in case an event is missed.
- * While waiting: one small node process, CPU ≈ 0 (no busy loop). It is
- * TRANSIENT — exits on --timeout (default 30 min) or when killed; it is not
- * a persistent mount, and its cost is not a design constraint. */
+/** ONE-SHOT arm (m01503): print pending, ack the marker, set this agent's
+ * fan-out cursor, exit. The blocking half is `scripts/aek/dev-trees-wait.sh`
+ * — ZERO node (tail -F + sleep, ~1MB RSS measured; 100 watchers ≈ 100MB
+ * versus ~4.7GB if each held a 48MB node process). No --poll: the write
+ * side pushes, there is nothing left to poll. */
 function cmdWatch(rest) {
   const agent = agentLabelFrom(rest)
-  const tIdx = rest.indexOf('--timeout')
-  const timeoutMs = tIdx >= 0 && rest[tIdx + 1] !== undefined ? Number(rest[tIdx + 1]) : 30 * 60 * 1000
-  if (!Number.isFinite(timeoutMs) || timeoutMs < 0) {
-    console.error('bad --timeout value (milliseconds; 0 = run until killed)')
-    process.exit(1)
+  const all = readNotices()
+  const since = lastSeen(agent)
+  const pending = since ? all.filter((n) => n.ts > since) : all.slice(-10)
+  if (pending.length > 0) {
+    for (const n of pending) console.log(noticeLine(n))
+    writeFileSync(watchMarkerPath(agent), pending[pending.length - 1].ts + '\n', 'utf8')
   }
-  const pIdx = rest.indexOf('--poll')
-  const pollMs = pIdx >= 0 && rest[pIdx + 1] !== undefined ? Number(rest[pIdx + 1]) : POLL_DEFAULT_MS
-  if (!Number.isFinite(pollMs) || pollMs < POLL_MIN_MS) {
-    console.error(`bad --poll value (milliseconds, >= ${POLL_MIN_MS})`)
-    process.exit(1)
-  }
+  const cursor = boardMaxSeq()
+  const watchDir = join(devTreesRoot(), '.broker', 'watching')
+  mkdirSync(watchDir, { recursive: true })
+  writeFileSync(join(watchDir, agent), String(cursor) + '\n', 'utf8')
+  const events = join(devTreesRoot(), '.broker', `events.${agent}`)
+  if (!existsSync(events)) writeFileSync(events, '', 'utf8')
+  console.log(`armed agent="${agent}" (fan-out cursor=${cursor}, ${pending.length} pending notice(s) printed + ack'd)`)
+  console.log(`block until woken — ZERO node, ~1MB RSS each:  sh scripts/aek/dev-trees-wait.sh ${agent} [timeout_ms]   # default 30min, 0 = until killed`)
+  console.log(`catch up without blocking: node scripts/aek/dev-trees.mjs inbox --agent ${agent}`)
+}
+
+/** Disarm: drop this agent's fan-out cursor + event file. The durable
+ * `.watched.` marker is kept for `inbox` catch-up. */
+function cmdUnwatch(rest) {
+  const agent = agentLabelFrom(rest)
   const root = devTreesRoot()
-  mkdirSync(root, { recursive: true })
-  let since = lastSeen(agent)
-  let pending = since ? readNotices().filter((n) => n.ts > since) : readNotices().slice(-10)
-  console.log(`watching dev-trees notice board (agent="${agent}", fs.watch push + ${pollMs / 1000}s poll backstop, ${timeoutMs === 0 ? 'until killed' : `timeout ${Math.round(timeoutMs / 1000)}s`})${since ? '' : ' — no marker, showing last 10'}`)
-  const sweep = () => {
-    pending = readNotices().filter((n) => n.ts > since)
-    if (pending.length === 0) return
-    for (const n of pending) {
-      console.log(noticeLine(n))
-      since = n.ts
-      writeFileSync(watchMarkerPath(agent), since + '\n', 'utf8')
-    }
-    pending = []
-  }
-  sweep()
-  const deadline = timeoutMs === 0 ? Infinity : Date.now() + timeoutMs
-  let watcher = null
-  let pollTimer = null
-  const reschedule = () => {
-    if (pollTimer) clearTimeout(pollTimer)
-    pollTimer = setTimeout(tick, pollMs)
-  }
-  const tick = () => {
-    pollTimer = null
-    if (Date.now() >= deadline) {
-      if (watcher) watcher.close()
-      if (timeoutMs !== 0) console.log(`(watch timed out after ${Math.round(timeoutMs / 1000)}s — re-run to keep watching)`)
-      process.exit(0)
-    }
-    sweep()
-    reschedule()
-  }
-  try {
-    watcher = watchFs(root, (_event, filename) => {
-      // Only the board file matters; .watched.* markers belong to the other
-      // agents' sweeps and carry no new content for us.
-      if (filename === 'notices.jsonl') {
-        sweep()
-        reschedule()
-      }
-    })
-    watcher.on('error', (err) => {
-      console.log(`(fs.watch error: ${err.message} — falling back to pure ${pollMs / 1000}s polling)`)
-      if (watcher) { watcher.close(); watcher = null }
-    })
-  } catch {
-    console.log(`(fs.watch unavailable — pure ${pollMs / 1000}s polling)`)
-  }
-  reschedule()
+  rmSync(join(root, '.broker', 'watching', agent), { force: true })
+  rmSync(join(root, '.broker', `events.${agent}`), { force: true })
+  console.log(`disarmed agent="${agent}" (cursor + event file removed; .watched.${agent} kept for inbox catch-up)`)
 }
 
 // ---------------------------------------------------------------------------
@@ -656,6 +660,11 @@ try {
       cmdWatch(rest); break
     case 'inbox':
       cmdInbox(rest); break
+    case 'unwatch':
+      cmdUnwatch(rest); break
+    case 'root':
+      console.log(devTreesRoot())
+      break
     default:
       console.error(`unknown command: ${cmd}`)
       usage()
