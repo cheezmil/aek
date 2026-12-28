@@ -154,7 +154,7 @@ function expandSlots(target) {
   if (target === 'all') return Object.keys(SLOTS)
   if (target) {
     try {
-      slotConfig(target) // builtins + registered lanes (BF round)
+      slotConfig(target) // built-in slots (coraek/slots)
       return [target]
     } catch {
       return []

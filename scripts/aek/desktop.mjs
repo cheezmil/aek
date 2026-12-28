@@ -216,9 +216,9 @@ if (command === 'prune') {
   const names = target === 'all' ? Object.keys(SLOTS) : [target]
   if (target !== 'all') {
     try {
-      slotConfig(target) // built-in slot or a registered lane (coraek/lanes)
+      slotConfig(target) // built-in slot (coraek/slots)
     } catch {
-      console.error(`unknown slot: ${target} — expected one of ${Object.keys(SLOTS).join(', ')} (or a registered lane), or "all"`)
+      console.error(`unknown slot: ${target} — expected one of ${Object.keys(SLOTS).join(', ')}, or "all"`)
       process.exit(2)
     }
   }
@@ -251,9 +251,9 @@ if (!['build', 'install', 'dev', 'rollback'].includes(command)) {
 
 const slot = args[0]
 try {
-  slotConfig(slot) // built-in slot or a registered lane (coraek/lanes)
+  slotConfig(slot) // built-in slot (coraek/slots)
 } catch {
-  console.error(`unknown slot: ${slot ?? '(none)'} — expected one of ${Object.keys(SLOTS).join(', ')} (or a registered lane)`)
+  console.error(`unknown slot: ${slot ?? '(none)'} — expected one of ${Object.keys(SLOTS).join(', ')}`)
   process.exit(2)
 }
 if (!confirmed) {

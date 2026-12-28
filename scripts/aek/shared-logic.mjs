@@ -339,10 +339,9 @@ export function spawnWebServer() {
  * @returns the spawned child process.
  */
 /**
- * slotConfig that tolerates unknown names (BF-4 lane round): returns undefined
- * instead of throwing, so the soft-sentinel call sites below keep their
- * legacy "not a slot" behaviour for garbage input while still accepting
- * registered lanes (coraek/slots isSlot = builtin OR registered lane).
+ * slotConfig that tolerates unknown names: returns undefined instead of
+ * throwing, so the soft-sentinel call sites below keep their legacy "not a
+ * slot" behaviour for garbage input (coraek/slots isSlot = built-in slot).
  */
 function resolveSlotCfg(slot) {
   try {
@@ -1477,7 +1476,7 @@ export function distAppPath(slot = 'aek') {
  * (the 复盘 §200 duplicate; user principle m02053: one app per slot,
  * never a second entry in Spotlight/Finder).
  *
- * @param {string} slot - 'aek' | 'next' (or a registered lane).
+ * @param {string} slot - 'aek' | 'next'.
  * @param {string} [root] - repo root to scan (defaults to this script's tree;
  *   pass the release tree's root to audit IT, which this tree's own prune
  *   never reaches).

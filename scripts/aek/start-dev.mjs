@@ -30,7 +30,7 @@ import {
 import { writeSlotLock } from '../../packages/aek/base/coraek/slot-lock.mjs'
 
 const slot = process.argv[2] ?? 'aek'
-// BF-4 lane round: accept built-in slots AND registered lanes (coraek/slots).
+// Accept the built-in slots (coraek/slots).
 let cfg
 try {
   cfg = slotConfig(slot)
@@ -38,11 +38,11 @@ try {
   cfg = undefined
 }
 if (!cfg) {
-  console.error(`[start] unknown slot: ${slot} (expected one of ${Object.keys(SLOTS).join(', ')} or a registered lane)`)
+  console.error(`[start] unknown slot: ${slot} (expected one of ${Object.keys(SLOTS).join(', ')})`)
   process.exit(2)
 }
 
-// BF-4 shell-exclusive mode: a lane's LaunchAgent already serves the web, so
+// Shell-exclusive mode: the slot's LaunchAgent already serves the web, so
 // --shell-only skips the web half entirely (no killSlot, no web spawn) and
 // --detach (requires --shell-only) puts the shell in its own process group
 // with log-file stdio, so the launcher exits while the shell keeps running.
@@ -111,7 +111,7 @@ console.log(`[start] AEK Desktop v0  mode=dev  slot=${slot}`)
 // one of our ports is never killed — we abort and let the user decide.
 // BF-4: skipped in shell-only mode — the slot's LaunchAgent owns the web
 // (KeepAlive would respawn whatever killSlot took out), and the caller
-// (scripts/aek/lanes.mjs shell) already terminated the stale shell.
+// already terminated the stale shell.
 if (!shellOnly) {
   const cleared = await killSlot(slot)
   if (cleared.foreign.length > 0) {

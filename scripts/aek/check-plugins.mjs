@@ -51,7 +51,7 @@ const JSON_OUT = argv.includes('--json')
 const slotArg = argv.indexOf('--slot')
 const ONLY_SLOT = slotArg !== -1 ? argv[slotArg + 1] : null
 if (ONLY_SLOT !== null) {
-  // BF-4 lane round: built-in slots AND registered lanes.
+  // Built-in slots only (lane slots retired).
   let ok = false
   try {
     slotConfig(ONLY_SLOT)
@@ -60,7 +60,7 @@ if (ONLY_SLOT !== null) {
     ok = false
   }
   if (!ok) {
-    console.error(`unknown slot: ${ONLY_SLOT} (expected ${Object.keys(SLOTS).join(' | ')} or a registered lane)`)
+    console.error(`unknown slot: ${ONLY_SLOT} (expected ${Object.keys(SLOTS).join(' | ')})`)
     process.exit(2)
   }
 }

@@ -10,8 +10,6 @@
  * Slots (names are fixed; no bundle id is ever swapped):
  *   aek   -> ~/.aek/current   web 1685 / cdp 1686
  *   next  -> ~/.aek/next      web 1687 / cdp 1688
- *   <lane> -> ~/.aek/lanes/<name> (registered lanes, coraek/lanes; ports from
- *              the 1690–1699 pool)
  * `~/.aek` is a pure container: one directory per slot plus `backups/`. The
  * container comes from `AEK_ROOT` (default `~/.aek`) and is forwarded to the
  * child, so a process can address the SIBLING slot without guessing from its
@@ -82,7 +80,6 @@ Commands:
   slots           scripts/aek/slots.mjs (check / only / both / stop-all / warm)
 
 Slots: aek (default) -> ~/.aek, next -> ~/.aek-next; ports 1685/1686 vs 1687/1688.
-        Registered lanes are accepted too (node scripts/aek/lanes.mjs list).`
 
 /** @param {string} cmd @param {string[]} args @returns {[string, string[]] | undefined} */
 function invocation(cmd, args) {
@@ -120,8 +117,8 @@ for (let i = 0; i < argv.length; i++) {
   else { rest = argv.slice(i); break }
 }
 
-// BF-4: the slot may also be a registered lane (coraek/lanes) — the coraek
-// slotConfig resolver covers builtins + registry, garbage still rejects.
+// The slot must be a built-in one (coraek/slots slotConfig); garbage still
+// rejects.
 let slotCfg
 try {
   slotCfg = slotConfig(slot)
@@ -129,7 +126,7 @@ try {
   slotCfg = undefined
 }
 if (!slotCfg) {
-  console.error(`Unknown slot: ${slot}. Use "aek", "next" or a registered lane (node scripts/aek/lanes.mjs list).`)
+  console.error(`Unknown slot: ${slot}. Use "aek" or "next".`)
   process.exit(2)
 }
 if (rest.length === 0) {

@@ -31,8 +31,7 @@ export declare function resolveDefaultSlotHome(
 
 /**
  * Is this absolute path a data root a slot on this machine may actually use
- * (manifest-declared slot, historical `<container>/current|next`, or a lane
- * root `<container>/lanes/<name>`)?
+ * (manifest-declared slot, or historical `<container>/current|next`)?
  */
 export declare function isAekSlotRoot(
   home: string,

@@ -331,7 +331,6 @@ describe('strict resolvers refuse foreign AEK_HOME values', () => {
     const env = { AEK_ROOT: container }
     expect(resolveAekHomeStrict(env)).toBe(join(container, 'current'))
     expect(resolveAekHomeStrict({ ...env, AEK_HOME: join(container, 'next') })).toBe(join(container, 'next'))
-    expect(isAekSlotRoot(join(container, 'lanes', 'dev'), env)).toBe(true)
   })
 
   it('an unclaimed directory is refused even when absolute', () => {

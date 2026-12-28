@@ -166,8 +166,7 @@ export function resolveAekHome(env = process.env) {
  *   2. a manifest found by walking up from the path claims it as a slot
  *      (the launcher sometimes pins only `AEK_HOME`, without `AEK_ROOT`);
  *   3. the historical pre-manifest layout of the container:
- *      `<container>/current` or `<container>/next`;
- *   4. a lane root `<container>/lanes/<name>` (`coraek/lanes`).
+ *      `<container>/current` or `<container>/next`.
  *
  * This predicate is what lets the strict resolvers refuse FOREIGN values of
  * `AEK_HOME`. The bug it closes: a process started inside an unrelated
@@ -188,7 +187,6 @@ export function isAekSlotRoot(home, env = process.env) {
   if (manifest && (manifest.slots.aek === abs || manifest.slots.next === abs)) return true
   if (findManifestFor(abs)) return true
   if (abs === join(container, AEK_DEFAULT_SLOT_DIRNAME) || abs === join(container, 'next')) return true
-  if (abs.startsWith(join(container, 'lanes') + sep)) return true
   return false
 }
 

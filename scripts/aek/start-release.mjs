@@ -57,7 +57,7 @@ function stopSlotShells(slot) {
 }
 
 const slot = process.argv[2] ?? 'aek'
-// BF-4 lane round: accept built-in slots AND registered lanes (coraek/slots).
+// Accept the built-in slots (coraek/slots).
 let cfg
 try {
   cfg = slotConfig(slot)
@@ -65,7 +65,7 @@ try {
   cfg = undefined
 }
 if (!cfg) {
-  console.error(`[start] unknown slot: ${slot} (expected one of ${Object.keys(SLOTS).join(', ')} or a registered lane)`)
+  console.error(`[start] unknown slot: ${slot} (expected one of ${Object.keys(SLOTS).join(', ')})`)
   process.exit(2)
 }
 

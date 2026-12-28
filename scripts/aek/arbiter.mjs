@@ -53,17 +53,16 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const USAGE = `AEK runtime arbiter — per-slot instance lifecycle.
 
   node scripts/aek/arbiter.mjs status
-  node scripts/aek/arbiter.mjs start <aek|next|<lane>>
-  node scripts/aek/arbiter.mjs stop  <aek|next|<lane>>
+  node scripts/aek/arbiter.mjs start <aek|next>
+  node scripts/aek/arbiter.mjs stop  <aek|next>
   node scripts/aek/arbiter.mjs mode  <only-aek|only-next|both>
-  node scripts/aek/arbiter.mjs start-half   <aek|next|<lane>> <web|shell>
-  node scripts/aek/arbiter.mjs stop-half    <aek|next|<lane>> <web|shell>
-  node scripts/aek/arbiter.mjs restart-half <aek|next|<lane>> <web|shell>`
+  node scripts/aek/arbiter.mjs start-half   <aek|next> <web|shell>
+  node scripts/aek/arbiter.mjs stop-half    <aek|next> <web|shell>
+  node scripts/aek/arbiter.mjs restart-half <aek|next> <web|shell>`
 
 /** @param slot - candidate slot name. @returns true when it is a known slot. */
-// BF-4 lane round: delegate to coraek isSlot (built-in 'aek'/'next' OR a
-// registered lane); the previous local aek|next check rejected lane names in
-// the stop path (observed: `lanes.mjs stop l1` → arbiter "unknown slot").
+// Delegate to coraek isSlot (built-in 'aek'/'next'); the previous local
+// aek|next check was dropped once lane slots were retired.
 
 /** @param slot - candidate mode name. @returns true when it is a known mode. */
 function isMode(mode) { return mode === 'only-aek' || mode === 'only-next' || mode === 'both' }

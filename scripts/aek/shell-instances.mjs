@@ -30,17 +30,16 @@
  * Safety conventions:
  *   - Read-only; it never signals or kills anything.
  *   - No hardcoded data-root paths: the slot dev-variant location comes from
- *     the slot manifest (`@cheezmil/coraek/slots`), the production install
- *     lives in the user's Applications dir, and lane dev-variant bundles live
- *     under each lane data root (`@cheezmil/coraek/lanes`). No machine-
- *     specific values in source.
+ *     the slot manifest (`@cheezmil/coraek/slots`); the production install
+ *     lives in the user's Applications dir. No machine-specific values in
+ *     source.
  *   - ps-based, POSIX only; Windows is reported as skipped, not failed.
  *
  * The instance rule (m02603/m03270/m03363, FINAL): the only shell app names
  * that may run at all are the slots' dev app names (AEK + AEK Next), and at
  * most ONE main per name. AEK (production) and AEK Next (dev) may coexist —
  * that is the user's whitelist pair — but a second main of the SAME name
- * (two production installs, production + a lane dev bundle, …) or any other
+ * (two production installs, …) or any other
  * AEK-family name is a violation. `--check` exits 1 on either.
  */
 import { execFileSync } from 'node:child_process'
@@ -48,7 +47,6 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
 import { SLOTS, slotConfig, slotHome } from '../../packages/aek/base/coraek/slots.mjs'
-import { listLanes, laneConfig, laneHome } from '../../packages/aek/base/coraek/lanes.mjs'
 import { clearSlotLock, isPidAlive } from '../../packages/aek/base/coraek/slot-lock.mjs'
 
 const argv = process.argv.slice(2)
@@ -83,18 +81,6 @@ function bundleMap() {
       family: 'dev-variant',
       slot,
     })
-  }
-  // Lanes are dev-only (no production install): each registered lane has a
-  // dev-variant bundle under its own data root.
-  for (const name of listLanes()) {
-    try {
-      const cfg = laneConfig(name)
-      map.push({
-        bundle: join(laneHome(name), 'dev', `${cfg.devAppName}.app`),
-        family: 'lane-dev',
-        slot: name,
-      })
-    } catch { /* lane no longer registered */ }
   }
   return map
 }
