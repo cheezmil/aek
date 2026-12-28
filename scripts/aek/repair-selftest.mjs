@@ -89,7 +89,7 @@ function asJson(text) {
 try {
   // Two layouts in one container: the pre-container flat hub path (which must
   // NOT exist any more — that is the breakage) and the nested manifest layout
-  // that replaced it. `aek.yaml` decides which one is live, so the script must
+  // that replaced it. `aek.json5` decides which one is live, so the script must
   // not prefer either: the tail lookup has to find the skill in the live hub.
   const flatHub = join(container, 'skill-manager', 'skills')
   const nestedHome = join(container, 'v2', 'current')
@@ -100,8 +100,8 @@ try {
   }
   mkdirSync(join(nestedHome, 'logs'), { recursive: true })
   writeFileSync(
-    join(container, 'aek.yaml'),
-    `version: 1\nslots:\n  aek: v2/current\n  next: next\n`,
+    join(container, 'aek.json5'),
+    '{\n  "version": 1,\n  "slots": { "aek": "v2/current", "next": "next" }\n}\n',
     'utf8',
   )
 

@@ -9,19 +9,19 @@
  *
  * Layout: `~/.aek` is a CONTAINER, not a data root. It holds one directory per
  * app slot (`current/`, `next/`), `backups/`, and the path manifest
- * `aek.yaml`. A slot's data root is declared in that manifest (default
+ * `aek.json5`. A slot's data root is declared in that manifest (default
  * `join(<container>, 'current')`), so the two apps stay fully independent — no
  * shared `skill-manager`, no shared `quick-git` — which is what makes isolated
  * testing possible.
  *
  * The manifest — not this file — decides where the folders are. Adding a parent
  * folder (`current/` → `v2/current/`) or moving a slot to another disk is an
- * edit to `<container>/aek.yaml`, with no code change anywhere. See
+ * edit to `<container>/aek.json5`, with no code change anywhere. See
  * `paths.mjs` for the schema.
  *
  * Resolution order (first non-empty wins):
  *   1. `AEK_HOME` — the running slot's data root (set by the launcher).
- *   2. `<container>/aek.yaml` → `slots.aek` — the path manifest.
+ *   2. `<container>/aek.json5` → `slots.aek` — the path manifest.
  *   3. `join(resolveAekRoot(env), 'current')` — the historical default, kept
  *      for installs that predate the manifest.
  *
@@ -134,7 +134,7 @@ export function resolveAekRoot(env = process.env) {
  * verbatim would make every data folder — `websearch/`, `sessions/`, … — land
  * directly in the container. So such a value is dropped and the manifest /
  * historical default slot is used instead. Otherwise the container's path
- * manifest (`aek.yaml`, see `paths.mjs`) decides where the default slot lives;
+ * manifest (`aek.json5`, see `paths.mjs`) decides where the default slot lives;
  * only when there is no manifest is the historical `<container>/current` used.
  * That indirection is the whole point: inserting a parent folder
  * (`current/` → `v2/current/`) is a one-line manifest edit instead of a
@@ -160,7 +160,7 @@ export function resolveAekHome(env = process.env) {
  *
  * A path is a legitimate slot root when any of these holds:
  *
- *   1. the CONTAINER's manifest (`<AEK_ROOT>/aek.yaml`) declares it as
+ *   1. the CONTAINER's manifest (`<AEK_ROOT>/aek.json5`) declares it as
  *      `slots.aek` or `slots.next` — this covers nested layouts
  *      (`v2/current`) and slots that live outside the container;
  *   2. a manifest found by walking up from the path claims it as a slot

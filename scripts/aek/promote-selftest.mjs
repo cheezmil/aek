@@ -74,8 +74,8 @@ const cur = join(root, 'current')
 const nxt = join(root, 'next')
 
 writeFileSync(
-  join(root, 'aek.yaml'),
-  ['version: 1', 'root: .', 'slots:', '  aek: current', '  next: next', 'backups: backups', ''].join('\n'),
+  join(root, 'aek.json5'),
+  '{\n  "version": 1,\n  "root": ".",\n  "slots": { "aek": "current", "next": "next" },\n  "backups": "backups"\n}\n',
   'utf8',
 )
 

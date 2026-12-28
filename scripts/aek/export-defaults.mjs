@@ -14,22 +14,24 @@
  * Safe default = dry-run (zero side effects). Only `--yes` touches the file.
  */
 
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { createRequire } from 'node:module'
-import { resolveAekRoot } from '../../packages/aek/base/coraek/home.mjs'
+import { aekHomePath } from '../../packages/aek/base/coraek/home.mjs'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const pkgDir = join(repoRoot, 'packages/aek/coraek-plugins/aek-quick-prompt')
 const defaultsTsPath = join(pkgDir, 'src/defaults.ts')
 const defaultsJsPath = join(pkgDir, 'lib/defaults.js')
 
-// Load `yaml` from the plugin's workspace copy (pnpm does not hoist it to the
-// repo root), and the current shipping defaults from the built lib.
+// Load `yaml` (legacy twin) and `json5` (the live `config.json5` document) from
+// the plugin's workspace copy (pnpm does not hoist them to the repo root), and
+// the current shipping defaults from the built lib.
 const requireFromPlugin = createRequire(join(pkgDir, 'package.json'))
-const { parse } = requireFromPlugin('yaml')
+const { parse: parseYaml } = requireFromPlugin('yaml')
+const JSON5 = requireFromPlugin('json5')
 const { DEFAULT_QUICK_PROMPT_CONFIG } = await import(pathToFileURL(defaultsJsPath))
 
 /**
@@ -61,13 +63,36 @@ function cleanWindow(userWindow) {
 
 /** @returns {string} the current-slot quick-prompt data root (manifest-aware). */
 function resolveDataRoot() {
-  const container = resolveAekRoot()
-  const aekYaml = join(container, 'aek.yaml')
-  const doc = parse(readFileSync(aekYaml, 'utf8')) ?? {}
-  const slot = doc.slots?.aek ?? 'current'
-  const dir = doc.dirs?.['quick-prompt'] ?? 'quick-prompt'
-  const root = doc.root ? resolve(container, String(doc.root)) : container
-  return join(root, String(slot), String(dir))
+  return aekHomePath('quick-prompt')
+}
+
+/**
+ * Mirror the live plugin read path (config-store `#configOrDefault`): the
+ * active document is `dataRoot/config.json5` (JSON5); a pre-JSON5
+ * `config.yaml` in the PARENT dir is honored only as a legacy twin. A missing
+ * or corrupt file degrades to `{}` rather than throwing.
+ * @returns {Record<string, any>} the on-disk config document ({} when absent).
+ */
+function readConfigDoc(dataRoot) {
+  const active = join(dataRoot, 'config.json5')
+  if (existsSync(active)) {
+    try {
+      const parsed = JSON5.parse(readFileSync(active, 'utf8'))
+      return parsed && typeof parsed === 'object' ? parsed : {}
+    } catch {
+      return {}
+    }
+  }
+  const legacy = join(dirname(dataRoot), 'config.yaml')
+  if (existsSync(legacy)) {
+    try {
+      const parsed = parseYaml(readFileSync(legacy, 'utf8'))
+      return parsed && typeof parsed === 'object' ? parsed : {}
+    } catch {
+      return {}
+    }
+  }
+  return {}
 }
 
 /** Format a value as a TS literal matching the project's lint rules
@@ -98,7 +123,7 @@ function buildBlock(exported) {
 function main() {
   const yes = process.argv.includes('--yes')
   const dataRoot = resolveDataRoot()
-  const userConfig = parse(readFileSync(join(dataRoot, 'config.yaml'), 'utf8')) ?? {}
+  const userConfig = readConfigDoc(dataRoot)
 
   // Only keys the quick-prompt interface actually understands are exported.
   // Leaked toolbox keys (diagram/goJs/threeJs/weixin/imageCompare/d3Js/…) and

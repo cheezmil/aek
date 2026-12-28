@@ -51,7 +51,7 @@ export const SLOT_NAMES = /** @type {const} */ (['aek', 'next'])
 /**
  * Directory name of each slot INSIDE the container (`~/.aek`), as a DEFAULT.
  *
- * The real locations live in `<container>/aek.yaml` (see `paths.mjs`): a slot
+ * The real locations live in `<container>/aek.json5` (see `paths.mjs`): a slot
  * may sit several parent folders deep (`v2/current`) or on another disk, and
  * that is a manifest edit — never a code change. This table only supplies the
  * historical names for installs without a manifest, and for the one-off
@@ -187,7 +187,7 @@ export function bindHost() {
  * `AEK_ROOT` wins — it names the container directly. Otherwise it is recovered
  * from `AEK_HOME` so a process that was only handed its own root (the packaged
  * app is launched with `AEK_HOME` alone) can still address the sibling slot.
- * Recovery walks up looking for the `aek.yaml` that claims this path, which is
+ * Recovery walks up looking for the `aek.json5` that claims this path, which is
  * why a nested layout (`<container>/v2/current`) keeps working; the directory
  * name alone would no longer be enough to tell slot from parent.
  * @param {Record<string, string | undefined>} [env] - environment override.
@@ -221,7 +221,7 @@ export function containerForHome(home) {
  * The answer must NOT depend on which slot the CALLING process belongs to:
  * both apps share one source tree and one arbiter, so the AEK Next console can
  * start / stop the AEK slot and vice versa. The container's path manifest
- * (`<container>/aek.yaml`) is the source of truth; without one, the historical
+ * (`<container>/aek.json5`) is the source of truth; without one, the historical
  * `join(<container>, SLOT_DIRS[slot])` applies.
  *
  * Both slot directories are REAL directories. There is deliberately no symlink

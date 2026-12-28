@@ -9,7 +9,8 @@
  *
  * What it asserts, in order: a fresh install gets stamped without being
  * "migrated"; legacy data is migrated; the migrated bytes are exactly the
- * promised ones; a second run is a no-op; comments survive; an existing real
+ * promised ones; a second run is a no-op; the manifest dirs backfill (canonical
+ * JSON5 rewrite — a hand comment does not survive, by design); an existing real
  * `url` is never replaced by a guess; a write that fails mid-run leaves both
  * the file and the version file untouched.
  */
@@ -52,7 +53,7 @@ function check(name, ok, detail = '') {
 /**
  * A container with one slot. `files` is written relative to the slot root.
  *
- * Unless `rootFiles` already provides one, a COMPLETE default `aek.yaml` is
+ * Unless `rootFiles` already provides one, a COMPLETE default `aek.json5` is
  * written too — that is what a real install has. Omitting it is a separate
  * scenario (a pre-manifest install) and gets its own case.
  * @param {string} name - container name.
@@ -60,7 +61,7 @@ function check(name, ok, detail = '') {
  * @param {Record<string, string>} [rootFiles] - container-relative path → contents.
  * @returns {{ container: string, home: string, backups: string }} the layout.
  */
-function layout(name, files = {}, rootFiles = { 'aek.yaml': renderManifest() }) {
+function layout(name, files = {}, rootFiles = { 'aek.json5': renderManifest() }) {
   const container = join(ROOT, name)
   const home = join(container, 'current')
   const backups = join(container, 'backups')
@@ -205,29 +206,35 @@ at(weirdRepo, () => {
   check('4c 非 owner/name 的 repo：不猜', planSchema(weirdRepo.home).writes.filter(w => w.file.endsWith('registry.yaml')).length === 0)
 })
 
-// ── 5. Manifest dirs backfill, comments preserved ────────────────────────────
-const MANIFEST = `# AEK 路径清单 —— 手工注释必须活下来
-version: 1
-root: .
-slots:
-  aek: current
-  next: next
-backups: backups
-dirs:
-  # 前半段
-  skill-manager: skill-manager
-  websearch: websearch
+// ── 5. Manifest dirs backfill (canonical JSON5 rewrite) ──────────────────────
+// Alignment re-serializes the manifest as canonical JSON5, so a hand-written
+// comment does NOT survive (documented in the step's reason) — the checks
+// assert structure, not comment preservation.
+const MANIFEST = `// AEK 路径清单
+{
+  "version": 1,
+  "root": ".",
+  "slots": {
+    "aek": "current",
+    "next": "next"
+  },
+  "backups": "backups",
+  "dirs": {
+    "skill-manager": "skill-manager",
+    "websearch": "websearch"
+  }
+}
 `
-const manifestCase = layout('manifest', {}, { 'aek.yaml': MANIFEST })
+const manifestCase = layout('manifest', {}, { 'aek.json5': MANIFEST })
 at(manifestCase, () => {
   const plan = planSchema(manifestCase.home)
   check('5a 命中 dirs 补全', plan.pending.some(p => p.id === 'manifest-align'), JSON.stringify(plan.pending.map(p => p.id)))
   const applied = applySchema(manifestCase.home, { apply: true })
-  const after = readFileSync(join(manifestCase.container, 'aek.yaml'), 'utf8')
-  check('5b 补上了缺失的目录', after.includes('  prompt-manager: prompt-manager') && after.includes('  storages: storages'), after)
-  check('5c 注释保留', after.includes('# AEK 路径清单 —— 手工注释必须活下来') && after.includes('# 前半段'))
-  check('5d 已有覆盖不被改写', after.includes('  skill-manager: skill-manager'))
-  check('5e 写了一个文件', applied.written.some(f => f.endsWith('aek.yaml')), applied.written.join(','))
+  const after = readFileSync(join(manifestCase.container, 'aek.json5'), 'utf8')
+  check('5b 补上了缺失的目录', after.includes('"prompt-manager": "prompt-manager"') && after.includes('"storages": "storages"'), after)
+  check('5c 原有字段原样保留', after.includes('"aek": "current"') && after.includes('"next": "next"') && after.includes('"backups": "backups"'))
+  check('5d 已有覆盖不被改写', after.includes('"skill-manager": "skill-manager"'))
+  check('5e 写了一个文件', applied.written.some(f => f.endsWith('aek.json5')), applied.written.join(','))
   check('5f 幂等：再跑没有改动', planSchema(manifestCase.home).writes.length === 0)
 })
 
@@ -301,13 +308,13 @@ const noManifest = layout('no-manifest', { 'skill-manager/registry.yaml': REGIST
 at(noManifest, () => {
   const plan = planSchema(noManifest.home)
   check('9a 无清单：命中生成步骤', plan.pending.some(p => p.id === 'manifest-align'), JSON.stringify(plan.pending.map(p => p.id)))
-  check('9b 无清单：确实没有 aek.yaml', !existsSync(join(noManifest.container, 'aek.yaml')))
+  check('9b 无清单：确实没有 aek.json5（也无 legacy aek.yaml）', !existsSync(join(noManifest.container, 'aek.json5')) && !existsSync(join(noManifest.container, 'aek.yaml')))
   applySchema(noManifest.home, { apply: true })
-  const created = join(noManifest.container, 'aek.yaml')
-  check('9c 生成了 aek.yaml', existsSync(created))
+  const created = join(noManifest.container, 'aek.json5')
+  check('9c 生成了 aek.json5', existsSync(created))
   const text = existsSync(created) ? readFileSync(created, 'utf8') : ''
-  check('9d 是清单格式（有 version 与 dirs）', /^version: 1$/mu.test(text) && /^dirs:$/mu.test(text), text.slice(0, 80))
-  check('9e 声明了当前布局（slots.aek: current）', /^\s+aek: current$/mu.test(text), text)
+  check('9d 是清单格式（有 version 与 dirs）', /"version": 1/u.test(text) && /"dirs":/u.test(text), text.slice(0, 80))
+  check('9e 声明了当前布局（slots.aek: current）', /"aek": "current"/u.test(text), text)
   check('9f 幂等：再跑无改动', planSchema(noManifest.home).writes.length === 0)
 })
 

@@ -24,8 +24,8 @@
  *
  * Everything else in a slot data root is ignored by design. CATALOG is a
  * CLOSED LIST, defined in code on purpose: it is the ENTIRE set of what
- * travels next → current, and aek.yaml has no hook to add a category —
- * aek.yaml decides WHERE directories live, not WHICH ones travel. The plan
+ * travels next → current, and aek.json5 has no hook to add a category —
+ * aek.json5 decides WHERE directories live, not WHICH ones travel. The plan
  * reports the boundary (the `忽略·` lines / JSON `ignoredRuntime` and
  * `ignoredForeign`) so it stays visible, in two classes:
  *
@@ -46,7 +46,7 @@
  *   1. A symlink is never dereferenced. Copying 126 Electron framework aliases
  *      as files would multiply the size and break `Versions/Current`.
  *   2. A relative link is re-emitted with `relative()` against the NEW
- *      location, never by copying the raw string: `aek.yaml` may nest a slot
+ *      location, never by copying the raw string: `aek.json5` may nest a slot
  *      (`v2/current`), and then the same raw text resolves elsewhere.
  *   3. A link whose target lives INSIDE the source slot is remapped into the
  *      destination slot. Without this, promoting a collection view would leave
@@ -539,7 +539,7 @@ process.stdout.write(`[promote] 方向    = ${FROM} → ${TO}\n`)
 process.stdout.write(`[promote] ${FROM.padEnd(7)} = ${SRC_HOME}\n`)
 process.stdout.write(`[promote] ${TO.padEnd(7)} = ${DST_HOME}\n`)
 process.stdout.write(`[promote] 条目    = ${selected.join(', ')}\n`)
-process.stdout.write(`[promote] 白名单  = CATALOG ${String(CATALOG.length)} 类（代码定死的封闭清单，aek.yaml 无扩展口；槽根其余目录按设计忽略）\n`)
+process.stdout.write(`[promote] 白名单  = CATALOG ${String(CATALOG.length)} 类（代码定死的封闭清单，aek.json5 无扩展口；槽根其余目录按设计忽略）\n`)
 if (ignoredRuntime.length > 0) process.stdout.write(`[promote] 忽略·AEK 运行时 = ${ignoredRuntime.join(', ')}（在 dirs 表、不在 CATALOG：运行时状态，只重建不晋升）\n`)
 if (ignoredForeign.length > 0) process.stdout.write(`[promote] 忽略·外来数据 = ${ignoredForeign.join(', ')}（不在 dirs 表：非 AEK 数据，不读不写不搬）\n`)
 process.stdout.write(`[promote] 统计    = add ${counts.add ?? 0} · 内容相同 ${counts.identical ?? 0} · 冲突 ${counts.conflict ?? 0} · 跳过 ${counts.skip ?? 0}\n`)

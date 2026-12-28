@@ -67,7 +67,7 @@ export async function canonicalizeWatchPath(path: string): Promise<string> {
 /**
  * Resolve the default AEK data root through the single source of truth
  * (`@cheezmil/coraek/home`). The container is `~/.aek` and the active slot's
- * data root comes from the `aek.yaml` manifest (default `~/.aek/current`), so
+ * data root comes from the `aek.json5` manifest (default `~/.aek/current`), so
  * bare CLI invocations land in the same home as launcher-pinned runs.
  * @returns the absolute default harness home path.
  */

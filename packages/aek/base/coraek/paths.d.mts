@@ -1,6 +1,6 @@
 /** Type surface for the dependency-free `@cheezmil/coraek/paths` subpath. */
 
-export declare const AEK_MANIFEST_FILENAME: 'aek.yaml'
+export declare const AEK_MANIFEST_FILENAME: 'aek.json5'
 export declare const AEK_MANIFEST_VERSION: 1
 export declare const DEFAULT_SLOT_DIRS: Readonly<Record<'aek' | 'next', string>>
 export declare const DEFAULT_BACKUPS_DIR: string
@@ -37,7 +37,7 @@ export declare function parseYamlSubset(
   file?: string,
 ): Record<string, unknown>
 
-/** Read (and mtime-cache) `<container>/aek.yaml`; null when absent. */
+/** Read (and mtime-cache) `<container>/aek.json5`; null when absent. */
 export declare function readAekManifest(container: string): AekManifest | null
 
 /** Manifest that declares the given data root as one of its slots, if any. */

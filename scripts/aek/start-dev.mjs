@@ -138,7 +138,7 @@ if (!brandDevBundle(slot)) {
   process.exit(1)
 }
 
-// A hand-edited `aek.yaml` that moved a slot leaves every consumer link
+// A hand-edited `aek.json5` that moved a slot leaves every consumer link
 // (`~/.claude/skills/x` → `../../.aek/current/skill-manager/skills/x`) pointing
 // at a path that no longer exists. The app then starts with zero skills and
 // nothing explains why. Advisory and read-only: `--stale-only` walks only the

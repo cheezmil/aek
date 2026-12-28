@@ -2,7 +2,7 @@
 /**
  * Inspect / verify / create the AEK path manifest.
  *
- * The manifest (`<container>/aek.yaml`) is the single place that says WHERE the
+ * The manifest (`<container>/aek.json5`) is the single place that says WHERE the
  * folders are. This CLI answers "what does it currently say", "is what it says
  * actually on disk", and "create the default one".
  *
@@ -169,7 +169,7 @@ function usage() {
   console.log('用法: node scripts/aek/paths.mjs [show|check|init] [--json] [--force]')
   console.log('  show   打印清单与运行时实际解析结果（默认，只读）')
   console.log('  check  校验清单与磁盘是否一致，有错误时退出码非 0')
-  console.log('  init   生成默认 aek.yaml（已存在则不动，--force 覆盖）')
+  console.log('  init   生成默认 aek.json5（已存在则不动，--force 覆盖）')
   console.log('')
   console.log('搬家（改清单 + 挪目录 + 修 630 条槽外链接 + 失败回滚）用:')
   console.log('  node scripts/aek/relocate.mjs --slot aek --to v2/current --yes')

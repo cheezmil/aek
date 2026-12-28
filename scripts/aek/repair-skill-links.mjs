@@ -11,7 +11,7 @@
  * A relative link is computed once, when it is written. It keeps working while
  * the hub stays put, and breaks the moment the hub moves — either because the
  * container layout changed (`~/.aek/skill-manager` → `~/.aek/current/skill-manager`,
- * the migration that motivated this script) or because `aek.yaml` relocated a
+ * the migration that motivated this script) or because `aek.json5` relocated a
  * slot (`current/` → `v2/current/`). The links cannot follow automatically:
  * from outside the container they have to spell every level out.
  *

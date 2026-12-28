@@ -3,7 +3,7 @@
  * Move a slot to a new location — the manifest edit AND everything that depends
  * on it, in one safe step.
  *
- * `aek.yaml` is the single place that says where each slot lives. That makes
+ * `aek.json5` is the single place that says where each slot lives. That makes
  * relocating a folder a one-line edit… which is exactly the trap: hand-editing
  * the file leaves every consumer link (`~/.claude/skills/x` → `../../.aek/
  * current/skill-manager/skills/x`) pointing at a path that no longer exists.
@@ -52,6 +52,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs'
+import JSON5 from 'json5'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { aekBackupsPath, resolveAekRoot } from '../../packages/aek/base/coraek/home.mjs'
@@ -174,25 +175,46 @@ function manifestValueFor(root, target) {
 }
 
 /**
- * Rewrite one `slots.<name>` value while leaving every other byte alone.
+ * Rewrite one `slots.<name>` value while leaving the rest of the manifest
+ * intact.
  *
- * Comments, ordering, `dirs` overrides and the writer's choice of quoting all
- * survive — the manifest is hand-edited by design, so a "regenerate the whole
- * file" approach would quietly throw the user's work away. A JSON manifest
- * (accepted as an escape hatch by the reader) is re-serialised instead.
+ * The on-disk manifest is JSON5 (`aek.json5`): a canonical JSON body that may be
+ * preceded by `//` header comment lines (the `renderManifest` template ships
+ * one) and that the user may extend with JSON5 comment / trailing-comma
+ * freedom. We re-parse the body tolerantly, set the slot, re-emit a canonical
+ * JSON body, and keep the original leading comment lines verbatim so a
+ * hand-written note in the header survives the edit. Inline comments added
+ * inside the body do NOT survive the re-serialisation (the same behaviour the
+ * schema align documents). A pre-JSON5 YAML manifest falls through to the line
+ * editor below, where comments and every other line are preserved byte-for-byte.
  * @param {string} text - manifest contents.
  * @param {'aek' | 'next'} slot - slot to set.
  * @param {string} value - new directory value.
  * @returns {string} the patched contents.
  */
 function setSlotValue(text, slot, value) {
-  if (text.trimStart().startsWith('{')) {
-    const document = JSON.parse(text)
+  const lines = text.split('\n')
+  // Skip leading blank / comment lines to find the document body: the JSON5
+  // template starts with a `//` header, so the body no longer begins at line 0.
+  let first = 0
+  while (first < lines.length) {
+    const head = lines[first].trim()
+    if (head === '' || head.startsWith('//') || head.startsWith('#')) {
+      first += 1
+      continue
+    }
+    break
+  }
+  const body = lines.slice(first).join('\n')
+  if (body.trimStart().startsWith('{')) {
+    const document = JSON5.parse(body)
     document.slots = { ...(document.slots ?? {}), [slot]: value }
-    return `${JSON.stringify(document, null, 2)}\n`
+    const out = JSON.stringify(document, null, 2)
+    if (first === 0) return `${out}\n`
+    const header = lines.slice(0, first).join('\n')
+    return `${header}\n${out}\n`
   }
 
-  const lines = text.split('\n')
   const slotsAt = lines.findIndex((line) => /^slots:\s*(?:#.*)?$/u.test(line))
 
   if (slotsAt === -1) {

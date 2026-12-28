@@ -60,7 +60,7 @@ aekws pool reset [provider]
 | `npm` | 仓库 checkout 委托给全局安装的 CLI（pnpm global bin dir / `$NPM_PREFIX/bin` / 用户主目录下的 `.npm-global/bin`） |
 | installed | **自动判定**：真实路径落在 `node_modules/` 内时即为 installed，直接跑包内编译产物；`aekws use` 无法选，由路径决定 |
 
-- 默认模式写在数据根的 `aekws-mode`（`dev` / `npm` 二选一）；数据根即当前槽（默认 `~/.aek/current`，由 `~/.aek/aek.yaml` 清单声明）。
+- 默认模式写在数据根的 `aekws-mode`（`dev` / `npm` 二选一）；数据根即当前槽（默认 `~/.aek/current`，由 `~/.aek/aek.json5` 清单声明）。
 - `aekws use dev` 或 `aekws use npm` 切换默认模式。
 - **aekws 的配置（模式文件、密钥池、providers.json5）只允许放在槽自己的数据根里**。导出到无关目录的 `AEK_HOME`（例如某项目导出 `$PWD/.aekws-home`）会被拒绝并打印警告，自动回落到槽数据根——不要试图绕过，也不要往别的目录放任何 aekws 配置。
 - `aekws status` 打印数据根、包根、CLI bin 的实际路径，排障以它为准。

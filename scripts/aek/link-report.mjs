@@ -219,7 +219,7 @@ function externalConsumers() {
         const hit = slots.find(([, root]) => isInside(link.abs, root))
         if (!hit) {
           // A link that still spells the CONTAINER but matches neither slot is
-          // the signature of "aek.yaml moved the slot, the links did not
+          // the signature of "aek.json5 moved the slot, the links did not
           // follow" — the failure nobody notices until the app starts empty.
           if (isInside(link.abs, CONTAINER)) {
             out.push({ file: relative(home, full), raw: link.raw, abs: link.abs, absolute: isAbsolute(link.raw), to: 'dead' })
@@ -234,7 +234,11 @@ function externalConsumers() {
           to: link.real === null ? 'dead' : /** @type {'current' | 'next'} */ (hit[0]),
         })
       } else if (entry.isDirectory() && !SKIP.has(entry.name)) {
-        if (depth === 0 && (entry.name.startsWith('.') || !SCAN_TOP_DIRS.includes(entry.name))) continue
+        // Only the operator-named dirs are descended into at depth 0 — that is
+        // the whole point of the gate. The agent runtime dirs are the canonical
+        // entries and are hidden (`.claude`, `.qoder`, `.chatbox`), so a named
+        // dot-dir IS honoured: `AEK_SCAN_TOP=.claude` reaches `~/.claude/skills`.
+        if (depth === 0 && !SCAN_TOP_DIRS.includes(entry.name)) continue
         walk(full, depth + 1)
       }
     }
@@ -298,7 +302,7 @@ if (STALE_ONLY) {
     console.log(`links: ${stale.length} 条槽外链接指向 ${CONTAINER} 下已不存在的路径`)
     for (const item of sample(stale, 5)) console.log(`  ${item.file} → ${item.raw}`)
     console.log('  修法: node scripts/aek/repair-skill-links.mjs --yes')
-    console.log('  （若刚手改过 aek.yaml 挪槽，用 relocate.mjs 一次做完搬家 + 改清单 + 修链接）')
+    console.log('  （若刚手改过 aek.json5 挪槽，用 relocate.mjs 一次做完搬家 + 改清单 + 修链接）')
   }
   process.exit(stale.length === 0 ? 0 : 1)
 }

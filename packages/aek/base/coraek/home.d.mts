@@ -23,7 +23,7 @@ export declare function resolveAekHome(
   env?: Record<string, string | undefined>,
 ): string
 
-/** Absolute data root of one slot, read from `<container>/aek.yaml`. */
+/** Absolute data root of one slot, read from `<container>/aek.json5`. */
 export declare function resolveDefaultSlotHome(
   slot: 'aek' | 'next',
   env?: Record<string, string | undefined>,

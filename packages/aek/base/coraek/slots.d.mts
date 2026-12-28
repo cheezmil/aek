@@ -6,7 +6,7 @@ export declare const SLOT_NAMES: readonly ['aek', 'next']
 /**
  * DEFAULT directory name of each slot inside the container (`~/.aek`), e.g.
  * `{ aek: 'current', next: 'next' }`. The real locations come from the path
- * manifest `<container>/aek.yaml`.
+ * manifest `<container>/aek.json5`.
  */
 export declare const SLOT_DIRS: Readonly<Record<'aek' | 'next', string>>
 
