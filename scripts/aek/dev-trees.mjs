@@ -45,6 +45,11 @@
  *     shown in `list`); `announce <msg>` = free-form broadcast; `watch`
  *     = read-only long-poll from the agent's last-seen marker, so parallel
  *     agents get woken on each other's new/note/merge/remove events.
+ *   - `watch` resource profile (user asked, m01337): no busy loop — fs.watch
+ *     (FSEvents/inotify) push + a 2s poll backstop; cost = ONE resident node
+ *     process (~50–80MB RSS) per watching agent, CPU ≈ 0. The zero-resident
+ *     alternative is `inbox` (print pending + ack, exit) — run it at natural
+ *     checkpoints instead of keeping `watch` running.
  *   - All trees share ONE .git object store: a merge notice carries the
  *     pre..head range, so any tree can inspect what landed:
  *     `git diff --stat <pre>..<head>`.
@@ -53,7 +58,7 @@
  * (the agents live in `~/MyDurio/aek` or one of the dev trees).
  */
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, watch as watchFs, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, resolve, sep } from 'node:path'
 import process from 'node:process'
 import os from 'node:os'
@@ -197,7 +202,8 @@ function lockStatus() {
 // ---------------------------------------------------------------------------
 
 const NOTICES_MAX = 500
-const POLL_MS = 2000
+const POLL_DEFAULT_MS = 2000
+const POLL_MIN_MS = 500
 
 function noticesPath() {
   return join(devTreesRoot(), 'notices.jsonl')
@@ -218,7 +224,10 @@ function appendNotice(fields) {
   const entry = { ts: new Date().toISOString(), ...fields }
   const root = devTreesRoot()
   mkdirSync(root, { recursive: true })
-  const lines = [...readNotices(), JSON.stringify(entry)]
+  // Stringify EVERY line uniformly: readNotices() returns parsed objects, and
+  // mixing them with strings in one join('\n') String()es the objects into
+  // `[object Object]`, corrupting every older notice on the next append.
+  const lines = [...readNotices().map((n) => JSON.stringify(n)), JSON.stringify(entry)]
   writeFileSync(join(root, 'notices.jsonl'), lines.slice(-NOTICES_MAX).join('\n') + '\n', 'utf8')
   return entry
 }
@@ -259,7 +268,8 @@ function usage() {
   node scripts/aek/dev-trees.mjs remove <name> --yes [--force]
   node scripts/aek/dev-trees.mjs note <name> <message…> --yes      # what I am working on
   node scripts/aek/dev-trees.mjs announce <message…> [--as <label>] --yes
-  node scripts/aek/dev-trees.mjs watch [--agent <label>] [--timeout <ms>]  # read-only long-poll
+  node scripts/aek/dev-trees.mjs inbox [--agent <label>]           # read-only: print + ack pending, exit (zero resident)
+  node scripts/aek/dev-trees.mjs watch [--agent <label>] [--timeout <ms>] [--poll <ms>]  # stay woken: fs.watch push + poll backstop, 1 node process
 
   no args = list (read-only). State-changing verbs need --yes, else they
   print the plan and exit 0.
@@ -291,8 +301,8 @@ function cmdList(args) {
     console.log('recent notices (last 5):')
     for (const n of recent) console.log('  ' + noticeLine(n))
   }
-  console.log('cross-agent: `dev-trees watch` (from inside your tree, or `--agent <label>`) wakes you on new/note/merge/remove;')
-  console.log('             `dev-trees note <name> <msg> --yes` tells the others what you are working on; merges carry pre..head + files.')
+  console.log('cross-agent: `dev-trees note <name> <msg> --yes` says what you are doing; `dev-trees inbox` = zero-resident read;')
+  console.log('             `dev-trees watch` = stay woken (1 node process, CPU ~0); merges carry pre..head + file list.')
   if (args.includes('--prune') && prunable.length > 0) {
     if (args.includes('--yes')) {
       git(cwd, 'worktree', 'prune')
@@ -510,24 +520,61 @@ function cmdAnnounce(rest) {
   console.log(`announced (agent="${agent}"); every watching agent gets woken`)
 }
 
-function cmdWatch(rest) {
+function agentLabelFrom(rest) {
   const agentIdx = rest.indexOf('--agent')
   const agent = agentIdx >= 0 && rest[agentIdx + 1] ? rest[agentIdx + 1] : callerAgent()
   if (!/^[a-zA-Z0-9._-]{1,32}$/.test(agent)) {
     console.error(`bad agent label "${agent}" — [A-Za-z0-9._-], 1-32 chars (unique per agent)`)
     process.exit(1)
   }
+  return agent
+}
+
+/** One-shot, zero-resident: print pending notices, advance the marker, exit.
+ * Run this at natural checkpoints (after your own merges, before task
+ * switches) instead of keeping a `watch` process alive. */
+function cmdInbox(rest) {
+  const agent = agentLabelFrom(rest)
+  const all = readNotices()
+  const since = lastSeen(agent)
+  const pending = since ? all.filter((n) => n.ts > since) : all.slice(-10)
+  if (pending.length === 0) {
+    console.log(`inbox: no new notices (agent="${agent}"${since ? '' : ' — first run, board empty'})`)
+    return
+  }
+  mkdirSync(devTreesRoot(), { recursive: true })
+  for (const n of pending) {
+    console.log(noticeLine(n))
+    writeFileSync(watchMarkerPath(agent), n.ts + '\n', 'utf8')
+  }
+  console.log(`(agent="${agent}" marker advanced to ${pending[pending.length - 1].ts} — ${pending.length} notice(s) ack'd)`)
+}
+
+/** Stay-woken form: fs.watch (FSEvents/inotify) push on the board file,
+ * plus a poll backstop every `pollMs` in case an event is missed. Cost =
+ * ONE resident node process (~50–80MB RSS), CPU ≈ 0 (no busy loop). */
+function cmdWatch(rest) {
+  const agent = agentLabelFrom(rest)
   const tIdx = rest.indexOf('--timeout')
   const timeoutMs = tIdx >= 0 && rest[tIdx + 1] !== undefined ? Number(rest[tIdx + 1]) : 30 * 60 * 1000
   if (!Number.isFinite(timeoutMs) || timeoutMs < 0) {
     console.error('bad --timeout value (milliseconds; 0 = run until killed)')
     process.exit(1)
   }
-  mkdirSync(devTreesRoot(), { recursive: true })
+  const pIdx = rest.indexOf('--poll')
+  const pollMs = pIdx >= 0 && rest[pIdx + 1] !== undefined ? Number(rest[pIdx + 1]) : POLL_DEFAULT_MS
+  if (!Number.isFinite(pollMs) || pollMs < POLL_MIN_MS) {
+    console.error(`bad --poll value (milliseconds, >= ${POLL_MIN_MS})`)
+    process.exit(1)
+  }
+  const root = devTreesRoot()
+  mkdirSync(root, { recursive: true })
   let since = lastSeen(agent)
   let pending = since ? readNotices().filter((n) => n.ts > since) : readNotices().slice(-10)
-  console.log(`watching dev-trees notice board (agent="${agent}", poll ${POLL_MS / 1000}s, ${timeoutMs === 0 ? 'until killed' : `timeout ${Math.round(timeoutMs / 1000)}s`})${since ? '' : ' — no marker, showing last 10'}`)
-  const flush = () => {
+  console.log(`watching dev-trees notice board (agent="${agent}", fs.watch push + ${pollMs / 1000}s poll backstop, ${timeoutMs === 0 ? 'until killed' : `timeout ${Math.round(timeoutMs / 1000)}s`})${since ? '' : ' — no marker, showing last 10'}`)
+  const sweep = () => {
+    pending = readNotices().filter((n) => n.ts > since)
+    if (pending.length === 0) return
     for (const n of pending) {
       console.log(noticeLine(n))
       since = n.ts
@@ -535,14 +582,41 @@ function cmdWatch(rest) {
     }
     pending = []
   }
-  flush()
+  sweep()
   const deadline = timeoutMs === 0 ? Infinity : Date.now() + timeoutMs
-  while (Date.now() < deadline) {
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, POLL_MS)
-    pending = readNotices().filter((n) => n.ts > since)
-    if (pending.length > 0) flush()
+  let watcher = null
+  let pollTimer = null
+  const reschedule = () => {
+    if (pollTimer) clearTimeout(pollTimer)
+    pollTimer = setTimeout(tick, pollMs)
   }
-  if (timeoutMs !== 0) console.log(`(watch timed out after ${Math.round(timeoutMs / 1000)}s — re-run to keep watching)`)
+  const tick = () => {
+    pollTimer = null
+    if (Date.now() >= deadline) {
+      if (watcher) watcher.close()
+      if (timeoutMs !== 0) console.log(`(watch timed out after ${Math.round(timeoutMs / 1000)}s — re-run to keep watching)`)
+      process.exit(0)
+    }
+    sweep()
+    reschedule()
+  }
+  try {
+    watcher = watchFs(root, (_event, filename) => {
+      // Only the board file matters; .watched.* markers belong to the other
+      // agents' sweeps and carry no new content for us.
+      if (filename === 'notices.jsonl') {
+        sweep()
+        reschedule()
+      }
+    })
+    watcher.on('error', (err) => {
+      console.log(`(fs.watch error: ${err.message} — falling back to pure ${pollMs / 1000}s polling)`)
+      if (watcher) { watcher.close(); watcher = null }
+    })
+  } catch {
+    console.log(`(fs.watch unavailable — pure ${pollMs / 1000}s polling)`)
+  }
+  reschedule()
 }
 
 // ---------------------------------------------------------------------------
@@ -574,6 +648,8 @@ try {
       cmdAnnounce(rest); break
     case 'watch':
       cmdWatch(rest); break
+    case 'inbox':
+      cmdInbox(rest); break
     default:
       console.error(`unknown command: ${cmd}`)
       usage()
