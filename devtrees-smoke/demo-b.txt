@@ -1,3 +1,0 @@
-dev-tree smoke: demo-b
-agent: demo-b 子代理（独立 worktree 提交测试）
-ts: 2026-12-28T16:00:48Z
