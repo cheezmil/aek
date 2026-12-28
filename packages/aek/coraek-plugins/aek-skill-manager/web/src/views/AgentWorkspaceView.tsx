@@ -304,7 +304,12 @@ export function AgentWorkspaceView() {
       )}
 
       {rows.length === 0 ? (
-        <PanelCard className="p-6 text-center text-sm text-text-muted">{t('skills.ws.empty')}</PanelCard>
+        // m02891①: the community-consensus dir (the shared multi-tool Agent
+        //  Skills location aeksm took over) must NOT read like a per-agent
+        //  install list — its empty state explains the takeover instead.
+        <PanelCard className="p-6 text-center text-sm text-text-muted">
+          {agent?.community === true ? t('skills.community.empty') : t('skills.ws.empty')}
+        </PanelCard>
       ) : (
         <div className="flex flex-col gap-2">
           {/* m02356: the per-agent skill locator box. */}

@@ -67,6 +67,14 @@ export const SKILLS_SETTINGS_SCHEMA: readonly SettingField[] = [
     labelKey: 'settings.skillsTakeOverForeign', hintKey: 'settings.skillsTakeOverForeignHint',
     default: true,
   },
+  // m02891③: the exclusive-distribute switch (default ON) — a user-scope
+  //  distribution to explicit target agents auto-undistributes the same
+  //  skills from the other agents that already hold them.
+  {
+    key: 'aek-home.aeksm.exclusiveDistribute', kind: 'toggle', group: 'skills',
+    labelKey: 'settings.skillsExclusiveDistribute', hintKey: 'settings.skillsExclusiveDistributeHint',
+    default: true,
+  },
 ]
 
 /**

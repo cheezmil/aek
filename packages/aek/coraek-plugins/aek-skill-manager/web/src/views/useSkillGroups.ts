@@ -19,6 +19,7 @@ import {
   SKILL_GROUPS_PREF_KEY,
   toggleSkillInGroup,
   type SkillGroupsState,
+  upsertSkillGroupWithSkills,
 } from '../domain/skillGroups.ts'
 
 /** The host stores the state as a JSON string; a corrupt value falls back to the default. */
@@ -35,6 +36,9 @@ const parseStored = (raw: unknown): string | undefined => {
 export interface SkillGroupsController {
   state: SkillGroupsState
   add: (name: string) => void
+  /** m02891④: create/merge a named group together with its members
+   *  (the quick-grouping action). */
+  addGroup: (name: string, skillNames: readonly string[]) => void
   rename: (id: string, name: string) => void
   remove: (id: string) => void
   toggleSkill: (groupId: string, skillName: string) => void
@@ -53,6 +57,7 @@ export function useSkillGroups(catalogSkillNames: readonly string[]): SkillGroup
   return {
     state,
     add: (name) => { setState(s => addSkillGroup(s, name)) },
+    addGroup: (name, skillNames) => { setState(s => upsertSkillGroupWithSkills(s, name, skillNames)) },
     rename: (id, name) => { setState(s => renameSkillGroup(s, id, name)) },
     remove: (id) => { setState(s => removeSkillGroup(s, id)) },
     toggleSkill: (groupId, skillName) => { setState(s => toggleSkillInGroup(s, groupId, skillName)) },

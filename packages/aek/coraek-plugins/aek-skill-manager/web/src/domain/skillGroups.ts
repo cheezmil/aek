@@ -110,6 +110,24 @@ export function removeSkillGroup(state: SkillGroupsState, id: string): SkillGrou
   return { ...state, groups: state.groups.filter(group => group.id !== id) }
 }
 
+/**
+ * Upsert a named skill group TOGETHER with its member skills (m02891④ — the
+ * quick-grouping action): one call creates the group and fills it. A blank
+ * name is a no-op; a name that ALREADY exists merges the skills in (union,
+ * deduped + sorted) instead of creating a duplicate group.
+ */
+export function upsertSkillGroupWithSkills(state: SkillGroupsState, name: string, skills: readonly string[]): SkillGroupsState {
+  const trimmed = name.trim()
+  if (trimmed === '') return state
+  const members = dedupeSorted(skills)
+  const existing = state.groups.find(group => group.name === trimmed)
+  if (existing === undefined) {
+    return { ...state, groups: [...state.groups, { id: newSkillGroupId(state), name: trimmed, skills: members }] }
+  }
+  const merged = dedupeSorted([...existing.skills, ...members])
+  if (merged.length === existing.skills.length) return state
+  return { ...state, groups: state.groups.map(group => (group.id === existing.id ? { ...group, skills: merged } : group)) }
+}
 const sortedToggle = (names: readonly string[], name: string): string[] =>
   dedupeSorted(names.includes(name) ? names.filter(entry => entry !== name) : [...names, name])
 

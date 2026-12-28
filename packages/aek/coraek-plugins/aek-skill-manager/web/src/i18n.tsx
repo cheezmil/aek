@@ -96,10 +96,10 @@ const ZH: Record<string, string | undefined> = {
   'skills.group.rename': '重命名分组',
   'skills.group.remove': '删除分组',
   'skills.group.toggleHint': '点按将该 agent 加入 / 移出此分组',
-  'skills.group.manage': '管理分组',
-  'skills.group.manageTitle': '分组管理',
+  'skills.group.manage': '管理 Agent 分组',
+  'skills.group.manageTitle': 'Agent 分组管理',
   'skills.picker.distributeTo': '选择分发到哪个分组',
-  'skills.picker.noGroupHint': '还没有分组。请先到「管理分组」把 agent 分好组。',
+  'skills.picker.noGroupHint': '还没有分组。请先到「管理 Agent 分组」把 agent 分好组。',
   'skills.picker.groupCount': '{n} 个 agent',
   'skills.distributeOther': '分发给其他分组',
   'skills.tooltip.distributeOther': '选择一个分组，将库内所有技能分发到该分组的成员',
@@ -130,6 +130,15 @@ const ZH: Record<string, string | undefined> = {
   'skills.sg.removeSkill': '移出此分组',
   'skills.sg.distribute': '分发此分组',
   'skills.sg.distributeHint': '把该分组的技能分发给默认分组（未启用的会被启用）',
+  // m02891④: the quick-grouping pair — collect the whole 未分发 (undistributed)
+  //  set, or its inverse (the in-use set), into a named group in one click; a
+  //  blank name falls back to 技能分组 N.
+  'skills.sg.quickSection': '快速分组',
+  'skills.sg.quickUnlinked': '未分发技能成组（{n}）',
+  'skills.sg.quickLinked': '在用技能成组（{n}）',
+  'skills.sg.quickName': '组名（留空 =「技能分组 {n}」）',
+  'skills.sg.defaultName': '技能分组 {n}',
+  'skills.sg.quickHint': '未分发 = 当前未启用（未分发给任何 Agent）；在用 = 当前已启用（至少分发给一个 Agent）',
   'skills.category.search': '搜索分类…',
   'skills.ws.disabled': '该技能在本地技能中心未启用，请先在技能中心启用',
   'skills.ws.centerDisabledNotice': '本地技能中心有 {n} 个未启用的技能不会出现在这里；请先在技能中心启用后再安装',
@@ -151,6 +160,9 @@ const ZH: Record<string, string | undefined> = {
   'skills.nav.noAgents': '未安装任何 Agent',
   'skills.nav.agentUnknown': '未检测到',
   'skills.community.takenOver': '「{label}」已被接管',
+  // m02891①: the community dir is a shared multi-tool location aeksm took
+  //  over — its empty state must not read like a per-agent install list.
+  'skills.community.empty': '该共享目录由 aeksm 接管：其他工具写入此目录的技能会被自动收编进技能库；当前没有技能分发到这里',
   'skills.ws.addSkills': '添加 Skills',
   'skills.ws.addTitle': '为 {agent} 添加 Skills',
   'skills.ws.remove': '移除',
@@ -285,6 +297,10 @@ const ZH: Record<string, string | undefined> = {
   'settings.skillsDistributeModeHint': '作用于 Skill Manager 页面的分发操作（安装 / 启用 / 恢复技能到各 Agent）：优先符号链接时，不可符号链接的场景（跨磁盘、平台受限）自动改为复制。',
   'settings.skillsTakeOverForeign': '接管未管理的同名技能',
   'settings.skillsTakeOverForeignHint': '分发时遇到未管理（非 Skill Manager 写入）的同名技能目录 / 链接：开启 = 先归档再替换（归档副本可恢复，保留最近 10 份）；关闭 = 遇到即拒绝整个批次（原样保留）。',
+  // m02891③: distributing to target agents auto-undistributes the same skills
+  //  from the non-target agents (the targets become the exclusive holders).
+  'settings.skillsExclusiveDistribute': '分发给目标 Agent 时，自动取消非目标的已分发过的技能分发',
+  'settings.skillsExclusiveDistributeHint': '开启 = 每次把技能分发给目标 Agent 后，自动取消该技能在其余（非目标）已分发 Agent 上的分发，即目标 Agent 独占；关闭 = 保留原有分发。默认开启。',
   'settings.skillsToggleOn': '开启',
   'settings.skills.distribution': '分发',
   'common.loading': '读取中…',
@@ -383,10 +399,10 @@ const EN: Record<string, string | undefined> = {
   'skills.group.rename': 'Rename group',
   'skills.group.remove': 'Remove group',
   'skills.group.toggleHint': 'Click to add / remove this agent from the group',
-  'skills.group.manage': 'Manage groups',
-  'skills.group.manageTitle': 'Group management',
+  'skills.group.manage': 'Manage agent groups',
+  'skills.group.manageTitle': 'Agent group management',
   'skills.picker.distributeTo': 'Pick which group to distribute to',
-  'skills.picker.noGroupHint': 'No groups yet. Manage groups first to assign agents.',
+  'skills.picker.noGroupHint': 'No groups yet. Manage agent groups first to assign agents.',
   'skills.picker.groupCount': '{n} agents',
   'skills.distributeOther': 'Distribute to another group',
   'skills.tooltip.distributeOther': 'Pick a group and distribute every library skill to its members',
@@ -416,6 +432,14 @@ const EN: Record<string, string | undefined> = {
   'skills.sg.removeSkill': 'Remove from this group',
   'skills.sg.distribute': 'Distribute this group',
   'skills.sg.distributeHint': "Distribute the group's skills to the default group (disabled ones get enabled)",
+  // m02891④: the quick-grouping pair (undistributed set / its inverse, the
+  // in-use set); a blank name falls back to 技能分组 N.
+  'skills.sg.quickSection': 'Quick groups',
+  'skills.sg.quickUnlinked': 'Group undistributed skills ({n})',
+  'skills.sg.quickLinked': 'Group in-use skills ({n})',
+  'skills.sg.quickName': 'Group name (blank = "Skill Group {n}")',
+  'skills.sg.defaultName': 'Skill Group {n}',
+  'skills.sg.quickHint': 'Undistributed = not enabled (no agent holds it); in-use = enabled (at least one agent holds it)',
   'skills.category.search': 'Search categories…',
   'skills.ws.disabled': 'Not enabled in the local Skill Center; enable it there first',
   'skills.ws.centerDisabledNotice': 'The local Skill Center keeps {n} skill(s) disabled, so they are not listed here; enable them in the Skill Center first to install them',
@@ -437,6 +461,9 @@ const EN: Record<string, string | undefined> = {
   'skills.nav.noAgents': 'No agents detected',
   'skills.nav.agentUnknown': 'Not detected',
   'skills.community.takenOver': '"{label}" has been taken over',
+  // m02891①: the community dir is a shared multi-tool location aeksm took
+  //  over — its empty state must not read like a per-agent install list.
+  'skills.community.empty': 'This shared directory is managed by aeksm: skills written to it by other tools are adopted into the skill library; no skill is distributed here yet',
   'skills.ws.addSkills': 'Add Skills',
   'skills.ws.addTitle': 'Add Skills to {agent}',
   'skills.ws.remove': 'Remove',
@@ -571,6 +598,10 @@ const EN: Record<string, string | undefined> = {
   'settings.skillsDistributeModeHint': 'Applies to Skill Manager distribution actions (install / enable / restore skills onto agents): the symlink-preferred mode automatically falls back to a copy where a symlink is impossible (cross-device, platform restriction).',
   'settings.skillsTakeOverForeign': 'Take over unmanaged same-name skills',
   'settings.skillsTakeOverForeignHint': 'When distribution meets an unmanaged (non-Skill-Manager) same-name directory or link: ON = archive it first, then replace it (archived copies restorable, last 10 kept); OFF = refuse the whole batch (leave it in place).',
+  // m02891③: distributing to target agents auto-undistributes the same skills
+  //  from the non-target agents (the targets become the exclusive holders).
+  'settings.skillsExclusiveDistribute': 'When distributing to target agents, automatically undistribute from non-target agents',
+  'settings.skillsExclusiveDistributeHint': 'ON = after each distribution to the target agents, the skills are automatically removed from the other (non-target) agents that already hold them (the targets become exclusive holders); OFF = keep the existing distribution. ON by default.',
   'settings.skillsToggleOn': 'On',
   'settings.skills.distribution': 'Distribution',
   'common.loading': 'Loading…',

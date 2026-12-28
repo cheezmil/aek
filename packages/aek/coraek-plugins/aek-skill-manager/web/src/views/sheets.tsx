@@ -30,6 +30,7 @@ import { renderMarkdownLite } from './markdown.ts'
 import { AgentIcon } from './AgentIcon.tsx'
 import { type AgentGroupsController } from './useAgentGroups.ts'
 import { type SkillGroupsController } from './useSkillGroups.ts'
+import { newSkillGroupId } from '../domain/skillGroups.ts'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -442,6 +443,27 @@ export function SkillGroupManagerSheet({ skills, groups, onDistribute, onClose }
   /** m02060④: nothing selected on open — the member pane hints until the user
     *  picks a group (there is no default skill group to pre-select). */
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  /** m02891④: the quick-grouping name draft — blank falls back to
+   *  技能分组 N (the next sequential number). */
+  const [quickName, setQuickName] = useState('')
+
+  /** m02891④: the two quick sets — the WHOLE undistributed (未启用) set and
+   *  its inverse, the in-use set; one click collects either into a named
+   *  group. */
+  const undistributedNames = useMemo(() => skills.filter(skill => !skill.linked).map(skill => skill.name), [skills])
+  const inUseNames = useMemo(() => skills.filter(skill => skill.linked).map(skill => skill.name), [skills])
+
+  /** m02891④: create/merge the quick group, then jump to it (a same-name
+   *  merge lands on the EXISTING group's id; a fresh group takes the
+   *  deterministic `sg-N` id of the pre-update state). */
+  const runQuickGroup = (members: string[]): void => {
+    if (members.length === 0) return
+    const name = quickName.trim() !== '' ? quickName.trim() : tf('skills.sg.defaultName', { n: groups.state.groups.length + 1 })
+    const hit = groups.state.groups.find(group => group.name === name)
+    groups.addGroup(name, members)
+    setQuickName('')
+    setSelectedId(hit?.id ?? newSkillGroupId(groups.state))
+  }
 
   const commitRename = (groupId: string, groupName: string): void => {
     // `Record<string,string>` without noUncheckedIndexedAccess: guard with a
@@ -504,6 +526,32 @@ export function SkillGroupManagerSheet({ skills, groups, onDistribute, onClose }
             {t('skills.sg.add')}
           </Button>
         </form>
+
+        {/* m02891④: the quick-grouping pair — collect the undistributed (未
+            启用) set or its inverse (the in-use set) into a named group in one
+            click; the name input is shared and blank = 技能分组 N. */}
+        <div className="flex flex-col gap-1.5 rounded-lg border border-border bg-card p-2.5">
+          <div className="flex items-center gap-1.5">
+            <Icon name="layers" size={13} className="text-muted-foreground" />
+            <span className="text-xs font-bold text-muted-foreground">{t('skills.sg.quickSection')}</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              value={quickName}
+              onChange={(e) => { setQuickName(e.target.value) }}
+              onKeyDown={(e) => { if (e.key === 'Escape') setQuickName('') }}
+              placeholder={tf('skills.sg.quickName', { n: groups.state.groups.length + 1 })}
+              className="h-8 min-w-0 flex-1 text-xs"
+            />
+            <Button size="sm" variant="ghost" disabled={undistributedNames.length === 0} onClick={() => { runQuickGroup(undistributedNames) }}>
+              {tf('skills.sg.quickUnlinked', { n: undistributedNames.length })}
+            </Button>
+            <Button size="sm" variant="ghost" disabled={inUseNames.length === 0} onClick={() => { runQuickGroup(inUseNames) }}>
+              {tf('skills.sg.quickLinked', { n: inUseNames.length })}
+            </Button>
+          </div>
+          <div className="text-2xxs text-muted-foreground">{t('skills.sg.quickHint')}</div>
+        </div>
 
         {/* The group list: each a SELECTABLE row (查 the search + 改 rename + 删
             trash + 分发 link2). */}

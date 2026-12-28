@@ -20,6 +20,7 @@ import { Input } from '@/components/ui/input'
 const HOME_KEY = 'aek-home.aeksm.home'
 const MODE_KEY = 'aek-home.aeksm.distributeMode'
 const TAKEOVER_KEY = 'aek-home.aeksm.takeOverForeign'
+const EXCLUSIVE_KEY = 'aek-home.aeksm.exclusiveDistribute'
 
 function fieldOf(key: string): SettingField {
   const field = SKILLS_SETTINGS_SCHEMA.find(item => item.key === key)
@@ -38,6 +39,7 @@ export function SkillsSettingsView({ refreshSignal }: { refreshSignal: number })
   const home = fieldOf(HOME_KEY)
   const mode = fieldOf(MODE_KEY)
   const takeover = fieldOf(TAKEOVER_KEY)
+  const exclusive = fieldOf(EXCLUSIVE_KEY)
 
   /** One settings row: label + hint on the left, the control on the right,
    *  undo/save affordances once the key is dirty. */
@@ -126,7 +128,8 @@ export function SkillsSettingsView({ refreshSignal }: { refreshSignal: number })
       <section className="flex flex-col gap-2">
         <PanelCard className="flex flex-col gap-3 p-4">
           <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{t('settings.skills.distribution')}</div>
-          <ul className="m-0 flex flex-col gap-3 p-0">{renderRow(mode)}{renderRow(takeover)}</ul>
+          {/* m02891③: the exclusive-distribute switch rides the distribution section. */}
+          <ul className="m-0 flex flex-col gap-3 p-0">{renderRow(mode)}{renderRow(takeover)}{renderRow(exclusive)}</ul>
         </PanelCard>
       </section>
     </div>
