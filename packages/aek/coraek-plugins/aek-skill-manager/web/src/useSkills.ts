@@ -17,7 +17,7 @@
  * @module @cheezmil/aek-web/src/useSkills
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { usePref, parseBoolean } from './preferences.tsx'
+import { usePref } from './preferences.tsx'
 import type { CostLedger as DomainCostLedger } from './domain/costLedger.ts'
 
 /** The one validator for the `aek-home.aeksm.distributeMode` setting value. */
@@ -208,7 +208,7 @@ export interface SkillsState {
   lastWriteNow: () => { ok: boolean; message: string; takenOver: DistributeTakenOver[] } | undefined
   refresh: () => void
   refreshDetail: (skill: string) => Promise<SkillDetail | undefined>
-  distribute: (request: { to: 'user' | 'project'; skills: string[]; agents?: string[]; projectRoot?: string; mode?: 'symlink' | 'copy' | 'auto'; force?: boolean; takeOverForeign?: boolean }) => Promise<{ ok: boolean; takenOver: DistributeTakenOver[] }>
+  distribute: (request: { to: 'user' | 'project'; skills: string[]; agents?: string[]; projectRoot?: string; mode?: 'symlink' | 'copy' | 'auto'; force?: boolean; takeOverForeign?: boolean; exclusive?: boolean }) => Promise<{ ok: boolean; takenOver: DistributeTakenOver[] }>
   undistribute: (request: { to: 'user' | 'project'; skills: string[]; agents?: string[]; projectRoot?: string }) => Promise<boolean>
   add: (source: string, options?: AddOptions) => Promise<boolean>
   update: (options: { skills?: string[]; source?: string }) => Promise<boolean>
@@ -242,10 +242,6 @@ export function useSkills(refreshSignal = 0): SkillsState {
   // BL round: the Skill Manager settings' distribution mode rides every panel
   // distribute call (a caller-specified mode still wins).
   const [distributeMode] = usePref('aek-home.aeksm.distributeMode', 'auto', parseDistributeMode)
-  // m02891③: the exclusive-distribute switch (default ON) — a user-scope
-  //  distribution to explicit target agents auto-undistributes the same
-  //  skills from the OTHER agents that already hold them.
-  const [exclusiveDistribute] = usePref('aek-home.aeksm.exclusiveDistribute', true, parseBoolean)
 
   const refresh = useCallback((): void => {
     const mySeq = ++seq.current
@@ -323,21 +319,12 @@ export function useSkills(refreshSignal = 0): SkillsState {
     }
   }, [refresh])
 
-  /** m02891③: the exclusive-distribute follow-up — after a user-scope
-   *  distribution to explicit target agents succeeds, undistribute the same
-   *  skills from the OTHER agents that already hold them (the targets become
-   *  the exclusive holders). `undistribute`'s own `write('undistribute')`
-   *  refresh re-reads the overview once each removal lands. */
-  const exclusiveFollowUp = (request: { to: 'user' | 'project'; skills: string[]; agents?: string[]; projectRoot?: string }): void => {
-    if (exclusiveDistribute !== true || request.to !== 'user' || request.agents === undefined || request.agents.length === 0) return
-    const targets = new Set(request.agents)
-    const holdersBySkill = overview?.distributionBySkill
-    for (const skillName of request.skills) {
-      const holders = holdersBySkill?.[skillName]?.agents ?? []
-      const nonTargets = holders.filter(agentId => !targets.has(agentId))
-      if (nonTargets.length > 0) void undistributeWrite({ to: 'user', skills: [skillName], agents: nonTargets })
-    }
-  }
+  /** m02891③: exclusive-distribute is now applied host-side, atomically, in
+   *  the same write as the distribute (distribute-service's exclusive
+   *  prune, driven by the `aeksm exclusiveDistribute` setting). The previous
+   *  SPA fire-and-forget follow-up (N undistribute calls on a stale
+   *  overview closure) is retired — it raced the host write and silently
+   *  no-oped, which is why "分发给默认分组" left non-target holders behind. */
   const undistributeWrite = (request: { to: 'user' | 'project'; skills: string[]; agents?: string[]; projectRoot?: string }): Promise<boolean> =>
     write('undistribute', request)
 
@@ -353,10 +340,11 @@ export function useSkills(refreshSignal = 0): SkillsState {
     lastWriteNow: () => lastWriteRef.current,
     refresh,
     refreshDetail,
-    distribute: request => write('distribute', { mode: distributeMode, ...request }).then((ok) => {
-      if (ok) exclusiveFollowUp(request)
-      return { ok, takenOver: lastWriteRef.current?.takenOver ?? [] }
-    }),
+    distribute: request =>
+      write('distribute', { mode: distributeMode, ...request }).then(ok => ({
+        ok,
+        takenOver: lastWriteRef.current?.takenOver ?? [],
+      })),
     undistribute: request => undistributeWrite(request),
     add: (source, options = {}) => write('add', { source, ...options }),
     update: options => write('update', options),

@@ -38,6 +38,13 @@ export type DistributeRequest = {
    *  the write is strict: one foreign path refuses the whole request.
    *  `force` (when set) also archives foreign paths before overwriting. */
   takeOverForeign?: boolean
+  /** User-scope only: after distributing `skills` to `agents`, strip those
+   *  same skills from every entry whose holders fall outside `agents` — the
+   *  distributed set becomes exclusive to the target agents in this one
+   *  atomic host write (operator ruling 2026-12-28 m02891③; default ON via
+   *  the `aeksm exclusiveDistribute` setting, see infra/aeksm-prefs).
+   *  Ignored for project targets (no cross-agent holder set). */
+  exclusive?: boolean
 }
 
 type TargetRef = {
@@ -69,6 +76,9 @@ type ApplyOutcome =
       agents: string[]
       entries: DistributionIndexEntry[]
       takenOver: DistributionTakenOver[]
+      /** Exclusive-distribute outcome: for each pruned skill, the holder
+       *  agents stripped from it (empty when `exclusive` was not requested). */
+      exclusiveRemoved: { skill: SkillName; agents: string[] }[]
     }
   }
   | { request: DistributeRequest; error: SkillsManagerError; result: null }
@@ -255,7 +265,11 @@ export class DistributeService {
             merged.set(key, entry)
           }
         }
-        return { request: item.request, error: null, result: { target, mode: plan.mode, agents: plan.agents, entries, takenOver } }
+        return {
+          request: item.request,
+          error: null,
+          result: { target, mode: plan.mode, agents: plan.agents, entries, takenOver, exclusiveRemoved: [] },
+        }
       } catch (error) {
         // Roll back this request's partial progress (the JSDoc contract):
         // drop the index entries it added and remove the paths it laid down.
@@ -270,6 +284,55 @@ export class DistributeService {
         return { request: item.request, error: error as SkillsManagerError, result: null }
       }
     })
+
+    // Exclusive-distribute prune (operator ruling 2026-12-28 m02891③): a
+    // user-scope request with `exclusive: true` makes its skills exclusive to
+    // its target agents — every holder outside the global target set is
+    // stripped in this same host write (the SPA's fire-and-forget follow-up
+    // is superseded; see infra/aeksm-prefs). Project targets have no
+    // cross-agent holder set, so the prune is a no-op there.
+    const exclusiveItems = validated.filter(
+      item => item.plan !== null && item.request.exclusive === true && item.request.to === 'user',
+    )
+    const targetBySkill = new Map<string, Set<string>>()
+    for (const item of exclusiveItems) {
+      for (const skill of item.plan!.skills) {
+        let set = targetBySkill.get(skill)
+        if (!set) {
+          set = new Set()
+          targetBySkill.set(skill, set)
+        }
+        for (const agent of item.plan!.agents) set.add(agent)
+      }
+    }
+    const removedBySkill = new Map<string, string[]>()
+    if (exclusiveItems.length > 0) {
+      for (const [key, entry] of merged) {
+        const targets = targetBySkill.get(entry.skill)
+        if (!targets) continue
+        const removedAgents = entry.agents.filter(id => !targets.has(id))
+        if (removedAgents.length === 0) continue
+        const keep = entry.agents.filter(id => targets.has(id))
+        const acc = removedBySkill.get(entry.skill)
+        if (acc) acc.push(...removedAgents)
+        else removedBySkill.set(entry.skill, removedAgents)
+        if (keep.length === 0) {
+          merged.delete(key)
+          this.removeManagedPath(entry.runtimePath)
+        } else {
+          merged.set(key, { ...entry, agents: keep })
+        }
+      }
+    }
+    for (const item of exclusiveItems) {
+      const outcome = applies[validated.indexOf(item)]
+      if (outcome === undefined || outcome.result === null || outcome.error !== null) continue
+      const plan = item.plan!
+      outcome.result.exclusiveRemoved = plan.skills.map(skill => ({
+        skill,
+        agents: [...new Set(removedBySkill.get(skill) ?? [])],
+      }))
+    }
 
     this.writeRecord(target, [...merged.values()])
     if (validated.some(item => item.request.takeOverForeign === true || item.request.force === true)) this.pruneTakeoverPoints(target)

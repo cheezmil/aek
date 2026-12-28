@@ -6,6 +6,12 @@ import { strictAekHomePath } from '@cheezmil/coraek/home'
 /** The host-settings key owning the aeksm foreign-path takeover switch. */
 export const TAKE_OVER_FOREIGN_PREF_KEY = 'aek-home.aeksm.takeOverForeign'
 
+/** The host-settings key owning the aeksm exclusive-distribute switch
+ *  (operator ruling 2026-12-28 m02891③): when distributing skills to a target
+ *  agent set, strip those same skills from every non-target agent in the same
+ *  host write — "分发给目标Agent时，自动取消非目标的已分发过的技能分发". */
+export const EXCLUSIVE_DISTRIBUTE_PREF_KEY = 'aek-home.aeksm.exclusiveDistribute'
+
 /**
  * Read the aeksm settings file — the slot's host-preferences file
  * (`<AEK_HOME>/preferences/aek-home.json`, JSON5), the same file the console's
@@ -39,4 +45,15 @@ export function readAeksmBooleanPref(key: string, defaultValue: boolean): boolea
  */
 export function readTakeOverForeignPref(): boolean {
   return readAeksmBooleanPref(TAKE_OVER_FOREIGN_PREF_KEY, true)
+}
+
+/**
+ * Whether a user-scope distribute makes the distributed skills exclusive to
+ * the target agents: every holder of the same skills outside the target set is
+ * undistributed in the very same host write. ON by default (operator ruling
+ * 2026-12-28 m02891③ "默认打开") — the SPA's fire-and-forget follow-up
+ * (2026-12-28 m03318 failure) is superseded by this atomic host-side prune.
+ */
+export function readExclusiveDistributePref(): boolean {
+  return readAeksmBooleanPref(EXCLUSIVE_DISTRIBUTE_PREF_KEY, true)
 }

@@ -6,7 +6,7 @@ import { resolveConfig, snapshotsOf, type AeksmPluginConfig } from '../config.js
 import { createRuntimeServices, projectRootFromImportMeta, type RuntimeServices } from '../infra/runtime.js'
 import { MANAGER_SKILL_NAME } from '../core/services/manager-skill-service.js'
 import { SkillsManagerError } from '../shared/errors.js'
-import { readTakeOverForeignPref } from '../infra/aeksm-prefs.js'
+import { readExclusiveDistributePref, readTakeOverForeignPref } from '../infra/aeksm-prefs.js'
 import type { DistributeRequest } from '../core/services/distribute-service.js'
 
 export type { AeksmPluginConfig }
@@ -221,10 +221,17 @@ export class SkillsManagerService extends Service {
   /** `aeksm distribute` — apply one distribution request (symlink/copy, user/project).
    *  An omitted `takeOverForeign` follows the settings switch (default ON,
    *  operator ruling 2026-12-23): foreign same-name paths are archived, not
-   *  turned into half-written distributions. */
+   *  turned into half-written distributions. An omitted `exclusive` follows
+   *  the settings switch (default ON, operator ruling 2026-12-28 m02891③):
+   *  the distributed skills are stripped from every non-target agent in the
+   *  same host write. */
   distribute(request: DistributeRequest) {
-    const { takeOverForeign, ...rest } = request
-    return this.services().distribute.apply({ ...rest, takeOverForeign: takeOverForeign ?? readTakeOverForeignPref() })
+    const { takeOverForeign, exclusive, ...rest } = request
+    return this.services().distribute.apply({
+      ...rest,
+      takeOverForeign: takeOverForeign ?? readTakeOverForeignPref(),
+      exclusive: exclusive ?? readExclusiveDistributePref(),
+    })
   }
 
   /** `aeksm undistribute` — remove managed runtime entries without deleting hub skills. */
