@@ -79,7 +79,8 @@ Commands:
   data-root       scripts/aek/data-root.mjs (status / plan / copy)
   slots           scripts/aek/slots.mjs (check / only / both / stop-all / warm)
 
-Slots: aek (default) -> ~/.aek, next -> ~/.aek-next; ports 1685/1686 vs 1687/1688.
+Slots: aek (default) -> ~/.aek/current, next -> ~/.aek/next; ports 1685/1686 vs 1687/1688.
+`
 
 /** @param {string} cmd @param {string[]} args @returns {[string, string[]] | undefined} */
 function invocation(cmd, args) {

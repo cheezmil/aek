@@ -344,6 +344,27 @@ function runAekTestGate(root) {
   return result.status === 0
 }
 
+/**
+ * Runtime-chain syntax gate. The agent's boot path is
+ * serve-slot.mjs → launch.mjs → aek.mjs, but smokeWeb below spawns aek.mjs
+ * directly, so a syntax error in launch.mjs sails through every other gate
+ * and crash-loops the agent after the swap (58ed92a6 轮：删 lanes 时把 USAGE
+ * 模板串闭引号一并删掉——tsc/vitest/lint 都不碰 .mjs，只有 node --check 看得见)。
+ * @param {string} root @returns {boolean}
+ */
+function runtimeChainSyntaxGate(root) {
+  const chain = ['scripts/aek/serve-slot.mjs', 'scripts/aek/launch.mjs', 'scripts/aek/slots.mjs']
+  let ok = true
+  for (const rel of chain) {
+    const result = spawnSync(process.execPath, ['--check', join(root, rel)], { stdio: 'pipe' })
+    if (result.status !== 0) {
+      console.error(`[release] 运行时链语法检查失败 ${rel}：\n${String(result.stderr)}`)
+      ok = false
+    }
+  }
+  return ok
+}
+
 /** @param {string} root @returns {Promise<boolean>} start candidate web, probe /, kill. */
 async function smokeWeb(root) {
   const bin = join(root, 'packages', 'aek', 'base', 'coraek', 'bin', 'aek.mjs')
@@ -531,6 +552,7 @@ function plan() {
     lines.push(`  2  next: checkout ${TARGET}（detached）+ 冷树引导 + build:artifacts`)
   }
   lines.push(`  3  行为测试门禁：候选树跑 AEK 自有 spec（apps/aek-web + apps/aek-desktop + packages/aek；回归必红、阻断换槽）${SKIP_TEST ? '（已 --skip-test，注意门禁被削弱）' : ''}`)
+  lines.push('  3b  运行时链语法检查：node --check serve-slot.mjs / launch.mjs / slots.mjs（agent 实际启动链；58ed92a6 坑：launch.mjs 语法坏 = 冒烟仍绿但换槽后崩溃循环）')
   lines.push(`  4  冒烟门禁：候选 web ${SMOKE_PORT} 探针${SKIP_SMOKE ? '（已 --skip-smoke，注意门禁被削弱）' : smokeBusy ? `（${SMOKE_PORT} 当前被占用，执行时会先要求腾空或 --skip-smoke）` : ''}`)
   lines.push('  5  换 current：service.mjs uninstall all → slots.mjs --stop-all → service.mjs install aek（agent 起 web）→ 等 web 健康（darwin 再加 agent-child 属主门）')
   lines.push(`  6  记录 state（previousTag = 旧 ${state.currentTag ?? '（无）'}）；回滚：node scripts/aek/release.mjs --rollback --yes`)
@@ -616,6 +638,12 @@ for (const s of Object.keys(SLOTS)) {
 // The aek-owned behavior-test gate: a regression to a fixed bug (e.g. the
 // m00586 sidebar-refresh memory bug) must turn this red and block the swap.
 // Runs before the 90s smoke so a red test fails fast without burning the probe.
+if (!runtimeChainSyntaxGate(RELEASE_DIR)) {
+  fail('运行时链脚本语法不通过（node --check serve-slot/launch/slots）——agent 会崩溃循环。current 未动；修 work 树、推上 main 后重跑本发布')
+} else {
+  console.log('[release] 运行时链语法检查通过（serve-slot / launch / slots）')
+}
+
 if (SKIP_TEST) {
   console.warn('[release] 行为测试门禁被 --skip-test 跳过（门禁已削弱，请知悉）')
 } else if (!runAekTestGate(RELEASE_DIR)) {
