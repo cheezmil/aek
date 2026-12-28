@@ -282,9 +282,12 @@ function cmdMerge(name, args) {
     console.error(`branch ${branch} does not exist (run: node scripts/aek/dev-trees.mjs list)`)
     process.exit(1)
   }
-  const dirty = git(main.path, 'status', '--porcelain').trim()
+  // Tracked changes only: untracked scratch files in the main worktree must not
+  // block a merge — git itself still refuses to clobber an untracked file that an
+  // incoming commit would overwrite.
+  const dirty = git(main.path, 'status', '--porcelain', '--untracked=no').trim()
   if (dirty !== '') {
-    console.error(`main worktree is dirty — commit or stash first:\n${dirty}`)
+    console.error(`main worktree has uncommitted tracked changes — commit or stash first:\n${dirty}`)
     process.exit(1)
   }
   const lock = acquireLock()
