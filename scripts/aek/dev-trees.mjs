@@ -43,13 +43,16 @@
  *     invisible to the git worktree registry and to AEK itself).
  *   - `note <name> <msg>` = "here is what I am working on" (per-tree file,
  *     shown in `list`); `announce <msg>` = free-form broadcast; `watch`
- *     = read-only long-poll from the agent's last-seen marker, so parallel
+ *     = blocking read from the agent's last-seen marker, so parallel
  *     agents get woken on each other's new/note/merge/remove events.
- *   - `watch` resource profile (user asked, m01337): no busy loop — fs.watch
- *     (FSEvents/inotify) push + a 2s poll backstop; cost = ONE resident node
- *     process (~50–80MB RSS) per watching agent, CPU ≈ 0. The zero-resident
- *     alternative is `inbox` (print pending + ack, exit) — run it at natural
- *     checkpoints instead of keeping `watch` running.
+ *   - `watch` resource profile (user asked m01337; m01409 订正——第一版答复
+ *     把「常驻进程 RSS 50–80MB」当成真成本，数字没实测过、「常驻」也定性
+ *     错了，别再照那个说法设计/解释): 没有 busy loop —— fs.watch
+ *     (FSEvents/inotify) 推 + 轮询兜底。等待期间的成本 = 一个小 node 进程、
+ *     CPU ≈ 0；它是**瞬态**的：--timeout（默认 30min）到点或进程被杀就退出，
+ *     不是常驻挂载。3 个 agent 同时等 = 至多 3 个小瞬态进程，对开发机可忽略。
+ *     `inbox` 是一次性读取（打印未读 + 推进标记即退出）的便捷形态，
+ *     不是资源优化——别把 watch 当贵的东西。
  *   - All trees share ONE .git object store: a merge notice carries the
  *     pre..head range, so any tree can inspect what landed:
  *     `git diff --stat <pre>..<head>`.
@@ -268,8 +271,8 @@ function usage() {
   node scripts/aek/dev-trees.mjs remove <name> --yes [--force]
   node scripts/aek/dev-trees.mjs note <name> <message…> --yes      # what I am working on
   node scripts/aek/dev-trees.mjs announce <message…> [--as <label>] --yes
-  node scripts/aek/dev-trees.mjs inbox [--agent <label>]           # read-only: print + ack pending, exit (zero resident)
-  node scripts/aek/dev-trees.mjs watch [--agent <label>] [--timeout <ms>] [--poll <ms>]  # stay woken: fs.watch push + poll backstop, 1 node process
+  node scripts/aek/dev-trees.mjs inbox [--agent <label>]           # one-shot: print + ack pending, exit
+  node scripts/aek/dev-trees.mjs watch [--agent <label>] [--timeout <ms>] [--poll <ms>]  # block until woken (fs.watch push, CPU ~0, exits on --timeout)
 
   no args = list (read-only). State-changing verbs need --yes, else they
   print the plan and exit 0.
@@ -301,8 +304,8 @@ function cmdList(args) {
     console.log('recent notices (last 5):')
     for (const n of recent) console.log('  ' + noticeLine(n))
   }
-  console.log('cross-agent: `dev-trees note <name> <msg> --yes` says what you are doing; `dev-trees inbox` = zero-resident read;')
-  console.log('             `dev-trees watch` = stay woken (1 node process, CPU ~0); merges carry pre..head + file list.')
+  console.log('cross-agent: `dev-trees note <name> <msg> --yes` says what you are doing; `dev-trees inbox` = one-shot read + ack;')
+  console.log('             `dev-trees watch` = block until woken (fs.watch push, CPU ~0, exits on --timeout); merges carry pre..head + file list.')
   if (args.includes('--prune') && prunable.length > 0) {
     if (args.includes('--yes')) {
       git(cwd, 'worktree', 'prune')
@@ -530,9 +533,10 @@ function agentLabelFrom(rest) {
   return agent
 }
 
-/** One-shot, zero-resident: print pending notices, advance the marker, exit.
+/** One-shot: print pending notices, advance the marker, exit.
  * Run this at natural checkpoints (after your own merges, before task
- * switches) instead of keeping a `watch` process alive. */
+ * switches); `watch` is the blocking form for "wait until a peer's event
+ * lands" — it exits on --timeout, it is never a persistent mount. */
 function cmdInbox(rest) {
   const agent = agentLabelFrom(rest)
   const all = readNotices()
@@ -550,9 +554,11 @@ function cmdInbox(rest) {
   console.log(`(agent="${agent}" marker advanced to ${pending[pending.length - 1].ts} — ${pending.length} notice(s) ack'd)`)
 }
 
-/** Stay-woken form: fs.watch (FSEvents/inotify) push on the board file,
- * plus a poll backstop every `pollMs` in case an event is missed. Cost =
- * ONE resident node process (~50–80MB RSS), CPU ≈ 0 (no busy loop). */
+/** Blocking form: fs.watch (FSEvents/inotify) push on the board file,
+ * plus a poll backstop every `pollMs` in case an event is missed.
+ * While waiting: one small node process, CPU ≈ 0 (no busy loop). It is
+ * TRANSIENT — exits on --timeout (default 30 min) or when killed; it is not
+ * a persistent mount, and its cost is not a design constraint. */
 function cmdWatch(rest) {
   const agent = agentLabelFrom(rest)
   const tIdx = rest.indexOf('--timeout')
