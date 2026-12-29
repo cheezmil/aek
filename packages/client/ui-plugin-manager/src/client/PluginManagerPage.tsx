@@ -33,10 +33,6 @@ import { managementText, noticeText, packageText, registryText, restartText, row
 import type { PluginPackageRef, PluginRowRef, PluginsSubject } from './slot-contract.ts'
 import type { ConfigPageForm } from './slot-contract.ts'
 import css from './PluginManagerPage.module.css'
-import badgeSkillPreview from './assets/badge-skill-preview.svg'
-import badgeSkillPreviewZh from './assets/badge-skill-preview.zh.svg'
-import voiceInputPreview from './assets/voice-input-preview.svg'
-import voiceInputPreviewZh from './assets/voice-input-preview.zh.svg'
 
 /** Full component props assembled by the main slot renderer. */
 export type PluginManagerPageProps =
@@ -101,32 +97,21 @@ const HIGHLIGHT_MS = 2_400
 const BUILTIN_PROFILE_BUNDLES = new Set([
   '@deepseek-ai/dsh-base',
   '@deepseek-ai/dsh-web-app',
-  '@deepseek-ai/dsh-headless',
-  '@deepseek-ai/dsh-sdk-app',
-  '@deepseek-ai/dsh-acp-app',
-  '@deepseek-ai/dsh-sdk-minimal',
 ])
 
-/** The optional bundles the main list always holds, in this order; new bundles join the main list. */
-const EXTENSION_BUNDLES = [
-  '@deepseek-ai/dsh-experimental-agent-team-profile',
-  '@deepseek-ai/dsh-experimental-voice-input-bundle',
-  '@deepseek-ai/dsh-experimental-auto-review',
-  '@deepseek-ai/dsh-experimental-inspector-profile',
-]
-/** The optional bundles the main list holds back until the profile picks them; the More list shows them from the start. */
-const MORE_BUNDLES = [
-  '@deepseek-ai/dsh-experimental-tool-worktree',
-  '@deepseek-ai/dsh-experimental-cot-translation-bundle',
-  '@deepseek-ai/dsh-experimental-terminal-bundle',
-  '@deepseek-ai/dsh-experimental-session-search',
-  '@deepseek-ai/dsh-experimental-session-titles-bundle',
-  '@deepseek-ai/dsh-experimental-badge-skill-bundle',
-  '@deepseek-ai/dsh-experimental-ralph-bundle',
-  '@deepseek-ai/dsh-experimental-plugin-market-bundle',
-  '@deepseek-ai/dsh-subagent-codex',
-  '@deepseek-ai/dsh-subagent-claude-code',
-]
+/**
+ * The optional bundles the main list always holds, in this order; new bundles join the main list.
+ * Empty since the 2026-12-30 minimal-console round (agent-team, voice-input,
+ * auto-review, and inspector bundles all deleted with their packages).
+ */
+const EXTENSION_BUNDLES: string[] = []
+/**
+ * The optional bundles the main list holds back until the profile picks them; the More list shows them from the start.
+ * Empty since the 2026-12-30 minimal-console round (worktree, cot-translation, terminal,
+ * session-search, session-titles, badge-skill, ralph, plugin-market, and the
+ * subagent-codex / subagent-claude-code bundles all deleted with their packages).
+ */
+const MORE_BUNDLES: string[] = []
 /**
  * Whether the main list shows an official optional bundle: the always-held ones, and any held-back one the profile enabled.
  * @param pkg - the official bundle as the Host reports it.
@@ -159,11 +144,12 @@ function orderOptionalBundles(packages: readonly PackageView[]): PackageView[] {
   return [...packages].sort((a, b) => optionalBundleRank(a.name) - optionalBundleRank(b.name))
 }
 
-/** Feature previews of official bundles, shown on their detail pages and selected by UI language. */
-const BUNDLE_PREVIEWS = new Map<string, Readonly<Record<'en' | 'zh', string>>>([
-  ['@deepseek-ai/dsh-experimental-badge-skill-bundle', { en: badgeSkillPreview, zh: badgeSkillPreviewZh }],
-  ['@deepseek-ai/dsh-experimental-voice-input-bundle', { en: voiceInputPreview, zh: voiceInputPreviewZh }],
-])
+/**
+ * Feature previews of official bundles, shown on their detail pages and selected by UI language.
+ * Empty since the 2026-12-30 minimal-console round: the two previewed bundles
+ * (badge-skill, voice-input) were deleted with their packages.
+ */
+const BUNDLE_PREVIEWS = new Map<string, Readonly<Record<'en' | 'zh', string>>>()
 
 /** How long a toast holds: long enough to read a failure that names what broke. */
 function toastHoldMs(text: string): number {

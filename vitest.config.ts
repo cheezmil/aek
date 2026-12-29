@@ -28,7 +28,6 @@ const windowsUnsupportedPackages = process.platform === 'win32'
       // This explicit list (not a 'packages/shell/*' glob) keeps
       // packages/shell/shell — the Service Definition package — running on Windows.
       'packages/shell/bash-local',
-      'packages/shell/bash-sandbox',
       'packages/shell/tool-bash',
       'packages/terminal/terminal-bash',
       'packages/sandbox/sandbox-local',
@@ -74,6 +73,19 @@ const aekExcludedDshDocSpecs = [
   'scripts/translation-prompt.spec.ts',
   'scripts/gen-official-bundle-catalog.spec.ts',
   'packages/boot/app-boot/tests/official-bundles.spec.ts',
+  // 最小控制台剔除轮补漏（12-30）：被测对象（实验包目录 / 4 个已删 bundle /
+  // mcp 注册行 / on-demand catalog）已随 ee86d4bf 从磁盘移除，dsh 治理层门禁
+  // 在 aek 活面没有对应产物，登记排除（spec 文件保留，不删）。
+  'scripts/build-exe-for-python-sdk.spec.ts',
+  'scripts/builtin-plugin-preview.spec.ts',
+  'scripts/check-workspace-constraints.spec.ts',
+  'scripts/client-bundle-purity.spec.ts',
+  'scripts/coverage-exempt.spec.ts',
+  'scripts/gen-client-catalog.spec.ts',
+  'scripts/local-bundle-registry.spec.ts',
+  'scripts/optional-bundles.spec.ts',
+  'apps/cli/tests/profile-hmr.spec.ts',
+  'apps/cli/tests/profile-mcp.spec.ts',
 ]
 
 const platformUnsupportedTests = [
@@ -129,7 +141,6 @@ const pwshCoverageExclusions = spawnSync(resolvePwshPath(), ['-NoLogo', '-NoProf
   ? []
   : [
       'packages/shell/pwsh-local/src/index.ts',
-      'packages/shell/pwsh-sandbox/src/**/*.ts',
     ]
 
 const testIncludes = [

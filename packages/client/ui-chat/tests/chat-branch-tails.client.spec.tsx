@@ -136,7 +136,7 @@ describe('MessageItem arms', () => {
     expect(view.getByText('引用会话 · Research notes')).toBeTruthy()
   })
 
-  it('renders no-extension paths as files and leaves sentence punctuation outside the reference', () => {
+  it('renders no-extension paths as plain text: the file reference surface was removed', () => {
     const view = render(
       <MessageItem t={t} node={{
         kind: 'user',
@@ -146,13 +146,11 @@ describe('MessageItem arms', () => {
         source: null,
       }} />,
     )
-    const files = [...view.container.querySelectorAll('[data-ref-chip="file"]')]
-    expect(files.map(file => file.textContent)).toEqual(['Dockerfile', 'README.md'])
-    expect(files.every(file => file.querySelector('svg') !== null)).toBe(true)
+    expect(view.container.querySelectorAll('[data-ref-chip="file"]').length).toBe(0)
     expect(view.container.textContent).toContain('README.md, please.')
   })
 
-  it('decorates a slash token as a skill chip only when the step resolved that skill', () => {
+  it('leaves slash tokens plain: skill chip decoration moved out of the message surface', () => {
     const message = {
       kind: 'user' as const,
       seq: 1,
@@ -163,9 +161,8 @@ describe('MessageItem arms', () => {
     const plain = render(<MessageItem t={t} node={message} />)
     expect(plain.container.querySelectorAll('[data-ref-chip]').length).toBe(0)
     const resolved = render(<MessageItem t={t} node={message} skillNames={['demo-skill']} />)
-    const chips = [...resolved.container.querySelectorAll('[data-ref-chip="skill"]')]
-    expect(chips.map(chip => chip.textContent)).toEqual(['/demo-skill'])
-    expect(resolved.container.textContent).toContain('/123 then ')
+    expect(resolved.container.querySelectorAll('[data-ref-chip="skill"]').length).toBe(0)
+    expect(resolved.container.textContent).toContain('/demo-skill')
   })
 
   it('user bubbles expose clock / copy and neither branch nor edit; copy writes the text', () => {

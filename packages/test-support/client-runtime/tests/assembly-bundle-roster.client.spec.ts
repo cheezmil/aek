@@ -33,9 +33,10 @@ describe('webApp (the real web profile)', () => {
     expect(webApp.rows.find(row => row.name === '@deepseek-ai/dsh-api-gateway')?.inject)
       .toEqual(['@deepseek-ai/dsh-typert-registry', '@deepseek-ai/dsh-client-connection'])
     const names = webApp.rows.map(row => row.name)
-    expect(names).toContain('@deepseek-ai/dsh-client-ui-settings-general')
+    // 剔除轮后：ui-settings-general / ui-schedule 包目录已删，断言改为现 roster 存名。
+    expect(names).toContain('@deepseek-ai/dsh-client-ui-settings')
     expect(names).not.toContain('@deepseek-ai/dsh-llm') // Host only
-    expect(names).toContain('@deepseek-ai/dsh-client-ui-schedule')
+    expect(names).toContain('@deepseek-ai/dsh-client-ui-sidebar')
     expect(names).not.toContain('@deepseek-ai/dsh-web-app') // Host runtime glue, its `/startup` row is a subpath
   })
 })

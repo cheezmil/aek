@@ -17,8 +17,10 @@ const MODULES = '@deepseek-ai/dsh-client-modules'
 const SIDEBAR = '@deepseek-ai/dsh-client-ui-sidebar'
 const PARALLEL_PROBE = '@deepseek-ai/dsh-client-test-parallel-probe'
 /** Declared by ui-sidebar, whose SlotMap merge is outside this package's compilation face. */
-const SIDEBAR_SETTINGS = 'sidebar.settings' as never
-const BRAND = '@deepseek-ai/dsh-client-ui-brand-official'
+const SIDEBAR_SLOT = 'sidebar' as never
+// 剔除轮后 sidebar.settings 无人填充（ui-settings-general 已删）；sidebar 槽由 ui-sidebar 自身填充，等价承重。
+// 剔除轮后 ui-brand-official 已删；ui-input-trigger 无 service 注册（纯叶子行），等价承重。
+const BRAND = '@deepseek-ai/dsh-client-ui-input-trigger'
 const globals = globalThis as { EventSource?: unknown; ResizeObserver?: unknown }
 /** The whole roster's first boot pays the cold module transform of every plugin package. */
 const COLD_BOOT_TIMEOUT_MS = 60_000
@@ -211,10 +213,10 @@ describe('TestClient (jsdom)', () => {
 
   it('reload rebuilds the declaring entry; unload collapses it', async () => {
     const client = await started({ roster: webApp }, { mount: true })
-    expect(client.ctx.slots.entries(SIDEBAR_SETTINGS)).toHaveLength(1)
+    expect(client.ctx.slots.entries(SIDEBAR_SLOT)).toHaveLength(1)
     await client.reload(SIDEBAR)
     await client.flush()
-    expect(client.ctx.slots.entries(SIDEBAR_SETTINGS)).toHaveLength(1)
+    expect(client.ctx.slots.entries(SIDEBAR_SLOT)).toHaveLength(1)
     const cleanupStarted = Promise.withResolvers<undefined>()
     const releaseCleanup = Promise.withResolvers<undefined>()
     const sidebar = [...client.ctx.loader.entries()].find(entry => entry.options.name === SIDEBAR)!
@@ -234,7 +236,7 @@ describe('TestClient (jsdom)', () => {
     }
     expect(unloaded).toBe(true)
     await client.flush()
-    expect(client.ctx.slots.entries(SIDEBAR_SETTINGS)).toHaveLength(0)
+    expect(client.ctx.slots.entries(SIDEBAR_SLOT)).toHaveLength(0)
     await expect(client.reload(SIDEBAR)).rejects.toThrow(`no Loader entry named ${SIDEBAR}`)
   })
 

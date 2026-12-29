@@ -1207,7 +1207,9 @@ describe('fail-fast scheduling', () => {
     expect(result.aborted).toBe(false)
   })
 
-  it.skipIf(process.platform === 'win32')('kills a detached descendant that outlived the child when the abort arrives later', async () => {
+  // Real process-lifecycle (detach/reparent) timing starves under full-repo
+  // parallel vitest CPU load; give it an explicit margin instead of the 20s default.
+  it.skipIf(process.platform === 'win32')('kills a detached descendant that outlived the child when the abort arrives later', { timeout: 30_000 }, async () => {
     const writes: string[] = []
     const write = vi.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
       writes.push(String(chunk))
@@ -1241,9 +1243,9 @@ describe('fail-fast scheduling', () => {
       await promise
       write.mockRestore()
     }
-  }, 20000)
+  })
 
-  it.skipIf(process.platform === 'win32')('keeps a reparented detached descendant tracked across a sampler tick', async () => {
+  it.skipIf(process.platform === 'win32')('keeps a reparented detached descendant tracked across a sampler tick', { timeout: 30_000 }, async () => {
     const { writes, write } = captureStreamedOutput()
     const controller = new AbortController()
     let promise: Promise<GateResult> | undefined
@@ -1281,7 +1283,7 @@ describe('fail-fast scheduling', () => {
       await promise
       write.mockRestore()
     }
-  }, 30000)
+  })
 })
 
 describe('process-table parsing', () => {

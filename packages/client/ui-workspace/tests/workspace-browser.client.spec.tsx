@@ -799,7 +799,7 @@ describe('WorkspaceBrowser', () => {
     fireEvent.click(screen.getByText('alpha'))
     expectVisible(5)
     rerender(b, { useSessionStatus: status('session-7', {
-      pendingInteraction: { key: 'question:1', kind: 'plan-review', sessionId: sid('session-7') } as SessionPendingInteraction,
+      pendingInteraction: { key: 'question:1', kind: 'plan-review', sessionId: sid('session-7') }  as unknown as SessionPendingInteraction,
     }) })
     expectVisible(7)
     rerender(b, { useSessionStatus: status('session-8', { completionUnread: true }) })
@@ -850,7 +850,7 @@ describe('WorkspaceBrowser', () => {
         [sid('session-56'), { running: false, pendingInteraction: undefined, completionUnread: true }],
         [sid('session-57'), {
           running: false, completionUnread: false,
-          pendingInteraction: { key: 'question:1', kind: 'question', sessionId: sid('session-57') } as SessionPendingInteraction,
+          pendingInteraction: { key: 'question:1', kind: 'question', sessionId: sid('session-57') }  as unknown as SessionPendingInteraction,
         }],
       ])),
     })

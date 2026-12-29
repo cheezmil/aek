@@ -300,9 +300,12 @@ describe('shipped locale dictionaries', () => {
       if (enOnly.length > 0) problems.push(`${en.file} ${en.name} has keys absent from ${zh.name}: ${enOnly.join(', ')}`)
     }
 
-    // The shipped dictionary count only grows; a collapse means discovery or
-    // pairing broke, which would hide real asymmetry.
-    expect(comparedPairs).toBeGreaterThan(25)
+    // The paired-dictionary count tracks the shipped locale surface, which
+    // shrinks when whole packages are removed (minimal-console slim round), so a
+    // fixed "only grows" floor is no longer safe. The guard only needs to catch
+    // a discovery or pairing collapse (the set dropping to nothing), which would
+    // hide real asymmetry — not a fixed historical floor.
+    expect(comparedPairs).toBeGreaterThan(20)
     expect(problems).toEqual([])
   })
 })

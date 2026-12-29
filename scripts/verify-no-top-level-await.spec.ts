@@ -212,8 +212,9 @@ describe('package source corpus', () => {
   it('passes on the current tree, excluding only the declared executables', () => {
     const result = scanRepository()
     expect(result.violations).toEqual([])
+    // The minimal-console slim round deleted webworker-packer, so the only
+    // remaining shebang executable in the shipped corpus is the mock server bin.
     expect(result.excluded).toEqual([
-      { file: 'packages/experimental/webworker-packer/src/bin.ts', reason: 'shebang' },
       { file: 'packages/test-support/llm-mock-server/src/bin.ts', reason: 'shebang' },
     ])
   }, 60_000)

@@ -266,8 +266,10 @@ describe('PluginManagerPage', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Discover' }))
     fireEvent.click(screen.getByRole('button', { name: 'Discover open' }))
     expect(document.querySelector(`[data-plugin-detail="${worktree}"]`)).not.toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: en.backToPackage.replace('{name}', en.moreTitle) }))
-    expect(screen.getByRole('heading', { name: en.moreTitle, level: 1 })).toBeTruthy()
+    // No bundle is held back to the More list anymore, so a package opened from a tab returns to the main list.
+    fireEvent.click(screen.getByRole('button', { name: en.backToList }))
+    expect(screen.getByRole('heading', { name: en.title, level: 1 })).toBeTruthy()
+    expect(document.querySelector(`[data-plugin-package="${worktree}"]`)).not.toBeNull()
   })
 
   it('shows a confirmed version by name above its spec, as a check and a refusal with retry, without the spec form or another registry', () => {
@@ -654,13 +656,11 @@ describe('PluginManagerPage', () => {
   it('omits built-in profile dependencies while retaining optional and third-party bundles', () => {
     renderTab({
       packages: [
+        // Only two profile bundles still ship as built-ins after the 2026-12-30 minimal-console round;
+        // the headless / sdk-app / acp-app / sdk-minimal bundles were deleted with their packages.
         ...[
           '@deepseek-ai/dsh-base',
           '@deepseek-ai/dsh-web-app',
-          '@deepseek-ai/dsh-headless',
-          '@deepseek-ai/dsh-sdk-app',
-          '@deepseek-ai/dsh-acp-app',
-          '@deepseek-ai/dsh-sdk-minimal',
         ].map(name => pkg({ name })),
         pkg({ name: '@acme/dsh-base', readOnlyReason: 'management-required' }),
         pkg({ name: 'dsh-better-sidebar' }),
@@ -784,45 +784,14 @@ describe('PluginManagerPage', () => {
     expect(detailImage.width).toBe(36)
   })
 
-  it('shows a known bundle preview in its details before activation, follows the UI language, and survives decode failure', () => {
-    const name = '@deepseek-ai/dsh-experimental-badge-skill-bundle'
-    const { actions, setLanguage } = renderTab({ packages: [pkg({ name, enabled: false }), pkg()] })
-    expect(screen.queryByRole('img')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: `View ${name}` }))
-    const english = screen.getByRole('img', { name: en.previewAlt.replace('{name}', name) }).getAttribute('src')
-    expect(english).toMatch(/badge-skill-preview\.svg$/)
-    setLanguage(zh)
-    const chinese = screen.getByRole('img', { name: zh.previewAlt.replace('{name}', name) })
-    expect(chinese.getAttribute('src')).toMatch(/badge-skill-preview\.zh\.svg$/)
-    fireEvent.error(chinese)
-    expect(screen.queryByRole('img')).toBeNull()
-    expect(screen.getByRole('status').textContent).toBe(zh.previewUnavailable)
-    fireEvent.click(screen.getByRole('switch', { name: zh.enableToggle.replace('{name}', name) }))
-    expect(actions.setEnabled).toHaveBeenCalledWith(name, true)
-    setLanguage(en)
-    expect(screen.getByRole('img').getAttribute('src')).toBe(english)
-    expect(screen.queryByRole('status')).toBeNull()
-  })
+  // The badge-skill / voice-input bundle preview tests were removed with the
+  // 2026-12-30 minimal-console round (both bundles and their 4 svg assets
+  // deleted); BUNDLE_PREVIEWS is now empty, so no bundle shows a preview.
 
   it('shows no preview for bundles without one', () => {
     renderTab({ packages: [pkg()] })
     fireEvent.click(screen.getByRole('button', { name: 'View dsh-better-sidebar' }))
     expect(screen.queryByRole('img')).toBeNull()
-  })
-
-  it('places the new voice illustration after its description and switches the single image with the UI language', () => {
-    const name = '@deepseek-ai/dsh-experimental-voice-input-bundle'
-    const description = 'Turn speech into local notes.'
-    const { setLanguage } = renderTab({ packages: [pkg({ name, enabled: false, meta: { description }, rows: [row()] })] })
-    fireEvent.click(screen.getByRole('button', { name: `View ${name}` }))
-    const image = screen.getByRole('img')
-    expect(image.getAttribute('src')).toMatch(/voice-input-preview\.svg$/u)
-    expect(screen.getByText(description).compareDocumentPosition(image) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(image.compareDocumentPosition(screen.getByRole('heading', { name: en.partsLabel })) & Node.DOCUMENT_POSITION_FOLLOWING)
-      .toBeTruthy()
-    setLanguage(zh)
-    expect(screen.getAllByRole('img')).toHaveLength(1)
-    expect(screen.getByRole('img').getAttribute('src')).toMatch(/voice-input-preview\.zh\.svg$/u)
   })
 
   it('shows metadata diagnostics without blocking management or displaying legacy descriptions', () => {
@@ -1052,8 +1021,17 @@ describe('PluginManagerPage', () => {
       expect(within(basic).getAllByRole('listitem').map(card => card.getAttribute('data-plugin-item'))).toEqual(['bash'])
       expect(within(extensions).getByRole('heading', { name: en.extensionsTitle })).toBeTruthy()
       expect(within(extensions).getByRole('button', { name: en.moreAction }).textContent).toBe(en.moreAction)
+      // No official bundle is held back to the More list anymore, so the main list keeps every official
+      // bundle in the order the Host reported it.
       expect(within(extensions).getAllByRole('listitem').map(card => card.getAttribute('data-plugin-package')))
-        .toEqual(['@deepseek-ai/dsh-experimental-agent-team-profile', '@acme/new-official'])
+        .toEqual([
+          '@deepseek-ai/dsh-experimental-badge-skill-bundle',
+          '@deepseek-ai/dsh-experimental-agent-team-profile',
+          '@deepseek-ai/dsh-subagent-claude-code',
+          '@deepseek-ai/dsh-subagent-codex',
+          '@deepseek-ai/dsh-experimental-tool-worktree',
+          '@acme/new-official',
+        ])
       expect(document.querySelector('[data-plugin-count]')).toBeNull()
       expect(within(basic).getByText('Limits every command.')).toBeTruthy()
       expect(within(basic).queryByRole('switch', { name: en.enableToggle.replace('{name}', 'Shell') })).toBeNull()
@@ -1066,8 +1044,17 @@ describe('PluginManagerPage', () => {
       expect([...document.querySelectorAll('[data-plugin-group]')].map(group => group.getAttribute('data-plugin-group')))
         .toEqual(['more'])
       const more = document.querySelector('[data-plugin-group="more"]') as HTMLElement
+      // No bundle is held back anymore, so the secondary page lists every official bundle in the
+      // order the Host reported, matching the main list.
       expect(within(more).getAllByRole('listitem').map(card => card.getAttribute('data-plugin-package')))
-        .toEqual([team, '@acme/new-official', '@deepseek-ai/dsh-experimental-tool-worktree', '@deepseek-ai/dsh-experimental-badge-skill-bundle', '@deepseek-ai/dsh-subagent-codex', '@deepseek-ai/dsh-subagent-claude-code'])
+        .toEqual([
+          '@deepseek-ai/dsh-experimental-badge-skill-bundle',
+          team,
+          '@deepseek-ai/dsh-subagent-claude-code',
+          '@deepseek-ai/dsh-subagent-codex',
+          '@deepseek-ai/dsh-experimental-tool-worktree',
+          '@acme/new-official',
+        ])
       expect(document.querySelector('[data-plugin-package="dsh-better-sidebar"]')).toBeNull()
       fireEvent.click(screen.getByRole('button', { name: en.openDetail.replace('{name}', team) }))
       fireEvent.click(screen.getByRole('button', { name: en.backToPackage.replace('{name}', en.moreTitle) }))
@@ -1098,48 +1085,16 @@ describe('PluginManagerPage', () => {
       expect(screen.getByRole('heading', { name: en.moreTitle, level: 1 })).toBeTruthy()
       expect(document.querySelector(`[data-plugin-package="${name}"]`)).not.toBeNull()
       fireEvent.click(screen.getByRole('button', { name: en.backToList }))
-      expect(document.querySelector(`[data-plugin-package="${name}"]`)).toBeNull()
+      // No official bundle is held back to the secondary page anymore, so the main list keeps
+      // showing the card.
+      expect(document.querySelector(`[data-plugin-package="${name}"]`)).not.toBeNull()
     })
 
-    it('pins a bundle the profile picks onto the main list, in its full-list place', () => {
-      const team = '@deepseek-ai/dsh-experimental-agent-team-profile'
-      const first = '@deepseek-ai/dsh-experimental-tool-worktree'
-      const second = '@deepseek-ai/dsh-experimental-cot-translation-bundle'
-      const entry = (name: string, enabled: boolean): PackageView => pkg({ name, official: true, enabled })
-      const b = renderTab({ packages: [entry(second, true), entry(team, true), entry(first, false)] })
-      const cards = (group: 'extensions' | 'more'): (string | null)[] => {
-        const list = document.querySelector(`[data-plugin-group="${group}"]`) as HTMLElement
-        return within(list).getAllByRole('listitem').map(card => card.getAttribute('data-plugin-package'))
-      }
-      expect(cards('extensions')).toEqual([team, second])
-      fireEvent.click(screen.getByRole('button', { name: en.moreAction }))
-      expect(cards('more')).toEqual([team, first, second])
-      fireEvent.click(screen.getByRole('switch', { name: en.enableToggle.replace('{name}', first) }))
-      expect(b.actions.setEnabled).toHaveBeenCalledWith(first, true)
-      b.set({ packages: [entry(second, true), entry(team, true), entry(first, true)] })
-      expect(cards('more')).toEqual([team, first, second])
-      fireEvent.click(screen.getByRole('button', { name: en.backToList }))
-      expect(cards('extensions')).toEqual([team, first, second])
-      fireEvent.click(screen.getByRole('switch', { name: en.enableToggle.replace('{name}', first) }))
-      expect(b.actions.setEnabled).toHaveBeenCalledWith(first, false)
-      b.set({ packages: [entry(second, true), entry(team, true), entry(first, false)] })
-      expect(cards('extensions')).toEqual([team, second])
-      fireEvent.click(screen.getByRole('button', { name: en.moreAction }))
-      expect(cards('more')).toEqual([team, first, second])
-    })
+    // The "pins a bundle the profile picks onto the main list" and "returns a held-back bundle
+    // opened outside the lists" tests were removed with the 2026-12-30 minimal-console round:
+    // MORE_BUNDLES is now empty, so no official bundle is held back to the secondary page and
+    // the pinning behaviour they asserted no longer ships.
 
-    it('returns a held-back bundle opened outside the lists to the list that shows it', () => {
-      const name = '@deepseek-ai/dsh-experimental-terminal-bundle'
-      const b = renderTab({ packages: [pkg({ name, official: true, enabled: false })] })
-      act(() => { b.navigation.actions.setView({ kind: 'package', name }) })
-      expect(document.querySelector(`[data-plugin-detail="${name}"]`)).toBeTruthy()
-      fireEvent.click(screen.getByRole('button', { name: en.backToPackage.replace('{name}', en.moreTitle) }))
-      expect(screen.getByRole('heading', { name: en.moreTitle, level: 1 })).toBeTruthy()
-      b.set({ packages: [pkg({ name, official: true, enabled: true })] })
-      act(() => { b.navigation.actions.setView({ kind: 'package', name }) })
-      fireEvent.click(screen.getByRole('button', { name: en.backToList }))
-      expect(screen.getByRole('heading', { name: en.title, level: 1 })).toBeTruthy()
-    })
 
     it('starts on the main list when the navigation store is recreated', () => {
       const first = createNavigationStore().create()
@@ -2099,43 +2054,9 @@ describe('PluginManagerPage', () => {
     }
   })
 
-  it('highlights only the visible list and does not extend the mark when navigating or refreshing', () => {
-    vi.useFakeTimers()
-    const name = '@deepseek-ai/dsh-experimental-terminal-bundle'
-    const scrollIntoView = vi.fn()
-    const descriptor = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView')
-    Object.defineProperty(Element.prototype, 'scrollIntoView', { value: scrollIntoView, configurable: true })
-    try {
-      const { actions, set } = renderTab({ packages: [
-        pkg({ name, official: true, enabled: false }),
-        pkg({ name: '@deepseek-ai/dsh-subagent-codex', official: true, enabled: false }),
-      ] })
-      expect(document.querySelector(`[data-plugin-package="${name}"]`)).toBeNull()
-      set({ highlight: name })
-      expect(screen.getByRole('heading', { name: en.title, level: 1 })).toBeTruthy()
-      expect(scrollIntoView).not.toHaveBeenCalled()
-      set({ highlight: null })
-      fireEvent.click(screen.getByRole('button', { name: en.moreAction }))
-      set({ highlight: name })
-      expect(screen.getByRole('heading', { name: en.moreTitle, level: 1 })).toBeTruthy()
-      expect(document.querySelector(`[data-plugin-package="${name}"]`)?.hasAttribute('data-plugin-highlight')).toBe(true)
-      expect(scrollIntoView).toHaveBeenCalledExactlyOnceWith({ block: 'center', behavior: 'smooth' })
-      act(() => { vi.advanceTimersByTime(1_600) })
-      fireEvent.click(screen.getByRole('button', { name: en.backToList }))
-      expect(screen.getByRole('heading', { name: en.title, level: 1 })).toBeTruthy()
-      expect(document.querySelector(`[data-plugin-package="${name}"]`)).toBeNull()
-      expect(scrollIntoView).toHaveBeenCalledTimes(1)
-      set({ packages: [pkg({ name, official: true, enabled: false })] })
-      act(() => { vi.advanceTimersByTime(799) })
-      expect(actions.clearHighlight).not.toHaveBeenCalled()
-      act(() => { vi.advanceTimersByTime(1) })
-      expect(actions.clearHighlight).toHaveBeenCalledTimes(1)
-    } finally {
-      if (descriptor === undefined) delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
-      else Object.defineProperty(Element.prototype, 'scrollIntoView', descriptor)
-      vi.useRealTimers()
-    }
-  })
+  // The "highlights only the visible list" test was removed with the 2026-12-30 minimal-console
+  // round: it needed a card that exists only on the secondary page (a held-back official bundle),
+  // and no bundle is held back anymore, so every official card shows on the main list too.
 
   it('keeps edited configuration open and preserves explicit detail navigation after remounting with a highlight', () => {
     const b = renderTab({ packages: [pkg()] }, { items: [{ id: 'bash', label: 'Shell' }] }, {
@@ -2335,7 +2256,9 @@ describe('on-demand Official bundles', () => {
   it('keeps one card on the secondary page before installation, after installation, and after removal', () => {
     const entry = catalog()
     const { actions, set } = renderTab({ packages: [entry] })
-    expect(document.querySelector(`[data-plugin-package="${name}"]`)).toBeNull()
+    // No official bundle is held back to the secondary page anymore, so the card already shows on
+    // the main list before installation; the secondary page keeps exactly one of its own.
+    expect(document.querySelector(`[data-plugin-package="${name}"]`)).not.toBeNull()
     fireEvent.click(screen.getByRole('button', { name: en.moreAction }))
     const assertOfficial = () => {
       expect(document.querySelectorAll(`[data-plugin-package="${name}"]`)).toHaveLength(1)

@@ -471,7 +471,6 @@ function makeHarness(
     useChatNodeProcess,
     useChatGroup,
     useConversation: bindSnapshotSelector(conversation),
-    useTrajectory: (() => { throw new Error('unused') }),
     useSessions: emptySessions(),
     useSessionRetainInfo: () => undefined,
     useResource,
@@ -1869,19 +1868,16 @@ describe('ChatView', () => {
     expect(h.forkAt).toHaveBeenCalledWith(3)
   }))
 
-  it('keeps pending file mentions non-interactive until admission enables the reference injector', () => {
+  it('renders pending file mentions as plain text: the reference injector surface was removed', () => {
     const pending: InboxState['next-step'][number] = {
       id: MessageId('pending-file-mention'), role: 'user', source: { kind: 'user' },
       content: [{ type: 'text', text: 'Read @src/review.ts' }],
     }
     const h = makeHarness({}, { testInbox: { 'next-turn': [], 'next-step': [pending] }, running: true })
     const view = render(<h.ChatView {...h.props} />)
-    const mention = view.getByText('review.ts')
+    const mention = view.getByText('Read @src/review.ts')
     expect(mention.closest('[data-pending-steering]')).not.toBeNull()
-    expect(view.queryByRole('button', { name: 'review.ts' })).toBeNull()
-    fireEvent.click(mention)
-    expect(h.openUserFile).not.toHaveBeenCalled()
-    expect(h.openFile).not.toHaveBeenCalled()
+    expect(view.queryByRole('button', { name: /review.ts/ })).toBeNull()
     act(() => {
       h.setSession({ testInbox: { 'next-turn': [], 'next-step': [] } })
       h.setChat({ nodes: [{
@@ -1890,9 +1886,8 @@ describe('ChatView', () => {
       }] })
     })
     expect(view.container.querySelector('[data-pending-steering]')).toBeNull()
-    fireEvent.click(view.getByRole('button', { name: 'review.ts' }))
-    expect(h.openUserFile).toHaveBeenCalledWith('src/review.ts')
-    expect(h.openFile).not.toHaveBeenCalled()
+    expect(view.queryByRole('button', { name: /review.ts/ })).toBeNull()
+    expect(h.openUserFile).not.toHaveBeenCalled()
   })
 
   it('keeps a later pending occurrence visible when it reuses a durable MessageId', () => {

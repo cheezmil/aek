@@ -59,8 +59,8 @@ describe('Oxlint executable contract', () => {
       ['client package source', 'packages/client/ui-primitives/src', 'packages/client/ui-primitives/tsconfig.json'],
       // A test under packages/client states its face in the filename, so the
       // probe carries the Client suffix to reach the Client aggregate.
-      ['client package test', 'packages/client/ui-trajectory/tests', 'tsconfig.client.json', '.client.ts'],
-      ['CLI profile test', 'apps/cli/tests/profiles/headless/tests', 'tsconfig.host.json'],
+      ['client package test', 'packages/client/ui-approval/tests', 'tsconfig.client.json', '.client.ts'],
+      ['CLI profile test', 'apps/cli/tests/profiles/web/tests', 'tsconfig.host.json'],
     ] as const
     const source = `export function probePromise(): Promise<void> {
   return Promise.resolve()

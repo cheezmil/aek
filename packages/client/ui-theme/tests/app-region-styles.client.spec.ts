@@ -12,9 +12,10 @@
  * receiving clicks. Everything interactive opts out through ui-web base.css; a
  * box that selector cannot cover subtracts itself in its own sheet. Composed
  * geometry itself is the browser lane's claim — ui-theme cannot see layout.
- * One exception: the quick-prompt aux window is a separate BrowserWindow that
- * loads its own SPA sheet, and its self-drawn title bar declares its own drag
- * band in that sheet — that window's chrome, never a main-shell row.
+ * One exception: the quick-prompt and aekpuh aux windows are separate
+ * BrowserWindows that load their own SPA sheets, and each self-drawn title bar
+ * declares its own drag band in that sheet — that window's chrome, never a
+ * main-shell row.
  */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -40,6 +41,12 @@ const AUX_TITLEBAR = 'aek/coraek-plugins/aek-quick-prompt/web/src/globals.css'
 /** That title bar's drag rule, as authored in the aux window's own sheet. */
 const AUX_TITLEBAR_SELECTOR = '.aek-aux-titlebar'
 
+/** The aekpuh aux window's self-drawn title bar, relative to packages/; that separate window's own chrome. */
+const AEKPUH_TITLEBAR = 'aek/coraek-plugins/aekpuh/web/src/globals.css'
+
+/** That title bar's drag rule, as authored in the aux window's own sheet. */
+const AEKPUH_TITLEBAR_SELECTOR = '.aek-aux-titlebar'
+
 /** The mark a chrome row puts on the element that owns its drag. */
 const DRAG_MARK = 'data-window-drag'
 
@@ -53,7 +60,6 @@ const SIDEBAR = 'client/ui-sidebar/src/client/SidebarRoot.module.css'
 const CONVERSATION = 'client/ui-conversation/src/client/skeleton/ConversationRoot.module.css'
 const DOCKKIT = 'client/ui-dockkit/src/components/dockkit.module.css'
 const PLUGIN_MANAGER = 'client/ui-plugin-manager/src/client/PluginManagerPage.module.css'
-const PLATFORM_OVERLAY = 'client/ui-settings-account/src/client/PlatformOverlay.module.css'
 
 /**
  * One chrome row: the sheet that lays it out, the markup that marks it, and the
@@ -75,12 +81,6 @@ interface ChromeRow {
 }
 
 const CHROME_ROWS: readonly ChromeRow[] = [
-  {
-    file: 'client/ui-settings-account/src/client/OnboardingSurface.module.css',
-    selector: '.dragBand',
-    markup: 'client/ui-settings-account/src/client/OnboardingSurface.tsx',
-    inset: ['inset', '8px'],
-  },
   {
     file: SIDEBAR,
     selector: '.topStrip',
@@ -120,12 +120,6 @@ const CHROME_ROWS: readonly ChromeRow[] = [
     file: PLUGIN_MANAGER,
     selector: '.moreHead',
     markup: 'client/ui-plugin-manager/src/client/PluginManagerPage.tsx',
-  },
-  {
-    file: PLATFORM_OVERLAY,
-    selector: '.header',
-    markup: 'client/ui-settings-account/src/client/PlatformOverlay.tsx',
-    height: ['height', '48px'],
   },
 ]
 
@@ -247,16 +241,17 @@ describe('window drag-region ownership', () => {
     expect(dragSelectors('.a { app-region: no-drag !important; }')).toEqual([])
   })
 
-  it('declares the window drag surface in exactly three places', () => {
+  it('declares the window drag surface in exactly four places', () => {
     // Rows mark themselves instead of each sheet declaring its own drag, so the
     // main shell tree holds one darwin rule — the mark rule in the shell sheet —
     // plus the Windows caption row, which is that platform's own chrome. The
-    // quick-prompt aux window is a separate BrowserWindow that loads its own SPA
-    // sheet; its self-drawn title bar declares its own drag band as that
-    // window's chrome. A per-sheet row rule on the main frame, a darwin band on
-    // the frame, or any fourth owner fails here.
+    // quick-prompt and aekpuh aux windows are separate BrowserWindows that load
+    // their own SPA sheets; each self-drawn title bar declares its own drag
+    // band as that window's chrome. A per-sheet row rule on the main frame, a
+    // darwin band on the frame, or any fifth owner fails here.
     expect(dragOwners()).toEqual([
       { file: AUX_TITLEBAR, selectors: [AUX_TITLEBAR_SELECTOR] },
+      { file: AEKPUH_TITLEBAR, selectors: [AEKPUH_TITLEBAR_SELECTOR] },
       { file: WINDOWS_CAPTION, selectors: [WINDOWS_CAPTION_SELECTOR] },
       { file: SHELL_SHEET, selectors: [SHELL_DRAG_SELECTOR] },
     ])

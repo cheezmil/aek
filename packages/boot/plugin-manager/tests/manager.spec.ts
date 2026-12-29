@@ -25,6 +25,26 @@ import * as githubConnection from '../src/github-connection.ts'
 import { parse, parseDocument } from 'yaml'
 import { isolateGitCommandLineConfig } from './git-environment.ts'
 
+// The minimal-console slim round intentionally emptied OFFICIAL_ON_DEMAND_CATALOG:
+// app-boot's ON_DEMAND_BUNDLES admission list is now [] because the subagent on-demand
+// providers were pruned (see packages/boot/app-boot/src/official-bundle-packages.ts).
+// The manager's Official on-demand mechanics are still live, so this spec keeps
+// exercising them through a fixture catalog entry that its bundles can stand up on disk.
+vi.mock('@deepseek-ai/dsh-app-boot', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@deepseek-ai/dsh-app-boot')>()
+  return {
+    ...original,
+    OFFICIAL_ON_DEMAND_CATALOG: [{
+      packageName: '@deepseek-ai/dsh-fixture-official-bundle',
+      meta: {
+        title: { en: 'Fixture Official Bundle', zh: 'Fixture Official Bundle' },
+        description: { en: 'Fixture entry exercising the Official on-demand catalog mechanics', zh: 'Fixture' },
+        icon: 'data:image/svg+xml;base64,PHN2Zy8+',
+      },
+    }],
+  }
+})
+
 // These cases install through real Git and pnpm, so the host's command-line configuration group must not reach their children.
 let restoreGitCommandLineConfig: () => void
 beforeAll(() => { restoreGitCommandLineConfig = isolateGitCommandLineConfig() })

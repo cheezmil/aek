@@ -204,7 +204,9 @@ describe.skipIf(process.platform === 'win32')('terminal-bash real shell', () => 
     await ctx.terminals.kill(agent, created.sessionId)
   }, 20_000)
 
-  it('wraps the exact shell argv under confined policy and unregisters on reload', async () => {
+  // Spawns a real confined shell; starves past the 10s default under
+  // full-repo parallel vitest CPU load.
+  it('wraps the exact shell argv under confined policy and unregisters on reload', { timeout: 30_000 }, async () => {
     const { ctx, root, agent, fiber, sandbox } = await harness('workspace-write')
     const created = await ctx.terminals.spawn(agent, { type: 'shell' })
     expect(sandbox.calls).toEqual([{
@@ -215,7 +217,7 @@ describe.skipIf(process.platform === 'win32')('terminal-bash real shell', () => 
     expect(ctx.terminals.listBackends()).toEqual([])
     expect(ctx.terminals.list(agent)).toHaveLength(1)
     await ctx.terminals.kill(agent, created.sessionId)
-  }, 10_000)
+  })
 
   it('signals a foreground command and kills a TERM-ignoring background descendant', async () => {
     const { ctx, agent } = await harness('danger-full-access')

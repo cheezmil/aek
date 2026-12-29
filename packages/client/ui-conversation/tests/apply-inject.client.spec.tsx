@@ -5,7 +5,21 @@ import { createUserTextFixture } from './user-text-component-fixture.client.tsx'
 import { registerComposerKeymap } from '../src/client/input/editor/keymap.ts'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
-import type { CommandContribution, CommandUiContract } from '@deepseek-ai/dsh-client-ui-commands/client'
+// Minimal structural stand-ins for the deleted @deepseek-ai/dsh-client-ui-commands contract
+// face (the package left the console in the minimal-console slim round).
+type CommandUiSpec =
+  | { readonly kind: 'action'; run(session: { readonly sessionId: SessionId }): void }
+  | { readonly kind: 'popupSelect' }
+interface CommandContribution {
+  readonly name: string
+  label?(): string
+  description?(): string
+  available(session: { readonly sessionId: SessionId }): boolean
+  readonly ui: CommandUiSpec
+}
+interface CommandUiContract {
+  register(contribution: CommandContribution): () => void
+}
 import type { ISession, SessionReference } from '@deepseek-ai/dsh-api-session-controller/client'
 import { LocaleRuntime } from '@deepseek-ai/dsh-client-locale/client'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
@@ -469,8 +483,10 @@ describe('Conversation inject API', () => {
     expect(state.getSnapshot().draft).toBe('读取 @a.txt @"my project/" @b.txt ')
     const renderText = createUserTextFixture()
     const view = render(<div>{renderText({ text: state.getSnapshot().draft, facts: {} })}</div>)
-    expect(view.container.querySelector('[data-ref-chip="folder"]')?.textContent).toBe('my project')
-    expect(view.container.querySelector('[data-ref-chip="folder"]')?.getAttribute('title')).toBe('@"my project/"')
+    // The folder chip surface was removed with dsh-client-ui-reference; the draft
+    // text itself still carries the quoted directory reference as plain text.
+    expect(view.container.querySelector('[data-ref-chip]')).toBeNull()
+    expect(view.container.textContent).toBe('读取 @a.txt @"my project/" @b.txt ')
   })
 
   it('rejects the whole file batch before changing the draft when a later path is unrepresentable', async () => {

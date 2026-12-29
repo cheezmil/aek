@@ -2,9 +2,13 @@
 /**
  * AEK 最小控制台剔除轮 —— 机械闭包分析 + 原子执行（b79 权威规格 + 用户 m01718/m01719 批准方案）
  *
- * 设计原则（犯过错 #30 的教训）：删除集 = 脚本算出的闭包补集，绝不手挑包名。
- *   keep = 固定根 ∪ 瘦 patch 后注册目标 ∪ apps/cli 源码 import
- *   delete = 全仓命名包 − keep（BFS 闭包，沿 workspace 依赖边）
+  * 设计原则（犯过错 #30 的教训）：删除集 = 脚本算出的闭包补集，绝不手挑包名。
+  *   keep = 固定根 ∪ 瘦 patch 后注册目标 ∪ apps/cli 源码 import
+  *   delete = 全仓命名包 − keep（BFS 闭包，沿 workspace 依赖边）
+  *   犯过错 #34 修复：BFS 不沿两个 bundle 根（packages/bundle/{base,web-app}）的
+  *   manifest deps 边走——bundle manifest 是 npm 打包便利（过声明），运行时真源
+  *   是 patch 注册行；沿 manifest 边走会让 LLM/agent 家族（如 packages/llm/*）
+  *   被"用过声明的依赖"永久保留。
  *
  * 用法（默认只读，零副作用；`--yes` 才动）：
  *   node scripts/aek/dead-pkg-analysis.mjs            # 分析 + 打印删集
@@ -121,6 +125,23 @@ const FIXED_ROOT_PREFIXES = [
 const isFixture = (dirRel, name) =>
   name?.startsWith('@fixture') || dirRel.includes('/tests/fixtures/')
 
+/**
+ * 犯过错 #35：数据目录里的 package.json（skill 模板、脚手架等）不是 pnpm workspace 包。
+ * pnpm-workspace.yaml 的包 glob 是 packages 两层子目录、packages/aek 家族、
+ * vendor 一层、apps 一层等——
+ * 任何「嵌套在另一个包目录内部」的 package.json 都是数据，不是包。
+ * 判据：向上走到仓库根，途中出现任何 package.json = 在别的包内 = 数据目录。
+ */
+function isInsideAnotherPackage(dir) {
+  let p = path.dirname(dir)
+  while (p.length >= REPO.length) {
+    if (p === REPO) return false
+    if (fs.existsSync(path.join(p, 'package.json'))) return true
+    p = path.dirname(p)
+  }
+  return false
+}
+
 // ---------------------------------------------------------------- 工具
 function rel(dir) {
   return path.relative(REPO, dir).split(path.sep).join('/')
@@ -142,7 +163,7 @@ function findNamedPackages() {
       const p = path.join(dir, e.name)
       if (seen.has(p)) continue
       seen.add(p)
-      if (fs.existsSync(path.join(p, 'package.json'))) found.push(p)
+      if (fs.existsSync(path.join(p, 'package.json')) && !isInsideAnotherPackage(p)) found.push(p)
       walk(p)
     }
   }
@@ -248,6 +269,8 @@ function analysis() {
   const manifestOf = (d) => {
     const m = byDir.get(d)
     if (!m) return m
+    // 犯过错 #34：bundle 根的 manifest deps 是打包过声明，不作为运行时依赖边
+    if (d === 'packages/bundle/base' || d === 'packages/bundle/web-app') return null
     if (d !== 'apps/cli') return m
     const t = { ...m }
     for (const field of DEP_FIELDS) {

@@ -31,9 +31,11 @@ it('loads the shipped Office rows with separately patched settings and authorize
     finally { vi.restoreAllMocks(); await rm(directory, { recursive: true, force: true }) }
   })
   const configPath = join(directory, 'cordis.json5')
+  // The surviving Office rows in shipped patch order: the document-preview sidebar row mounts
+  // before the office-to-pdf provider row.
   const expectedRows = {
-    'office-to-pdf': '@deepseek-ai/dsh-office-to-pdf',
     'ui-sidebar-documentpreview': '@deepseek-ai/dsh-client-ui-sidebar-documentpreview',
+    'office-to-pdf': '@deepseek-ai/dsh-office-to-pdf',
   }
   const rows = loadOverlayPatches('web-office-test', fileURLToPath(new URL('../cordis.patch.json5', import.meta.url)))
     .flatMap(patch => patch.insert ?? []).filter(row => row.id !== undefined && Object.hasOwn(expectedRows, row.id))
