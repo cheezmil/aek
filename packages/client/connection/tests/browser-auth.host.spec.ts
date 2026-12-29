@@ -56,8 +56,9 @@ function createAuth(
   store: RecordCredentials,
   maxAgeDays = 30,
   processOwner: object = {},
+  trustLoopback = false,
 ): Promise<BrowserAuth> {
-  return BrowserAuth.create(processOwner, credentials(store), maxAgeDays)
+  return BrowserAuth.create(processOwner, credentials(store), maxAgeDays, trustLoopback)
 }
 
 function request(url: string, authority = '127.0.0.1:3080', init?: {
@@ -207,6 +208,27 @@ describe('BrowserAuth', () => {
         'referrer-policy': 'no-referrer',
       },
     })
+  })
+
+  it('trustLoopback: signs with an ephemeral secret and never touches the credentials store', async () => {
+    const store = new RecordCredentials()
+    const auth = await createAuth(store, 30, {}, true)
+
+    // The durable path is bypassed entirely: no record read, no record write.
+    expect(store).toMatchObject({ reads: 0, modifies: 0 })
+    expect(store.record).toBeUndefined()
+
+    // The launch URL carries no token fence.
+    const launchUrl = auth.authenticatedUrl('http://127.0.0.1:3080')
+    expect(launchUrl).toBe('http://127.0.0.1:3080')
+    expect(new URL(launchUrl).searchParams.get('token')).toBeNull()
+
+    // Loopback trust: every request is admitted, cookie or no cookie.
+    expect(auth.isAuthenticated(request('/', '127.0.0.1:3080'))).toBe(true)
+    expect(auth.isAuthenticated({ headers: {} })).toBe(true)
+    const served = response()
+    expect(auth.authorizeIndex(request('/', '127.0.0.1:3080'), served.value)).toBe(true)
+    expect(served.state).toEqual({})
   })
 
   it('keeps HTTPS port 443 distinct from HTTP port 80 with one signing secret', async () => {

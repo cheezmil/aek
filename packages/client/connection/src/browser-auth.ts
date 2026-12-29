@@ -179,6 +179,15 @@ function decodeCookie(value: string, secret: Buffer): CookiePayload | undefined 
   return { version: 2, ...payload, id: decoded.id as PeerId }
 }
 
+/**
+ * Process-lifetime signing secret for loopback-trusting hosts. Nothing is
+ * durable here: a trusted host never verifies the cookies it issues, so the
+ * secret needs no persistence and the credentials file is never touched.
+ */
+function ephemeralSecret(): Buffer {
+  return randomBytes(SECRET_BYTES)
+}
+
 async function initializeSecret(credentials: CredentialProvider): Promise<Buffer> {
   const generated: StoredSecretPayload = {
     version: STORED_SECRET_VERSION,
@@ -225,19 +234,23 @@ export class BrowserAuth {
 
   /**
    * Initialize browser authentication and create its durable signing secret
-   * when this Harness home has none.
+   * when this Harness home has none. With `trustLoopback` the secret is
+   * ephemeral instead: a loopback-trusting host never verifies issued
+   * cookies, so nothing is persisted and the credentials file is untouched.
    * @param processOwner - root application context retaining one token across Connection reloads.
    * @param credentials - persistent credential provider for the Web profile.
    * @param maxAgeDays - positive absolute browser-cookie lifetime in days.
+   * @param trustLoopback - skip the durable record and sign with a process-lifetime secret.
    * @returns initialized authentication owner with the process owner's launch token.
    */
   static async create(
     processOwner: object,
     credentials: CredentialProvider,
     maxAgeDays: number,
-    trustLoopback: boolean,
+    trustLoopback: boolean = false,
   ): Promise<BrowserAuth> {
-    return new BrowserAuth(processOwner, await initializeSecret(credentials), maxAgeDays, trustLoopback)
+    const secret = trustLoopback ? ephemeralSecret() : await initializeSecret(credentials)
+    return new BrowserAuth(processOwner, secret, maxAgeDays, trustLoopback)
   }
 
   /**
