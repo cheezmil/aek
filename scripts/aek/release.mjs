@@ -323,6 +323,17 @@ function bootstrap(root) {
   }
 
   if (!pnpmRun(root, ['run', 'build:artifacts'])) fail('release 树构建失败；current 未动')
+
+  // 犯过错 #39 (2026-12-30): the current slot's profile links may still point
+  // at a deleted dev work 树 (aek-next era), leaving no @deepseek-ai
+  // resolution entry in the profile's node_modules — the candidate web host
+  // then cannot import @deepseek-ai/dsh-web-app and the smoke gate goes
+  // blind for its whole 90s cap before failing. Re-anchor the aek slot's
+  // profiles at THIS release 树 before the smoke; rollback reuses this same
+  // bootstrap, so a rollback re-anchors too.
+  if (!runStep(root, 'reanchor-slot-profile.mjs', ['--slot', 'aek', '--yes'])) {
+    fail('current 槽 profile 重锚定失败；current 未动')
+  }
 }
 
 /**
