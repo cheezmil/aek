@@ -18,7 +18,8 @@ const OUTPUT = 'packages/boot/app-boot/src/official-bundles.generated.ts'
  * @returns Offline entries in admission order, with metadata from the owning packages.
  */
 export function generateOfficialBundleCatalog(root: string, names: readonly string[] = ON_DEMAND_BUNDLES): OfficialBundleCatalogEntry[] {
-  if (names.length === 0 || new Set(names).size !== names.length) throw new Error('Official on-demand catalog must contain distinct package names')
+  if (new Set(names).size !== names.length) throw new Error('Official on-demand catalog must contain distinct package names')
+  if (names.length === 0) return []
   const manifests = new Map<string, { path: string; private: boolean; bundle: boolean; runtime: string[] }>()
   for (const path of globSync(['packages/*/*/package.json', 'apps/*/package.json', 'vendor/*/package.json'], { cwd: root }).map(path => path.replaceAll('\\', '/')).sort()) {
     const manifest = JSON.parse(readFileSync(resolve(root, path), 'utf8')) as {
@@ -79,18 +80,19 @@ export function generateOfficialBundleCatalog(root: string, names: readonly stri
  * @returns Deterministic TypeScript source for app-boot's generated module.
  */
 export function renderOfficialBundleCatalog(entries: readonly OfficialBundleCatalogEntry[]): string {
-  return '/** Generated offline Official bundle metadata. Run pnpm gen-official-bundle-catalog; do not edit. */\n\n'
-    + "import type { OfficialBundleCatalogEntry } from './official-bundles.ts'\n\n"
-    + '/** Official on-demand entries, independent of installed packages and registry availability. */\n'
-    + 'export const OFFICIAL_ON_DEMAND_CATALOG: readonly OfficialBundleCatalogEntry[] = [\n'
-    + entries.map(entry => '  {\n'
+  const body = entries.length === 0
+    ? '[]\n'
+    : `[\n${entries.map(entry => '  {\n'
       + `    packageName: ${quote(entry.packageName)},\n`
       + '    meta: {\n'
       + `      title: ${localized(entry.meta.title)},\n`
       + `      description: ${localized(entry.meta.description)},\n`
       + `      icon: ${quote(entry.meta.icon)},\n`
-      + '    },\n  },\n').join('')
-    + ']\n'
+      + '    },\n  },\n').join('')}]\n`
+  return '/** Generated offline Official bundle metadata. Run pnpm gen-official-bundle-catalog; do not edit. */\n\n'
+    + "import type { OfficialBundleCatalogEntry } from './official-bundles.ts'\n\n"
+    + '/** Official on-demand entries, independent of installed packages and registry availability. */\n'
+    + `export const OFFICIAL_ON_DEMAND_CATALOG: readonly OfficialBundleCatalogEntry[] = ${body}`
 }
 
 const printer = ts.createPrinter()

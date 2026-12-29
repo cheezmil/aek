@@ -26,7 +26,7 @@
  *   - --selftest 会短暂造两个 100% CPU 的探针进程，内置超时与 SIGTERM 兜底。
  */
 import { execFileSync, spawn } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -126,6 +126,12 @@ async function cleanup(hits) {
  * 两组都有超时与 SIGTERM 兜底，绝不会留下新的吃满 CPU 的残留。
  */
 async function selftest(pythonBin) {
+  if (!fs.existsSync(PY_DIR)) {
+    // ptc-runtime-python 在 2026-12-30 最小控制台剔除轮随 71 个无用包一起删除，
+    // 看门狗本体已随包消失（孤儿风险随运行时一起消失）；--check / --kill 的进程巡检不受影响。
+    console.log(`selftest: ${PY_DIR} 不存在（ptc-runtime-python 已剔除），看门狗自测不适用，跳过`)
+    return true
+  }
   const dir = mkdtempSync(join(tmpdir(), 'aek-process-guard-'))
   const sourcesPath = join(dir, 'sources.json')
   writeFileSync(sourcesPath, JSON.stringify({

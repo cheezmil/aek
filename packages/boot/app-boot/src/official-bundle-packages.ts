@@ -1,7 +1,9 @@
 /** Package admission shared by offline catalog generation and release ordering. */
 
-/** Public DSH release members available through the ordinary on-demand bundle installer. */
-export const ON_DEMAND_BUNDLES: readonly string[] = [
-  '@deepseek-ai/dsh-subagent-claude-code',
-  '@deepseek-ai/dsh-subagent-codex',
-]
+/**
+ * AEK minimal-console round (2026-12-30): the on-demand subagent bundles
+ * (dsh-subagent-claude-code / dsh-subagent-codex) were pruned with
+ * packages/subagent — AEK ships no agent engine. The catalog mechanism is
+ * kept and simply empty; re-add package names here to offer them on demand.
+ */
+export const ON_DEMAND_BUNDLES: readonly string[] = []
