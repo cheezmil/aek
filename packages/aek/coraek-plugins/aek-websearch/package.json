@@ -69,7 +69,7 @@
     "panels": [
       {
         "id": "websearch",
-        "titleZh": "Web 搜索",
+        "titleZh": "网页搜索",
         "titleEn": "Web Search",
         "icon": "globe",
         "url": "/ui/websearch/",
@@ -83,7 +83,7 @@
       },
       {
         "id": "websearchSettings",
-        "titleZh": "Web 搜索设置",
+        "titleZh": "网页搜索设置",
         "titleEn": "Web Search Settings",
         "icon": "settings",
         "url": "/ui/websearch/#/settings",

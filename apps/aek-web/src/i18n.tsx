@@ -111,7 +111,7 @@ const ZH: Record<string, string | undefined> = {
   // manager (a plain CLI package) skips the synthetic 首页 row).
   /* m03804: the 本地技能中心 + 备份 flat rail rows were deleted; the local
      skill library now renders on the Skill Manager family home face. */
-  'panel.promptsSettings': 'Prompt 设置',
+  'panel.promptsSettings': '提示词管理设置',
   // BO round (m07690 item 7): the style gallery family.
   'panel.art': '风格画廊',
   'panel.artSettings': '风格画廊设置',
@@ -174,7 +174,7 @@ const ZH: Record<string, string | undefined> = {
   'about.shellInstall.pkgMgr': '包管理器 pnpm（必需）',
   'about.shellInstall.cli': 'AEK 宿主 aek',
   'about.shellInstall.prompt': '提示词管理 aekpm',
-  'about.shellInstall.websearch': 'Web 搜索 aekws',
+  'about.shellInstall.websearch': '网页搜索 aekws',
   'about.shellInstall.skill': '技能管理 aeksm',
   'about.shellInstall.missing': '未检测到',
   'about.shellInstall.selectAll': '全选',
@@ -211,7 +211,7 @@ const ZH: Record<string, string | undefined> = {
 
 
 
-  'panel.prompts': 'Prompt Manager',
+  'panel.prompts': '提示词管理',
   // 2026-12-04 (m06123 三分): the 官方 / 社区 / 独享 split replaces the flat
   // 插件 drawer label; 其他 (host programs) is unchanged.
   'nav.group.official': '官方插件',
@@ -290,7 +290,7 @@ const ZH: Record<string, string | undefined> = {
   'settings.pluginSettingsEmpty': '该插件暂无用户可调整的设置项——主要操作面是它的 CLI；设置项会在后续版本加入。',
   // R2 round: the Skill Manager settings page — its one Config field.
   'settings.skills.distribution': '分发',
-  'settings.skillsDistributeModeHint': '作用于 Skill Manager 页面的分发操作（安装 / 启用 / 恢复技能到各 Agent）：优先符号链接时，不可符号链接的场景（跨磁盘、平台受限）自动改为复制。',
+  'settings.skillsDistributeModeHint': '作用于技能管理页面的分发操作（安装 / 启用 / 恢复技能到各 Agent）：优先符号链接时，不可符号链接的场景（跨磁盘、平台受限）自动改为复制。',
   'settings.skillsDistributeMode.auto': '优先符号链接（自动识别复制）',
   'settings.skillsDistributeMode.symlink': '仅符号链接',
   'settings.skillsDistributeMode.copy': '仅复制',

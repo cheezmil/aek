@@ -116,7 +116,7 @@ describe('rail-search: published tree-extras groups are indexable (m00509)', () 
     id: 'skills',
     homeRoot: 'official',
     haystack: buildFamilyHaystack({
-      label: 'Skill Manager', id: 'skills', keywords: ['技能', 'skill'],
+      label: '技能管理', id: 'skills', keywords: ['技能', 'skill'],
       entries: [{ label: '首页', id: 'skills' }, { label: '设置', id: 'skillsSettings' }],
       extras: agents,
     }),
@@ -163,7 +163,7 @@ describe('rail-search: published tree-extras groups are indexable (m00509)', () 
           id: 'skills',
           homeRoot: 'official',
           haystack: buildFamilyHaystack({
-            label: 'Skill Manager', id: 'skills', keywords: ['技能', 'skill'],
+            label: '技能管理', id: 'skills', keywords: ['技能', 'skill'],
             entries: [{ label: '首页', id: 'skills' }],
             extras: noSpaceTitle,
           }),
@@ -180,8 +180,8 @@ describe('rail-search: published tree-extras groups are indexable (m00509)', () 
   })
 
   it('buildFamilyHaystack without extras is the plain family haystack', () => {
-    expect(buildFamilyHaystack({ label: 'Web 搜索', id: 'web', keywords: ['websearch'], entries: [{ label: '首页', id: 'web' }] }))
-      .toBe('web 搜索 web websearch 首页 web')
+    expect(buildFamilyHaystack({ label: '网页搜索', id: 'web', keywords: ['websearch'], entries: [{ label: '首页', id: 'web' }] }))
+      .toBe('网页搜索 web websearch 首页 web')
   })
 })
 

@@ -23,7 +23,7 @@ description: AEK 通用教程：环境自检与安装、部署（后端/桌面�
 | 2 | 包管理器 | `pnpm --version`（没有就 `npm --version`） | pnpm 优先，npm 可兜底 |
 | 3 | AEK 宿主 CLI | `aek --version` | 形如 `@cheezmil/coraek/x.y.z` |
 | 4 | 提示词管理 aekpm | `aekpm --version` | `@cheezmil/aek-prompt-manager/x.y.z` |
-| 5 | Web 搜索 aekws | `aekws --version` | `@cheezmil/aek-websearch/x.y.z` |
+| 5 | 网页搜索 aekws | `aekws --version` | `@cheezmil/aek-websearch/x.y.z` |
 | 6 | 技能管理 aeksm | `aeksm --version` | `@cheezmil/aek-skill-manager/x.y.z` |
 | 7 | 后端在跑 | `curl -s -o /dev/null -w "%{http_code}" http://aek.localhost:1685/` | `200` = 在跑 |
 
@@ -67,7 +67,7 @@ npm install -g @cheezmil/coraek @cheezmil/aek-prompt-manager @cheezmil/aek-webse
 能力 CLI（全部 `aek*` 前缀）：
 
 - `aekpm`（提示词管理）：patch/map/remove/status + pr init/gen
-- `aekws`（web 搜索）：search/extract/doctor/pool/status/use
+- `aekws`（网页搜索）：search/extract/doctor/pool/status/use
 - `aeksm`（技能管理）：list/status/import/distribute/update（hub = `<AEK_HOME>/skill-manager`）
 
 **本仓永不发、不链、不调用任何 `dsh` 前缀命令**（`dsh` 是真 DeepSeek Harness 产品的命令，与 AEK 共存但不同物）。

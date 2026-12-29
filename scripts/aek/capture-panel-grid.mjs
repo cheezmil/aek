@@ -38,7 +38,7 @@ if (slotCfg === undefined) {
 // Row labels as the console renders them in zh-CN (apps/aek-web/src/i18n.tsx
 // `panel.*`). The matcher is substring-based, so
 // each entry must be unique among the row labels.
-const PANELS = ['运行实例管理', 'Web Search', '插件管理', 'Skill Manager', 'Prompt Manager', '设置', '关于']
+const PANELS = ['运行实例管理', '网页搜索', '插件管理', '技能管理', '提示词管理', '设置', '关于']
 
 const outRoot = join(slotHome(slotCfg.slot), 'shots', 'panel-grid')
 

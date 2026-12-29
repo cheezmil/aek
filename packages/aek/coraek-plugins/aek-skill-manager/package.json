@@ -66,7 +66,7 @@
     "panels": [
       {
         "id": "skills",
-        "titleZh": "Skill Manager",
+        "titleZh": "技能管理",
         "titleEn": "Skill Manager",
         "icon": "book",
         "url": "/ui/skills/",
@@ -81,7 +81,7 @@
       },
       {
         "id": "skillsSettings",
-        "titleZh": "Skill Manager 设置",
+        "titleZh": "技能管理设置",
         "titleEn": "Skill Manager Settings",
         "icon": "settings",
         "url": "/ui/skills/#/settings",
