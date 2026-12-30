@@ -195,8 +195,6 @@
     { "path": "./packages/aek/coraek-plugins/aek-ui-gallery" },
     { "path": "./packages/spill/spill" },
     { "path": "./packages/spill/spill-local" },
-    { "path": "./packages/spill/spill-policy" },
-    { "path": "./packages/guard/timeout-policy" },
     { "path": "./packages/test-support/agent-loop-testkit" },
     { "path": "./packages/bundle/base" },
     { "path": "./packages/bundle/web-app" },
