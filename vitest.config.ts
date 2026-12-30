@@ -1,7 +1,5 @@
-import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import tsconfigPaths from 'vite-tsconfig-paths'
-import { resolvePwshPath } from './packages/shell/pwsh-local/src/resolve.ts'
 import { defineConfig } from 'vitest/config'
 import { standardDecoratorPlugin, vitestExecArgv } from './vitest.shared.ts'
 import { COVERAGE_EXEMPT_ENV, coverageExemptHeavySuites } from './scripts/coverage-exempt.ts'
@@ -22,29 +20,20 @@ const pathsPlugin = (): ReturnType<typeof tsconfigPaths> => tsconfigPaths({ proj
 
 const windowsUnsupportedPackages = process.platform === 'win32'
   ? [
-      // Bash-requiring suites (a real POSIX shell is unavailable on Windows).
-      // The pwsh-requiring suites (pwsh-local, tool-pwsh) deliberately stay
-      // INCLUDED: PowerShell ships with Windows, so they run natively here.
-      // This explicit list (not a 'packages/shell/*' glob) keeps
+      // POSIX-only suites (a real POSIX shell / Unix endpoints are unavailable on
+      // Windows); this explicit list (not a 'packages/shell/*' glob) keeps
       // packages/shell/shell — the Service Definition package — running on Windows.
-      'packages/shell/bash-local',
-      'packages/shell/tool-bash',
-      'packages/terminal/terminal-bash',
-      'packages/sandbox/sandbox-local',
       // OpenSSH multiplexing and Unix-socket helper streams require POSIX endpoints.
       'packages/ssh/*',
+      'packages/sandbox/sandbox-local',
     ]
   : []
 
 const windowsUnsupportedTests = process.platform === 'win32'
   ? [
-      ...windowsUnsupportedPackages.map(path => `${path}/tests/**/*.spec.ts`),
-      'packages/subprocess/subprocess/tests/**/*.spec.ts',
-      'packages/subprocess/subprocess-local/tests/local.spec.ts',
-      'packages/subprocess/subprocess-local/tests/process-inspector.spec.ts',
-      'packages/subprocess/subprocess-local/tests/spawn.spec.ts',
-      'packages/subprocess/subprocess-local/tests/terminal.spec.ts',
-      // Oracle-diff suites: they compare the worker's POSIX path/url faces
+       ...windowsUnsupportedPackages.map(path => `${path}/tests/**/*.spec.ts`),
+       'packages/subprocess/subprocess/tests/**/*.spec.ts',
+       // Oracle-diff suites: they compare the worker's POSIX path/url faces
       // against the host Node's own answers, which are win32 semantics on
       // Windows. The worker always speaks POSIX; the Linux lanes hold the diff.
       // The subprocess ladder over the worker's child_process face: its kill
@@ -98,51 +87,6 @@ const windowsUnsupportedCoveragePackages = process.platform === 'win32'
   ? [...windowsUnsupportedPackages, 'packages/subprocess/*']
   : []
 
-// Windows-only packages: their sources execute exclusively on win32 (koffi
-// loads Win32 libraries), so the Linux coverage lane can never cover them.
-// The Windows dev/CI lane exercises them through the probe/runner suites; the
-// per-file 100% gate must not fail on their Linux-uncovered paths.
-const windowsOnlyCoverageExclusions = process.platform !== 'win32'
-  ? [
-      'packages/sandbox/sandbox-windows-acl/src/**/*.ts',
-      // The koffi-backed Win32 table (Toolhelp32/GetProcessTimes/taskkill)
-      // executes only on win32; its decision logic is unit-pinned on every
-      // host through the injected-internals suites.
-      'packages/subprocess/subprocess-local/src/windows-inspector.ts',
-    ]
-  : []
-
-// The confinement runner entry executes exclusively as a spawned child
-// process (the sandbox seam's argv-prefix wrapper): its module-level main()
-// would run the confinement in-process if imported, and vitest's v8 coverage
-// never measures child processes. Its behavior is pinned end-to-end by
-// tests/runner.spec.ts, which spawns the real entry through tsx.
-const windowsRunnerCoverageExclusions = process.platform === 'win32'
-  ? [
-      'packages/sandbox/sandbox-windows-acl/src/runner.ts',
-      // The session write lock's POSIX face (fs-ext flock plus inode
-      // verification) executes only off-Windows: the Linux lanes hold its
-      // per-file 100%, while the Windows branch is unit-pinned by
-      // win32.spec's injected bindings and exercised natively by every
-      // Windows suite through the real backend.
-      'packages/session/session-persistence-jsonl/src/lease.ts',
-      // The macOS provider transport uses Unix sockets; POSIX lanes cover its real socket lifecycle.
-    ]
-  : []
-
-// pwsh-local's run/start/lifecycle suites self-skip without a real pwsh
-// (executor.spec.ts hasPwsh), leaving this file
-// far below per-file 100% on pwsh-less hosts; the exemption keeps those hosts
-// green while CI runners ship pwsh and still enforce the full bar. The probe
-// runs the suites' own resolution (the dependency-free resolve.ts module),
-// so the exemption is active exactly when the suites skip — a mismatched
-// narrower probe could exempt the file on hosts whose suites actually run.
-const pwshCoverageExclusions = spawnSync(resolvePwshPath(), ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', '$true'], { encoding: 'utf8' }).status === 0
-  ? []
-  : [
-      'packages/shell/pwsh-local/src/index.ts',
-    ]
-
 const testIncludes = [
   'packages/*/*/tests/**/*.spec.{ts,tsx}',
   // coraek plugins live one level deeper than the standard packages/<group>/<pkg>
@@ -184,14 +128,7 @@ const localWorkerBudget = process.env.CI === 'true' ? {} : { maxWorkers: default
 // that worker threads cannot isolate reliably under aggregate gate contention.
 // Keep the narrow exception in forks while the rest of the inventory avoids per-file processes.
 const processBoundTests = [
-  'packages/session/session-persistence-jsonl/tests/jsonl.spec.ts',
-  'packages/subagent/subagent-acp/tests/subagent-acp.spec.ts',
-  'packages/subprocess/subprocess-local/tests/process-exit.spec.ts',
-  'packages/subprocess/subprocess-local/tests/spawn.spec.ts',
-  'packages/context/time-context/tests/time-context.spec.ts',
-  'packages/llm/llm-pi-ai/tests/adapter.spec.ts',
   'packages/boot/app-boot/tests/app-boot.spec.ts',
-  'packages/workflow/workflow-ptc/tests/workflow-ptc.spec.ts',
 ]
 
 const claudeCodeTestingAliases = {
@@ -380,9 +317,6 @@ export default defineConfig({
         'packages/interaction/commands/src/index.ts',
         'packages/session/session-projection/src/index.ts',
         ...windowsUnsupportedCoveragePackages.map(path => `${path}/src/**/*.ts`),
-        ...windowsOnlyCoverageExclusions,
-        ...windowsRunnerCoverageExclusions,
-        ...pwshCoverageExclusions,
       ],
       // 100% or it doesn't merge (docs/testing.md: excessive tests are welcome).
       // Per-file so a well-covered big file can't subsidize a bare one.

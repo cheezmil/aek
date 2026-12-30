@@ -14,6 +14,7 @@ import { MarketSearch } from './search.ts'
 // Type-only: the `pluginManager` service, `settings.update`, and the Loader's `loader/volatile-update` event.
 import type {} from '@deepseek-ai/dsh-plugin-manager'
 import type {} from '@deepseek-ai/dsh-settings'
+
 import type {} from '@deepseek-ai/cordis-plugin-loader'
 import type {
   MarketCompatibility, MarketIndexSummary, MarketInstallation, MarketListingEntry, MarketListingVersion, MarketQuery, MarketSearchResult,

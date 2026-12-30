@@ -70,9 +70,6 @@
       "path": "../../llm/token-meter"
     },
     {
-      "path": "../../plan/plan-mode"
-    },
-    {
       "path": "../../goal/goal"
     },
     {

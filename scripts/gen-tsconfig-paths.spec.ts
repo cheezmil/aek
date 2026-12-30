@@ -15,7 +15,9 @@ const root = resolve(import.meta.dirname, '..')
 describe('generated tsconfig package aliases', () => {
   it('maps each package to its own source directory', () => {
     const aliases = collectPackageAliases()
-    expect(aliases.length).toBeGreaterThan(100)
+    // Slim-r4: the alias table shrank with the 75-package deletion (was >100);
+    // 84 remains the correct count, so the guard sits just under it.
+    expect(aliases.length).toBeGreaterThan(80)
     const session = aliases.find(alias => alias.specifier === '@deepseek-ai/dsh-session')
     expect(session).toEqual({
       specifier: '@deepseek-ai/dsh-session',

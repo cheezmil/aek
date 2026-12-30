@@ -23,12 +23,6 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { packageFiles, packageStylesheets, parseRules, type CssRule } from './stylesheet-scan.ts'
 
-/** The one stylesheet allowed to declare a darwin window drag region, relative to packages/. */
-const SHELL_SHEET = 'client/web/src/base.css'
-
-/** The mark that stylesheet's rule selects, as authored. */
-const SHELL_DRAG_SELECTOR = "html[data-platform='darwin'] [data-window-drag]"
-
 /** The frame's Windows caption row, relative to packages/; the other platform's chrome. */
 const WINDOWS_CAPTION = 'client/ui-layout/src/client/AppFrame.module.css'
 
@@ -241,19 +235,17 @@ describe('window drag-region ownership', () => {
     expect(dragSelectors('.a { app-region: no-drag !important; }')).toEqual([])
   })
 
-  it('declares the window drag surface in exactly four places', () => {
-    // Rows mark themselves instead of each sheet declaring its own drag, so the
-    // main shell tree holds one darwin rule — the mark rule in the shell sheet —
-    // plus the Windows caption row, which is that platform's own chrome. The
-    // quick-prompt and aekpuh aux windows are separate BrowserWindows that load
-    // their own SPA sheets; each self-drawn title bar declares its own drag
-    // band as that window's chrome. A per-sheet row rule on the main frame, a
-    // darwin band on the frame, or any fifth owner fails here.
+  it('declares the window drag surface in exactly three places', () => {
+    // The Windows caption row (the frame's own chrome) plus the quick-prompt
+    // and aekpuh aux windows (each a separate BrowserWindow that loads its own
+    // SPA sheet and declares its title bar's drag band) own the drag surface.
+    // The darwin mark rule lived in the shell sheet, which the 2026-12-30
+    // minimal-console round removed with client/web. A per-sheet row rule on
+    // the main frame, a darwin band on the frame, or any fourth owner fails here.
     expect(dragOwners()).toEqual([
       { file: AUX_TITLEBAR, selectors: [AUX_TITLEBAR_SELECTOR] },
       { file: AEKPUH_TITLEBAR, selectors: [AEKPUH_TITLEBAR_SELECTOR] },
       { file: WINDOWS_CAPTION, selectors: [WINDOWS_CAPTION_SELECTOR] },
-      { file: SHELL_SHEET, selectors: [SHELL_DRAG_SELECTOR] },
     ])
   })
 

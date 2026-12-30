@@ -46,8 +46,7 @@ const KEEP = [
   'packages/extensions/cordis-host-runner/**',
   'packages/extensions/cordis-client-runner/**',
   'packages/extensions/tool-cordis/**',
-  'packages/extensions/ui-cordis/**',
-  'packages/preset/agent-preset/skills/*cordis*/**',
+  // packages/preset/agent-preset/skills/*cordis*/** — 2026-12-31 剔包 r4：agent-preset 包已删（真实使用面闭包 0 引用），此行随包移除
   'scripts/cordis-config-files.ts',
   'scripts/cordis-config-files.spec.ts',
   'scripts/cordis-core-api.ts',

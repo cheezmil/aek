@@ -1,5 +1,5 @@
-/** Host registration of shared Web and desktop developer-tool preferences. */
 import type {} from '@deepseek-ai/dsh-settings'
+/** Host registration of shared Web and desktop developer-tool preferences. */
 
 import type { Volatile, Context } from '@deepseek-ai/cordis'
 

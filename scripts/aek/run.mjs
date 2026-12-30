@@ -49,7 +49,7 @@ const sub = args[0]
 
 if (!sub || sub === '--help' || sub === '-h') {
   fail(
-    'usage: node scripts/aek/run.mjs <script-name>\n' +
+    'usage: node scripts/aek/run.mjs <script-name> [extra args…]\n' +
     '       node scripts/aek/run.mjs --list\n' +
     '       node scripts/aek/run.mjs --validate',
     2,
@@ -101,7 +101,16 @@ const env = { ...process.env, PATH: [binDir, process.env.PATH].filter(Boolean).j
 const shell = process.platform === 'win32' ? 'cmd' : 'sh'
 const shellArg = process.platform === 'win32' ? '/c' : '-c'
 
-const child = spawn(shell, [shellArg, command], {
+// Forward extra arguments after the script name (e.g. `run.mjs <gate> --prune`)
+// to the mapped command so gate-script CLI flags reach the inner script when
+// invoked through `pnpm run <name> --<flag>`.
+const quoteArg = process.platform === 'win32'
+  ? (value) => (/[ &|<>^]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value)
+  : (value) => (/[ \t'"\\|&;<>()$`]/.test(value) ? `'${value.replace(/'/g, `'\\''`)}'` : value)
+const extra = args.slice(1).map(quoteArg).join(' ')
+const commandLine = extra === '' ? command : `${command} ${extra}`
+
+const child = spawn(shell, [shellArg, commandLine], {
   cwd: ROOT,
   env,
   stdio: 'inherit',

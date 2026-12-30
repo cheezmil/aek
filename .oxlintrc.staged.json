@@ -5,6 +5,7 @@
     "typeAware": false
   },
   "ignorePatterns": [
+    "**/*.d.ts", // Generated declaration artifacts (tsc/tsdown emit into src/); mirrors .oxlintrc.json exclusion — the staged config's ignorePatterns replaces (not merges) the base list, so it must be restated here.
     "**/lib/**",
     "**/node_modules/**",
     "**/.sessions/**",

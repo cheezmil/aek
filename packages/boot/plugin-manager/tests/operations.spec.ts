@@ -597,11 +597,15 @@ it('retains partial package-manager changes after a failed install without activ
 it('initializes missing profiles under the same lock and reports initialization', async () => {
   const { home, context } = fixture()
   const messages: string[] = []
+  // Slim-r4: the base bundle was retired with the 75-package deletion, so a
+  // name with no shipped template ('custom') initializes empty and the 'web'
+  // template ships only the web-app bundle.
+  const expectedBundles: Record<string, string[]> = { custom: [], web: ['@deepseek-ai/dsh-web-app'] }
   for (const profile of ['custom', 'web']) {
     await runPluginCommand({ ...context, profile }, ['root'], {
       execution: 'service', outputBytes: 100, lockWaitMs: 1000, onOutput: (text) => { messages.push(text) },
     })
-    expect(readProfileManifest('test', join(home, 'profiles', profile)).dsh?.profile?.bundles).toContain('@deepseek-ai/dsh-base')
+    expect(readProfileManifest('test', join(home, 'profiles', profile)).dsh?.profile?.bundles).toEqual(expectedBundles[profile])
   }
   expect(messages.filter(text => text.includes('initialized profile'))).toHaveLength(2)
 })
