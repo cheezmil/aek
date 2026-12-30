@@ -123,7 +123,6 @@ export const SERVICE_PAGE: Record<string, string> = {
   remoteAccess: 'typert.md',
   userQuestions: 'user-questions.md',
   web: 'web.md',
-  workflowEngine: 'workflow.md',
   workspaceRegistry: 'workspace.md',
   workspaceController: 'workspace.md',
   workspaceFiles: 'workspace.md',
@@ -226,7 +225,6 @@ export const EVENT_SCOPE_PAGE: Record<string, string> = {
   'tools': 'tools.md',
   'user-questions': 'user-questions.md',
   'webserver': 'web-server.md',
-  'workflow': 'workflow.md',
   'workspace': 'workspace.md',
 }
 

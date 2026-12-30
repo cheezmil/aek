@@ -20,7 +20,6 @@
     "apps/*"
   ],
   "scripts": {
-    "prepare:primary-runtime": "tsx scripts/primary-runtime/prepare.ts",
     "build": "node scripts/aek/run.mjs build",
     "build:artifacts": "node scripts/aek/run.mjs build:artifacts",
     "build:check": "node scripts/aek/run.mjs build:check",
@@ -254,10 +253,7 @@
   "devDependencies": {
     "@deepseek-ai/dsh-agent": "workspace:*",
     "@deepseek-ai/dsh-mcp-client": "workspace:*",
-    "@deepseek-ai/dsh-skill-office": "workspace:*",
     "@deepseek-ai/dsh-tool-working-directory": "workspace:*",
-    "@deepseek-ai/dsh-tool-workspace-dependencies": "workspace:*",
-    "@deepseek-ai/dsh-web-fetch-http": "workspace:*",
     "@deepseek-ai/dsh-working-directory": "workspace:*",
     "@shadcn/lint": "^0.2.5",
     "@stylistic/eslint-plugin": "^5.10.0",

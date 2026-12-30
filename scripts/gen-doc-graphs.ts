@@ -781,15 +781,6 @@ const SERVICE_ROLES: ServiceRole[] = [
     note: 'Producers (background bash/pwsh and PTY sends) register running work; record-declaring jobs additionally stream raw output for non-consuming observers; tool-jobs is the model-facing controller that reads, lists, and kills it; jobs-local is the process-local registry.',
   },
   {
-    key: 'web',
-    pkg: 'web',
-    title: 'Web access provider registry',
-    mode: 'seam',
-    implementations: ['web-search-exa', 'web-search-perplexity', 'web-search-deepseek', 'web-deepseek-api', 'web-fetch-http'],
-    consumers: ['tool-web'],
-    note: 'Search and fetch providers register into one ctx.web seam; tool-web owns the stable model-facing names.',
-  },
-  {
     key: 'spillStore',
     pkg: 'spill',
     title: 'Spill storage seam',

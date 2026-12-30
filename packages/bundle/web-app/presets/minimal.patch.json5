@@ -9,15 +9,6 @@
           "order": 3,
           "plugins": [
             {
-              "id": "persona",
-              "name": "@deepseek-ai/dsh-persona",
-              "config": {
-                "prefix": "You are a helpful software engineer assistant.",
-                "complete": true,
-                "includeRuntimeContext": false
-              }
-            },
-            {
               "id": "tool-fs",
               "name": "@deepseek-ai/dsh-tool-fs",
               "config": {
@@ -38,10 +29,6 @@
                 {
                   "id": "compaction-basic",
                   "name": "@deepseek-ai/dsh-compaction-basic"
-                },
-                {
-                  "id": "command-compact",
-                  "name": "@deepseek-ai/dsh-command-compact"
                 }
               ]
             },
