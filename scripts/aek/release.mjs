@@ -334,6 +334,18 @@ function bootstrap(root) {
   if (!runStep(root, 'reanchor-slot-profile.mjs', ['--slot', 'aek', '--yes'])) {
     fail('current 槽 profile 重锚定失败；current 未动')
   }
+
+  // 犯过错 #62 (2026-12-31): `git checkout <tag>` only manages TRACKED content
+  // — husk package dirs (zero tracked files, gitignored lib/ + node_modules
+  // residue from earlier releases) survive in the release 树 and mislead
+  // post-release triage ("75 dirs all present"). Prune them post re-anchor;
+  // rollback reuses this bootstrap, so it re-prunes too. Husk is inert, so a
+  // prune hiccup warns instead of failing the release.
+  if (!runStep(root, 'prune-pkg-residue.mjs', ['--tree', root, '--yes'])) {
+    console.warn(
+      '[release] pkg residue prune 报告残留（不影响发布；manifest 在 /tmp/aek-prune-residue.*.txt）',
+    )
+  }
 }
 
 /**
