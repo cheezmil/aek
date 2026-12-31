@@ -11,10 +11,6 @@
     "apps/cli/tests/**/*.ts",
     "apps/plugin-market-generator/tests/**/*.ts",
     "packages/*/*/tests/**/*.ts",
-    "packages/experimental/cua-macos/native/generate-protocol.ts",
-    "packages/experimental/claude-code-mods/examples/*/index.ts",
-    "packages/experimental/inspector/scripts/**/*.ts",
-    "packages/llm/llm-pi-ai/scripts/**/*.ts",
     "scripts/**/*.ts",
   ],
   // Under packages/client and benchmarks, a test file names the face it covers:

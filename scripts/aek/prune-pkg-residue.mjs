@@ -48,15 +48,18 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { aekHomePath } from '../../packages/aek/base/coraek/home.mjs'
 
 const arg = (name) => {
   const i = process.argv.indexOf(name)
   return i >= 0 ? process.argv[i + 1] : undefined
 }
 const YES = process.argv.includes('--yes')
-const TREE = arg('--tree') ?? join(homedir(), '.aek', 'src', 'current')
+// Default tree: the RELEASE 树 (`aekHomePath('src','current')` = `~/.aek/src/current`
+// manifest-aware). The work 树 is explicit via --tree and normally carries no
+// husk because del 轮 rm -rf's there.
+const TREE = arg('--tree') ?? aekHomePath('src', 'current')
 
 function gitLsFilesCount(rel) {
   const r = spawnSync('git', ['-C', TREE, 'ls-files', '--', rel], {
