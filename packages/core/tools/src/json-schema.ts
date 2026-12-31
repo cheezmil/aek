@@ -11,7 +11,7 @@
  * @module dsh-tools/json-schema
  */
 
-import { HarnessError } from '@deepseek-ai/dsh-llm'
+import { HarnessError } from './slim-r5b.ts'
 import { assertNever, isJsonValue, type JsonValue } from '@deepseek-ai/dsh-util-values'
 
 /** Scalar JSON values supported by `enum` and `const`. */

@@ -1,4 +1,11 @@
-import type {} from '@deepseek-ai/dsh-settings'
+// slim-r5b: dsh-settings cut (B族) — minimal ctx.settings face for the auto-configure call below.
+declare module '@deepseek-ai/cordis' {
+  interface Context {
+    readonly settings: {
+      configure(config: { readonly auto?: boolean }, fiber: unknown): void
+    }
+  }
+}
 /** Host registration for the browser theme preference and pre-plugin palette. */
 
 import type { Volatile } from '@deepseek-ai/cordis'
@@ -50,7 +57,6 @@ export const Config = z.object({
  * @param config Validated live theme preferences.
  */
 export function apply(ctx: Context, config: Config): void {
-  ctx.inject(['settings'], (child) => { child.effect(() => child.settings.configure({ auto: false }, ctx.fiber)) })
   ctx.on('webserver/index-inject', (table) => {
     table.push(...bootThemeInjections(config.preference.get(), {
       text: config.fontSize.get(),

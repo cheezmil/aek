@@ -9,9 +9,6 @@
   ],
   "references": [
     {
-      "path": "../../util/package-manifest"
-    },
-    {
       "path": "../../../vendor/cordis"
     },
     {
@@ -27,16 +24,7 @@
       "path": "../../util/atomic-write"
     },
     {
-      "path": "../../core/agent"
-    },
-    {
       "path": "../../host/plugin-inventory"
-    },
-    {
-      "path": "../../llm/llm"
-    },
-    {
-      "path": "../../subprocess/subprocess"
     },
     {
       "path": "../../typert/protocol"
@@ -55,15 +43,6 @@
     },
     {
       "path": "../../util/brand"
-    },
-    {
-      "path": "../../sandbox/sandbox-policy"
-    },
-    {
-      "path": "../../sandbox/sandbox"
-    },
-    {
-      "path": "../../interaction/user-approval"
     }
   ]
 }

@@ -193,7 +193,7 @@ export function apply(ctx: Context): void {
       if (!answered.ok) throw new Error(`${answered.error.code}: ${answered.error.message}`)
     },
     resolve: async (agentId, requestId, resolution) => {
-      const answered = await ctx.remote.dynamicCordisRunner.resolveInspectQuery(agentId, requestId, resolution)
+      const answered = await ctx.remote.dynamicCordisRunner.resolveInspectQuery({ id: agentId }, requestId, resolution)
       if (!answered.ok) throw new Error(`${answered.error.code}: ${answered.error.message}`)
     },
   })
@@ -227,7 +227,7 @@ export function apply(ctx: Context): void {
     // belongs to was answered before it ever rendered, so nothing waits on this
     // and a failed report must not turn one crash into two.
     reportRenderFailure: (agentId, pluginId, pluginRunId, failure) => {
-      void ctx.remote.dynamicCordisRunner.reportRenderFailure(agentId, pluginId, pluginRunId, failure).then((result) => {
+      void ctx.remote.dynamicCordisRunner.reportRenderFailure({ id: agentId }, pluginId, pluginRunId, failure).then((result) => {
         if (!result.ok) {
           console.error(`[cordis-client-runner] reporting a render failure of ${pluginId} failed:`, result.error)
         }
@@ -236,7 +236,7 @@ export function apply(ctx: Context): void {
       })
     },
     reportGuardFailure: (agentId, pluginId, pluginRunId, failure) => {
-      void ctx.remote.dynamicCordisRunner.reportClientGuardFailure(agentId, pluginId, pluginRunId, failure).then((result) => {
+      void ctx.remote.dynamicCordisRunner.reportClientGuardFailure({ id: agentId }, pluginId, pluginRunId, failure).then((result) => {
         if (!result.ok) {
           console.error(`[cordis-client-runner] reporting a guard failure of ${pluginId} failed:`, result.error)
         }
@@ -253,12 +253,12 @@ export function apply(ctx: Context): void {
       // message for a start, a throw where the caller has a catch of its own.
       runHostHalf: async (agentId, pluginId, packageId, mode, requestId, approveFutureVersions) => {
         const answered = await ctx.remote.dynamicCordisRunner.runHostHalf(
-          agentId, pluginId, packageId, mode, requestId, approveFutureVersions,
+          { id: agentId }, pluginId, packageId, mode, requestId, approveFutureVersions,
         )
         return answered.ok ? answered.value : { ok: false, message: `${answered.error.code}: ${answered.error.message}` }
       },
       getClientCode: async (agentId, pluginId, pluginRunId) => {
-        const answered = await ctx.remote.dynamicCordisRunner.getClientCode(agentId, pluginId, pluginRunId)
+        const answered = await ctx.remote.dynamicCordisRunner.getClientCode({ id: agentId }, pluginId, pluginRunId)
         if (!answered.ok) throw new Error(`${answered.error.code}: ${answered.error.message}`)
         return answered.value
       },
@@ -270,7 +270,7 @@ export function apply(ctx: Context): void {
         return answered.value
       },
       settleUserRun: async (agentId, pluginId, resolution) => {
-        const answered = await ctx.remote.dynamicCordisRunner.settleUserRun(agentId, pluginId, resolution)
+        const answered = await ctx.remote.dynamicCordisRunner.settleUserRun({ id: agentId }, pluginId, resolution)
         if (!answered.ok) throw new Error(`${answered.error.code}: ${answered.error.message}`)
         return answered.value
       },

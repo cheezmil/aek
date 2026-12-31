@@ -4,22 +4,20 @@
  * @module @deepseek-ai/dsh-tools
  */
 
-import type {} from '@deepseek-ai/dsh-working-directory'
 import { Context, Service } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import { AnonymousEntries, NamedEntries, ScopedLayers, scopeOf, scopeTarget } from '@deepseek-ai/dsh-scope'
 import type { ScopeKey, ScopeLayer, Scoped } from '@deepseek-ai/dsh-scope'
-import type { ToolCallId, ContentBlock, ToolSchema } from '@deepseek-ai/dsh-llm'
-import { HarnessError } from '@deepseek-ai/dsh-llm'
-import type { Agent } from '@deepseek-ai/dsh-agent'
-import type { UserMessage } from '@deepseek-ai/dsh-session'
+// slim-r5b: agent-conversation cut (B族) — the faces used to come from the cut
+// dsh-llm / dsh-agent / dsh-session / dsh-system-prompt / dsh-ptc-runtime /
+// dsh-sandbox-policy / dsh-user-approval / dsh-working-directory packages and
+// now resolve to the local minimal faces in ./slim-r5b.ts.
+import type {
+  ToolCallId, ContentBlock, ToolSchema, Agent, UserMessage, PromptSection, ToolProviderResult,
+  PtcRuntime, SystemPromptFacade, ApprovalService, ToolsWorkingDirectory, SandboxPolicyProvider,
+} from './slim-r5b.ts'
+import { HarnessError } from './slim-r5b.ts'
 import { assertNever, deepFreeze, snapshotJsonValue, type JsonValue } from '@deepseek-ai/dsh-util-values'
-import type { PromptSection, ToolProviderResult } from '@deepseek-ai/dsh-system-prompt'
-import type { PtcRuntime } from '@deepseek-ai/dsh-ptc-runtime'
-import type {} from '@deepseek-ai/dsh-sandbox-policy'
-// Type-only: makes `ctx.get('approval')` resolve to the ApprovalService
-// augmentation. The seam stays optional at runtime — see `serviceAsk`.
-import type {} from '@deepseek-ai/dsh-user-approval'
 import type { ToolCallView, ToolResultView } from './presentation.ts'
 import { assertSupportedJsonSchema, validateJsonSchemaValue } from './json-schema.ts'
 import type { JsonSchemaNode } from './json-schema.ts'
@@ -29,12 +27,9 @@ import { renderToolsSdk } from './ts-types.ts'
 import type { ToolSdkSchema } from './ts-types.ts'
 import { renderToolsSdkPy } from './py-types.ts'
 
-declare module '@deepseek-ai/dsh-llm' {
-  interface MessageSourceMap {
-    /** Tool availability changes supplied by the tool registry. */
-    'tool-registry': { kind: 'tool-registry' }
-  }
-}
+// slim-r5b: dsh-llm cut (B族) — the MessageSourceMap 'tool-registry'
+// augmentation lived in the cut package's types; deferred context sources
+// carry no message-id map in the slim host.
 
 /**
  * Language → SDK-section renderer. The registry looks up the loaded
@@ -138,6 +133,18 @@ export type {
 declare module '@deepseek-ai/cordis' {
   interface Context {
     tools: ToolRuntime
+    /**
+     * slim-r5b (B族): dsh-working-directory husk — the Agent-owned directory-state
+     * face `resolveWorkingDirectory` consults; `undefined` when the service is
+     * not composed (Agent-owned PTC runs refuse loudly, native runs skip it).
+     */
+    workingDirectory?: ToolsWorkingDirectory
+    /** slim-r5b (B族): dsh-ptc-runtime husk — PTC runtime service face, absent until a runtime plugin composes it. */
+    ptcRuntime?: PtcRuntime
+    /** slim-r5b (B族): dsh-user-approval husk — approval channel face; fail-closed when absent. */
+    approval?: ApprovalService
+    /** slim-r5b (B族): dsh-sandbox-policy husk — call-level sandbox policy provider. */
+    sandboxPolicy?: SandboxPolicyProvider
   }
 
   interface Events {
@@ -645,7 +652,7 @@ function errorMessage(error: unknown): string {
 /** Derive one failure message from policy feedback without changing its rendered blocks. */
 function failureMessageFromContent(content: ContentBlock[]): string {
   const text = content
-    .map(block => block.type === 'text' ? block.text : `[${block.type} content]`)
+    .map(block => block.type === 'text' ? block.text ?? '' : `[${block.type} content]`)
     .join('\n')
   return text.length > 0 ? text : 'tool result blocked by post-execute policy'
 }
@@ -806,14 +813,17 @@ function resolveMaxParallelSubCalls(value: number | undefined): number {
  * one visibility resolver feeds presentation, lookup, and dispatch.
  */
 export class ToolRuntime extends Service {
-  static inject = ['systemPrompt']
+  // slim-r5b: dsh-system-prompt cut (B族) — the prompt service is optional in
+  // the slim host; resolve it at the use sites instead of declaring a
+  // required injection.
+  static inject = [] as string[]
 
   static Config: z<Config> = z.object({
     mode: z.union(['native', 'ptc'] as const).default('native'),
     maxParallelSubCalls: z.natural().min(1).default(10),
   })
 
-  /** Internal staged view consumed by `dsh-agent-loop`'s parallel scheduler. */
+  /** Internal staged view consumed by the agent loop plugin's parallel scheduler. */
   readonly [TOOL_RUNTIME_SCHEDULER]: ToolRuntimeScheduler = {
     prepare: exec => this.prepareScheduledExecution(exec),
     dispatch: exec => this.dispatchScheduledExecution(exec),
@@ -854,10 +864,15 @@ export class ToolRuntime extends Service {
     // optional-input type for direct (non-Loader) construction in tests.
     this.defaultMode = config.mode ?? 'native'
     this.maxParallelSubCalls = resolveMaxParallelSubCalls(config.maxParallelSubCalls)
-    ctx.systemPrompt.tools(context => this.wireSchemas(context.scope))
-    if (this.defaultMode !== 'native') {
-      ctx.systemPrompt.section(this.collapseSection())
-      ctx.systemPrompt.section(this.sdkSection())
+    // slim-r5b: dsh-system-prompt cut (B族) — optional prompt service; the
+    // registration is skipped when the host does not compose it.
+    const systemPrompt = ctx.get('systemPrompt') as SystemPromptFacade | undefined
+    if (systemPrompt) {
+      systemPrompt.tools(context => this.wireSchemas(context.scope as ScopeKey | undefined))
+      if (this.defaultMode !== 'native') {
+        systemPrompt.section(this.collapseSection())
+        systemPrompt.section(this.sdkSection())
+      }
     }
   }
 
@@ -879,10 +894,11 @@ export class ToolRuntime extends Service {
   private collapseSection(): PromptSection {
     return {
       name: 'tools:ptc-only',
-      order: this.ctx.systemPrompt.getSectionOrder('PTC_ONLY'),
+      // slim-r5b: dsh-system-prompt cut (B族) — order defaults to 0 without the prompt service
+      order: (this.ctx.get('systemPrompt') as SystemPromptFacade | undefined)?.getSectionOrder('PTC_ONLY') ?? 0,
       // The SAME predicate the executor denies by, so the prompt cannot state
       // a rule the registry does not enforce (see `collapses`).
-      text: context => this.modeFor(context.scope) === 'ptc' ? PTC_ONLY_INSTRUCTION : '',
+      text: context => this.modeFor(context.scope as ScopeKey | undefined) === 'ptc' ? PTC_ONLY_INSTRUCTION : '',
     }
   }
 
@@ -899,11 +915,12 @@ export class ToolRuntime extends Service {
   private sdkSection(): PromptSection {
     return {
       name: 'tools:sdk',
-      order: this.ctx.systemPrompt.getSectionOrder('TOOLS_SDK'),
+      // slim-r5b: dsh-system-prompt cut (B族) — order defaults to 0 without the prompt service
+      order: (this.ctx.get('systemPrompt') as SystemPromptFacade | undefined)?.getSectionOrder('TOOLS_SDK') ?? 0,
       interpolate: false,
       // Regenerate from the calling scope's visible tools in stable order.
       text: (context) => {
-        const mode = this.modeFor(context.scope)
+        const mode = this.modeFor(context.scope as ScopeKey | undefined)
         if (mode === 'native') return ''
         const runtime = this.requirePtcRuntime(mode)
         // Own-property read: a language like `toString`/`constructor` would
@@ -911,7 +928,7 @@ export class ToolRuntime extends Service {
         const render = SDK_RENDERERS[runtime.language]
         /* v8 ignore next -- requirePtcRuntime rejects an unknown language before this runs. */
         if (render === undefined) throw new Error(`dsh-tools: no SDK renderer for ${runtime.language}`)
-        return render(this.sdkSchemas(context.scope), runtime.programFormat)
+        return render(this.sdkSchemas(context.scope as ScopeKey | undefined), runtime.programFormat)
       },
     }
   }
@@ -1004,8 +1021,13 @@ export class ToolRuntime extends Service {
       // shadows the global registration with an identical body, which costs
       // nothing and keeps one rule instead of a case analysis.
       if (mode !== 'native') {
-        yield ctx.systemPrompt.section(this.collapseSection())
-        yield ctx.systemPrompt.section(this.sdkSection())
+        // slim-r5b: dsh-system-prompt cut (B族) — skip section registration
+        // when the host does not compose the prompt service.
+        const sp = ctx.get('systemPrompt') as SystemPromptFacade | undefined
+        if (sp) {
+          yield sp.section(this.collapseSection())
+          yield sp.section(this.sdkSection())
+        }
       }
     }.bind(this), 'tools.presentAs()')
     // oxlint-disable-next-line typescript/no-misused-promises -- synchronous composite teardown
@@ -1053,7 +1075,7 @@ export class ToolRuntime extends Service {
   private requirePtcRuntime(mode: ToolPresentationMode): PtcRuntime {
     const runtime = this.ctx.get('ptcRuntime')
     if (!runtime) {
-      throw new Error(`dsh-tools: mode "${mode}" requires a PTC runtime — load a ctx.ptcRuntime implementation (e.g. @deepseek-ai/dsh-ptc-runtime-node) or set tools mode to "native"`)
+      throw new Error(`dsh-tools: mode "${mode}" requires a PTC runtime — load a ctx.ptcRuntime implementation (a PTC runtime plugin) or set tools mode to "native"`)
     }
     if (!Object.hasOwn(SDK_RENDERERS, runtime.language)) {
       const known = Object.keys(SDK_RENDERERS).map(name => JSON.stringify(name)).join(', ')

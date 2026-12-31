@@ -1,6 +1,12 @@
 /** Package metadata resolved through one runtime interception. */
 import { Service, type Context } from '@deepseek-ai/cordis'
-import type { PluginLocalizedMeta } from '@deepseek-ai/dsh-package-manifest'
+// slim-r5b: dsh-package-manifest cut (B族) — display-metadata face inlined locally.
+export interface PluginLocalizedMeta {
+  readonly title?: string | { readonly en: string; readonly [locale: string]: string }
+  readonly description?: string | { readonly en: string; readonly [locale: string]: string }
+  readonly icon?: string
+  readonly error?: string
+}
 import { type RuntimeResolution } from '../profile.ts'
 declare module '@deepseek-ai/cordis' {
   interface Context {

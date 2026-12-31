@@ -4,7 +4,8 @@
  * @module @deepseek-ai/dsh-plugin-market-index
  */
 
-import type { LocalizedText } from '@deepseek-ai/dsh-package-manifest'
+// slim-r5b: dsh-package-manifest cut (B族) — localized display-text face inlined locally.
+export type LocalizedText = string | { readonly en: string; readonly [locale: string]: string }
 import semver from 'semver'
 import type {
   MarketDeclaration, MarketEngines, MarketIndex, MarketIndexMetadata, MarketInstallTarget, MarketPlugin, MarketPluginMetadata,

@@ -11,9 +11,9 @@ import { Remote, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typer
 import { normalizeIndexUrl } from './index-url.ts'
 import { parseIndexInWorker } from './parse-thread.ts'
 import { MarketSearch } from './search.ts'
-// Type-only: the `pluginManager` service, `settings.update`, and the Loader's `loader/volatile-update` event.
+// Type-only: the `pluginManager` service, and the Loader's `loader/volatile-update` event.
+// slim-r5b: dsh-settings cut (B族) — its empty type-import marker is dropped with the package.
 import type {} from '@deepseek-ai/dsh-plugin-manager'
-import type {} from '@deepseek-ai/dsh-settings'
 
 import type {} from '@deepseek-ai/cordis-plugin-loader'
 import type {
@@ -143,7 +143,10 @@ export default class PluginMarket extends TypertRemoteService {
     if (repeated !== undefined) {
       throw new RemoteError('plugin-market/invalid-index-url', `Index source listed twice: ${repeated}`, { url: repeated, reason: 'duplicate' })
     }
-    const settings = this.ctx.get('settings')
+    // slim-r5b: dsh-settings cut (B族) — the settings service is gone, so the typed `settings` Context key
+    // no longer exists; read it through an untyped seam. Absent service stays `undefined` (graceful throw below).
+    const settings = (this.ctx as unknown as { get(name: string, strict?: boolean): unknown })
+      .get('settings') as { update(entryId: string, patch: Record<string, unknown>): Promise<unknown> } | undefined
     if (settings === undefined || this.entryId === undefined) {
       throw new RemoteError('plugin-market/settings-unavailable', 'Index sources require the settings service and a profile entry', {})
     }

@@ -10,12 +10,10 @@
 
 import { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
-import type {} from '@deepseek-ai/dsh-jobs'
-
 import { Remote, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import { observeJobOutput } from './observe.ts'
 import { streamJobRows } from './rows.ts'
-import type { JobKillRequest, JobKillValue, JobFollowFrame, JobFollowRequest, JobListFrame, JobListRequest } from './types.ts'
+import type { JobKillRequest, JobKillValue, JobFollowFrame, JobFollowRequest, JobListFrame, JobListRequest, JobsFacade } from './types.ts'
 
 export type * from './types.ts'
 
@@ -23,6 +21,8 @@ declare module '@deepseek-ai/cordis' {
   interface Context {
     /** Host job Remote namespace owner. */
     jobController: JobController
+    /** Host provider of the background-job registry the `job` namespace projects. */
+    jobs: JobsFacade
   }
 }
 

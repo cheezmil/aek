@@ -47,10 +47,10 @@ describe('loadOptionalPatches', () => {
     writeFileSync(join(dir, PROFILE_PATCH_FILENAME), JSON.stringify([
       {
         id: 'agent-loop',
-        name: '@deepseek-ai/dsh-agent-loop',
+        name: '@example/agent-loop',
         config: { model: { __jsExpr: 'process.env.DSH_SPEC_MODEL' } },
       },
-      { insert: [{ id: 'llm', name: '@deepseek-ai/dsh-llm-pi-ai' }] },
+      { insert: [{ id: 'llm', name: '@example/llm-pi-ai' }] },
     ], null, 2))
     const patches = loadOptionalPatches(NAME, join(dir, PROFILE_PATCH_FILENAME))
     expect(patches).toHaveLength(2)
@@ -75,7 +75,7 @@ describe('loadOptionalPatches', () => {
       { insert: [
         { id: 'absolute', name: pluginPath },
         { id: 'url', name: pluginUrl },
-        { id: 'bare', name: '@deepseek-ai/dsh-system-prompt' },
+        { id: 'bare', name: '@deepseek-ai/dsh-eval-shim' },
         { id: 'nested', name: 'cordis:group', group: true, config: [
           { id: 'child', name: pluginPath },
         ] },
@@ -84,7 +84,7 @@ describe('loadOptionalPatches', () => {
     const patches = load(NAME, patchPath)!
     expect(patches[0]?.name).toBe(pluginPath)
     expect(patches[1]?.insert?.map(entry => entry.name)).toEqual([
-      pluginUrl, pluginUrl, '@deepseek-ai/dsh-system-prompt', 'cordis:group',
+      pluginUrl, pluginUrl, '@deepseek-ai/dsh-eval-shim', 'cordis:group',
     ])
     expect((patches[1]?.insert?.[3]?.config as { name: string }[])[0]?.name).toBe(pluginUrl)
 

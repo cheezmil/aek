@@ -812,7 +812,11 @@ class FaceAnalyzer {
       if (target.includes('*') || subpath === './package.json'
         || subpath === './typert' || subpath === './client/typert' || subpath === './remote'
         // Data exports carry no TypeScript API; their owning readers validate the resources.
-        || /\.(?:json5?|ya?ml|svg|png|jpe?g|webp)$/iu.test(target)) continue
+        // 12-31: asset classes (css/fonts) joined the data-export skip list — aek's
+        // ui-theme exposes `./brand-font.css` (a font-stylesheet data asset, not a TS
+        // module), which the inherited regex forgot, and collectExports threw
+        // "resolves to missing source" on its non-TS source path.
+        || /\.(?:json5?|ya?ml|svg|png|jpe?g|webp|css|scss|less|woff2?|ttf|otf|eot)$/iu.test(target)) continue
       const sourcePath = sourcePathForExport(registration.root, target)
       const sourceFile = this.sourceFiles.get(realPath(sourcePath))
       if (sourceFile === undefined) {

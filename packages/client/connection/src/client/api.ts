@@ -9,9 +9,26 @@ export type {
   ServerResponse,
 } from '../rpc.ts'
 export { RpcId, transportError } from '../rpc.ts'
-export type { SessionId, SessionEvent } from '@deepseek-ai/dsh-session/types'
-export type { MessageId } from '@deepseek-ai/dsh-llm/brand'
-export type { ContentBlock, StreamChunk } from '@deepseek-ai/dsh-llm/types'
+// slim-r5b: dsh-session cut (B族) — minimal local stub of the session wire identity
+export type SessionId = string
+/** Minimal session event envelope; event-specific payloads are opaque. */
+export interface SessionEvent {
+  readonly type: string
+  readonly seq: number
+  readonly time: number
+  readonly data: unknown
+  readonly ignorable?: boolean
+}
+// slim-r5b: dsh-llm cut (B族) — minimal local stubs of the LLM wire types
+export type MessageId = string
+export interface ContentBlock {
+  readonly type: string
+  [key: string]: unknown
+}
+export interface StreamChunk {
+  readonly type: string
+  [key: string]: unknown
+}
 
 import type { RpcResponse, RpcResult } from '../rpc.ts'
 

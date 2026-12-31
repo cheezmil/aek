@@ -1,9 +1,0 @@
-[
-  {
-    "id": "only",
-    "name": "../../plugins/preset-tool.js",
-    "config": {
-      "tool": "preset_only"
-    }
-  }
-]

@@ -3,7 +3,7 @@ import { createRequire } from 'node:module'
 import { existsSync, globSync } from 'node:fs'
 import { lstat, mkdir, mkdtemp, readFile, readdir, readlink, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, join, relative, resolve, sep } from 'node:path'
+import { dirname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execa } from 'execa'
 import yaml from 'js-yaml'
@@ -173,7 +173,6 @@ export async function createPackedInstallation(temporaryPrefix: string, extraPac
     ignoredOptionalDependencies: closure.filter(member => !members.has(member.name)).map(member => member.name),
     allowBuilds: {
       ...workspaceSettings.allowBuilds,
-      [`@deepseek-ai/dsh-subprocess-local@file:${relative(installation, tarballs.get('@deepseek-ai/dsh-subprocess-local')!).split(sep).join('/')}`]: true,
     },
     patchedDependencies: workspaceSettings.patchedDependencies,
     minimumReleaseAgeExclude: workspaceSettings.minimumReleaseAgeExclude,

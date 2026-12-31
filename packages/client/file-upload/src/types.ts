@@ -1,7 +1,36 @@
 /** Browser-safe request and receipt types for staged file uploads. */
 
-import type { FileAttachmentRef } from '@deepseek-ai/dsh-attachment/types'
 import type { Branded } from '@deepseek-ai/dsh-brand'
+
+// slim-r5b: dsh-agent / dsh-session cut (B族) — the shared failure vocabulary no longer
+// carries the session codes; this package owns the one wire site that still reports it.
+declare module '@deepseek-ai/dsh-typert-protocol' {
+  interface RemoteErrorDetailsMap {
+    /** Session identity the upload was addressed to. */
+    'session/not-found': { readonly sessionId: string }
+  }
+}
+
+// slim-r5b: dsh-session cut (B族) — minimal local stubs keep the wire shapes compiling
+/** Session identity used to address uploads; the wire shape is unchanged. */
+export type SessionId = Branded<'SessionId'>
+/** Minimal session face consumed by the staged-receipt maps. */
+export interface Session {
+  readonly header: { readonly origin: string }
+}
+// slim-r5b: dsh-agent cut (B族) — minimal local stub of the receiving Agent identity
+export interface Agent {
+  readonly id: SessionId
+  readonly session: Session
+}
+// slim-r5b: dsh-attachment cut (B族) — minimal local stub of the durable file reference
+export interface FileAttachmentRef {
+  attachmentId: string
+  name: string
+  bytes: number
+}
+// slim-r5b: dsh-commands cut (B族) — minimal local stub of the receipt resolver
+export type CommandFileReceiptResolver = (agent: Agent, receiptId: string) => FileAttachmentRef | undefined
 
 /** Canonical encoded upload accepted by the Remote fallback. */
 export interface EncodedFileUploadRequest {

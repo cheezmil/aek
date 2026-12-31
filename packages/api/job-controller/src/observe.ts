@@ -1,8 +1,6 @@
 /** Per-job observation generations: anchor, coalesced output, terminal status. */
 
-import type { JobId } from '@deepseek-ai/dsh-jobs/brand'
-import type { JobChunk, JobRegistry, JobStatus, JobView } from '@deepseek-ai/dsh-jobs'
-import type { JobFollowFrame, JobFollowRequest } from './types.ts'
+import type { JobChunk, JobFollowFrame, JobFollowRequest, JobId, JobsFacade, JobStatus, JobView } from './types.ts'
 import { OutputWaiter, sleep } from './wake.ts'
 
 /** Cadence and framing bounds for one observation generation. */
@@ -39,7 +37,7 @@ function isTerminal(status: JobStatus): boolean {
  * @returns the observation frame sequence for one generation.
  */
 export async function* observeJobOutput(
-  registry: JobRegistry,
+  registry: JobsFacade,
   request: JobFollowRequest,
   options: ObserveJobOptions,
   signal: AbortSignal,
@@ -48,9 +46,8 @@ export async function* observeJobOutput(
     throw new Error(`invalid observe offset: expected a non-negative safe integer, got ${JSON.stringify(request.from)}`)
   }
   signal.throwIfAborted()
-  // The brand is nominal typing only; the wire boundary stamps it here rather
-  // than value-importing the registry package's constructor.
-  const id = String(request.jobId) as JobId
+  // slim-r5b: JobId collapsed to plain string — no nominal stamp left to add.
+  const id: JobId = request.jobId
   const waiter = new OutputWaiter()
   // A removal announced during the generation: the owner's teardown settled
   // and dropped the record, so the projection it announced is the last word

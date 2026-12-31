@@ -22,11 +22,31 @@ import type {} from '@deepseek-ai/dsh-client-connection'
 import * as FrontendStatic from '@deepseek-ai/dsh-host-frontend-static'
 import { bindUrlHost, isLoopbackHost } from '@deepseek-ai/dsh-host-webserver'
 import { launchedThroughSsh, launchEnvironmentOf } from '@deepseek-ai/dsh-launch-environment'
-import { scrubbedParentEnv } from '@deepseek-ai/dsh-subprocess'
 import type {} from '@deepseek-ai/cordis-plugin-loader'
-import type {} from '@deepseek-ai/dsh-shell-env'
+
+// slim-r5b: the shellEnv registry no longer composes in the slim host; keep the
+// surfaceContext registration compiling and no-op when the service is absent.
+declare module '@deepseek-ai/cordis' {
+  interface Context {
+    readonly shellEnv?: {
+      register(spec: {
+        name: string
+        variables: Record<string, { description: string }>
+        resolve(): Record<string, string>
+      }): void
+    }
+  }
+}
 
 import { parsePublicUrl } from './public-url.ts'
+// slim-r5b: dsh-subprocess cut (B族) — minimal local stub: plain parent env, no credential scrubbing
+function scrubbedParentEnv(): Record<string, string> {
+  const env: Record<string, string> = {}
+  for (const [key, value] of Object.entries(process.env)) {
+    if (value !== undefined) env[key] = value
+  }
+  return env
+}
 
 /** The Web GUI this process serves, provided by the `web-runtime` row. */
 export interface WebApp {
@@ -214,7 +234,7 @@ export function apply(ctx: Context, config: Config): void {
   ctx.plugin(FrontendStatic, { distIndex: internals.resolveDistIndex() })
   if (config.surfaceContext) {
     ctx.inject(['shellEnv'], (runtimeCtx) => {
-      runtimeCtx.shellEnv.register({
+      runtimeCtx.shellEnv?.register({
         name: 'web-runtime',
         variables: {
           [DSH_WEB_URL]: { description: 'Advertised URL of the DeepSeek Harness Web GUI serving this session.' },

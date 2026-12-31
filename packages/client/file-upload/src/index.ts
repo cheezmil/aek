@@ -2,15 +2,14 @@
 
 import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
-import type { Agent } from '@deepseek-ai/dsh-agent'
-import type { FileAttachmentRef } from '@deepseek-ai/dsh-attachment'
 import type {} from '@deepseek-ai/dsh-client-connection'
-import type { CommandFileReceiptResolver } from '@deepseek-ai/dsh-commands'
-import type { Session, SessionEvent, SessionId } from '@deepseek-ai/dsh-session'
 import { Remote, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import { handleFileUploadHttp } from './http-route.ts'
 import { FILE_UPLOAD_PATH } from './protocol.ts'
-import type { EncodedFileUploadRequest, FileUploadReceiptId, FileUploadValue } from './types.ts'
+import type {
+  Agent, EncodedFileUploadRequest, FileAttachmentRef, FileUploadReceiptId, FileUploadValue,
+  Session, SessionId,
+} from './types.ts'
 
 export type * from './types.ts'
 
@@ -18,6 +17,16 @@ declare module '@deepseek-ai/cordis' {
   interface Context {
     /** Host storage and staged-receipt service for browser file uploads. */
     fileUploads: FileUploads
+    /** slim-r5b: dsh-agent cut (B族) — optional host face, absent in the slim host. */
+    agents?: { get(id: SessionId): Agent | undefined }
+    // slim-r5b: dsh-attachment cut (B族) — optional host storage face, absent in the slim
+    // host. Named `fileAttachments` (not `attachments`) so it does not collide with the
+    // dsh-connection `attachments` imageLimits face in the combined type program.
+    fileAttachments?: {
+      admitEncodedFile(input: { data: string; name?: string }): Promise<FileAttachmentRef>
+      saveFileStream(input: { data: AsyncIterable<Uint8Array>; signal?: AbortSignal; name?: string }): Promise<FileAttachmentRef>
+      isAttachmentError(error: unknown): error is Error & { readonly code: string }
+    }
   }
 }
 
@@ -54,20 +63,18 @@ class PromptFileBindingGuard implements PromptFileBinding {
 
 /** Host service owning upload storage and receipts keyed by each receiving Agent's exact Session. */
 export class FileUploads extends TypertRemoteService {
-  static inject = ['agents', 'attachments', 'commands', 'connection']
+  // slim-r5b: dsh-agent/dsh-attachment/dsh-commands cut (B族) — those services are optional
+  // host faces now, so only the connection service is required.
+  static inject = ['connection']
 
   private readonly stagedFiles = new WeakMap<Session, Map<FileUploadReceiptId, StagedFileUpload>>()
   private agentResolver: AgentResolver | undefined
 
-  /** @param ctx - Host context carrying Agent, attachment, command, and Connection services. */
+  /** @param ctx - Host context carrying the Connection service; Agent and attachment faces are optional (slim-r5b B族 cut). */
   constructor(ctx: Context) {
     super(ctx, 'fileUploads')
-    const resolve: CommandFileReceiptResolver = (agent, receiptId) =>
-      this.resolve(agent, receiptId as FileUploadReceiptId)
-    ctx.effect(
-      () => ctx.commands.registerFileReceiptResolver(resolve),
-      'file-upload: command file receipt resolver',
-    )
+    // slim-r5b: dsh-commands/dsh-session cut (B族) — command receipt registration and
+    // session-event retirement are removed; staged receipts retire through retirePrompt only
     ctx.effect(
       () => ctx.connection.fetch.register({
         path: FILE_UPLOAD_PATH,
@@ -77,8 +84,6 @@ export class FileUploads extends TypertRemoteService {
       }),
       'file-upload: streaming route',
     )
-    ctx.on('session/event', (session, event) => { this.observeSessionEvent(session, event) })
-    ctx.on('session/disposed', (session) => { this.stagedFiles.delete(session) })
   }
 
   /**
@@ -104,7 +109,7 @@ export class FileUploads extends TypertRemoteService {
   @Remote('upload')
   upload(agent: Agent, request: EncodedFileUploadRequest, signal: AbortSignal): Promise<FileUploadValue> {
     signal.throwIfAborted()
-    return this.commit(agent, async () => this.ctx.attachments.admitEncodedFile({
+    return this.commit(agent, () => this.attachmentsOrThrow().admitEncodedFile({
       data: request.data,
       ...(request.name === undefined ? {} : { name: request.name }),
     }))
@@ -122,7 +127,7 @@ export class FileUploads extends TypertRemoteService {
     readonly name?: string
   }): Promise<FileUploadValue> {
     const agent = await this.resolveAgent(request.sessionId)
-    return this.commit(agent, async () => this.ctx.attachments.saveFileStream({
+    return this.commit(agent, () => this.attachmentsOrThrow().saveFileStream({
       data: request.data,
       ...(request.signal === undefined ? {} : { signal: request.signal }),
       ...(request.name === undefined ? {} : { name: request.name }),
@@ -182,7 +187,8 @@ export class FileUploads extends TypertRemoteService {
     try {
       file = await save()
     } catch (error) {
-      if (this.ctx.attachments.isAttachmentError(error)) {
+      const attachments = this.ctx.fileAttachments
+      if (attachments !== undefined && attachments.isAttachmentError(error)) {
         throw new RemoteError('session/attachment-invalid' as never, error.message, { reason: error.code } as never)
       }
       throw new RemoteError(
@@ -192,7 +198,8 @@ export class FileUploads extends TypertRemoteService {
         { cause: error },
       )
     }
-    if (this.ctx.agents.get(agent.id) !== agent) {
+    // slim-r5b: dsh-agent cut (B族) — the registry is optional; verify only when present
+    if (this.ctx.agents !== undefined && this.ctx.agents.get(agent.id) !== agent) {
       throw new RemoteError(
         'session/not-found',
         `session "${agent.id}" was disposed before its file upload completed`,
@@ -210,13 +217,27 @@ export class FileUploads extends TypertRemoteService {
   }
 
   private async resolveAgent(sessionId: SessionId): Promise<Agent> {
-    const live = this.ctx.agents.get(sessionId)
+    // slim-r5b: dsh-agent cut (B族) — the registry is optional; the resolver covers cold sessions
+    const live = this.ctx.agents?.get(sessionId)
     if (live !== undefined) return live
     const resolver = this.agentResolver
     if (resolver === undefined) {
       throw new RemoteError('session/not-found', `session "${sessionId}" is not attached`, { sessionId })
     }
     return resolver(sessionId)
+  }
+
+  // slim-r5b: dsh-attachment cut (B族) — the attachment store is an optional host face
+  private attachmentsOrThrow(): NonNullable<Context['fileAttachments']> {
+    const attachments = this.ctx.fileAttachments
+    if (attachments === undefined) {
+      throw new RemoteError(
+        'gateway/internal',
+        'file uploads are unavailable in the slim host (dsh-attachment cut (B族))',
+        { endpoint: 'file-upload/stage' },
+      )
+    }
+    return attachments
   }
 
   private assertOrdinaryAgent(agent: Agent): void {
@@ -227,12 +248,6 @@ export class FileUploads extends TypertRemoteService {
         { reason: 'SUBAGENT_FILE_UNSUPPORTED' } as never,
       )
     }
-  }
-
-  private observeSessionEvent(session: Session, event: SessionEvent): void {
-    if (event.type !== 'user/message' || event.data.source.kind !== 'user'
-      || !('rpcId' in event.data.source)) return
-    if (typeof event.data.source.rpcId === 'string') this.retire(session, event.data.source.rpcId)
   }
 
   private retire(session: Session, requestId: string): void {

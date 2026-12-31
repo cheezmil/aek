@@ -30,7 +30,13 @@
  */
 
 import type {} from '@deepseek-ai/cordis'
-import type { DshClientManifest } from '@deepseek-ai/dsh-package-manifest'
+// slim-r5b: dsh-package-manifest cut (B族) — DshClientManifest stand-in.
+interface DshClientManifest {
+  platform: string
+  inject?: string[]
+  external?: string[]
+  immediately?: boolean
+}
 import type { ClientEntries } from './entries.ts'
 import type { ClientModuleSystem } from './system.ts'
 

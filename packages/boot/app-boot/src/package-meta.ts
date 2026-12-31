@@ -4,7 +4,15 @@ import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'n
 import { dirname, extname, isAbsolute, join, relative, resolve, sep, win32 } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { ModuleLoader } from '@deepseek-ai/cordis-plugin-loader'
-import type { LocalizedText, PluginLocalizedMeta } from '@deepseek-ai/dsh-package-manifest'
+// slim-r5b: dsh-package-manifest cut (B族) — the display-metadata faces the cut package exported
+// are inlined locally: literal text or locale-indexed translations with an English fallback.
+export type LocalizedText = string | { readonly en: string; readonly [locale: string]: string }
+export interface PluginLocalizedMeta {
+  readonly title?: LocalizedText
+  readonly description?: LocalizedText
+  readonly icon?: string
+  readonly error?: string
+}
 import { barePackageName } from './profile-resolution/resolver.ts'
 import { realModuleFile } from './profile-resolution/legacy-links.ts'
 

@@ -1,6 +1,12 @@
 /** Official bundles offered without installing their provider runtimes in the DSH distribution. */
 
-import type { PluginLocalizedMeta } from '@deepseek-ai/dsh-package-manifest'
+// slim-r5b: dsh-package-manifest cut (B族) — display-metadata face inlined locally.
+export interface PluginLocalizedMeta {
+  readonly title?: string | { readonly en: string; readonly [locale: string]: string }
+  readonly description?: string | { readonly en: string; readonly [locale: string]: string }
+  readonly icon?: string
+  readonly error?: string
+}
 
 export { ON_DEMAND_BUNDLES } from './official-bundle-packages.ts'
 

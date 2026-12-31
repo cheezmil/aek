@@ -16,8 +16,6 @@
     { "path": "../gateway/tsconfig.client.json" },
     { "path": "../../client/connection/tsconfig.client.json" },
     { "path": "../../client/store" },
-    { "path": "../../core/session" },
-    { "path": "../../jobs/jobs" },
     { "path": "../../typert/protocol" }
   ]
 }

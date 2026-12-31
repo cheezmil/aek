@@ -4,13 +4,11 @@
  * @module @deepseek-ai/dsh-file-reference-local
  */
 
-import type {} from '@deepseek-ai/dsh-working-directory'
-
 import { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
-import type { Agent } from '@deepseek-ai/dsh-agent'
 import FileReferenceService, {
   FILE_REFERENCE_PROMPT,
+  type Agent,
   type FileReferenceCandidate,
 } from '@deepseek-ai/dsh-file-reference'
 import type {} from '@deepseek-ai/dsh-tools'
@@ -21,6 +19,58 @@ import {
   WorkspaceFileSearch,
   type FileSearchConfig,
 } from './search.ts'
+
+// slim-r5b: dsh-working-directory / dsh-session cut (B族) — the local stand-ins below keep the
+// cordis Context/Events augmentations compiling; the Agent face is the keep-side open object from
+// @deepseek-ai/dsh-file-reference. The `workingDirectory` key is declared once in
+// @deepseek-ai/dsh-tools (reached by the `import type {}` above) so this file must NOT re-declare
+// it (a duplicate Context key with a different type/modifier breaks the merged declaration).
+/** The live agent registry face this service reads. */
+interface AgentsFacade {
+  list(): Agent[]
+  get(sessionId: string): Agent | undefined
+}
+declare module '@deepseek-ai/cordis' {
+  interface Context {
+    /** Live agent registry. */
+    agents: AgentsFacade
+    /** Prompt-side service; optional in the slim host (dsh-system-prompt cut (B族)). */
+    systemPrompt?: {
+      section(section: {
+        readonly name: string
+        readonly order: number
+        readonly interpolate?: boolean
+        readonly text: string | (() => string)
+      }): unknown
+      getSectionOrder(name: string): number
+    }
+  }
+  interface Events {
+    /**
+     * An agent entered the live registry. Emitted by the registry owner so
+     * file-reference listeners can attach pending mentions to the agent.
+     * @mode emit
+     * @param payload - the created agent plus its registration source and cancellation signal.
+     */
+    'agent/created'(payload: { agent: Agent; source?: unknown; signal?: AbortSignal }): undefined | Promise<undefined>
+    /**
+     * An agent left the live registry. Listeners should discard cached
+     * file-reference state owned by that agent.
+     * @mode emit
+     * @param payload - the disposed agent.
+     */
+    'agent/disposed'(payload: { agent: Agent }): void
+    /**
+     * A session bus event was observed on the local face. In the slim host
+     * the upstream session bus was cut, so this declaration is a stand-in
+     * that keeps listener signatures compiling; it never fires.
+     * @mode emit
+     * @param session - the owning session.
+     * @param event - the observed bus event.
+     */
+    'session/event'(session: { readonly id: string }, event: { readonly type: string }): void
+  }
+}
 
 export {
   DEFAULT_FILE_SEARCH_EXCLUDED_DIRECTORIES,
@@ -68,11 +118,16 @@ export class LocalFileReferenceService extends FileReferenceService {
     const installPrompt = (agent: Agent): ReturnType<Context['inject']> => {
       const existing = this.promptFibers.get(agent)
       if (existing !== undefined) return existing
-      const fiber = agent.ctx.inject(['systemPrompt', 'tools'], (scope) => {
+      const fiber = (agent.ctx as Context).inject(['systemPrompt', 'tools'], (scope) => {
+        // slim-r5b: dsh-system-prompt cut (B族) — the slim host composes no
+        // prompt service; the registration is then skipped, not registered empty.
+        if (scope.systemPrompt === undefined) return
         scope.systemPrompt.section({
           name: 'context:file-reference',
           order: scope.systemPrompt.getSectionOrder('FILE_REFERENCE'),
-          text: () => agent.ctx.tools.get('read', agent) === undefined ? '' : FILE_REFERENCE_PROMPT,
+          // slim-r5b: dsh-agent cut (B族) — the scope argument is the Agent face the
+          // surviving dsh-tools `get` names; the cast erases at the type level only.
+          text: () => (agent.ctx as Context).tools.get('read', agent) === undefined ? '' : FILE_REFERENCE_PROMPT,
         })
       })
       this.promptFibers.set(agent, fiber)
@@ -119,7 +174,13 @@ export class LocalFileReferenceService extends FileReferenceService {
     query: string,
     signal: AbortSignal,
   ): Promise<FileReferenceCandidate[]> {
-    const cwd = await this.ctx.workingDirectory.ensure(agent, signal)
+    // slim-r5b: `workingDirectory` now resolves to the optional @deepseek-ai/dsh-tools face,
+    // so guard the possibly-absent service before use.
+    const workingDirectory = this.ctx.workingDirectory
+    if (workingDirectory === undefined) {
+      throw new Error('file-reference-local: workingDirectory service is not composed on this host')
+    }
+    const cwd = await workingDirectory.ensure(agent, signal)
     let cached = this.searches.get(agent)
     if (cached?.cwd !== cwd) {
       cached?.search.dispose()

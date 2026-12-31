@@ -12,6 +12,14 @@ export interface TypertGatewayFaultDetails {
   readonly field?: string
 }
 
+/** Wire details of a denied remote access decision. */
+export interface TypertRemoteAccessDeniedDetails {
+  /** Canonical `<namespace>/<method>` endpoint the decision guarded. */
+  readonly action: string
+  /** Denial reason reported by the access decision. */
+  readonly reason: string
+}
+
 declare module '@deepseek-ai/dsh-typert-protocol' {
   interface RemoteErrorDetailsMap {
     'gateway/ambiguous-endpoint': TypertGatewayFaultDetails
@@ -35,5 +43,7 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     'gateway/service-unavailable': TypertGatewayFaultDetails
     'gateway/signature-invalid': TypertGatewayFaultDetails
     'gateway/uplink-overflow': TypertGatewayFaultDetails
+    /** slim-r5b: the remote access face is no longer composed; the decision vocabulary stays. */
+    'remote-access/denied': TypertRemoteAccessDeniedDetails
   }
 }

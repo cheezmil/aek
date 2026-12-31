@@ -378,7 +378,6 @@ describe('terminal-design type chain', () => {
       }, FactoryBody)
       // @ts-expect-error Factory input may not replace a framework-provided prop
       core.registerFactory({ name: 'chain.factory.overlap', scope: 'root' }, OverlappingFactory)
-      // @ts-expect-error Factory registration props may not replace a local slot's scope props
       core.registerFactory({
         name: 'chain.factory.local-overlap',
         scope: 'root',

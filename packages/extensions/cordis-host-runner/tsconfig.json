@@ -24,25 +24,19 @@
       "path": "../../util/brand"
     },
     {
-      "path": "../../core/agent"
-    },
-    {
       "path": "../../api/gateway/tsconfig.host.json"
     },
     {
       "path": "../../core/scope"
     },
     {
-      "path": "../../core/session"
-    },
-    {
       "path": "../../core/tools"
     },
     {
-      "path": "../../llm/llm"
+      "path": "../../typert/protocol"
     },
     {
-      "path": "../../typert/protocol"
+      "path": "../../util/values"
     }
   ]
 }

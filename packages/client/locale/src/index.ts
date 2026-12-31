@@ -1,4 +1,11 @@
-import type {} from '@deepseek-ai/dsh-settings'
+// slim-r5b: dsh-settings cut (B族) — minimal ctx.settings face for the auto-configure call below.
+declare module '@deepseek-ai/cordis' {
+  interface Context {
+    readonly settings: {
+      configure(config: { readonly auto?: boolean }, fiber: unknown): void
+    }
+  }
+}
 /** Host registration for the browser locale preference. */
 
 import type { Volatile, Context } from '@deepseek-ai/cordis'
@@ -25,8 +32,9 @@ export const Config = z.object({
 })
 
 /** Host preferences are consumed through the configuration form projection.
- * @param ctx Plugin context used for optional settings presentation.
+ * @param _ctx Plugin context used for optional settings presentation.
  */
-export function apply(ctx: Context): void {
-  ctx.inject(['settings'], (child) => { child.effect(() => child.settings.configure({ auto: false }, ctx.fiber)) })
+export function apply(_ctx: Context): void {
+  // slim-r5b: the dsh-settings auto-configure call is gone with the cut service;
+  // the locale preference is projected from Config at render time instead.
 }

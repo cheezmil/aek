@@ -67,9 +67,9 @@ interface Paste {
 
 /** One package's catalog entry. */
 export interface CatalogEntry {
-  /** npm package name, e.g. `@deepseek-ai/dsh-agent-loop`. */
+  /** npm package name, e.g. `@deepseek-ai/dsh-agent`. */
   pkg: string
-  /** Repo-relative package dir, e.g. `packages/core/agent-loop`. */
+  /** Repo-relative package dir, e.g. `packages/core/agent`. */
   dir: string
   /** Repo-relative entry file, `<dir>/src/index.ts`. */
   entry: string

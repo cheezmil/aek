@@ -12,8 +12,7 @@ import ts from 'typescript'
 import { applyEntryPatches, type PatchOptions } from '@deepseek-ai/cordis-plugin-include'
 import type { EntryOptions } from '@deepseek-ai/cordis-plugin-loader'
 import { loadOverlayPatches } from '../packages/boot/app-boot/src/index.ts'
-import { bundlePatchPaths, composeEntries } from '../packages/boot/app-boot/src/profile.ts'
-import type { DshBundleManifest } from '../packages/util/package-manifest/src/types.ts'
+import { bundlePatchPaths, composeEntries, type DshBundleManifest } from '../packages/boot/app-boot/src/profile.ts'
 import { isAgentPresetEntry, isCordisGroupEntry, loadCordisConfig } from './cordis-yaml.ts'
 import {
   collectRuntimeLocalSourceSpecifiers,

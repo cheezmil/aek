@@ -22,7 +22,27 @@
  */
 import type { EntryOptions } from '@deepseek-ai/cordis-plugin-loader'
 import { type PatchOptions } from '@deepseek-ai/cordis-plugin-include'
-import type { DshBundleManifest, DshPackageManifest } from '@deepseek-ai/dsh-package-manifest'
+// slim-r5b: dsh-package-manifest cut (B族) — the manifest faces the profile reader needs are
+// inlined locally: top-level package.json fields plus the `dsh.profile` / `dsh.bundle` overlay.
+export interface DshBundleManifest {
+  readonly patch?: string | string[]
+  readonly [key: string]: unknown
+}
+export interface DshPackageManifest {
+  readonly name?: string
+  readonly version?: string
+  readonly private?: boolean
+  readonly main?: string
+  readonly dependencies?: Record<string, string>
+  readonly peerDependencies?: Record<string, string>
+  readonly devDependencies?: Record<string, string>
+  readonly dsh?: {
+    readonly profile?: { readonly bundles?: readonly string[] }
+    readonly bundle?: DshBundleManifest
+    readonly [key: string]: unknown
+  }
+  readonly [key: string]: unknown
+}
 /** Directory under the Harness home holding every profile. */
 export declare const PROFILES_DIR = 'profiles'
 /** The user patch layer inside a profile directory (hot-reloaded on long-lived surfaces). */

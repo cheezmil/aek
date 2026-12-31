@@ -18,7 +18,9 @@ import type { Plugin } from '@deepseek-ai/cordis'
 import { scopeOf } from '@deepseek-ai/dsh-scope'
 import { assertSupportedJsonSchema, defineTool } from '@deepseek-ai/dsh-tools'
 import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
-import type { ContentBlock } from '@deepseek-ai/dsh-llm'
+// slim-r5b: dsh-llm cut (B族) — minimal merge-extensible ContentBlock shape (the original union
+// in dsh-llm tolerated unknown tags; downstream dispatches on `type` the same way).
+import type { ContentBlock } from './slim-r5b.ts'
 import type { JsonValue } from '@deepseek-ai/dsh-util-values'
 
 const DYNAMIC_TOOL = Symbol('cordis-host-runner.dynamic-tool')

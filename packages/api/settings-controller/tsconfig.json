@@ -15,22 +15,13 @@
       "path": "../../../vendor/schemastery"
     },
     {
-      "path": "../../preset/agent-preset-registry"
-    },
-    {
       "path": "../../credentials/credentials"
     },
     {
-      "path": "../../core/session"
-    },
-    {
-      "path": "../../util/native-command"
-    },
-    {
-      "path": "../../settings/settings"
-    },
-    {
       "path": "../../typert/protocol"
+    },
+    {
+      "path": "../../util/values"
     }
   ]
 }

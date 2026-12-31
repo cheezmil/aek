@@ -7,10 +7,7 @@
  */
 
 import { notifySubscribers } from '@deepseek-ai/dsh-client-store'
-import type { JobId } from '@deepseek-ai/dsh-jobs/brand'
-import type { JobView } from '@deepseek-ai/dsh-jobs/view'
-import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { JobFollowFrame } from '../types.ts'
+import type { JobFollowFrame, JobId, JobView, SessionId } from '../types.ts'
 
 /** Bounded per-job render tail, in UTF-16 code units. */
 const RENDER_TAIL_LIMIT = 128 * 1024
@@ -91,7 +88,7 @@ export class ClientJobsModel implements JobsSource {
    * @param jobs - the complete visible set.
    */
   rowsReplaced(sessionId: SessionId, jobs: readonly JobView[]): void {
-    const key = String(sessionId)
+    const key = sessionId
     if (jobs.length === 0) {
       if (!this.rowsBySession.delete(key)) return
     } else {
@@ -105,7 +102,7 @@ export class ClientJobsModel implements JobsSource {
    * @param sessionId - the no-longer-watched session.
    */
   rowsDropped(sessionId: SessionId): void {
-    if (!this.rowsBySession.delete(String(sessionId))) return
+    if (!this.rowsBySession.delete(sessionId)) return
     this.changed()
   }
 
@@ -115,7 +112,7 @@ export class ClientJobsModel implements JobsSource {
    * @returns the last accepted `next`, or undefined for a fresh observation.
    */
   cursorOf(id: JobId): number | undefined {
-    return this.observedStates.get(String(id))?.cursor
+    return this.observedStates.get(id)?.cursor
   }
 
   /**
@@ -124,7 +121,7 @@ export class ClientJobsModel implements JobsSource {
    * @param frame - the generation's `opened` anchor.
    */
   observeOpened(id: JobId, frame: Extract<JobFollowFrame, { type: 'opened' }>): void {
-    const existing = this.observedStates.get(String(id))
+    const existing = this.observedStates.get(id)
     // A fresh view anchored past offset zero starts after an evicted head
     // (fresh observations anchor at the registry's earliest retained byte), so
     // it owes the same gap mark a live observer earned from lossy reads. A
@@ -136,7 +133,7 @@ export class ClientJobsModel implements JobsSource {
       gapBefore: (existing?.view.gapBefore ?? false) || frame.from < frame.job.output.earliest || freshPastHead,
       streaming: true,
     }
-    this.observedStates.set(String(id), { view, cursor: frame.from })
+    this.observedStates.set(id, { view, cursor: frame.from })
     this.changed()
   }
 
@@ -146,7 +143,7 @@ export class ClientJobsModel implements JobsSource {
    * @param frame - a coalesced `output` frame.
    */
   observeOutput(id: JobId, frame: Extract<JobFollowFrame, { type: 'output' }>): void {
-    const state = this.observedStates.get(String(id))
+    const state = this.observedStates.get(id)
     /* v8 ignore next -- frames arrive only between opened and stop for a tracked id. */
     if (state === undefined) return
     let text = state.view.text + frame.chunks.map(chunk => chunk.text).join('')
@@ -171,7 +168,7 @@ export class ClientJobsModel implements JobsSource {
    * @param id - observed job.
    */
   observeSettled(id: JobId): void {
-    const state = this.observedStates.get(String(id))
+    const state = this.observedStates.get(id)
     /* v8 ignore next -- frames arrive only between opened and stop for a tracked id. */
     if (state === undefined) return
     state.view = { ...state.view, streaming: false }
@@ -184,12 +181,12 @@ export class ClientJobsModel implements JobsSource {
    * @param error - the stream's terminal failure.
    */
   observeFailed(id: JobId, error: unknown): void {
-    const state = this.observedStates.get(String(id))
+    const state = this.observedStates.get(id)
     if (state === undefined) {
       // A failure before the anchor — a rejected request, a job gone between
       // the click and the open — still owes the panel its notice; a later
       // successful anchor replaces this view and resumes from no cursor.
-      this.observedStates.set(String(id), {
+      this.observedStates.set(id, {
         view: { jobId: id, text: '', gapBefore: false, streaming: false, error: String(error) },
         cursor: undefined,
       })
@@ -205,7 +202,7 @@ export class ClientJobsModel implements JobsSource {
    * @param id - the no-longer-observed job.
    */
   observeStopped(id: JobId): void {
-    if (!this.observedStates.delete(String(id))) return
+    if (!this.observedStates.delete(id)) return
     this.changed()
   }
 

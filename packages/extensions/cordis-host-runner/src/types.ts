@@ -4,8 +4,16 @@
  */
 
 import type { Branded } from '@deepseek-ai/dsh-brand'
-import type { SessionId } from '@deepseek-ai/dsh-session/types'
+// slim-r5b: dsh-session cut (B族) — SessionId widened to plain string (the original was branded).
+import type { SessionId } from './slim-r5b.ts'
 import type { JsonValue } from '@deepseek-ai/dsh-util-values'
+
+/**
+ * The `Agent` identity face crosses `@Remote` signatures in `./index.ts`, so typert
+ * (analyzer `publicRemoteType`) requires it be reachable from this public type
+ * subpath — re-export the slim face here.
+ */
+export type { Agent } from './slim-r5b.ts'
 
 /** Stable identity of one dynamic plugin instance. */
 export type CordisDynamicPluginId = Branded<'CordisDynamicPluginId'>

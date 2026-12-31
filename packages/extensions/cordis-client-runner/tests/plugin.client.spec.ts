@@ -292,7 +292,7 @@ describe('browser half', () => {
     const [entry] = bench.ctx.slots.entries('root')
     bench.crash('root', entry, true, new Error('Cannot read properties of undefined'))
     expect(bench.renderFailures).toEqual([{
-      agentId: AGENT,
+      agentId: { id: AGENT },
       pluginId: PLUGIN,
       pluginRunId: RUN,
       failure: {

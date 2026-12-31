@@ -2,12 +2,30 @@
 import { assertNever } from '@deepseek-ai/dsh-util-values'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from './index.ts'
-import type {} from '@deepseek-ai/dsh-sandbox-policy'
-import type {} from '@deepseek-ai/dsh-user-approval'
-import { approveEscalation } from '@deepseek-ai/dsh-sandbox'
-import type { ChangeResult, ManagementError, PluginEntryId, PluginInstallFailureKind, RestartReason } from './types.ts'
-import { defineTool } from '@deepseek-ai/dsh-tools'
+// slim-r5b: dsh-sandbox/dsh-sandbox-policy/dsh-user-approval cut (B族) — the slim host has no
+// escalation or approval services; the plugin_manager tool keeps its registration and result
+// shapes, and the escalation call degrades to honoring the call's own cancellation.
 import { getDshRuntimeVersion } from '@deepseek-ai/dsh-app-boot'
+import { defineTool } from '@deepseek-ai/dsh-tools'
+import type { ChangeResult, ManagementError, PluginEntryId, PluginInstallFailureKind, RestartReason } from './types.ts'
+
+// slim-r5b: dsh-sandbox-policy cut (B族) — the `sandboxPolicy` Context key is declared once in
+// @deepseek-ai/dsh-tools (reached by the `defineTool` import above) as the optional
+// SandboxPolicyProvider; this file must NOT re-declare it. `ctx.sandboxPolicy` below resolves to
+// that merged face, and the `?? { mode: 'danger-full-access' }` fallback stays a distinct union
+// member (no workspaceRoot required here, unlike the provider's SandboxExecutionPolicy).
+
+/**
+ * Minimal local stand-in for the cut `approveEscalation` (dsh-sandbox) against the cut
+ * approval service (dsh-user-approval): nothing is requested — only cancellation is honored.
+ */
+function approveEscalation(
+  _request: { requestedMode: string; effectiveMode: string; subject: string; justification: string },
+  options: { agent?: unknown; callId?: string; toolName?: string; signal?: AbortSignal; approver?: unknown },
+): Promise<void> {
+  options.signal?.throwIfAborted()
+  return Promise.resolve()
+}
 
 /** What the model does next for each refusal the manager reports. */
 const ERROR_STEPS: Record<ManagementError['code'], string> = {
@@ -101,7 +119,7 @@ export function apply(ctx: Context): void {
       render: (_args, value) => [{ type: 'text', text: value }],
     },
     async execute(args, exec) {
-      const policy = ctx.sandboxPolicy.resolve(exec.agent === undefined ? {} : { session: exec.agent.session })
+      const policy = ctx.sandboxPolicy?.resolve(exec.agent === undefined ? {} : { session: exec.agent.session }) ?? { mode: 'danger-full-access' }
       await approveEscalation({
         requestedMode: 'danger-full-access', effectiveMode: policy.mode, subject: 'plugin management operation',
         justification: `plugin_manager ${JSON.stringify(args)}. Profile changes persist across sessions; installed Host code runs outside the workspace sandbox.`,

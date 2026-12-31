@@ -8,18 +8,25 @@
  */
 
 import { Context } from '@deepseek-ai/cordis'
-import {
-  openNativeTextFile,
-} from '@deepseek-ai/dsh-native-command'
-import type { SettingsDescriptor, SettingsPathOp, SettingsForms } from '@deepseek-ai/dsh-settings'
+// slim-r5b: dsh-settings/dsh-native-command cut (B族) — the minimal settings-seam
+// face (provider form views, path ops, document-opener fallback) now lives in
+// the `./types` module so the remote boundary types stay reachable from a
+// public non-root type subpath (typert rule); re-exported via the star below.
 import type {
-  SettingsDescribeValue, SettingsNamespaceView, SettingsPathOpView,
-} from '@deepseek-ai/dsh-settings/types'
+  SettingsDescriptor, SettingsDescribeValue, SettingsDocumentOpenValue, SettingsForms,
+  SettingsNamespaceView, SettingsPathOp, SettingsPathOpView,
+} from './types.ts'
+
+// slim-r5b: dsh-native-command cut (B族) — the native editor opener no longer ships in this
+// composition; a host that keeps it mounts one through SettingsControllerInternals.openTextFile.
+const openTextFileStub: (path: string, signal: AbortSignal) => Promise<void> = (_path, signal) => {
+  if (signal.aborted) return Promise.reject(new RemoteError('gateway/cancelled', 'settings document open was aborted', {}))
+  return Promise.reject(new RemoteError('gateway/internal', 'no native text-editor opener is mounted', {}))
+}
 import { Remote, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import type { JsonValue } from '@deepseek-ai/dsh-util-values'
 import { z } from 'zod'
 import { CredentialsController } from './credentials.ts'
-import type { SettingsDocumentOpenValue } from './types.ts'
 
 export { CredentialsController } from './credentials.ts'
 export type * from './types.ts'
@@ -47,7 +54,7 @@ export interface SettingsControllerInternals {
  */
 function namespaceView(descriptor: SettingsDescriptor): SettingsNamespaceView {
   return {
-    ns: String(descriptor.ns),
+    ns: descriptor.ns,
     autoGenerate: descriptor.autoGenerate,
     schema: descriptor.schema as JsonValue,
     value: descriptor.value as JsonValue,
@@ -63,6 +70,17 @@ declare module '@deepseek-ai/cordis' {
   interface Context {
     /** Host owner of the `settings` Remote namespace. */
     settingsController: SettingsController
+  }
+  interface Events {
+    /**
+     * The Host settings document changed: one namespace moved to a new
+     * revision. Emitted by the document owner; forwarded to Peers so the
+     * describe mirror can refresh without a reconnect.
+     * @mode emit
+     * @param ns - the namespace that changed.
+     * @param revision - the document's new revision.
+     */
+    'settings/document-updated'(ns: string, revision: number): void
   }
 }
 
@@ -84,7 +102,7 @@ export class SettingsController extends TypertRemoteService {
    */
   constructor(ctx: Context, internals: SettingsControllerInternals = {}) {
     super(ctx, 'settingsController', { namespace: 'settings' })
-    this.openTextFile = internals.openTextFile ?? openNativeTextFile
+    this.openTextFile = internals.openTextFile ?? openTextFileStub
     ctx.plugin(CredentialsController)
   }
 
@@ -218,7 +236,7 @@ export class SettingsController extends TypertRemoteService {
     if (settings === undefined) {
       throw new RemoteError(
         'gateway/internal',
-        'settings service is absent: mount @deepseek-ai/dsh-settings with @deepseek-ai/dsh-config-editor in the profile composition',
+        'settings service is absent: mount a settings provider with its configuration editor in the profile composition',
         {},
       )
     }

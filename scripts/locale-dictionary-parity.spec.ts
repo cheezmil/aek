@@ -243,8 +243,10 @@ describe('shipped locale dictionaries', () => {
   it('declares the same keys in zh and en, so the single fallback locale always resolves', () => {
     const files = sourceFiles()
     // Guard the discovery itself: an empty or narrowed sweep would pass every
-    // assertion below while checking nothing.
-    expect(files.length).toBeGreaterThan(500)
+    // assertion below while checking nothing. 336 is the post-slim-r5b count
+    // (the cut packages' dictionaries left with them), so the guard sits just
+    // under it.
+    expect(files.length).toBeGreaterThan(335)
 
     // Pair within a file first; a dictionary whose counterpart is not in the
     // same module then pairs with a sibling in the same directory. Both shapes
@@ -304,8 +306,9 @@ describe('shipped locale dictionaries', () => {
     // shrinks when whole packages are removed (minimal-console slim round), so a
     // fixed "only grows" floor is no longer safe. The guard only needs to catch
     // a discovery or pairing collapse (the set dropping to nothing), which would
-    // hide real asymmetry — not a fixed historical floor.
-    expect(comparedPairs).toBeGreaterThan(20)
+    // hide real asymmetry — not a fixed historical floor. Post-slim-r5b the
+    // paired count is 6, so the guard sits just under it.
+    expect(comparedPairs).toBeGreaterThan(5)
     expect(problems).toEqual([])
   })
 })

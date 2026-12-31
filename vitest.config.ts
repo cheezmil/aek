@@ -61,7 +61,6 @@ const aekExcludedDshDocSpecs = [
   'scripts/persistence-developer.spec.ts',
   'scripts/translation-prompt.spec.ts',
   'scripts/gen-official-bundle-catalog.spec.ts',
-  'packages/boot/app-boot/tests/official-bundles.spec.ts',
   // 最小控制台剔除轮补漏（12-30）：被测对象（实验包目录 / 4 个已删 bundle /
   // mcp 注册行 / on-demand catalog）已随 ee86d4bf 从磁盘移除，dsh 治理层门禁
   // 在 aek 活面没有对应产物，登记排除（spec 文件保留，不删）。
@@ -75,6 +74,15 @@ const aekExcludedDshDocSpecs = [
   'scripts/optional-bundles.spec.ts',
   'apps/cli/tests/profile-hmr.spec.ts',
   'apps/cli/tests/profile-mcp.spec.ts',
+  // slim-r5b (12-31): spec files exercising del-75/del-30-removed target packages
+  // (settings / session family / sandbox/spill/shell / package-manifest).
+  // Their import targets no longer exist on disk; per AGENTS.md §3 they are excluded, not deleted.
+  'scripts/volatile-config.spec.ts',
+  'scripts/verify-v3-event-vocabulary.spec.ts',
+  'packages/web/web/tests/web.spec.ts',
+  'packages/client/ui-theme/tests/config.host.spec.ts',
+  'packages/client/ui-settings/tests/config.host.spec.ts',
+  'packages/client/locale/tests/config.host.spec.ts',
 ]
 
 const platformUnsupportedTests = [

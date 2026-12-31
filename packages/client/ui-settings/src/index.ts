@@ -1,4 +1,5 @@
-import type {} from '@deepseek-ai/dsh-settings'
+// slim-r5b: dsh-settings cut (B族) — the settings service no longer composes in the
+// slim host, so the auto-configure call is gone; the panel renders from Config directly.
 /** Host registration of shared Web and desktop developer-tool preferences. */
 
 import type { Volatile, Context } from '@deepseek-ai/cordis'
@@ -18,8 +19,9 @@ export const Config = z.object({
 })
 
 /** Host preferences are consumed through the configuration form projection.
- * @param ctx Plugin context used for optional settings presentation.
+ * @param _ctx Plugin context used for optional settings presentation.
  */
-export function apply(ctx: Context): void {
-  ctx.inject(['settings'], (child) => { child.effect(() => child.settings.configure({ auto: false }, ctx.fiber)) })
+export function apply(_ctx: Context): void {
+  // slim-r5b: the dsh-settings auto-configure call is gone with the cut service;
+  // the developer-tools panel is projected from Config at render time instead.
 }

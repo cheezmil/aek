@@ -1,7 +1,29 @@
 /** Cancellation and settlement of complete PTC calls, including nested tools. */
 import type { Context } from '@deepseek-ai/cordis'
-import type { SessionId } from '@deepseek-ai/dsh-session'
-import type { SandboxMode } from '@deepseek-ai/dsh-sandbox'
+// slim-r5b: dsh-session / dsh-sandbox cut (B族) — the faces now resolve to the
+// local minimal substitutes in ./slim-r5b.ts.
+import type { SessionId, SandboxMode } from './slim-r5b.ts'
+
+// slim-r5b: dsh-session cut (B族) — the session extension declared the
+// 'session/event' bus face; keep the minimal extension locally so the
+// listener typechecks. In the slim host the event never fires.
+declare module '@deepseek-ai/cordis' {
+  interface Events {
+    /**
+     * A session bus event observed by the PTC call face, carrying the
+     * sandbox-mode change that rebinds in-flight calls. Stand-in kept from
+     * the cut dsh-session bus: the declaration stays so listener types
+     * compile, but the event never fires in the slim host.
+     * @mode emit
+     * @param session - the owning session.
+     * @param event - the observed event including the new sandbox mode.
+     */
+    'session/event': (
+      session: { readonly id: SessionId },
+      event: { readonly type: string; readonly data: { readonly mode?: SandboxMode } },
+    ) => void
+  }
+}
 
 interface Call {
   mode: SandboxMode

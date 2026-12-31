@@ -1,7 +1,8 @@
 /** Agent-facing read-only listing of configured plugin market indexes. */
 import { assertNever } from '@deepseek-ai/dsh-util-values'
 import type { Context } from '@deepseek-ai/cordis'
-import type { LocalizedText } from '@deepseek-ai/dsh-package-manifest'
+// slim-r5b: dsh-package-manifest cut (B族) — localized display-text face inlined locally.
+export type LocalizedText = string | { readonly en: string; readonly [locale: string]: string }
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import type { MarketListingVersion } from './index.ts'
 

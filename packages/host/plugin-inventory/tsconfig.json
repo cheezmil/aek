@@ -12,16 +12,10 @@
       "path": "../../boot/app-boot"
     },
     {
-      "path": "../../util/package-manifest"
-    },
-    {
       "path": "../../../vendor/cordis"
     },
     {
       "path": "../../../vendor/loader"
-    },
-    {
-      "path": "../../preset/agent-preset-registry"
     },
     {
       "path": "../../util/brand"

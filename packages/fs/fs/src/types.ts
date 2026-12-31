@@ -5,8 +5,18 @@
  * @module @deepseek-ai/dsh-fs/types
  */
 
-import { HarnessError } from '@deepseek-ai/dsh-llm'
 import type { Branded } from '@deepseek-ai/dsh-brand'
+
+// slim-r5b: dsh-llm cut (B族) — minimal local HarnessError base (original: dsh-llm);
+// carries `code` so the FsError subtypes keep their stable error codes.
+class HarnessError extends Error {
+  readonly code: string
+  constructor(message: string, code: string, options?: ErrorOptions) {
+    super(message, options)
+    this.name = new.target.name
+    this.code = code
+  }
+}
 
 /**
  * Opaque key for stale guards and target lookup. The local backend uses a

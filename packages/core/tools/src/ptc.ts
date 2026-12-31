@@ -8,19 +8,12 @@
 
 import { symbols, type Context } from '@deepseek-ai/cordis'
 import { brandString } from '@deepseek-ai/dsh-brand'
-import { createUserMessage, HarnessError } from '@deepseek-ai/dsh-llm'
-declare module '@deepseek-ai/dsh-llm' {
-  interface MessageSourceMap {
-    /** Images deferred from a successful PTC subcall's final result. */
-    'ptc-mode': { kind: 'ptc-mode' }
-  }
-}
-
-import type { ContentBlock, ToolCallId, ToolSchema } from '@deepseek-ai/dsh-llm'
-import type { PtcBindingFunction, PtcRunResult, PtcRunSandbox, PtcRuntime } from '@deepseek-ai/dsh-ptc-runtime'
-import { approveEscalation, ESCALATION_TARGETS, validateEscalationArgs } from '@deepseek-ai/dsh-sandbox'
-import type { SandboxExecutionPolicy } from '@deepseek-ai/dsh-sandbox'
-import type { ApprovalService } from '@deepseek-ai/dsh-user-approval'
+// slim-r5b: agent-conversation cut (B族) — the faces below used to come from
+// the cut dsh-llm / dsh-ptc-runtime / dsh-sandbox / dsh-user-approval packages;
+// the minimal substitutes live in ./slim-r5b.ts.
+import { createUserMessage, HarnessError } from './slim-r5b.ts'
+import type { ContentBlock, ToolCallId, ToolSchema, PtcBindingFunction, PtcRunResult, PtcRunSandbox, PtcRuntime, SandboxExecutionPolicy, ApprovalService } from './slim-r5b.ts'
+import { approveEscalation, ESCALATION_TARGETS, validateEscalationArgs } from './slim-r5b.ts'
 import { deepFreeze, snapshotJsonValue, type JsonValue } from '@deepseek-ai/dsh-util-values'
 import { defineTool, parameterSchemaSpecToJsonSchema } from './schema.ts'
 import { PtcCalls } from './ptc-calls.ts'
@@ -708,7 +701,7 @@ export function createRunCodeTool(registry: ToolRuntime, options: RunCodeBridgeO
                 provider = original
               }
               if (!runtimes.has(provider)) {
-                agent.ctx.effect(() => () => runtime.release(agent), 'PTC retained environment')
+                agent.ctx.effect(() => { void runtime.release(agent) }, 'PTC retained environment')
                 runtimes.add(provider)
               }
             }

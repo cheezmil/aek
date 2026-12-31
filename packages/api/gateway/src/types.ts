@@ -4,7 +4,7 @@
  */
 
 import type { Context } from '@deepseek-ai/cordis'
-import type { PeerScope, RemoteUplinkWindow, TypertResourceReader } from '@deepseek-ai/dsh-typert-protocol'
+import type { PeerScope, Principal, RemoteAccessResource, RemoteUplinkWindow, TypertResourceReader } from '@deepseek-ai/dsh-typert-protocol'
 import type { RemoteEventHostInfo } from './stream-protocol.ts'
 
 /** One Remote method request after a carrier has decoded its envelope. */
@@ -186,5 +186,37 @@ declare module '@deepseek-ai/cordis' {
   interface Context {
     /** Host dispatcher for Typert Remote calls. */
     typertGateway: TypertGateway
+    /**
+     * Host owner of remote-access verdicts for the Gateway's non-owner calls
+     * and forwarded events.
+     */
+    remoteAccess: GatewayRemoteAccess
   }
+}
+
+// slim-r5b: dsh-api-remote-access cut (B族) — the verdict shape and the Host
+// `remoteAccess` service face the Gateway consumes, previously the
+// remote-access package's own types.
+
+/** One remote-access verdict for a call or a forwarded event. */
+export type RemoteAccessDecision =
+  | { readonly kind: 'allow' }
+  | { readonly kind: 'deny'; readonly reason: string }
+
+/** The Gateway's remote-access request face: principal, endpoint, and touched resources. */
+export interface GatewayRemoteAccessRequest {
+  readonly principal: Principal
+  readonly action: string
+  readonly resources: readonly RemoteAccessResource[]
+  readonly args?: Readonly<Record<string, unknown>>
+}
+
+/** Host service deciding non-owner remote access for the Gateway. */
+export interface GatewayRemoteAccess {
+  /**
+   * Decide whether a non-owner remote request may proceed, or where to deny it.
+   * @param request - the remote-access request with its principal, action, touched resources, and args.
+   * @returns the access decision the Gateway applies to the stream.
+   */
+  decide(request: GatewayRemoteAccessRequest): RemoteAccessDecision
 }

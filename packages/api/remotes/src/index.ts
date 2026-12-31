@@ -2,15 +2,11 @@
 
 import { homedir } from 'node:os'
 import type { Context } from '@deepseek-ai/cordis'
-import type { Agent } from '@deepseek-ai/dsh-agent'
 import type {
   TypertRemoteEventDispatch,
-  TypertRemoteEventInvocation,
-  TypertRemoteEventOutcome,
   TypertRemoteEventSource,
 } from '@deepseek-ai/dsh-api-gateway'
 import { Deque } from '@deepseek-ai/dsh-deque'
-import { carrierKeyOf } from '@deepseek-ai/dsh-scope'
 import { isJsonValue, type JsonValue } from '@deepseek-ai/dsh-util-values'
 import { API_REMOTE_FORWARDED_EVENTS } from './remote-events.ts'
 
@@ -18,18 +14,9 @@ import { API_REMOTE_FORWARDED_EVENTS } from './remote-events.ts'
 // declarations for every allowlisted event. Pulling them into this face is what
 // makes the shape assertion below judge real signatures rather than an empty
 // event vocabulary.
-import type {} from '@deepseek-ai/dsh-commands/types'
 import type {} from '@deepseek-ai/dsh-cordis-host-runner/types'
 import type {} from '@deepseek-ai/dsh-credentials/types'
-import type {} from '@deepseek-ai/dsh-goal/types'
-import type {} from '@deepseek-ai/dsh-llm/types'
-import type {} from '@deepseek-ai/dsh-agent-preset-registry/types'
-import type {} from '@deepseek-ai/dsh-permission-presets/types'
-import type {} from '@deepseek-ai/dsh-settings/types'
 
-import type {} from '@deepseek-ai/dsh-user-approval'
-import type {} from '@deepseek-ai/dsh-user-questions'
-export type {} from '@deepseek-ai/dsh-api-session-controller/types'
 
 export { API_REMOTE_FORWARDED_EVENTS } from './remote-events.ts'
 export type { ApiRemoteForwardedEvent } from './types.ts'
@@ -50,31 +37,12 @@ function remoteEventSource(ctx: Context): TypertRemoteEventSource {
   return (signal) => {
     const queue = new RemoteEventQueue()
     const disposers = API_REMOTE_FORWARDED_EVENTS.map((entry) => {
-      const { event, mode } = entry
-      if (mode === 'emit') {
-        const resources = 'resources' in entry ? entry.resources : undefined
-        return ctx.on(event as never, ((...args: unknown[]) => {
-          queue.push({ event, args: assertJsonArgs(event, args), ...resources === undefined ? {} : { resources } })
-        }) as never)
-      }
-      return ctx.on(event as never, (function (
-        this: unknown,
-        request: object,
-        next: () => unknown,
-      ) {
-        const carrierAgent = carrierKeyOf(this)
-        if (carrierAgent === undefined) return next()
-        const agent = (request as { readonly agent?: Agent }).agent
-        if (agent === undefined || agent !== carrierAgent) {
-          throw new TypeError(`forwarded scoped event ${JSON.stringify(event)} must carry its Agent directly`)
-        }
-        return forwardWaterfall(
-          queue,
-          event,
-          request,
-          { value: agent.ctx, subject: agent, agentId: agent.id },
-          next,
-        )
+      const { event } = entry
+      // slim-r5b: the allowlist is now all-`emit` (B族 cut the waterfall events), so the
+      // queue frame is bare. If a waterfall entry is ever re-introduced, restore the
+      // scoped-forwarding arm (carrier-agent check + forwardWaterfall).
+      return ctx.on(event as never, ((...args: unknown[]) => {
+        queue.push({ event, args: assertJsonArgs(event, args) })
       }) as never)
     })
     return queue.iterate(signal, () => {
@@ -132,32 +100,6 @@ class RemoteEventQueue {
 function remoteEventSourceEndReason(signal: AbortSignal): unknown {
   if (signal.aborted) return signal.reason
   return new Error('api-remotes: forwarded Remote event source ended')
-}
-
-/** Bridge one Cordis waterfall listener through the Gateway-owned pending event. */
-function forwardWaterfall(
-  queue: RemoteEventQueue,
-  event: string,
-  request: object,
-  context: TypertRemoteEventInvocation['context'],
-  next: () => unknown,
-): Promise<unknown> {
-  const settled = Promise.withResolvers<unknown>()
-  const dispatch: TypertRemoteEventInvocation = {
-    event,
-    request,
-    context,
-    resolve: (outcome: TypertRemoteEventOutcome) => {
-      if (outcome.kind === 'result') {
-        settled.resolve(outcome.value)
-        return
-      }
-      void Promise.resolve().then(next).then(settled.resolve, settled.reject)
-    },
-    reject: settled.reject,
-  }
-  if (!queue.push(dispatch)) void Promise.resolve().then(next).then(settled.resolve, settled.reject)
-  return settled.promise
 }
 
 /** Reject an allowlisted event whose runtime arguments are not lossless JSON data. */

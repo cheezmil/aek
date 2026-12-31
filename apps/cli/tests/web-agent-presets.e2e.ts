@@ -119,8 +119,8 @@ async function bootWeb(
     { id: 'session-persistence-jsonl', config: { root: join(profileHome, 'sessions') } },
     { id: 'attachment-local', config: { dshHome: profileHome } },
     // Host rows with side effects outside this process: a bound port, a served
-    // asset tree. `api-gateway` and `directory-picker`
-    // stay ENABLED on purpose — the api-proxy is the host row that injects
+    // asset tree. `api-gateway`
+    // stays ENABLED on purpose — the api-proxy is the host row that injects
     // `subagents`, `workspace`, and the rest of the agent plane, so disabling
     // it would hide exactly the breakage this file exists to catch: a service
     // moved into the presets that a host row still waits for. The boot audit
@@ -151,14 +151,6 @@ async function bootWeb(
     // The always-on reload chain waits for the browser roster and bound port
     // disabled above.
     { id: 'client-hmr', disabled: true },
-    // The shipped `-auto` chooser resolves its interaction from a running
-    // host and so waits for the webserver disabled above; the browse variant
-    // supplies `directoryPicker` without one.
-    { id: 'directory-picker', disabled: true },
-    { insert: [
-      { id: 'directory-picker-browse', name: '@deepseek-ai/dsh-host-directory-picker-browse' },
-      { id: 'ui-directory-picker-browse', name: '@deepseek-ai/dsh-client-ui-directory-picker-browse' },
-    ] },
     { id: 'agent-preset-registry', config: { default: 'standard' } },
     ...extra,
   ]

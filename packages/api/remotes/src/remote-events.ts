@@ -6,13 +6,13 @@
  * type-only.
  */
 
-import type {} from '@deepseek-ai/dsh-api-session-controller/remote-events'
-import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type {} from '@deepseek-ai/dsh-deepseek-account/types'
-import type {} from '@deepseek-ai/dsh-permission-presets/types'
+// slim-r5b: dsh-api-session-controller / dsh-session / dsh-deepseek-account /
+// dsh-permission-presets / dsh-schedule cut (B族) — only events whose
+// declarations live in kept packages stay allowlisted; the cut packages'
+// entries are removed with their Events declarations.
 import type {} from '@deepseek-ai/dsh-plugin-manager/types'
 import type {} from '@deepseek-ai/dsh-plugin-market/types'
-import type {} from '@deepseek-ai/dsh-schedule/client'
+import type {} from '@deepseek-ai/dsh-api-settings-controller'
 import type { TypertForwardableEventEntry } from '@deepseek-ai/dsh-typert-protocol'
 
 /**
@@ -24,32 +24,17 @@ import type { TypertForwardableEventEntry } from '@deepseek-ai/dsh-typert-protoc
  * identity or none, and collection changes travel on follow streams instead.
  */
 export const API_REMOTE_FORWARDED_EVENTS = [
-  { event: 'agent-preset/selected', mode: 'emit' },
-  { event: 'approval/request', mode: 'waterfall' },
-  { event: 'api-session/activity', mode: 'emit', resources: { session: (sessionId): SessionId => sessionId } },
-  { event: 'api-session/added', mode: 'emit', resources: { session: (summary): SessionId => summary.sessionId } },
-  { event: 'api-session/error', mode: 'emit', resources: { session: (sessionId): SessionId => sessionId } },
-  { event: 'api-session/removed', mode: 'emit', resources: { session: (sessionId): SessionId => sessionId } },
-  { event: 'api-session/status', mode: 'emit', resources: { session: (sessionId): SessionId => sessionId } },
-  { event: 'commands/change', mode: 'emit' },
-  { event: 'deepseek-account/session-expired', mode: 'emit' },
-  { event: 'deepseek-account/model-sign-in-required', mode: 'emit' },
   { event: 'credentials/record-updated', mode: 'emit' },
   { event: 'credentials/reference-updated', mode: 'emit' },
-  { event: 'goal/activation-changed', mode: 'emit' },
   { event: 'cordis/request-run', mode: 'emit' },
   { event: 'cordis/request-run-resolved', mode: 'emit' },
   { event: 'cordis/dynamic-package', mode: 'emit' },
   { event: 'cordis/dynamic-retract', mode: 'emit' },
   { event: 'cordis/inspect-query', mode: 'emit' },
   { event: 'cordis/inspect-query-resolved', mode: 'emit' },
-  { event: 'llm/adapters-updated', mode: 'emit' },
-  { event: 'permission-presets/catalog-changed', mode: 'emit' },
   { event: 'plugin-manager/changed', mode: 'emit' },
   { event: 'plugin-manager/install-log', mode: 'emit' },
   { event: 'plugin-manager/install-state', mode: 'emit' },
   { event: 'plugin-market/changed', mode: 'emit' },
   { event: 'settings/document-updated', mode: 'emit' },
-  { event: 'schedule/changed', mode: 'emit' },
-  { event: 'user-questions/request', mode: 'waterfall' },
 ] as const satisfies readonly TypertForwardableEventEntry[]

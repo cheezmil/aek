@@ -5,13 +5,19 @@
  */
 
 import { Service, type Context } from '@deepseek-ai/cordis'
-import type { Agent } from '@deepseek-ai/dsh-agent'
 
 import type { FileReferenceCandidate } from './types.ts'
 
 export { activeAtToken, formatFileMention } from './grammar.ts'
 export type { ActiveAtToken } from './grammar.ts'
 export type { FileReferenceCandidate } from './types.ts'
+
+// slim-r5b: dsh-agent cut (B族) — minimal local stand-in for the Agent face
+// this discovery seam hands to providers (the concrete provider reads the
+// agent's working directory; the seam itself only forwards it).
+export interface Agent {
+  readonly [key: string]: unknown
+}
 
 /** Model guidance for path-only references selected by a user interface. */
 export const FILE_REFERENCE_PROMPT = 'Tokens prefixed with @ are paths the user explicitly referenced. Relative paths resolve from the workspace root; absolute paths identify files or directories on the host. A trailing slash marks a directory: list it when its contents matter. Anything else is a file: use the read tool when its contents are needed, and do not claim to have inspected it before reading. @"..." quotes a path containing spaces.'

@@ -11,12 +11,23 @@ import {
   resolveBundleDir, resolveProfileDir, loadOverlayPatches, composeEntries, readProfileVersionExemptions,
   evaluatePluginCompatibility, pluginCompatibilityWarning, type ProfileManifest,
 } from '@deepseek-ai/dsh-app-boot'
-import { scrubbedParentEnv } from '@deepseek-ai/dsh-subprocess'
 import { parseInstallSpec } from './install-spec.ts'
 import { awaitTreeGone, leadsOwnGroup, treeAlive, type RunTree } from './run-tree.ts'
 import { incompatiblePlugin } from './failure.ts'
 import type { IncompatiblePlugin, PackageResult, Registry } from './types.ts'
 export { setProfileVersionExemption, readProfileVersionExemptions } from '@deepseek-ai/dsh-app-boot'
+
+// slim-r5b: dsh-subprocess cut (B族) — minimal local scrub: parent environment minus
+// credential-shaped names and `DSH_*` facts (the cut package's definition, one
+// heuristic); proxy variables pass through so registry access keeps working.
+const SENSITIVE_ENV_PATTERN = /KEY|PASSWORD|SECRET|TOKEN/i
+export function scrubbedParentEnv(): Record<string, string> {
+  const env: Record<string, string> = {}
+  for (const [key, value] of Object.entries(process.env)) {
+    if (value !== undefined && !SENSITIVE_ENV_PATTERN.test(key) && !key.toUpperCase().startsWith('DSH_')) env[key] = value
+  }
+  return env
+}
 
 /** Profile and invocation locations supplied by the launcher. */
 export interface PackageOperationContext {
@@ -108,8 +119,8 @@ async function reconcile(before: ProfileManifest, dir: string, anchor: string, o
     }
   }
   if (JSON.stringify(previous) === JSON.stringify(bundles)) return
-  after.dsh = { ...after.dsh, profile: { ...after.dsh?.profile, bundles } }
-  await saveManifest(dir, after)
+  const nextManifest = { ...after, dsh: { ...after.dsh, profile: { ...after.dsh?.profile, bundles } } }
+  await saveManifest(dir, nextManifest)
 }
 
 /**

@@ -9,12 +9,6 @@
   ],
   "references": [
     {
-      "path": "../../core/session"
-    },
-    {
-      "path": "../../ptc-runtime/ptc-runtime"
-    },
-    {
       "path": "../../../vendor/cosmokit"
     },
     {
@@ -24,28 +18,13 @@
       "path": "../../../vendor/schemastery"
     },
     {
-      "path": "../../llm/llm"
-    },
-    {
-      "path": "../../core/system-prompt"
-    },
-    {
-      "path": "../../core/agent"
-    },
-    {
       "path": "../../core/scope"
     },
     {
-      "path": "../../interaction/user-approval"
+      "path": "../../util/brand"
     },
     {
-      "path": "../../sandbox/sandbox"
-    },
-    {
-      "path": "../../sandbox/sandbox-policy"
-    },
-    {
-      "path": "../../session/working-directory"
+      "path": "../../util/values"
     }
   ]
 }

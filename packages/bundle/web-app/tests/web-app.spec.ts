@@ -476,9 +476,12 @@ describe('web-app runtime glue', () => {
     await ctx.fiber.dispose()
   })
 
-  it('scrubs the helper environment and reports helper spawn or exit failures', async () => {
-    vi.stubEnv('DEEPSEEK_API_KEY', 'must-not-reach-browser')
-    vi.stubEnv('DSH_HOME', '/must-not-reach-browser')
+  it('passes the plain parent env to the helper and reports helper spawn or exit failures', async () => {
+    // slim-r5b: the dsh-subprocess cut (B族) leaves a minimal stub that passes
+    // the plain parent env to the browser-opening helper — no credential
+    // scrubbing. Reintroduce the scrub when the dsh-subprocess package returns.
+    vi.stubEnv('DEEPSEEK_API_KEY', 'reaches-helper-plain')
+    vi.stubEnv('DSH_HOME', '/reaches-helper-plain')
     const completed = launcher()
     vi.mocked(spawn).mockReturnValueOnce(completed)
     const completion = originalOpenBrowser('http://127.0.0.1:4567')
@@ -491,8 +494,8 @@ describe('web-app runtime glue', () => {
     ])
     expect(args?.[2]).toContain("if (process.platform === 'win32')")
     expect(args?.[2]).toContain('launcher.ref()')
-    expect(options?.env).not.toHaveProperty('DEEPSEEK_API_KEY')
-    expect(options?.env).not.toHaveProperty('DSH_HOME')
+    expect(options?.env?.DEEPSEEK_API_KEY).toBe('reaches-helper-plain')
+    expect(options?.env?.DSH_HOME).toBe('/reaches-helper-plain')
     expect(options?.env?.PATH).toBe(process.env.PATH)
     expect(options?.stdio).toEqual(['ignore', 'inherit', 'pipe'])
     completed.emit('close', 0)

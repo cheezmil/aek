@@ -15,19 +15,13 @@
       "path": "../../../vendor/schemastery"
     },
     {
-      "path": "../../core/agent"
-    },
-    {
-      "path": "../../core/system-prompt"
-    },
-    {
       "path": "../../core/tools"
     },
     {
       "path": "../file-reference"
     },
     {
-      "path": "../../session/working-directory"
+      "path": "../../util/values"
     }
   ]
 }

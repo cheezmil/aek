@@ -2,14 +2,13 @@
 
 import type { Context, FiberState } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/cordis-plugin-loader'
-// Type-only: the optional agent-preset roster resolved through `ctx.get`.
-import type {} from '@deepseek-ai/dsh-agent-preset-registry'
 import type {} from '@deepseek-ai/dsh-app-boot'
 import { TypertRemoteService, Remote } from '@deepseek-ai/dsh-typert-protocol'
 // Typert-generated ./typert and ./remote artifacts import Zod at runtime.
 import type {} from 'zod'
 import type {
   AgentPresetPluginGroup,
+  AgentPresetPluginRow,
   PluginEntryId,
   PluginFiberPhase,
   PluginInventoryEntry,
@@ -94,17 +93,27 @@ export async function readPluginInventory(ctx: Context): Promise<PluginInventory
       ...meta === undefined ? {} : { meta },
     })
   }
-  const presets = ctx.get('agentPresets')
+  // slim-r5b: dsh-agent-presets cut (B族) — presets read through ctx.get (any); cast to a
+  // structural face so the fiberState → fiberPhase row map type-checks without re-declaring
+  // the cut service (repo precedent: structural cast, no re-declaration).
+  const presets = ctx.get('agentPresets') as {
+    compositionInventory(): Promise<Array<
+      Omit<AgentPresetPluginGroup, 'rows'> & {
+        rows: readonly (Omit<AgentPresetPluginRow, 'fiberPhase'> & { fiberState?: FiberState | null })[]
+      }
+    >>
+  } | undefined
   const management = ctx.get('pluginManager') === undefined ? {} : { managementAvailable: true }
   if (presets === undefined) return { entries, ...management }
-  const agentPresets: AgentPresetPluginGroup[] = (await presets.compositionInventory()).map(
+  const presetGroups = await presets.compositionInventory()
+  const agentPresets: AgentPresetPluginGroup[] = presetGroups.map(
     composition => ({
       ...composition,
       rows: composition.rows.map(({ fiberState, ...row }) => {
         const meta = ctx.baseUrl === undefined ? undefined : packages?.metaOf(row.moduleName, ctx.baseUrl)
         return {
           ...row,
-          fiberPhase: fiberState === undefined ? null : FIBER_PHASE[fiberState],
+          fiberPhase: fiberState === undefined || fiberState === null ? null : FIBER_PHASE[fiberState],
           ...meta === undefined ? {} : { meta },
         }
       }),

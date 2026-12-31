@@ -14,12 +14,6 @@
     },
     {
       "path": "../../util/brand"
-    },
-    {
-      "path": "../../llm/llm"
-    },
-    {
-      "path": "../../sandbox/sandbox"
     }
   ]
 }

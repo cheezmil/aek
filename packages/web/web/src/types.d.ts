@@ -4,7 +4,11 @@
  * while retaining separate request and result types.
  * @module @deepseek-ai/dsh-web/types
  */
-import { HarnessError } from '@deepseek-ai/dsh-llm'
+// slim-r5b: dsh-llm cut (B族) — local minimal stub keeps the WebError base signature
+declare class HarnessError extends Error {
+  readonly code: string
+  constructor(message: string, code: string, options?: ErrorOptions)
+}
 /**
  * What one search-capable backend is asked to search. Each request carries one
  * query; a consumer may issue several requests. `maxResults` is a

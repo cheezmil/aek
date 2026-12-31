@@ -9,7 +9,16 @@
  */
 
 import { Context, Service } from '@deepseek-ai/cordis'
-import type { SandboxExecutionPolicy, SandboxMode } from '@deepseek-ai/dsh-sandbox'
+// slim-r5b: dsh-sandbox cut (B族) — minimal local sandbox vocabulary (original: dsh-sandbox)
+export type SandboxMode = 'read-only' | 'workspace-write' | 'danger-full-access'
+export interface SandboxExecutionPolicy {
+  /** The file-effect mode this execution runs under. */
+  mode: SandboxMode
+  /** Absolute root directory `workspace-write` may write under. */
+  workspaceRoot: string
+  /** Opaque identity of the calling session; backends key per-session state off it. */
+  sessionId?: string
+}
 import { FsError } from './types.ts'
 import type {
   FsDirEntry,

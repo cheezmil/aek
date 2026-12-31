@@ -7,13 +7,10 @@
 import { Context } from '@deepseek-ai/cordis'
 import type { Fiber } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
-import type { Agent } from '@deepseek-ai/dsh-agent'
-import { createUserMessage } from '@deepseek-ai/dsh-llm'
-declare module '@deepseek-ai/dsh-llm' {
-  interface MessageSourceMap {
-    'cordis-host-runner': { kind: 'cordis-host-runner' }
-  }
-}
+// slim-r5b: dsh-agent / dsh-llm cut (B族) — minimal Agent + user-message faces (originals were
+// composed services; only identity, steering verbs, and the frozen message creator survive).
+import { createUserMessage } from './slim-r5b.ts'
+import type { Agent } from './slim-r5b.ts'
 
 import { TypertRemoteService, Remote } from '@deepseek-ai/dsh-typert-protocol'
 import type { JsonValue } from '@deepseek-ai/dsh-util-values'
@@ -1072,7 +1069,10 @@ export class DynamicCordisRunnerService extends TypertRemoteService {
     pluginRunId: CordisDynamicPluginRunId,
     failure: DynamicCordisRenderFailure,
   ): void {
-    agent.steer(createUserMessage({
+    const agents = this.rootCtx.get('agents')
+    const handle = agents?.get(agent.id)
+    if (handle === undefined) return
+    handle.steer(createUserMessage({
       content: [{
         type: 'text',
         text: `Cordis Client UI ${plugin.pluginId}/${definition.packageId} (${pluginRunId}) failed while rendering `
@@ -1165,8 +1165,11 @@ export class DynamicCordisRunnerService extends TypertRemoteService {
 
   private injectUserContext(agent: Agent, text: string): void {
     const agents = this.rootCtx.get('agents')
-    if (agents?.get(agent.id) !== agent) return
-    agent.inject(createUserMessage({
+    // slim-r5b: the boundary Agent face is data-only (typert Remote rule); the
+    // live steering handle (SteeringAgent) resolves from the registry by session id.
+    const handle = agents?.get(agent.id)
+    if (handle === undefined) return
+    handle.inject(createUserMessage({
       content: [{ type: 'text', text }],
       source: { kind: 'cordis-host-runner' },
     }))

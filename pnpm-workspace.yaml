@@ -31,11 +31,8 @@ ignoreWorkspaceCycles: true
 # but lost this block, leaving all 8 patches dormant.
 patchedDependencies:
   '@electron/osx-sign@1.3.3': patches/@electron__osx-sign@1.3.3.patch
-  '@fortune-sheet/core@1.0.4': patches/@fortune-sheet__core@1.0.4.patch
-  '@fortune-sheet/react@1.0.4': patches/@fortune-sheet__react@1.0.4.patch
   '@yao-pkg/pkg@6.21.0': patches/@yao-pkg__pkg@6.21.0.patch
   app-builder-lib@26.17.0: patches/app-builder-lib@26.17.0.patch
-  exceljs@4.4.0: patches/exceljs@4.4.0.patch
 allowBuilds:
   # @google/genai (via @earendil-works/pi-ai, vendor/timer): the published
   # tarball ships no `scripts/prepare.js` (its `prepare` entry is publish-only),

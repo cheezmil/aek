@@ -4,10 +4,10 @@ import { Service, type Context } from '@deepseek-ai/cordis'
 import { bytesToBase64 } from '@deepseek-ai/dsh-util-crypto'
 import { RemoteError } from '@deepseek-ai/dsh-typert-protocol'
 import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
-import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { FILE_UPLOAD_ROUTE } from '../protocol.ts'
+// slim-r5b: dsh-session cut (B族) — SessionId comes from the local type stubs
 import type {
-  ClientFileUploadHooks, EncodedFileUploadRequest, FileUploadFetch, FileUploadValue,
+  ClientFileUploadHooks, EncodedFileUploadRequest, FileUploadFetch, FileUploadValue, SessionId,
 } from '../types.ts'
 import type { FileUploadBody, FileUploadService } from './contract.ts'
 
@@ -325,7 +325,7 @@ function parseFileUploadResult(body: string): RemoteResult<FileUploadValue> {
     value: {
       receiptId: result.receiptId as FileUploadValue['receiptId'],
       file: {
-        attachmentId: file.attachmentId as FileUploadValue['file']['attachmentId'],
+        attachmentId: file.attachmentId,
         name: file.name,
         bytes: file.bytes,
       },

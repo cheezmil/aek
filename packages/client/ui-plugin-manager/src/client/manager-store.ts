@@ -28,7 +28,14 @@ import type {
 import { normalizeRegistry, NPMMIRROR_REGISTRY, OFFICIAL_NPM_REGISTRY, REGISTRY_URL } from '@deepseek-ai/dsh-plugin-manager/registry'
 import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { HostObservable } from '@deepseek-ai/dsh-client-ui-slots'
-import type { LocalizedText, PluginLocalizedMeta } from '@deepseek-ai/dsh-package-manifest'
+// slim-r5b: dsh-package-manifest cut (B族) — display-metadata stand-ins (repo-standard shapes).
+type LocalizedText = string | { readonly en: string; readonly [locale: string]: string }
+interface PluginLocalizedMeta {
+  readonly title?: LocalizedText
+  readonly description?: LocalizedText
+  readonly icon?: string
+  readonly error?: string
+}
 import type { SettingsDescribeFace, ConfigForms } from '@deepseek-ai/dsh-client-ui-settings/client'
 import type { ConfigLedger } from './config-ledger.ts'
 import type { PluginTabInstall } from './slot-contract.ts'

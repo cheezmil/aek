@@ -1,17 +1,18 @@
 /** Read-only Host and Client runtime API discovery for plugin development. */
 import type { Context } from '@deepseek-ai/cordis'
-import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { JsonValue } from '@deepseek-ai/dsh-util-values'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import type { ToolExecution } from '@deepseek-ai/dsh-tools'
 import { presentInspectListCall, presentInspectQueryCall } from './present.ts'
 
-export const name = 'tool-cordis'
-export const inject = ['tools', 'cordisInspect']
+// slim-r5b: dsh-agent cut (B族) — the Agent face now belongs to dsh-cordis-host-runner
+// (the type of the `cordisInspect.query` agent parameter); `exec.agent` carries the
+// minimal dsh-tools Agent face, erased at this type-level seam only.
+type CordisInspectAgent = Parameters<NonNullable<Context['cordisInspect']>['query']>[4]
 
-function requireAgent(exec: ToolExecution): Agent {
+function requireAgent(exec: ToolExecution): CordisInspectAgent {
   if (exec.agent === undefined) throw new Error('Cordis inspection requires an Agent-backed session')
-  return exec.agent
+  return exec.agent as unknown as CordisInspectAgent
 }
 
 /** Register read-only runtime inspection tools over the Host providers that

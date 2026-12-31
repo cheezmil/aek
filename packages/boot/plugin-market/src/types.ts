@@ -1,6 +1,7 @@
 /** JSON-safe records and events of the plugin market Remote namespace. */
 import type { MarketIndexMetadata, MarketInstallTarget, MarketPlugin, MarketVersion } from '@deepseek-ai/dsh-plugin-market-index'
-import type { LocalizedText } from '@deepseek-ai/dsh-package-manifest'
+// slim-r5b: dsh-package-manifest cut (B族) — localized display-text face inlined locally.
+export type LocalizedText = string | { readonly en: string; readonly [locale: string]: string }
 import type {} from '@deepseek-ai/dsh-typert-protocol'
 
 declare module '@deepseek-ai/dsh-typert-protocol' {

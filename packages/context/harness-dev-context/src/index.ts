@@ -12,17 +12,64 @@
 import { fileURLToPath } from 'node:url'
 import type { Context } from '@deepseek-ai/cordis'
 import { z as zod } from 'zod'
-import type {} from '@deepseek-ai/dsh-agent'
 import type {} from '@deepseek-ai/dsh-web-app'
-import type { SessionEvent } from '@deepseek-ai/dsh-session'
-import type {} from '@deepseek-ai/dsh-session-projection'
-import type { AssembleContext } from '@deepseek-ai/dsh-system-prompt'
+
+// slim-r5b: dsh-agent / dsh-session / dsh-session-projection / dsh-system-prompt
+// cut (B族) — the module-augmented faces below are the minimal local
+// substitutes (the original augmentations lived in the cut packages).
+/**
+ * One durable Session event; foldLegacyPrompt reads `type` and `data.message.content`
+ * (a `system/message` event carries exactly one committed prompt block).
+ */
+interface SessionEvent {
+  readonly type: string
+  readonly data: { readonly message: { readonly content: readonly { readonly type: string; readonly text: string }[] } }
+}
+/** Merge-extensible context for one prompt assembly. */
+interface AssembleContext {
+  /** Scope whose providers and waterfall listeners participate. */
+  readonly scope?: unknown
+  /** Explicit control signal for the turn that requested this assembly, when any. */
+  readonly signal?: AbortSignal
+  /** The assembling Agent, when the assembly runs for one. */
+  readonly agent?: { readonly session?: unknown }
+}
+/** The minimal SessionProjections service face this plugin registers into. */
+interface SessionProjectionsFacade {
+  register<TState>(registration: {
+    readonly key: string
+    readonly stateVersion: number
+    readonly stateSchema: unknown
+    readonly init: () => TState
+    readonly apply: (state: TState, event: SessionEvent) => TState
+  }): unknown
+  stateOf(session: unknown, key: string): unknown
+}
+/** The minimal SystemPrompt service face this plugin registers into. */
+interface SystemPromptFacade {
+  section(section: {
+    readonly name: string
+    readonly order: number
+    readonly interpolate?: boolean
+    readonly text: string | ((context: AssembleContext) => string)
+  }): unknown
+  context(section: {
+    readonly name: string
+    readonly order: number
+    readonly interpolate?: boolean
+    readonly text: string | (() => string)
+  }): unknown
+  getSectionOrder(name: string): number
+  getContextOrder(name: string): number
+}
 
 /** Stable Cordis plugin name. */
 export const name = 'harness-dev-context'
 
-/** Prompt registries, the projection registry, and the Web GUI whose URL the model learns. */
-export const inject = ['systemPrompt', 'sessionProjections', 'webApp']
+// slim-r5b: dsh-system-prompt / dsh-session-projection cut (B族) — the two
+// prompt-side services are optional in the slim host; only the keep `webApp`
+// service is a hard requirement now.
+export const inject = ['webApp']
 
 /** This installation's root, four directories above this package's source or built entry. */
 const SOURCE_ROOT = fileURLToPath(new URL('../../../..', import.meta.url))
@@ -85,13 +132,6 @@ const legacyPromptSchema = zod.object({ source: zod.string().nullable(), web: zo
 /** Value-bearing paragraphs of the latest nonempty system prompt a Session committed; `null` where it has none. */
 type LegacyPrompt = zod.infer<typeof legacyPromptSchema>
 
-declare module '@deepseek-ai/dsh-session-projection/types' {
-  interface SessionProjectionStateMap {
-    /** Value-bearing harness-source and Web-surface paragraphs of the latest nonempty admitted system prompt. */
-    harnessDevLegacyPrompt: LegacyPrompt
-  }
-}
-
 /** The complete single-line paragraph between `prefix` and `suffix`, or `null` when the prompt has none. */
 function legacyParagraph(prompt: string, { prefix, suffix }: { prefix: string; suffix: string }): string | null {
   const start = prompt.indexOf(prefix)
@@ -123,42 +163,54 @@ const ADMITS_NOTHING: LegacyPrompt = { source: null, web: null }
 /**
  * Register the two sections, their runtime-context values, and the
  * projection that keeps a Session's admitted paragraphs.
- * @param ctx - plugin context with every {@link inject} service.
+ * @param ctx - plugin context with every {@link inject} service; the prompt-side
+ * services are optional — where a slim host composes neither of them the plugin
+ * registers nothing and stays inert.
  */
 export function apply(ctx: Context): void {
-  ctx.sessionProjections.register({
-    key: LEGACY_PROMPT,
-    stateVersion: 1,
-    stateSchema: legacyPromptSchema,
-    init: () => ADMITS_NOTHING,
-    apply: foldLegacyPrompt,
-  })
+  const projections = ctx.get('sessionProjections') as SessionProjectionsFacade | undefined
+  const prompt = ctx.get('systemPrompt') as SystemPromptFacade | undefined
+  // slim-r5b: dsh-system-prompt / dsh-session-projection cut (B族) — the slim host
+  // composes neither prompt service; the plugin then degrades to a no-op.
+  if (projections === undefined && prompt === undefined) return
+  if (projections !== undefined) {
+    projections.register({
+      key: LEGACY_PROMPT,
+      stateVersion: 1,
+      stateSchema: legacyPromptSchema,
+      init: () => ADMITS_NOTHING,
+      apply: foldLegacyPrompt,
+    })
+  }
   const admitted = (context: AssembleContext): LegacyPrompt => {
     const session = context.agent?.session
     // This plugin registers the unit above, so its state exists for every Session.
-    return session === undefined ? ADMITS_NOTHING : ctx.sessionProjections.stateOf(session, LEGACY_PROMPT) as LegacyPrompt
+    return session === undefined || projections === undefined
+      ? ADMITS_NOTHING
+      : projections.stateOf(session, LEGACY_PROMPT) as LegacyPrompt
   }
-  ctx.systemPrompt.section({
+  if (prompt === undefined) return
+  prompt.section({
     name: HARNESS_SOURCE,
-    order: ctx.systemPrompt.getSectionOrder('HARNESS_SOURCE'),
+    order: prompt.getSectionOrder('HARNESS_SOURCE'),
     interpolate: false,
     text: context => admitted(context).source ?? HARNESS_SOURCE_PROMPT,
   })
-  ctx.systemPrompt.context({
+  prompt.context({
     name: HARNESS_SOURCE,
-    order: ctx.systemPrompt.getContextOrder('HARNESS_SOURCE'),
+    order: prompt.getContextOrder('HARNESS_SOURCE'),
     interpolate: false,
     text: `Current DeepSeek Harness implementation checkout: ${JSON.stringify(SOURCE_ROOT)}.`,
   })
-  ctx.systemPrompt.section({
+  prompt.section({
     name: WEB_SURFACE,
-    order: ctx.systemPrompt.getSectionOrder('WEB_SURFACE'),
+    order: prompt.getSectionOrder('WEB_SURFACE'),
     interpolate: false,
     text: context => admitted(context).web ?? WEB_SURFACE_PROMPT,
   })
-  ctx.systemPrompt.context({
+  prompt.context({
     name: WEB_SURFACE,
-    order: ctx.systemPrompt.getContextOrder('WEB_SURFACE'),
+    order: prompt.getContextOrder('WEB_SURFACE'),
     interpolate: false,
     text: () => `Current DeepSeek Harness Web GUI URL: ${JSON.stringify(ctx.webApp.getAdvertisedUrl())}.`,
   })

@@ -1,14 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
-import type { JobId } from '@deepseek-ai/dsh-jobs/brand'
-import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { ClientJobsModel } from '../src/client/model.ts'
 import { ClientJobs } from '../src/client/service.ts'
 import type { JobFollowFrame, JobListFrame, JobView } from '../src/types.ts'
 
-const ID = 'bash-1' as JobId
-const S1 = 'alice' as SessionId
-const S2 = 'bob' as SessionId
+const ID = 'bash-1'
+const S1 = 'alice'
+const S2 = 'bob'
 
 function view(over: Partial<JobView> = {}): JobView {
   return {
@@ -32,7 +30,7 @@ describe('ClientJobsModel rows', () => {
     let notified = 0
     model.subscribe(() => { notified += 1 })
     model.rowsReplaced(S1, [view()])
-    model.rowsReplaced(S2, [view({ id: 'pwsh-1' as JobId, label: 'other' })])
+    model.rowsReplaced(S2, [view({ id: 'pwsh-1', label: 'other' })])
     expect(model.getSnapshot().rows[S1]).toEqual([view()])
     expect(model.getSnapshot().rows[S2]?.[0]?.label).toBe('other')
 
@@ -62,11 +60,11 @@ describe('ClientJobsModel observation', () => {
     model.observeOutput(ID, { type: 'output', chunks: [{ at: 0, text: 'a' }, { at: 1, text: 'b' }], next: 2 })
     model.observeOutput(ID, { type: 'output', chunks: [{ at: 2, text: 'c' }], next: 3 })
     expect(model.cursorOf(ID)).toBe(3)
-    const live = model.getSnapshot().observed[String(ID)]
+    const live = model.getSnapshot().observed[ID]
     expect(live?.text).toBe('abc')
     expect(live?.streaming).toBe(true)
     model.observeSettled(ID)
-    expect(model.getSnapshot().observed[String(ID)]?.streaming).toBe(false)
+    expect(model.getSnapshot().observed[ID]?.streaming).toBe(false)
   })
 
   it('keeps snapshot identity stable between changes and notifies subscribers', () => {
@@ -86,17 +84,17 @@ describe('ClientJobsModel observation', () => {
   it('marks gaps from lossy frames, gap chunks, and a resume behind the retained head', () => {
     const model = new ClientJobsModel()
     opened(model, { from: 4, earliest: 8, total: 10 })
-    expect(model.getSnapshot().observed[String(ID)]?.gapBefore).toBe(true)
+    expect(model.getSnapshot().observed[ID]?.gapBefore).toBe(true)
 
     const clean = new ClientJobsModel()
     opened(clean)
     clean.observeOutput(ID, { type: 'output', chunks: [{ at: 0, text: 'x', gapBefore: true }], next: 1 })
-    expect(clean.getSnapshot().observed[String(ID)]?.gapBefore).toBe(true)
+    expect(clean.getSnapshot().observed[ID]?.gapBefore).toBe(true)
 
     const lossy = new ClientJobsModel()
     opened(lossy)
     lossy.observeOutput(ID, { type: 'output', chunks: [], next: 5, lossy: true })
-    expect(lossy.getSnapshot().observed[String(ID)]?.gapBefore).toBe(true)
+    expect(lossy.getSnapshot().observed[ID]?.gapBefore).toBe(true)
   })
 
   it('marks a fresh observation anchored past the evicted head', () => {
@@ -104,14 +102,14 @@ describe('ClientJobsModel observation', () => {
     // from === earliest > 0 means the head was already discarded.
     const fresh = new ClientJobsModel()
     opened(fresh, { from: 60_240, earliest: 60_240, total: 321_328 })
-    expect(fresh.getSnapshot().observed[String(ID)]?.gapBefore).toBe(true)
+    expect(fresh.getSnapshot().observed[ID]?.gapBefore).toBe(true)
 
     // A retry that accumulated no text yet earns the mark the same way.
     const retried = new ClientJobsModel()
     opened(retried)
-    expect(retried.getSnapshot().observed[String(ID)]?.gapBefore).toBe(false)
+    expect(retried.getSnapshot().observed[ID]?.gapBefore).toBe(false)
     opened(retried, { from: 6, earliest: 6, total: 6 })
-    expect(retried.getSnapshot().observed[String(ID)]?.gapBefore).toBe(true)
+    expect(retried.getSnapshot().observed[ID]?.gapBefore).toBe(true)
   })
 
   it('bounds the render tail without splitting a surrogate pair', () => {
@@ -119,7 +117,7 @@ describe('ClientJobsModel observation', () => {
     opened(model)
     const emoji = '😀'.repeat((64 * 1024) + 8)
     model.observeOutput(ID, { type: 'output', chunks: [{ at: 0, text: emoji }], next: emoji.length * 2 })
-    const live = model.getSnapshot().observed[String(ID)]
+    const live = model.getSnapshot().observed[ID]
     expect(live?.gapBefore).toBe(true)
     expect(live!.text.length).toBeLessThanOrEqual(128 * 1024)
     // The bound landed between pairs: the surviving text still round-trips.
@@ -131,7 +129,7 @@ describe('ClientJobsModel observation', () => {
     opened(model)
     const long = 'x'.repeat((128 * 1024) + 5)
     model.observeOutput(ID, { type: 'output', chunks: [{ at: 0, text: long }], next: long.length })
-    const live = model.getSnapshot().observed[String(ID)]
+    const live = model.getSnapshot().observed[ID]
     expect(live?.text.length).toBe(128 * 1024)
     expect(live?.gapBefore).toBe(true)
   })
@@ -142,7 +140,7 @@ describe('ClientJobsModel observation', () => {
     // 'z' + one emoji + odd ASCII tail puts a low surrogate exactly at the cut index.
     const text = 'z😀' + 'a'.repeat((128 * 1024) - 1)
     model.observeOutput(ID, { type: 'output', chunks: [{ at: 0, text }], next: text.length })
-    const live = model.getSnapshot().observed[String(ID)]
+    const live = model.getSnapshot().observed[ID]
     expect(live?.text.length).toBe((128 * 1024) - 1)
     expect(live?.text.startsWith('a')).toBe(true)
   })
@@ -152,9 +150,9 @@ describe('ClientJobsModel observation', () => {
     opened(model)
     model.observeOutput(ID, { type: 'output', chunks: [{ at: 0, text: 'kept' }], next: 4 })
     opened(model, { from: 4, earliest: 0, total: 4 })
-    expect(model.getSnapshot().observed[String(ID)]?.text).toBe('kept')
+    expect(model.getSnapshot().observed[ID]?.text).toBe('kept')
     model.observeStopped(ID)
-    expect(model.getSnapshot().observed[String(ID)]).toBeUndefined()
+    expect(model.getSnapshot().observed[ID]).toBeUndefined()
     expect(model.cursorOf(ID)).toBeUndefined()
     // A second stop is inert.
     model.observeStopped(ID)
@@ -164,16 +162,16 @@ describe('ClientJobsModel observation', () => {
     const model = new ClientJobsModel()
     opened(model)
     model.observeFailed(ID, new Error('carrier gone'))
-    const live = model.getSnapshot().observed[String(ID)]
+    const live = model.getSnapshot().observed[ID]
     expect(live?.streaming).toBe(false)
     expect(live?.error).toContain('carrier gone')
     // A failure before any anchor still surfaces: the panel gets the notice on
     // an empty, non-streaming view, and a retry anchors from no cursor.
-    model.observeFailed('bash-9' as JobId, new Error('ended before its anchor'))
+    model.observeFailed('bash-9', new Error('ended before its anchor'))
     const early = model.getSnapshot().observed['bash-9']
     expect(early).toMatchObject({ jobId: 'bash-9', text: '', gapBefore: false, streaming: false })
     expect(early?.error).toContain('ended before its anchor')
-    expect(model.cursorOf('bash-9' as JobId)).toBeUndefined()
+    expect(model.cursorOf('bash-9')).toBeUndefined()
   })
 })
 
@@ -383,12 +381,12 @@ describe('ClientJobs observation streams', () => {
     stream.push(anchor())
     stream.push({ type: 'output', chunks: [{ at: 0, text: 'hi' }], next: 2 })
     await tick()
-    expect(model.getSnapshot().observed[String(ID)]?.text).toBe('hi')
+    expect(model.getSnapshot().observed[ID]?.text).toBe('hi')
     expect(stream.accepts).toHaveLength(1)
 
     stream.push({ type: 'status', job: view({ status: 'completed' }) })
     await tick()
-    expect(model.getSnapshot().observed[String(ID)]?.streaming).toBe(false)
+    expect(model.getSnapshot().observed[ID]?.streaming).toBe(false)
     expect(stream.disposed).toBe(true)
   })
 
@@ -406,7 +404,7 @@ describe('ClientJobs observation streams', () => {
     second()
     await tick()
     expect(streams[0]!.stream.disposed).toBe(true)
-    expect(model.getSnapshot().observed[String(ID)]).toBeUndefined()
+    expect(model.getSnapshot().observed[ID]).toBeUndefined()
   })
 
   it('a late release of a superseded observation neither tears down nor clears its successor', async () => {
@@ -426,12 +424,12 @@ describe('ClientJobs observation streams', () => {
     firstStop()
     await tick()
     expect(second.disposed).toBe(false)
-    expect(model.getSnapshot().observed[String(ID)]).toBeDefined()
+    expect(model.getSnapshot().observed[ID]).toBeDefined()
 
     secondStop()
     await tick()
     expect(second.disposed).toBe(true)
-    expect(model.getSnapshot().observed[String(ID)]).toBeUndefined()
+    expect(model.getSnapshot().observed[ID]).toBeUndefined()
   })
 
   it('a re-observation inside the dispose round-trip keeps its fresh view', async () => {
@@ -452,10 +450,10 @@ describe('ClientJobs observation streams', () => {
     first.releaseDispose()
     await tick()
     // The stale post-dispose clear must not blank the successor's view.
-    expect(model.getSnapshot().observed[String(ID)]).toBeDefined()
+    expect(model.getSnapshot().observed[ID]).toBeDefined()
     second.push({ type: 'output', chunks: [{ at: 0, text: 'alive' }], next: 5 })
     await tick()
-    expect(model.getSnapshot().observed[String(ID)]?.text).toBe('alive')
+    expect(model.getSnapshot().observed[ID]?.text).toBe('alive')
   })
 
   it('opens a fresh stream for a re-observed job and resumes from the model cursor', async () => {
@@ -495,7 +493,7 @@ describe('ClientJobs observation streams', () => {
     await tick()
     stream.poison(new Error('frame decode broke'))
     await tick()
-    const live = model.getSnapshot().observed[String(ID)]
+    const live = model.getSnapshot().observed[ID]
     expect(live?.error).toContain('frame decode broke')
     expect(live?.streaming).toBe(false)
   })
@@ -511,7 +509,7 @@ describe('ClientJobs observation streams', () => {
     stream.poison(new Error('after stop'))
     stop()
     await tick()
-    expect(model.getSnapshot().observed[String(ID)]).toBeUndefined()
+    expect(model.getSnapshot().observed[ID]).toBeUndefined()
 
     const second = jobs.observe(undefined, ID)
     await ctx.fiber.dispose()
@@ -531,7 +529,7 @@ describe('ClientJobs observation streams', () => {
     // iterator throw — which the consumer swallows for a stopped entry.
     stop()
     await tick()
-    expect(model.getSnapshot().observed[String(ID)]?.error).toBeUndefined()
+    expect(model.getSnapshot().observed[ID]?.error).toBeUndefined()
   })
 
   it('holds service disposal until every open stream reports quiescence', async () => {
@@ -570,7 +568,7 @@ describe('ClientJobs observation streams', () => {
     await failing.dispose()
     await tick()
 
-    jobs.observe(undefined, 'bash-2' as JobId)
+    jobs.observe(undefined, 'bash-2')
     await ctx.fiber.dispose()
     expect(streams.every(entry => entry.stream.disposed)).toBe(true)
     expect(spy).not.toHaveBeenCalled()

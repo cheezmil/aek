@@ -15,13 +15,13 @@ const root = resolve(import.meta.dirname, '..')
 describe('generated tsconfig package aliases', () => {
   it('maps each package to its own source directory', () => {
     const aliases = collectPackageAliases()
-    // Slim-r4: the alias table shrank with the 75-package deletion (was >100);
-    // 84 remains the correct count, so the guard sits just under it.
-    expect(aliases.length).toBeGreaterThan(80)
-    const session = aliases.find(alias => alias.specifier === '@deepseek-ai/dsh-session')
-    expect(session).toEqual({
-      specifier: '@deepseek-ai/dsh-session',
-      source: './packages/core/session/src',
+    // Slim-r4/r5b: the alias table shrank with the package cuts (was >100,
+    // then 84); 28 is the current correct count, so the guard sits just under it.
+    expect(aliases.length).toBeGreaterThan(27)
+    const appBoot = aliases.find(alias => alias.specifier === '@deepseek-ai/dsh-app-boot')
+    expect(appBoot).toEqual({
+      specifier: '@deepseek-ai/dsh-app-boot',
+      source: './packages/boot/app-boot/src',
     })
     // Sorted, so a package added anywhere lands in a stable spot in the diff.
     expect([...aliases].sort((a, b) => a.specifier.localeCompare(b.specifier))).toEqual(aliases)

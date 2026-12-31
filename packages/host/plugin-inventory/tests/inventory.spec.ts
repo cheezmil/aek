@@ -7,7 +7,10 @@ import { Context, FiberState, type Plugin } from '@deepseek-ai/cordis'
 import { PluginPackages, readPluginMeta, type RuntimeResolution } from '@deepseek-ai/dsh-app-boot'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
 import { remoteMethods } from '@deepseek-ai/dsh-typert-protocol'
-import type { AgentPresetRegistry } from '@deepseek-ai/dsh-agent-preset-registry'
+// slim-r5b: dsh-agent-preset-registry cut (B族) — minimal local cast target for the fixtures
+interface AgentPresetRegistry {
+  [key: string]: unknown
+}
 import PluginInventoryGateway from '../src/index.ts'
 
 const contexts: Context[] = []

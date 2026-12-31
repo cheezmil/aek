@@ -2,7 +2,8 @@
 import { mkdir, mkdtemp, open } from 'node:fs/promises'
 import { join } from 'node:path'
 import { execa } from 'execa'
-import { scrubbedParentEnv } from '@deepseek-ai/dsh-subprocess'
+// slim-r5b: dsh-subprocess cut (B族) — the env scrub now lives in ./operations.ts.
+import { scrubbedParentEnv } from './operations.ts'
 import { classifyInstallFailure } from './install-failure.ts'
 import type { ParsedInstallSpec } from './install-spec.ts'
 import type { PackageResult } from './types.ts'

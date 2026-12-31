@@ -10,9 +10,7 @@
 import { Service, type Context } from '@deepseek-ai/cordis'
 import { RemoteStreamCarrierError, type ClientRemote } from '@deepseek-ai/dsh-api-gateway/client'
 import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
-import type { JobId } from '@deepseek-ai/dsh-jobs/brand'
-import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { JobKillRequest, JobKillValue, JobFollowFrame, JobFollowRequest, JobListFrame, JobListRequest } from '../types.ts'
+import type { JobId, JobKillRequest, JobKillValue, JobFollowFrame, JobFollowRequest, JobListFrame, JobListRequest, SessionId } from '../types.ts'
 import type { ClientJobsModel, JobsSource } from './model.ts'
 
 /** The generated `job` namespace face the stream runners drive. */
@@ -127,7 +125,7 @@ export class ClientJobs extends Service implements IJobs {
   watchRows(sessionId: SessionId): () => void {
     return this.acquire(
       this.rowsEntries,
-      String(sessionId),
+      sessionId,
       () => this.startRows(sessionId),
       () => { this.model.rowsDropped(sessionId) },
     )
@@ -136,7 +134,7 @@ export class ClientJobs extends Service implements IJobs {
   observe(sessionId: SessionId | undefined, id: JobId): () => void {
     return this.acquire(
       this.observations,
-      String(id),
+      id,
       () => this.startObservation(sessionId, id),
       () => { this.model.observeStopped(id) },
     )
@@ -185,7 +183,7 @@ export class ClientJobs extends Service implements IJobs {
   }
 
   private startRows(sessionId: SessionId): StreamEntry {
-    const name = `job rows ${String(sessionId)}`
+    const name = `job rows ${sessionId}`
     const stream = this.remote.$stream<JobListFrame>({
       name,
       open: signal => this.remote.job.list({ sessionId }, signal),
@@ -221,7 +219,7 @@ export class ClientJobs extends Service implements IJobs {
   }
 
   private startObservation(sessionId: SessionId | undefined, id: JobId): StreamEntry {
-    const name = `job observation ${String(id)}`
+    const name = `job observation ${id}`
     const stream = this.remote.$stream<JobFollowFrame>({
       name,
       open: (signal) => {

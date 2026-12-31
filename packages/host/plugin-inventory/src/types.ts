@@ -1,5 +1,18 @@
 import type { Branded } from '@deepseek-ai/dsh-brand'
-import type { PluginLocalizedMeta } from '@deepseek-ai/dsh-package-manifest'
+
+// slim-r5b: dsh-package-manifest cut (B族) — minimal local faces for the plugin
+// display metadata (original: the package-manifest types subpath).
+export type LocalizedText = string | { readonly en: string; readonly [locale: string]: string }
+export interface PluginLocalizedMeta {
+  /** Display title; omission preserves the consumer's technical-name fallback. */
+  readonly title?: LocalizedText
+  /** Display introduction after locale and package-field fallback. */
+  readonly description?: LocalizedText
+  /** Base64 image data URL from a package root's manifest icon or an exported `<specifier>/icon`. */
+  readonly icon?: string
+  /** Unmodified local metadata diagnostic; the plugin remains manageable. */
+  readonly error?: string
+}
 
 /** Stable Loader-tree identity of one configured plugin entry. */
 export type PluginEntryId = Branded<'PluginEntryId'>

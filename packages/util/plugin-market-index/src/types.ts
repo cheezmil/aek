@@ -3,7 +3,8 @@
  * @module @deepseek-ai/dsh-plugin-market-index/types
  */
 
-import type { LocalizedText } from '@deepseek-ai/dsh-package-manifest'
+// slim-r5b: dsh-package-manifest cut (B族) — localized display-text face inlined locally.
+export type LocalizedText = string | { readonly en: string; readonly [locale: string]: string }
 
 /** A market-declared category or label: an opaque id's display title. */
 export interface MarketDeclaration {

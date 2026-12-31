@@ -5,7 +5,16 @@
  * @module @deepseek-ai/dsh-web/types
  */
 
-import { HarnessError } from '@deepseek-ai/dsh-llm'
+// slim-r5b: dsh-llm cut (B族) — local minimal stub keeps the WebError base signature
+class HarnessError extends Error {
+  /** Stable machine-routable failure class; route on this, never by parsing `message`. */
+  readonly code: string
+  constructor(message: string, code: string, options?: ErrorOptions) {
+    super(message, options)
+    this.code = code
+    this.name = new.target.name
+  }
+}
 
 /**
  * What one search-capable backend is asked to search. Each request carries one

@@ -1,7 +1,6 @@
 import { Context } from '@deepseek-ai/cordis'
 import type { ConnectionHandle } from '@deepseek-ai/dsh-client-connection/client'
 import { RemoteStream, type RemoteStreamOptions } from '@deepseek-ai/dsh-api-gateway/client'
-import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { afterEach, describe, expect, it } from 'vitest'
 import * as JobClient from '../src/client/index.ts'
 import type { JobFollowFrame, JobListFrame } from '../src/types.ts'
@@ -67,8 +66,8 @@ describe('Job Controller Client apply', () => {
   it('installs ctx.jobs over the captured job namespace', async () => {
     const { ctx, observeCalls, rowsCalls } = await mount()
     expect(ctx.jobs).toBeDefined()
-    const stopRows = ctx.jobs.watchRows('session-1' as SessionId)
-    const stopObserve = ctx.jobs.observe('session-1' as SessionId, 'bash-1' as never)
+    const stopRows = ctx.jobs.watchRows('session-1')
+    const stopObserve = ctx.jobs.observe('session-1', 'bash-1')
     await flush()
     expect(rowsCalls).toEqual([{ sessionId: 'session-1' }])
     expect(observeCalls).toEqual([{ sessionId: 'session-1', jobId: 'bash-1' }])
@@ -80,7 +79,7 @@ describe('Job Controller Client apply', () => {
 
   it('forwards a kill to the job namespace with the row\'s session', async () => {
     const { ctx, killCalls } = await mount()
-    await expect(ctx.jobs.kill('session-1' as SessionId, 'bash-1' as never))
+    await expect(ctx.jobs.kill('session-1', 'bash-1'))
       .resolves.toEqual({ ok: true, value: { outcome: 'requested' } })
     expect(killCalls).toEqual([{ sessionId: 'session-1', jobId: 'bash-1' }])
   })

@@ -66,12 +66,18 @@ describe('Typert-backed Cordis catalog', () => {
     )
   })
 
-  it('includes referenced framework enums in the runtime declaration closure', () => {
+  it('includes transitively referenced declarations in the runtime declaration closure', () => {
+    // slim-r5b del-68 removed dsh-agent-preset-registry (the only live service
+    // referencing the vendor cordis FiberState enum — via
+    // AgentPresetCompositionRow.fiberState), so the enum-closure assertion has
+    // no live target anymore. The closure mechanism itself is still verified
+    // against the surviving JsonSchemaNode → JsonSchemaType/JsonSchemaScalar
+    // reference chain (core/tools ToolOutputDefinition.schema).
     const { projector, model } = projection()
     const rendered = projector.renderRuntimeApi(model)
-    expect(rendered).toContain("name: 'FiberState'")
-    expect(rendered).toContain('enum FiberState')
-    expect(rendered).toContain('ACTIVE,')
+    expect(rendered).toContain("name: 'JsonSchemaNode'")
+    expect(rendered).toContain("name: 'JsonSchemaType'")
+    expect(rendered).toContain("name: 'JsonSchemaScalar'")
   })
 
   it('keeps the Slots service declaration and its referenced types within the display budget', { timeout: 480_000 }, () => {

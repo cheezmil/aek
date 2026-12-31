@@ -1,6 +1,7 @@
 /** Filtering, fuzzy text matching, and ordering of one validated index's plugins. */
 import MiniSearch from 'minisearch'
-import type { LocalizedText } from '@deepseek-ai/dsh-package-manifest'
+// slim-r5b: dsh-package-manifest cut (B族) — localized display-text face inlined locally.
+export type LocalizedText = string | { readonly en: string; readonly [locale: string]: string }
 import type { MarketDeclaration, MarketIndex, MarketPlugin } from '@deepseek-ai/dsh-plugin-market-index'
 import { assertNever } from '@deepseek-ai/dsh-util-values'
 import type { MarketQuery } from './types.ts'

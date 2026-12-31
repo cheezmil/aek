@@ -1,6 +1,17 @@
 /** Public plugin management records shared with clients. */
 import type { Branded } from '@deepseek-ai/dsh-brand'
-import type { PluginLocalizedMeta } from '@deepseek-ai/dsh-package-manifest'
+// slim-r5b: dsh-package-manifest cut (B族) — the display-metadata face it used to export
+// is inlined here: literal text or locale-indexed translations with an English fallback.
+export interface PluginLocalizedMeta {
+  /** Display title; omission preserves the consumer's technical-name fallback. */
+  readonly title?: string | { readonly en: string; readonly [locale: string]: string }
+  /** Display introduction after locale and package-field fallback. */
+  readonly description?: string | { readonly en: string; readonly [locale: string]: string }
+  /** Base64 image data URL; render as an image, not inline markup. */
+  readonly icon?: string
+  /** Unmodified local metadata diagnostic; the plugin remains manageable. */
+  readonly error?: string
+}
 import type { PluginInventoryEntry } from '@deepseek-ai/dsh-host-plugin-inventory/types'
 export type { PluginEntryId } from '@deepseek-ai/dsh-host-plugin-inventory/types'
 import type { PluginEntryId } from '@deepseek-ai/dsh-host-plugin-inventory/types'

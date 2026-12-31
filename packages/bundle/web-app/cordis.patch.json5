@@ -2,73 +2,20 @@
   {
     insert: [
       {
-        id: 'open-in-app',
-        name: '@deepseek-ai/dsh-host-open-in-app',
-        config: {
-          probeTimeoutMs: 10000,
-          iconTimeoutMs: 10000,
-          launchWatchMs: 1000,
-        },
-      },
-      {
-        id: 'workspace',
-        name: '@deepseek-ai/dsh-workspace',
-      },
-      {
-        id: 'session-reference',
-        name: '@deepseek-ai/dsh-session-reference',
-      },
-      {
         id: 'file-reference-local',
         name: '@deepseek-ai/dsh-file-reference-local',
-      },
-      {
-        id: 'session-stats',
-        name: '@deepseek-ai/dsh-session-stats',
-      },
-      {
-        id: 'session-turn-outline',
-        name: '@deepseek-ai/dsh-session-turn-outline',
-      },
-      {
-        id: 'directory-picker',
-        name: '@deepseek-ai/dsh-host-directory-picker-auto',
       },
       {
         id: 'plugin-inventory',
         name: '@deepseek-ai/dsh-host-plugin-inventory',
       },
       {
-        id: 'session-controller',
-        name: '@deepseek-ai/dsh-api-session-controller',
-      },
-      {
         id: 'job-controller',
         name: '@deepseek-ai/dsh-api-job-controller',
       },
       {
-        id: 'terminal-controller',
-        name: '@deepseek-ai/dsh-api-terminal-controller',
-      },
-      {
-        id: 'workspace-files',
-        name: '@deepseek-ai/dsh-api-workspace-files',
-      },
-      {
-        id: 'schedule',
-        name: '@deepseek-ai/dsh-schedule',
-      },
-      {
-        id: 'account-controller',
-        name: '@deepseek-ai/dsh-api-account-controller',
-      },
-      {
         id: 'settings-controller',
         name: '@deepseek-ai/dsh-api-settings-controller',
-      },
-      {
-        id: 'workspace-controller',
-        name: '@deepseek-ai/dsh-api-workspace-controller',
       },
       {
         id: 'cordis-host-runner',
@@ -182,27 +129,8 @@
         name: '@deepseek-ai/dsh-client-ui-renderer',
       },
       {
-        id: 'ui-session',
-        name: '@deepseek-ai/dsh-client-ui-session',
-      },
-      {
         id: 'ui-sidebar',
         name: '@deepseek-ai/dsh-client-ui-sidebar',
-      },
-      {
-        id: 'ui-sidebar-right',
-        name: '@deepseek-ai/dsh-client-ui-sidebar-right',
-      },
-      {
-        id: 'ui-sidebar-documentpreview',
-        name: '@deepseek-ai/dsh-client-ui-sidebar-documentpreview',
-      },
-      {
-        id: 'ui-sidebar-browser',
-        name: '@deepseek-ai/dsh-client-ui-sidebar-browser',
-        disabled: {
-          __jsExpr: "ctx.get('profileContext')?.name !== 'desktop'",
-        },
       },
       {
         id: 'ui-settings',
@@ -213,47 +141,8 @@
         name: '@deepseek-ai/dsh-client-ui-plugin-manager',
       },
       {
-        id: 'ui-conversation',
-        name: '@deepseek-ai/dsh-client-ui-conversation',
-      },
-      {
-        id: 'ui-approval',
-        name: '@deepseek-ai/dsh-client-ui-approval',
-      },
-      {
-        id: 'ui-chat',
-        name: '@deepseek-ai/dsh-client-ui-chat',
-      },
-      {
-        id: 'ui-workspace',
-        name: '@deepseek-ai/dsh-client-ui-workspace',
-      },
-      {
-        id: 'ui-input-trigger',
-        name: '@deepseek-ai/dsh-client-ui-input-trigger',
-      },
-      {
-        id: 'subagent-model-selection-settings',
-        name: '@deepseek-ai/dsh-tool-subagent/model-selection-settings',
-      },
-      {
         id: 'resources',
         name: '@deepseek-ai/dsh-client-resources',
-      },
-      {
-        id: 'office-to-pdf',
-        name: '@deepseek-ai/dsh-office-to-pdf',
-      },
-      {
-        id: 'workspace-changes',
-        name: '@deepseek-ai/dsh-workspace-changes',
-      },
-      {
-        id: 'agent-preset-registry',
-        name: '@deepseek-ai/dsh-agent-preset-registry',
-        config: {
-          default: 'standard',
-        },
       },
     ],
   },

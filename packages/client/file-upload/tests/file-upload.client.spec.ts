@@ -1,10 +1,10 @@
 import { Context } from '@deepseek-ai/cordis'
-import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { apply } from '../src/client/index.ts'
 import { fileUploadWorker, FileUploadRuntime } from '../src/client/runtime.ts'
 import type { FileUploadBody } from '../src/client/contract.ts'
-import type { ClientFileUploadHooks } from '../src/types.ts'
+// slim-r5b: dsh-session cut (B族) — SessionId comes from the local type stubs
+import type { ClientFileUploadHooks, SessionId } from '../src/types.ts'
 
 interface UploadGlobal {
   __DSH_FILE_UPLOAD__?: ClientFileUploadHooks

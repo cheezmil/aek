@@ -11,7 +11,7 @@ import type {
   ConnectionRpcAttachment,
   ConnectionRpcHandler,
 } from '@deepseek-ai/dsh-client-connection'
-import type { RemoteAccessDecision } from '@deepseek-ai/dsh-api-remote-access'
+// slim-r5b: dsh-api-remote-access cut (B族) — RemoteAccessDecision now comes from './types.ts'
 import { callResources, eventResources } from './access.ts'
 import { Deque } from '@deepseek-ai/dsh-deque'
 import type { WebUpgradeRoute } from '@deepseek-ai/dsh-host-webserver'
@@ -36,6 +36,7 @@ import {
 } from '@deepseek-ai/dsh-typert-protocol'
 import type {
   InvokeRemoteRequest,
+  RemoteAccessDecision,
   TypertGateway,
   TypertGatewayErrorCode,
   TypertGatewayWireStream,

@@ -4,10 +4,9 @@ import { globSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import ts from 'typescript'
-import type { LocalizedText } from '../packages/util/package-manifest/src/types.ts'
 import { ON_DEMAND_BUNDLES } from '../packages/boot/app-boot/src/official-bundle-packages.ts'
 import type { OfficialBundleCatalogEntry } from '../packages/boot/app-boot/src/official-bundles.ts'
-import { readPluginMeta, resolvePluginResource } from '../packages/boot/app-boot/src/package-meta.ts'
+import { readPluginMeta, resolvePluginResource, type LocalizedText } from '../packages/boot/app-boot/src/package-meta.ts'
 
 const OUTPUT = 'packages/boot/app-boot/src/official-bundles.generated.ts'
 

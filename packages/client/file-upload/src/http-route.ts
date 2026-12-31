@@ -1,10 +1,10 @@
 /** Authenticated raw-byte upload route registered on the Connection fetch registry. */
 
 import { brandString } from '@deepseek-ai/dsh-brand'
-import type { SessionId } from '@deepseek-ai/dsh-session'
 import { remoteErrorOf } from '@deepseek-ai/dsh-typert-protocol'
 import type { FileUploads } from './index.ts'
-import type { FileUploadValue } from './types.ts'
+// slim-r5b: dsh-session cut (B族) — SessionId comes from the local type stubs
+import type { FileUploadValue, SessionId } from './types.ts'
 
 type FileUploadHttpResult =
   | { readonly ok: true; readonly value: FileUploadValue }

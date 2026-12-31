@@ -1,5 +1,12 @@
 /** Read plugin display text and icons through exported resources without evaluating plugin code. */
-import type { PluginLocalizedMeta } from '@deepseek-ai/dsh-package-manifest'
+// slim-r5b: dsh-package-manifest cut (B族) — display-metadata face inlined locally.
+export type LocalizedText = string | { readonly en: string; readonly [locale: string]: string }
+export interface PluginLocalizedMeta {
+  readonly title?: LocalizedText
+  readonly description?: LocalizedText
+  readonly icon?: string
+  readonly error?: string
+}
 /**
  * Resolve a plugin resource through the active Node ESM resolver without evaluating it.
  * @param specifier - plugin module or exported resource specifier.

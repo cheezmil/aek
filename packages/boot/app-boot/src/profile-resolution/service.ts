@@ -4,7 +4,13 @@ import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { Service, type Context } from '@deepseek-ai/cordis'
-import type { PluginLocalizedMeta } from '@deepseek-ai/dsh-package-manifest'
+// slim-r5b: dsh-package-manifest cut (B族) — display-metadata face inlined locally.
+export interface PluginLocalizedMeta {
+  readonly title?: string | { readonly en: string; readonly [locale: string]: string }
+  readonly description?: string | { readonly en: string; readonly [locale: string]: string }
+  readonly icon?: string
+  readonly error?: string
+}
 import {
   barePackageName,
   installRuntimeInterception,

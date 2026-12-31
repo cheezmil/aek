@@ -27,7 +27,29 @@ import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import type { EntryOptions } from '@deepseek-ai/cordis-plugin-loader'
 import { applyEntryPatches, type PatchOptions } from '@deepseek-ai/cordis-plugin-include'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
-import type { DshBundleManifest, DshPackageManifest } from '@deepseek-ai/dsh-package-manifest'
+// slim-r5b: dsh-package-manifest cut (B族) — the manifest faces the profile reader needs are
+// inlined locally: top-level package.json fields plus the `dsh.profile` / `dsh.bundle` overlay.
+// 12-31: property mutability restored to match the upstream type — boot/app-boot spec sites
+// mutate the parsed manifest (dependencies / dsh / bundles).
+export interface DshBundleManifest {
+  patch?: string | string[]
+  [key: string]: unknown
+}
+export interface DshPackageManifest {
+  name?: string
+  version?: string
+  private?: boolean
+  main?: string
+  dependencies?: Record<string, string>
+  peerDependencies?: Record<string, string>
+  devDependencies?: Record<string, string>
+  dsh?: {
+    profile?: { bundles?: string[] }
+    bundle?: DshBundleManifest
+    [key: string]: unknown
+  }
+  [key: string]: unknown
+}
 import { evaluatePluginCompatibility, pluginCompatibilityWarning } from './plugin-compatibility.ts'
 import { readProfileVersionExemptions } from './profile-compatibility.ts'
 import { loadOverlayPatches } from './index.ts'
