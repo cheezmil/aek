@@ -5,7 +5,6 @@ import settingsControllerRemote from '@deepseek-ai/dsh-api-settings-controller/r
 import dynamicRemote from '@deepseek-ai/dsh-cordis-host-runner/remote'
 import pluginManagerRemote from '@deepseek-ai/dsh-plugin-manager/remote'
 import pluginRegistryProbeRemote from '@deepseek-ai/dsh-client-ui-plugin-manager/remote'
-import pluginMarketRemote from '@deepseek-ai/dsh-plugin-market/remote'
 import pluginInventoryRemote from '@deepseek-ai/dsh-host-plugin-inventory/remote'
 import fileUploadsRemote from '@deepseek-ai/dsh-client-file-upload/remote'
 import jobRemote from '@deepseek-ai/dsh-api-job-controller/remote'
@@ -21,11 +20,6 @@ export type {
 } from '@deepseek-ai/dsh-plugin-manager/types'
 export type {} from '@deepseek-ai/dsh-plugin-manager/remote'
 export type {} from '@deepseek-ai/dsh-client-ui-plugin-manager/remote'
-export type {} from '@deepseek-ai/dsh-plugin-market/remote'
-export type {
-  MarketCompatibility, MarketIndexSummary, MarketInstallation, MarketInstallationStatus, MarketListingEntry, MarketListingVersion,
-  MarketQuery, MarketSearchResult, MarketSort,
-} from '@deepseek-ai/dsh-plugin-market/types'
 export type { PluginInventorySnapshot } from '@deepseek-ai/dsh-host-plugin-inventory/types'
 export type {} from '@deepseek-ai/dsh-api-settings-controller/remote'
 export type { SettingsNamespaceView, SettingsPathOpView } from '@deepseek-ai/dsh-api-settings-controller'
@@ -130,7 +124,7 @@ export async function apply(ctx: Context): Promise<() => Promise<void>> {
   try {
     for (const contribution of [
       settingsControllerRemote, dynamicRemote,
-      pluginInventoryRemote, pluginManagerRemote, pluginMarketRemote, pluginRegistryProbeRemote,
+      pluginInventoryRemote, pluginManagerRemote, pluginRegistryProbeRemote,
       fileUploadsRemote,
       jobRemote,
     ]) {

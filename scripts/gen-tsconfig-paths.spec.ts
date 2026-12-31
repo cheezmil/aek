@@ -16,8 +16,9 @@ describe('generated tsconfig package aliases', () => {
   it('maps each package to its own source directory', () => {
     const aliases = collectPackageAliases()
     // Slim-r4/r5b: the alias table shrank with the package cuts (was >100,
-    // then 84); 28 is the current correct count, so the guard sits just under it.
-    expect(aliases.length).toBeGreaterThan(27)
+    // then 84, then 28); 26 is the current correct count after the
+    // plugin-market / plugin-market-index deletions, so the guard sits just under it.
+    expect(aliases.length).toBeGreaterThan(25)
     const appBoot = aliases.find(alias => alias.specifier === '@deepseek-ai/dsh-app-boot')
     expect(appBoot).toEqual({
       specifier: '@deepseek-ai/dsh-app-boot',

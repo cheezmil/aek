@@ -50,7 +50,6 @@ export { REGION_BEGIN, REGION_END }
 export const SERVICE_PAGE: Record<string, string> = {
   connection: 'web-server.md',
   pluginManager: 'boot.md',
-  pluginMarket: 'boot.md',
   pluginRegistryProbe: 'boot.md',
   profileContext: 'boot.md',
   hmr: 'boot.md',
@@ -137,7 +136,6 @@ export const EVENT_SCOPE_PAGE: Record<string, string> = {
   'app-boot': 'boot.md',
   hmr: 'boot.md',
   'plugin-manager': 'boot.md',
-  'plugin-market': 'boot.md',
   'agent': 'core.md',
   'connection': 'web-server.md',
   'cordis': 'extensions.md',

@@ -9,7 +9,6 @@
   },
   "include": [
     "apps/cli/tests/**/*.ts",
-    "apps/plugin-market-generator/tests/**/*.ts",
     "packages/*/*/tests/**/*.ts",
     "scripts/**/*.ts"
   ],
@@ -78,7 +77,6 @@
     { "path": "./packages/boot/hmr" },
     { "path": "./vendor/logger-console" },
     { "path": "./packages/util/brand" },
-    { "path": "./packages/util/plugin-market-index" },
     { "path": "./packages/util/http-proxy" },
     { "path": "./packages/util/launch-environment" },
     { "path": "./packages/util/lazy-require" },
@@ -121,7 +119,6 @@
     { "path": "./packages/extensions/tool-cordis" },
     { "path": "./packages/host/plugin-inventory" },
     { "path": "./packages/boot/plugin-manager" },
-    { "path": "./packages/boot/plugin-market" },
     { "path": "./packages/host/webserver" },
     { "path": "./packages/host/frontend-static" },
     { "path": "./apps/cli" }

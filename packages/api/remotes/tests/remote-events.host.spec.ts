@@ -104,11 +104,11 @@ describe('Remote event Host source', () => {
 
     const firstDone = first.next()
     firstAbort.abort(new Error('first Client disconnected'))
-    emitRaw(ctx, 'plugin-market/changed', [])
+    emitRaw(ctx, 'plugin-manager/changed', [])
     await expect(firstDone).resolves.toEqual({ done: true, value: undefined })
     await expect(second.next()).resolves.toEqual({
       done: false,
-      value: { event: 'plugin-market/changed', args: [] },
+      value: { event: 'plugin-manager/changed', args: [] },
     })
 
     const secondDone = second.next()

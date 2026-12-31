@@ -39,9 +39,6 @@
       "path": "../../boot/plugin-manager"
     },
     {
-      "path": "../../boot/plugin-market"
-    },
-    {
       "path": "../../host/plugin-inventory"
     },
     {
