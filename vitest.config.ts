@@ -69,6 +69,9 @@ const aekExcludedDshDocSpecs = [
   'scripts/check-workspace-constraints.spec.ts',
   'scripts/client-bundle-purity.spec.ts',
   'scripts/coverage-exempt.spec.ts',
+  // 死包删除轮（01-01）：dsh-hmr 包已删（6 死包裁定），本 spec 依赖其
+  // watchConfig 面（dsh 治理层 loader volatile 语义），aek 活面无对应产物，登记排除。
+  'scripts/loader-volatile-update.spec.ts',
   'scripts/gen-client-catalog.spec.ts',
   'scripts/local-bundle-registry.spec.ts',
   'scripts/optional-bundles.spec.ts',

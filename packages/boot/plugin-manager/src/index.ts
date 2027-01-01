@@ -18,7 +18,6 @@ import {
   setProfileVersionExemption, PROFILE_COMPATIBILITY_FILENAME,
   OFFICIAL_ON_DEMAND_CATALOG, getDshRuntimeVersion, ResolutionRestartRequired,
 } from '@deepseek-ai/dsh-app-boot'
-import type {} from '@deepseek-ai/dsh-hmr'
 import type { ProfileContext, ProfileManifest } from '@deepseek-ai/dsh-app-boot'
 import { bundleManifest, readProfileRegistry, registryArguments, runProfilePnpm, saveManifest, viewProfilePackage } from './operations.ts'
 import { classifyInstallFailure } from './install-failure.ts'
@@ -37,6 +36,35 @@ import type {
 export type * from './types.ts'
 export { classifyInstallFailure, type InstallFailureFacts } from './install-failure.ts'
 export { InvalidInstallSpecError, parseInstallSpec, type ParsedInstallSpec } from './install-spec.ts'
+
+/**
+ * Structural surface of the optional profile-level hot module reload service. The provider (the profile HMR plugin)
+ * registers itself under the `hmr` context key; when it isn't mounted the key is absent and the manager falls back
+ * to the no-HMR restart path.
+ */
+interface HmrService {
+  /** Run `operation` while the profile is exclusively owned; serialize concurrent profile mutations. */
+  runExclusive<T>(operation: () => Promise<T>): Promise<T>
+  /**
+   * Recompose the profile, replacing running plugins whose files changed on disk.
+   * @param requiredIds Entry ids that must start; their inactive state is reported even when it predates this call.
+   */
+  reconcileProfile(requiredIds?: readonly string[]): Promise<{
+    /** Diagnostics for entries that were already inactive before this recomposition. */
+    warnings: string[]
+    /** Modules changed below the profile that load only after a restart. */
+    pending: readonly { url: string; reason: 'host-module' | 'unmanaged-plugin' | 'module-comparison' }[]
+    /** A profile-wide restart reason, when the recomposition requires one. */
+    restartReason?: 'module-comparison' | 'package-moved'
+  }>
+}
+
+declare module '@deepseek-ai/cordis' {
+  interface Context {
+    /** The optional profile-level HMR service; absent when the profile HMR plugin isn't mounted. */
+    hmr?: HmrService
+  }
+}
 
 /** The pnpm executable, registries, and limits for diagnostics, lookups and connection checks. */
 export interface Config {
@@ -74,7 +102,6 @@ const protectedModules = new Set([
   '@deepseek-ai/dsh-api-remotes',
   '@deepseek-ai/cordis-plugin-timer', '@deepseek-ai/dsh-client-connection',
   '@deepseek-ai/dsh-tools',
-  '@deepseek-ai/dsh-hmr',
 ])
 
 /** The profile files an installation writes and a failed or cancelled one restores. */

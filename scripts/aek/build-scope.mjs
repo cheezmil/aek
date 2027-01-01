@@ -64,9 +64,8 @@ const TELEMETRY_ROW_IDS = [
 // ── 行删除总清单（BF-3 遥测 + BF-4 拍板组；--yes 执行，可达集按删后计算） ──
 const DELETE_ROW_IDS = [...TELEMETRY_ROW_IDS, ...CUT_GROUP_ROW_IDS]
 
-// ── 组合链上的三个 bundle patch（repo 内；用户 patch 在 runtime 安装侧，不在此） ─
+// ── 组合链上的 bundle patch（repo 内；用户 patch 在 runtime 安装侧，不在此） ─
 const PATCH_FILES = [
-  'packages/bundle/base/cordis.patch.json5',
   'packages/bundle/web-app/cordis.patch.json5',
   'packages/aek/base/coraek-profile/cordis.patch.json5',
 ]

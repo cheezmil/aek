@@ -244,9 +244,10 @@ describe('shipped locale dictionaries', () => {
     const files = sourceFiles()
     // Guard the discovery itself: an empty or narrowed sweep would pass every
     // assertion below while checking nothing. 336 was the post-slim-r5b count
-    // (the cut packages' dictionaries left with them); 326 is the current
-    // count after the plugin-market deletions, so the guard sits just under it.
-    expect(files.length).toBeGreaterThan(325)
+    // (the cut packages' dictionaries left with them); 326 the post plugin-market
+    // count; 302 is the current count after this round's six dead-package
+    // deletions, so the guard sits just under it.
+    expect(files.length).toBeGreaterThan(301)
 
     // Pair within a file first; a dictionary whose counterpart is not in the
     // same module then pairs with a sibling in the same directory. Both shapes

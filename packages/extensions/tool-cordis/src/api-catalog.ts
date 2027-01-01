@@ -339,147 +339,6 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     ],
   },
   {
-    key: 'fs',
-    summary: 'Abstract filesystem provider.',
-    description: 'Abstract filesystem provider. Targets must preserve identity across aliases; reads expose regular UTF-8 text or typed errors, listings are stable and content-free, and mutations are atomic. Optional guards add stale protection without changing the unguarded provider contract.',
-    methods: [
-      {
-        signature: 'watch(target: FsTarget, changed: (error?: Error) => void, signal: AbortSignal): Promise<() => Promise<void>>',
-        description: 'Observe one file or a directory\'s direct entries in this provider\'s execution world.',
-        parameters: [{ name: 'target', description: 'resolved file or directory, including an absent path to observe for creation.' }, { name: 'changed', description: 'invalidation callback; errors can be reported during or after initialization.' }, { name: 'signal', description: 'cancels watcher initialization; the caller closes an initialized watcher.' }],
-        returns: 'a promise resolving once observation is active, with an asynchronous close function.',
-        throws: ['when the provider does not support watching or cannot initialize the watcher.'],
-      },
-      {
-        signature: 'abstract resolve(path: string, opts?: { cwd?: string; signal?: AbortSignal }): Promise<FsTarget>',
-        description: 'Resolve a model/plugin-supplied path into a stable FsTarget. May perform I/O (a remote/sandboxed backend may need a round-trip to map a path to a stable identity), hence async even though the local backend only normalizes + realpaths.',
-        parameters: [{ name: 'path', description: 'the path to resolve; relative paths resolve against `opts.cwd`.' }, { name: 'opts', description: 'optional cwd override and cancellation signal.' }],
-        returns: 'the stable target; the same file yields the same `targetKey`.',
-      },
-      {
-        signature: 'abstract processPath(target: FsTarget): string',
-        description: 'Return the canonical absolute path a subprocess in this filesystem\'s execution world can open. The path is deliberately separate from FsTarget.targetKey: consumers may pass this value to another OS capability, but must continue treating the target key as opaque.',
-        parameters: [{ name: 'target', description: 'the resolved target whose process path is required.' }],
-        returns: 'an absolute path in the backend\'s execution world.',
-      },
-      {
-        signature: 'processPathFromHostPath(hostPath: string): string | undefined',
-        description: 'Map an absolute path from the harness host into this filesystem\'s execution world when both paths identify the same file. The base provider exposes no mapping; host-backed or explicitly shared backends override it.',
-        parameters: [{ name: 'hostPath', description: 'absolute path in the harness host filesystem.' }],
-        returns: 'the process path for the same file, or undefined when this execution world cannot read that host file.',
-      },
-      {
-        signature: 'abstract fileUrl(target: FsTarget): string',
-        description: 'Return the canonical `file:` URI for a target in this filesystem\'s execution world. Backends own URI encoding because the host platform may differ from the execution platform.',
-        parameters: [{ name: 'target', description: 'the resolved target to encode.' }],
-        returns: 'the target\'s canonical file URI.',
-      },
-      {
-        signature: 'abstract contains(parent: FsTarget, child: FsTarget): boolean',
-        description: 'Test canonical containment without exposing or parsing backend target keys. Both targets must come from this provider.',
-        parameters: [{ name: 'parent', description: 'canonical directory target.' }, { name: 'child', description: 'canonical candidate target.' }],
-        returns: 'true when `child` is `parent` or a descendant of it.',
-      },
-      {
-        signature: 'abstract stat(target: FsTarget, signal?: AbortSignal): Promise<FsInfo | undefined>',
-        description: 'Return target metadata, or `undefined` when the target does not exist.',
-        parameters: [{ name: 'target', description: 'the resolved target to stat.' }, { name: 'signal', description: 'aborts the metadata round-trip.' }],
-        returns: 'metadata only, never content; undefined for an absent target.',
-      },
-      {
-        signature: 'abstract lstat(path: string, opts?: { cwd?: string }, signal?: AbortSignal): Promise<FsPathInfo | undefined>',
-        description: 'Return path metadata without following the final path component when it is a symbolic link. This is intentionally path-shaped, not target-shaped: resolve follows symlinks to produce the stable identity used by normal reads/writes, while `lstat` lets a consumer reject the path itself before that follow happens.\n\n`opts.cwd` follows resolve\'s cwd rules. `undefined` means the path is absent.',
-        parameters: [{ name: 'path', description: 'the path to inspect; relative paths resolve against `opts.cwd`.' }, { name: 'opts', description: '`cwd` overrides the backend\'s default base for relative paths.' }, { name: 'signal', description: 'aborts the metadata round-trip.' }],
-        returns: 'metadata only, never content; undefined for an absent path.',
-      },
-      {
-        signature: 'abstract readText(target: FsTarget, signal?: AbortSignal): Promise<string>',
-        description: 'Read the whole regular text file as a single decoded string.',
-        parameters: [{ name: 'target', description: 'the resolved target to read.' }, { name: 'signal', description: 'aborts the read.' }],
-        returns: 'the full decoded UTF-8 content.',
-      },
-      {
-        signature: 'abstract streamText(target: FsTarget, signal?: AbortSignal): Promise<AsyncIterable<string>>',
-        description: 'Stream the whole regular text file as decoded text chunks (same text semantics as readText, for large files). The backend owns cross-chunk UTF-8 decoding and binary rejection so the policy layer never touches raw bytes.',
-        parameters: [{ name: 'target', description: 'the resolved target to read.' }, { name: 'signal', description: 'aborts the stream, including between chunks.' }],
-        returns: 'the chunk iterable, decoded and validated like {@link readText}.',
-      },
-      {
-        signature: 'abstract readBytes(target: FsTarget, signal: AbortSignal | undefined, maxBytes: number): Promise<Uint8Array>',
-        description: 'Read the whole regular file as raw bytes with no decoding or binary rejection. The bound lives at this seam so a backend can never buffer an unbounded file: a target known or discovered to exceed `maxBytes` fails with `FS_TOO_LARGE` instead of returning a truncated result.',
-        parameters: [{ name: 'target', description: 'the resolved target to read.' }, { name: 'signal', description: 'aborts the read.' }, { name: 'maxBytes', description: 'inclusive byte cap on the complete content.' }],
-        returns: 'the full raw content, at most `maxBytes` long.',
-      },
-      {
-        signature: 'abstract readByteRange(target: FsTarget, range: { offset: number; length: number }, signal?: AbortSignal): Promise<Uint8Array>',
-        description: 'Read one byte window of the regular file as raw bytes with no decoding or binary rejection: the bytes at `[offset, offset + length)`, shorter when the file ends inside the window and empty when `offset` lies at or past its end. The window is the bound here, not the file: a backend transfers at most `length` bytes of content beyond the prefix it skips to reach `offset` and never buffers the whole file, so the caller\'s cap on `length` is the guard against unbounded buffering.',
-        parameters: [{ name: 'target', description: 'the resolved target to read.' }, { name: 'range', description: '`offset`, the 0-based first byte, and `length`, the largest byte count; both non-negative integers.' }, { name: 'signal', description: 'aborts the read.' }],
-        returns: 'the window\'s bytes, at most `length` long.',
-      },
-      {
-        signature: 'abstract listDir(target: FsTarget, signal?: AbortSignal): Promise<FsDirEntry[]>',
-        description: 'List direct children of a directory in stable name order. Returns resolved child targets plus cheap metadata only; never reads file contents.',
-        parameters: [{ name: 'target', description: 'the resolved directory target.' }, { name: 'signal', description: 'aborts the listing.' }],
-        returns: 'one entry per direct child, in stable name order.',
-      },
-      {
-        signature: 'abstract writeText( target: FsTarget, content: string, expected?: FsWriteIntent, signal?: AbortSignal, sandboxPolicy?: SandboxExecutionPolicy, ): Promise<FsWriteOutcome>',
-        description: 'Atomically create or replace UTF-8 text. `expected` guards intent and staleness; omission allows unconditional overwrite.',
-        parameters: [{ name: 'target', description: 'the resolved target to write.' }, { name: 'content', description: 'the full new file content.' }, { name: 'expected', description: 'the write intent guarding the write; omit for unconditional.' }, { name: 'signal', description: 'aborts before atomic publication takes effect.' }, { name: 'sandboxPolicy', description: 'the per-call mode and workspace root this write runs under; a sandboxing backend fences the write by it, the bare backend ignores it. Omit to leave the backend its own default.' }],
-        returns: 'the outcome, including the version the write produced.',
-      },
-      {
-        signature: 'abstract editText( target: FsTarget, edit: FsEditRequest, expected?: { version: FsVersion }, signal?: AbortSignal, sandboxPolicy?: SandboxExecutionPolicy, ): Promise<FsEditOutcome>',
-        description: 'Atomically edit literal text. When supplied, the version guard is checked before matching so stale content reports `FS_STALE_VERSION`; omission edits the current content without a freshness precondition.',
-        parameters: [{ name: 'target', description: 'the resolved target to edit.' }, { name: 'edit', description: 'the literal search/replace request.' }, { name: 'expected', description: 'the version guard; omit for an unconditional edit.' }, { name: 'signal', description: 'aborts before atomic publication takes effect.' }, { name: 'sandboxPolicy', description: 'the per-call mode and workspace root this edit runs under; a sandboxing backend fences the edit by it, the bare backend ignores it. Omit to leave the backend its own default.' }],
-        returns: 'the outcome, including the version the edit produced.',
-      },
-    ],
-  },
-  {
-    key: 'hmr',
-    summary: 'Hot reload service with Cordis-compatible module configuration and events.',
-    description: 'Hot reload service with Cordis-compatible module configuration and events.',
-    methods: [
-      {
-        signature: 'public baseDir: string',
-        description: 'Absolute base directory used to resolve module watch roots.',
-        parameters: [],
-      },
-      {
-        signature: 'runExclusive<T>(operation: () => Promise<T>): Promise<T>',
-        description: 'Serialize a caller-owned mutation with all automatic reload paths.',
-        parameters: [{ name: 'operation', description: 'Work that must not overlap module or configuration replacement.' }],
-        returns: 'The operation result after its asynchronous work completes.',
-      },
-      {
-        signature: 'async watchConfig(filename: string, refresh: () => Promise<void>): Promise<() => Promise<void>>',
-        description: 'Watch a configuration path through the same queue as module replacement.',
-        parameters: [{ name: 'filename', description: 'Absolute path, which may not exist yet.' }, { name: 'refresh', description: 'Rebuilds configuration from its current files and awaits Loader completion.' }],
-        returns: 'Disposer closing this registration and waiting for its pending refresh.',
-      },
-      {
-        signature: 'getOuterStack: () => string[] = () => []',
-        description: 'Omit internal HMR frames from module import diagnostics.',
-        parameters: [],
-        returns: 'The preserved outer stack frames.',
-      },
-      {
-        signature: 'async getLinked(url: string): Promise<string[]>',
-        description: 'Read direct module dependency URLs from the active Node loader.',
-        parameters: [{ name: 'url', description: 'Module URL.' }],
-        returns: 'Linked module URLs, or an empty list for an uncached module.',
-      },
-      {
-        signature: 'async reconcileProfile(requiredIds: readonly string[] = []): Promise<ProfileReconciliation>',
-        description: 'Recompose the profile from its manifest and patch files, replacing running plugins whose loaded files below the profile directory or its linked package targets changed on disk, and publishing its runtime resolution. Changed modules are evicted and the Loader entries running them stop; app-boot\'s recomposeProfile then publishes the resolution, applies the generation, starts the stopped entries with the current files and configuration, imports entries whose import failed again, and judges activation. Afterwards the modules below the mappings the recomposition dropped are evicted, so a removed or deselected package is imported afresh when it returns. Callers run inside runExclusive.',
-        parameters: [{ name: 'requiredIds', description: 'Entry ids whose inactive state is reported as a failure even when it predates this call.' }],
-        returns: 'Inactive-entry diagnostics, the changed modules that load after a restart, and a profile-wide restart reason.',
-        throws: ['The patch read, publication, preparation, apply, or activation failure of the recomposition, including a replacement plugin that fails to load or start, whose previous code no longer runs.'],
-      },
-    ],
-  },
-  {
     key: 'jobController',
     summary: 'Host service backing the generated `ctx.remote.job` namespace.',
     description: 'Host service backing the generated `ctx.remote.job` namespace.',
@@ -1091,46 +950,6 @@ export const EVENT_API: readonly EventApiEntry[] = [
     parameters: [{ name: 'ref', description: 'the reference whose stored value changed.' }],
   },
   {
-    name: 'fs/edit-intent',
-    mode: 'waterfall',
-    signature: '\'fs/edit-intent\'(target: FsTarget, actor: object | undefined, next: () => { version: FsVersion } | undefined | Promise<{ version: FsVersion } | undefined>): Promise<{ version: FsVersion } | undefined>',
-    summary: 'Single-slot decision for the next FileSystem.editText.',
-    description: 'Single-slot decision for the next FileSystem.editText. Calling `next()` yields an unconditional edit; the first returned guard wins.',
-    parameters: [{ name: 'target', description: 'the resolved target about to be edited.' }, { name: 'actor', description: 'the opaque tool-execution context the decider keys off.' }],
-  },
-  {
-    name: 'fs/observed',
-    mode: 'emit',
-    signature: '\'fs/observed\'(target: FsTarget, observation: FsObservation, actor: object | undefined): void',
-    summary: 'Record an authoritative positive or negative observation.',
-    description: 'Record an authoritative positive or negative observation. Listeners must be synchronous recorders: throws fail the tool call and returned promises are not awaited.',
-    parameters: [{ name: 'target', description: 'the target whose presence or absence was observed.' }, { name: 'observation', description: 'present with its version, or confirmed absent.' }, { name: 'actor', description: 'the observing tool-execution context; undefined records nothing useful.' }],
-  },
-  {
-    name: 'fs/write-intent',
-    mode: 'waterfall',
-    signature: '\'fs/write-intent\'(target: FsTarget, actor: object | undefined, next: () => FsWriteIntent | undefined | Promise<FsWriteIntent | undefined>): Promise<FsWriteIntent | undefined>',
-    summary: 'Single-slot decision for the next FileSystem.writeText.',
-    description: 'Single-slot decision for the next FileSystem.writeText. Calling `next()` yields the bare provider\'s unconditional write; the first listener that returns an intent owns the decision rather than composing with peers.',
-    parameters: [{ name: 'target', description: 'the resolved target about to be written.' }, { name: 'actor', description: 'the opaque tool-execution context the decider keys off.' }],
-  },
-  {
-    name: 'hmr/change',
-    mode: 'emit',
-    signature: '\'hmr/change\'(url: string): void',
-    summary: 'A watched file has no module or configuration handler.',
-    description: 'A watched file has no module or configuration handler.',
-    parameters: [{ name: 'url', description: 'Canonical file URL.' }],
-  },
-  {
-    name: 'hmr/reload',
-    mode: 'emit',
-    signature: '\'hmr/reload\'(reloads: Map<Plugin, Reload>): void',
-    summary: 'Module replacements have finished loading.',
-    description: 'Module replacements have finished loading.',
-    parameters: [{ name: 'reloads', description: 'Replaced plugins and their module locations.' }],
-  },
-  {
     name: 'plugin-manager/changed',
     mode: 'emit',
     signature: '\'plugin-manager/changed\'(change: PluginChange): void',
@@ -1435,50 +1254,6 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface FileUploadValue {\n    readonly receiptId: FileUploadReceiptId;\n    readonly file: FileAttachmentRef;\n}',
   },
   {
-    name: 'FsDirEntry',
-    declaration: 'export interface FsDirEntry {\n    name: string;\n    type: \'file\' | \'directory\' | \'other\';\n    target: FsTarget;\n    version?: FsVersion;\n    size?: number;\n}',
-  },
-  {
-    name: 'FsEditOutcome',
-    declaration: 'export interface FsEditOutcome {\n    version: FsVersion;\n    before: string;\n    after: string;\n}',
-  },
-  {
-    name: 'FsEditRequest',
-    declaration: 'export interface FsEditRequest {\n    oldString: string;\n    newString: string;\n    replaceAll: boolean;\n}',
-  },
-  {
-    name: 'FsInfo',
-    declaration: 'export interface FsInfo {\n    version: FsVersion;\n    type: \'file\' | \'directory\' | \'other\';\n    size?: number;\n}',
-  },
-  {
-    name: 'FsObservation',
-    declaration: 'export type FsObservation = {\n    readonly kind: \'present\';\n    readonly version: FsVersion;\n} | {\n    readonly kind: \'absent\';\n};',
-  },
-  {
-    name: 'FsPathInfo',
-    declaration: 'export interface FsPathInfo {\n    version: FsVersion;\n    type: \'file\' | \'directory\' | \'symlink\' | \'other\';\n    size?: number;\n}',
-  },
-  {
-    name: 'FsTarget',
-    declaration: 'export interface FsTarget {\n    targetKey: FsTargetKey;\n    displayPath: string;\n}',
-  },
-  {
-    name: 'FsTargetKey',
-    declaration: 'export type FsTargetKey = Branded<\'FsTargetKey\'>;',
-  },
-  {
-    name: 'FsVersion',
-    declaration: 'export type FsVersion = Branded<\'FsVersion\'>;',
-  },
-  {
-    name: 'FsWriteIntent',
-    declaration: 'export type FsWriteIntent = {\n    kind: \'createIfAbsent\';\n} | {\n    kind: \'replaceIfVersion\';\n    version: FsVersion;\n};',
-  },
-  {
-    name: 'FsWriteOutcome',
-    declaration: 'export interface FsWriteOutcome {\n    operation: \'create\' | \'update\';\n    version: FsVersion;\n    before: string | null;\n    after: string;\n}',
-  },
-  {
     name: 'GatewayRemoteAccessRequest',
     declaration: 'export interface GatewayRemoteAccessRequest {\n    readonly principal: Principal;\n    readonly action: string;\n    readonly resources: readonly RemoteAccessResource[];\n    readonly args?: Readonly<Record<string, unknown>>;\n}',
   },
@@ -1627,10 +1402,6 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface PeerScope {\n    readonly id: PeerId;\n    readonly ctx: Context;\n    readonly principal: Principal;\n    readonly signal: AbortSignal;\n    readonly interactions: \'answer\' | \'none\';\n    dispose(): Promise<void>;\n}',
   },
   {
-    name: 'PendingModule',
-    declaration: 'export interface PendingModule {\n    url: string;\n    reason: \'host-module\' | \'unmanaged-plugin\' | \'module-comparison\';\n}',
-  },
-  {
     name: 'PluginChange',
     declaration: 'export interface PluginChange {\n    readonly reason: \'plugin\' | \'bundle\' | \'install\' | \'remove\';\n}',
   },
@@ -1703,10 +1474,6 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface ProfilePnpmInvocation {\n    readonly command: string;\n    readonly args: readonly string[];\n    readonly env: Readonly<Record<string, string>>;\n}',
   },
   {
-    name: 'ProfileReconciliation',
-    declaration: 'export interface ProfileReconciliation {\n    warnings: string[];\n    pending: PendingModule[];\n    restartReason?: \'module-comparison\' | \'package-moved\';\n}',
-  },
-  {
     name: 'PromptFileBinding',
     declaration: 'export interface PromptFileBinding extends Disposable {\n    commit(): void;\n}',
   },
@@ -1729,10 +1496,6 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'Registry',
     declaration: 'export type Registry = string | null;',
-  },
-  {
-    name: 'Reload',
-    declaration: 'export interface Reload {\n    filename: string;\n    modules: ReloadModules;\n    runtime?: Plugin.Runtime | undefined;\n}',
   },
   {
     name: 'RemoteAccessDecision',
@@ -1765,6 +1528,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'RpcId',
     declaration: 'export type RpcId = Branded<\'rpc-id\'>;',
+  },
+  {
+    name: 'SandboxMode',
+    declaration: 'export type SandboxMode = \'read-only\' | \'workspace-write\' | \'danger-full-access\';',
   },
   {
     name: 'ScheduledToolDispatch',

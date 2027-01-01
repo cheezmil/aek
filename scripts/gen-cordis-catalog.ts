@@ -52,7 +52,6 @@ export const SERVICE_PAGE: Record<string, string> = {
   pluginManager: 'boot.md',
   pluginRegistryProbe: 'boot.md',
   profileContext: 'boot.md',
-  hmr: 'boot.md',
   clientModules: 'client-modules.md',
   cordisInspect: 'extensions.md',
   credentials: 'credentials.md',
@@ -61,7 +60,6 @@ export const SERVICE_PAGE: Record<string, string> = {
   dynamicCordisRunner: 'extensions.md',
   fileUploads: 'attachment.md',
   fileReferences: 'session-reference.md',
-  fs: 'filesystem.md',
   webServer: 'web-server.md',
   webApp: 'web-server.md',
   jobs: 'jobs.md',
@@ -123,6 +121,7 @@ export const SERVICE_WALK_EXEMPTIONS: Record<string, string> = {
   ptcRuntime: 'slim-r5b: ptc runtime service cut — packages/core/tools/README.md owns the API',
   approval: 'slim-r5b: host approval service stand-in — packages/core/tools/README.md owns the API',
   sandboxPolicy: 'slim-r5b: host sandbox-policy stand-in — packages/core/tools/README.md owns the API',
+  hmr: 'six-dead-package round: the dsh-hmr service plugin was deleted; plugin-manager keeps the optional hot-reload facade (ctx.hmr?.runExclusive / reconcileProfile, reporting restart-required without it) — packages/boot/plugin-manager/README.md owns the API',
 }
 
 /**
@@ -134,13 +133,11 @@ export const SERVICE_WALK_EXEMPTIONS: Record<string, string> = {
  */
 export const EVENT_SCOPE_PAGE: Record<string, string> = {
   'app-boot': 'boot.md',
-  hmr: 'boot.md',
   'plugin-manager': 'boot.md',
   'agent': 'core.md',
   'connection': 'web-server.md',
   'cordis': 'extensions.md',
   'credentials': 'credentials.md',
-  'fs': 'filesystem.md',
   'session': 'session.md',
   'settings': 'settings.md',
   'tools': 'tools.md',

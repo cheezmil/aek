@@ -55,7 +55,11 @@
     "packages/typert/protocol/tests/fixtures/source-launch.ts",
     // slim-r5b (12-31): del UI/session packages trimmed the RemoteErrorDetailsMap face;
     // 'session/attachment-invalid' is no longer a valid error-map key in this fork.
-    "packages/client/file-upload/tests/file-upload-http.host.spec.ts"
+    "packages/client/file-upload/tests/file-upload-http.host.spec.ts",
+    // 死包删除轮 (01-01): dsh-hmr (6 dead packages) removed; this dsh governance-layer
+    // loader-volatile spec cannot resolve the package. Excluded from vitest too
+    // (aekExcludedDshDocSpecs); per AGENTS.md §3 the file is preserved.
+    "scripts/loader-volatile-update.spec.ts"
   ],
   "references": [
     { "path": "./packages/client/modules" },
@@ -74,19 +78,15 @@
     { "path": "./vendor/group" },
     { "path": "./vendor/timer" },
     { "path": "./vendor/hmr" },
-    { "path": "./packages/boot/hmr" },
     { "path": "./vendor/logger-console" },
     { "path": "./packages/util/brand" },
     { "path": "./packages/util/http-proxy" },
     { "path": "./packages/util/launch-environment" },
-    { "path": "./packages/util/lazy-require" },
     { "path": "./packages/util/home-paths" },
     { "path": "./packages/client/ui-plugin-manager/tsconfig.host.json" },
-    { "path": "./packages/util/time" },
     { "path": "./packages/util/timeout" },
     { "path": "./packages/util/crypto" },
     { "path": "./packages/util/deque" },
-    { "path": "./packages/util/chunked-list" },
     { "path": "./packages/util/values" },
     { "path": "./packages/util/workspace-path" },
     { "path": "./packages/util/code-language" },
@@ -107,7 +107,6 @@
     { "path": "./packages/context/harness-dev-context" },
     { "path": "./packages/core/tools" },
     { "path": "./native/system/packages/entry" },
-    { "path": "./packages/fs/fs" },
     { "path": "./packages/web/web" },
     { "path": "./packages/aek/coraek-plugins/aek-websearch" },
     { "path": "./packages/aek/coraek-plugins/aek-ui-gallery" },

@@ -38,6 +38,7 @@
     "scripts/verify-v3-event-vocabulary.spec.ts",
     "scripts/persistence-developer.spec.ts",
     "scripts/volatile-config.spec.ts",
+    "scripts/loader-volatile-update.spec.ts", // Dead dsh governance spec: its `import Hmr from '@deepseek-ai/dsh-hmr'` targets a package the 6-dead-package deletion removed, so the whole type graph degrades to `any` (kept-not-deleted, excluded from vitest + tsconfig like its sibling above).
     "apps/cli/tests/web-agent-presets.e2e.ts",
     // slim-r5b/dc: dead dsh governance-layer fixtures, excluded from tsconfig.host.json (§3 kept-not-deleted);
     // their imports target packages the 75/30 deletion removed, so the whole type graph degrades to `error`.
