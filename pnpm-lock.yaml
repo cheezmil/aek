@@ -1751,34 +1751,6 @@ importers:
         specifier: 4.4.3
         version: 4.4.3
 
-  packages/typert/loader:
-    dependencies:
-      '@deepseek-ai/schemastery':
-        specifier: workspace:~
-        version: link:../../../vendor/schemastery
-    devDependencies:
-      '@deepseek-ai/cordis':
-        specifier: workspace:~
-        version: link:../../../vendor/cordis
-      '@deepseek-ai/cordis-plugin-loader':
-        specifier: workspace:~
-        version: link:../../../vendor/loader
-      '@deepseek-ai/dsh-app-boot':
-        specifier: workspace:*
-        version: link:../../boot/app-boot
-      '@deepseek-ai/dsh-typert-protocol':
-        specifier: workspace:*
-        version: link:../protocol
-      '@deepseek-ai/dsh-typert-registry':
-        specifier: workspace:*
-        version: link:../registry
-      typescript:
-        specifier: ^6.0.3
-        version: 6.0.3
-      zod:
-        specifier: 4.4.3
-        version: 4.4.3
-
   packages/typert/protocol:
     dependencies:
       '@deepseek-ai/dsh-brand':
@@ -1812,12 +1784,6 @@ importers:
         version: link:../../../vendor/cordis
 
   packages/util/brand:
-    devDependencies:
-      '@deepseek-ai/cordis':
-        specifier: workspace:~
-        version: link:../../../vendor/cordis
-
-  packages/util/code-language:
     devDependencies:
       '@deepseek-ai/cordis':
         specifier: workspace:~
@@ -1872,105 +1838,6 @@ importers:
       '@deepseek-ai/cordis':
         specifier: workspace:~
         version: link:../../../vendor/cordis
-
-  packages/util/workspace-path:
-    devDependencies:
-      '@deepseek-ai/cordis':
-        specifier: workspace:~
-        version: link:../../../vendor/cordis
-
-  python/sdk-runtime:
-    dependencies:
-      '@deepseek-ai/cordis':
-        specifier: workspace:~
-        version: link:../../vendor/cordis
-      '@deepseek-ai/cordis-plugin-group':
-        specifier: workspace:~
-        version: link:../../vendor/group
-      '@deepseek-ai/cordis-plugin-include':
-        specifier: workspace:~
-        version: link:../../vendor/include
-      '@deepseek-ai/cordis-plugin-loader':
-        specifier: workspace:~
-        version: link:../../vendor/loader
-      '@deepseek-ai/cordis-plugin-timer':
-        specifier: workspace:~
-        version: link:../../vendor/timer
-      '@deepseek-ai/cosmokit':
-        specifier: workspace:~
-        version: link:../../vendor/cosmokit
-      '@deepseek-ai/dsh':
-        specifier: workspace:*
-        version: link:../../apps/cli
-      '@deepseek-ai/dsh-api-gateway':
-        specifier: workspace:*
-        version: link:../../packages/api/gateway
-      '@deepseek-ai/dsh-app-boot':
-        specifier: workspace:*
-        version: link:../../packages/boot/app-boot
-      '@deepseek-ai/dsh-atomic-write':
-        specifier: workspace:*
-        version: link:../../packages/util/atomic-write
-      '@deepseek-ai/dsh-brand':
-        specifier: workspace:*
-        version: link:../../packages/util/brand
-      '@deepseek-ai/dsh-client-connection':
-        specifier: workspace:*
-        version: link:../../packages/client/connection
-      '@deepseek-ai/dsh-cmdline':
-        specifier: workspace:*
-        version: link:../../packages/boot/cmdline
-      '@deepseek-ai/dsh-cordis-host-runner':
-        specifier: workspace:*
-        version: link:../../packages/extensions/cordis-host-runner
-      '@deepseek-ai/dsh-credentials':
-        specifier: workspace:*
-        version: link:../../packages/credentials/credentials
-      '@deepseek-ai/dsh-home-paths':
-        specifier: workspace:*
-        version: link:../../packages/util/home-paths
-      '@deepseek-ai/dsh-host-plugin-inventory':
-        specifier: workspace:*
-        version: link:../../packages/host/plugin-inventory
-      '@deepseek-ai/dsh-host-webserver':
-        specifier: workspace:*
-        version: link:../../packages/host/webserver
-      '@deepseek-ai/dsh-http-proxy':
-        specifier: workspace:*
-        version: link:../../packages/util/http-proxy
-      '@deepseek-ai/dsh-launch-environment':
-        specifier: workspace:*
-        version: link:../../packages/util/launch-environment
-      '@deepseek-ai/dsh-plugin-manager':
-        specifier: workspace:*
-        version: link:../../packages/boot/plugin-manager
-      '@deepseek-ai/dsh-scope':
-        specifier: workspace:*
-        version: link:../../packages/core/scope
-      '@deepseek-ai/dsh-timeout':
-        specifier: workspace:*
-        version: link:../../packages/util/timeout
-      '@deepseek-ai/dsh-tool-cordis':
-        specifier: workspace:*
-        version: link:../../packages/extensions/tool-cordis
-      '@deepseek-ai/dsh-tools':
-        specifier: workspace:*
-        version: link:../../packages/core/tools
-      '@deepseek-ai/dsh-typert-protocol':
-        specifier: workspace:*
-        version: link:../../packages/typert/protocol
-      '@deepseek-ai/dsh-typert-registry':
-        specifier: workspace:*
-        version: link:../../packages/typert/registry
-      '@deepseek-ai/dsh-util-values':
-        specifier: workspace:*
-        version: link:../../packages/util/values
-      '@deepseek-ai/dsh-util-workspace-path':
-        specifier: workspace:*
-        version: link:../../packages/util/workspace-path
-      '@deepseek-ai/schemastery':
-        specifier: workspace:~
-        version: link:../../vendor/schemastery
 
   vendor/cordis:
     dependencies:

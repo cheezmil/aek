@@ -86,6 +86,10 @@ const aekExcludedDshDocSpecs = [
   'packages/client/ui-theme/tests/config.host.spec.ts',
   'packages/client/ui-settings/tests/config.host.spec.ts',
   'packages/client/locale/tests/config.host.spec.ts',
+  // slim-r5f (01-02): snapshots/ 上游测试夹具整删，本 spec 硬 import 夹具 .mjs
+  // (web-search-endpoint-guidance / loopback-fixture-server)，aek 活面无对应
+  // 产物，登记排除（spec 文件保留，r5d 模式）。
+  'scripts/snapshot-http-fixtures.spec.ts',
 ]
 
 const platformUnsupportedTests = [

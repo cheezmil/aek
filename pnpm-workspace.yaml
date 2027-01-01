@@ -12,10 +12,6 @@ packages:
   # apps/* matches only direct children, so the version subpackages need
   # their own glob to be installed by the root workspace.
   - apps/aek-desktop/*
-  # Private package owning repository-level benchmark dependencies.
-  # Deploy root of the single-exe build: a pure dependency manifest whose
-  # closure is what the exe bundles and what the Python runtime distributes.
-  - python/sdk-runtime
   # AEK (cheezmil) package family. ** covers any nesting depth, so bucket
   # reorganization under packages/aek/ needs no workspace changes.
   - packages/aek/**

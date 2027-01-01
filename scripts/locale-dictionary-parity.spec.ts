@@ -247,8 +247,10 @@ describe('shipped locale dictionaries', () => {
     // (the cut packages' dictionaries left with them); 326 the post plugin-market
     // count; 302 after the six dead-package deletions; 145 is the current count
     // after the slim-r5e client-family deletions (independently re-counted), so
-    // the guard sits just under it.
-    expect(files.length).toBeGreaterThan(144)
+    // the guard sits just under it; 141 after the slim-r5f deletions (typert/loader +
+    // util/code-language + util/workspace-path locale directories left with their
+    // packages), independently re-counted.
+    expect(files.length).toBeGreaterThan(140)
 
     // Pair within a file first; a dictionary whose counterpart is not in the
     // same module then pairs with a sibling in the same directory. Both shapes
