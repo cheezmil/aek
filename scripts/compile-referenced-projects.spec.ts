@@ -101,10 +101,8 @@ describe('internal artifact build order', () => {
 
     const expected = [
       ['exec', 'tsdown', '--config-loader', 'native', '--env.DSH_BUILD_FACE', 'host'],
-      ...hostOnly ? [] : [
-        ['--filter', '@deepseek-ai/dsh-desktop', 'run', 'bundle'],
-        ['exec', 'tsdown', '--config-loader', 'native', '--env.DSH_BUILD_FACE', 'client'],
-      ],
+      // slim-r5e: every build is host-only; the Desktop/Client artifact faces are removed,
+      // so the hostOnly flag no longer changes the step sequence.
     ]
     expect(commands()).toEqual(expected.map(args => ({ args, title: 'Inherited Build Title' })))
   })

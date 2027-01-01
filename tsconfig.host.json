@@ -34,6 +34,11 @@
     "apps/cli/tests/profiles/headless/tests/source-tool.built.e2e.ts",
     "packages/client/shortcuts/tests/config.host.spec.ts",
     "packages/client/connection/tests/browser-auth.host.spec.ts",
+    // slim-r5e D2 (01-02): the client-face binary-RPC decoder `createWebConnectionRpc`
+    // (packages/client/connection/src/client/rpc.ts) was deleted; this round-trip spec
+    // imports it and cannot resolve in the host surface. Per AGENTS.md §3, excluded,
+    // not deleted.
+    "packages/client/connection/tests/binary-rpc.host.spec.ts",
     // slim-r5b (12-31): del-75/del-30 removed their target packages (dsh-session family /
     // dsh-sandbox / dsh-spill / dsh-shell / settings / package-manifest, ...). These dsh
     // governance-layer scripts and fixtures cannot resolve their imports in the aek live
@@ -62,11 +67,6 @@
     "scripts/loader-volatile-update.spec.ts"
   ],
   "references": [
-    { "path": "./packages/client/modules" },
-    { "path": "./packages/client/locale/tsconfig.host.json" },
-    { "path": "./packages/client/ui-theme/tsconfig.host.json" },
-    { "path": "./packages/client/ui-settings/tsconfig.host.json" },
-    { "path": "./packages/client/shortcuts/tsconfig.host.json" },
 
     { "path": "./packages/client/connection/tsconfig.host.json" },
 
@@ -83,7 +83,6 @@
     { "path": "./packages/util/http-proxy" },
     { "path": "./packages/util/launch-environment" },
     { "path": "./packages/util/home-paths" },
-    { "path": "./packages/client/ui-plugin-manager/tsconfig.host.json" },
     { "path": "./packages/util/timeout" },
     { "path": "./packages/util/crypto" },
     { "path": "./packages/util/deque" },
@@ -91,7 +90,6 @@
     { "path": "./packages/util/workspace-path" },
     { "path": "./packages/util/code-language" },
     { "path": "./packages/util/atomic-write" },
-    { "path": "./packages/client/file-upload/tsconfig.host.json" },
     { "path": "./packages/core/scope" },
     { "path": "./packages/typert/protocol" },
     { "path": "./packages/typert/registry" },
@@ -102,12 +100,9 @@
     { "path": "./packages/typert/loader" },
     { "path": "./packages/credentials/credentials" },
     { "path": "./packages/credentials/credentials-local" },
-    { "path": "./packages/context/file-reference" },
-    { "path": "./packages/context/file-reference-local" },
     { "path": "./packages/context/harness-dev-context" },
     { "path": "./packages/core/tools" },
     { "path": "./native/system/packages/entry" },
-    { "path": "./packages/web/web" },
     { "path": "./packages/aek/coraek-plugins/aek-websearch" },
     { "path": "./packages/aek/coraek-plugins/aek-ui-gallery" },
     { "path": "./packages/bundle/web-app" },

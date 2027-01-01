@@ -173,13 +173,19 @@ export function findTopLevelAwaits(file: string, sourceText: string): TopLevelAw
  * @param repositoryRoot - absolute repository root.
  * @param pattern - corpus glob; only tests pass another value, to prove a narrowed glob is refused.
  * @returns repository-relative POSIX paths, sorted.
- * @throws when the corpus is empty, contains no TSX file, or leaves out a package `src/` directory
+ * @throws when the corpus is empty, drops TSX sources that exist inside the glob's
+ * two-level package domain, or leaves out a package `src/` directory
  * that holds TypeScript sources, because the gate would then pass by scanning less than it claims.
  */
 export function sourceCorpus(repositoryRoot: string = root, pattern: string = SOURCE_GLOB): string[] {
   const files = globSync(pattern, { cwd: repositoryRoot }).map(file => file.replaceAll('\\', '/')).sort()
   if (files.length === 0) throw new Error(`${GATE}: scanned an empty corpus; ${pattern} no longer matches.`)
-  if (!files.some(file => file.endsWith('.tsx'))) {
+  // The TSX guard is domain-conditional: it fires only when two-level `packages/*/*/src`
+  // holds TSX sources the glob fails to reach. The slim-r5e client-family deletions
+  // removed the last two-level TSX sources (the remaining .tsx files nest deeper under
+  // `packages/aek/coraek-plugins/*/web/src`), so the guard is dormant on the current tree.
+  const tsxInDomain = globSync('packages/*/*/src/**/*.tsx', { cwd: repositoryRoot })
+  if (tsxInDomain.length > 0 && !files.some(file => file.endsWith('.tsx'))) {
     throw new Error(`${GATE}: the corpus holds no .tsx file; ${pattern} no longer covers TSX sources.`)
   }
   const covered = new Set(files.map(file => file.split('/').slice(0, 3).join('/')))

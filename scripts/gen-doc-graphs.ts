@@ -803,7 +803,7 @@ const SERVICE_ROLES: ServiceRole[] = [
     pkg: 'host-webserver',
     title: 'HTTP route registration',
     mode: 'core',
-    consumers: ['client-connection', 'client-modules', 'client-hmr'],
+    consumers: [],
     note: 'Plain node:http carrier: named-route registry, index transform taps, and the static dist fallback; web-transport plugins register their own routes.',
   },
   {
@@ -813,14 +813,6 @@ const SERVICE_ROLES: ServiceRole[] = [
     mode: 'core',
     consumers: ['harness-dev-context'],
     note: 'The web-runtime row advertises one URL for its Web GUI: the configured publicUrl, otherwise the listener origin; DSH_WEB_URL, the startup URL, and harness-dev-context read the same value.',
-  },
-  {
-    key: 'clientModules',
-    pkg: 'client-modules',
-    title: 'Client plugin graph host',
-    mode: 'core',
-    consumers: ['client-hmr'],
-    note: 'Composes the __DSH_BOOT__ entry graph from an incremental dsh.client scan, serves plugin bundles, and notifies rebuilt/graph-changed subscribers.',
   },
   {
     key: 'workflowEngine',

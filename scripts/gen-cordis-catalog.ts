@@ -50,16 +50,12 @@ export { REGION_BEGIN, REGION_END }
 export const SERVICE_PAGE: Record<string, string> = {
   connection: 'web-server.md',
   pluginManager: 'boot.md',
-  pluginRegistryProbe: 'boot.md',
   profileContext: 'boot.md',
-  clientModules: 'client-modules.md',
   cordisInspect: 'extensions.md',
   credentials: 'credentials.md',
   credentialsController: 'credentials.md',
   settingsController: 'settings.md',
   dynamicCordisRunner: 'extensions.md',
-  fileUploads: 'attachment.md',
-  fileReferences: 'session-reference.md',
   webServer: 'web-server.md',
   webApp: 'web-server.md',
   jobs: 'jobs.md',
@@ -68,7 +64,6 @@ export const SERVICE_PAGE: Record<string, string> = {
   typert: 'typert.md',
   typertGateway: 'typert.md',
   remoteAccess: 'typert.md',
-  web: 'web.md',
 }
 
 /**
@@ -97,26 +92,10 @@ export const SERVICE_WALK_EXEMPTIONS: Record<string, string> = {
   dshHomePath: 'not a service: boot-provided root accessor function (typeof dshHomePath | undefined) for Loader !!js config expressions — packages/boot/app-boot/README.md owns the boot contract',
   launchEnvironment: 'not a service: launcher-provided root accessor value (LaunchEnvironmentSnapshot | undefined) — packages/util/launch-environment/README.md owns this launcher contract',
   pluginPackages: 'profile-boot-owned package resolver service used by optional consumers — packages/boot/app-boot/README.md owns this internal API',
-  fileUpload: 'client-side browser upload service — packages/client/file-upload/README.md owns the API',
-  uiRenderer: 'client-side interface-typed browser service — packages/client/ui-renderer/README.md owns the API',
-  settingsSchema: 'client-side schema introspection service — packages/client/ui-settings/README.md owns the API',
-  configForms: 'client-side shared entry forms — packages/client/ui-settings/README.md owns the API',
-  shortcuts: 'client-side interface-typed keyboard service — packages/client/shortcuts/README.md owns the API',
-  layout: 'client-side interface-typed browser service — packages/client/ui-layout/README.md owns the API',
-  pluginNavigation: 'client-side bundle navigation — packages/client/ui-plugin-manager/README.md owns the API',
-  locale: 'client-side interface-typed browser service — packages/client/locale/README.md owns the API',
-  modules: 'client-side interface-typed browser service — packages/client/modules/README.md owns the API',
-  remote: 'client-side interface-typed gateway accessor (ClientRemote) — packages/api/gateway/README.md owns the API',
-  timer: 'client-side dynamic-package timer service — packages/extensions/cordis-client-runner/README.md owns the API',
-  slots: 'client-side interface-typed browser service — packages/client/ui-renderer/README.md owns the API',
-  theme: 'client-side interface-typed browser service — packages/client/ui-theme/README.md owns the API',
-  resources: 'client-side resource model (protocol providers, pins, live sources) — packages/client/resources/README.md owns the API',
   settings: 'slim-r5b: settings-controller host service cut — packages/api/settings-controller/README.md owns the API',
   shellEnv: 'slim-r5b: shell-env registry no longer composes in the slim host; local bundle stand-in — packages/bundle/web-app/README.md owns the API',
   attachments: 'slim-r5b: dsh-attachment husk aggregate re-declared on the client face — packages/client/connection/README.md owns the API',
-  agents: 'optional client-side agent accessor (agents?.get) — packages/client/file-upload/README.md owns the API',
-  fileAttachments: 'client-side file-attachment service, named to avoid the attachments husk key — packages/client/file-upload/README.md owns the API',
-  systemPrompt: 'slim-r5b: dsh-system-prompt cut; optional prompt-side stand-in the slim host injects when present — packages/context/file-reference-local/README.md owns the API',
+  agents: 'optional client-side agent accessor (agents?.get) — packages/extensions/cordis-host-runner/README.md owns the API',
   workingDirectory: 'slim-r5b: host tools working-directory stand-in — packages/core/tools/README.md owns the API',
   ptcRuntime: 'slim-r5b: ptc runtime service cut — packages/core/tools/README.md owns the API',
   approval: 'slim-r5b: host approval service stand-in — packages/core/tools/README.md owns the API',
@@ -134,7 +113,6 @@ export const SERVICE_WALK_EXEMPTIONS: Record<string, string> = {
 export const EVENT_SCOPE_PAGE: Record<string, string> = {
   'app-boot': 'boot.md',
   'plugin-manager': 'boot.md',
-  'agent': 'core.md',
   'connection': 'web-server.md',
   'cordis': 'extensions.md',
   'credentials': 'credentials.md',
@@ -155,10 +133,6 @@ export const EVENT_SCOPE_PAGE: Record<string, string> = {
  * exemption cannot mask another declaration in that scope.
  */
 export const EVENT_WALK_EXEMPTIONS: Record<string, string> = {
-  'connection/reset': 'client-face transport signal — packages/api/session-controller/README.md owns the API',
-  'locale/change': 'client-face locale switch signal — packages/client/locale/README.md owns the API',
-  'slots/changed': 'client-face slot invalidation signal — packages/client/ui-renderer/README.md owns the API',
-  'theme/change': 'client-face theme switch signal — packages/client/ui-theme/README.md owns the API',
 }
 
 /**

@@ -179,12 +179,8 @@ export function libraryBuildSteps(root: string, faces: 'host' | 'all', mode: Com
     pnpmStep('host-bundle', 'Host bundle', ['exec', 'tsdown', '--config-loader', 'native', '--env.DSH_BUILD_FACE', 'host'], ['host-src']),
   ]
   if (faces === 'host') return host
-  return [
-    ...host,
-    pnpmStep('desktop-bundle', 'Desktop bundle', ['--filter', '@deepseek-ai/dsh-desktop', 'run', 'bundle'], ['host-bundle']),
-    compilerStep(root, 'client', mode, ['desktop-bundle']),
-    pnpmStep('client-bundle', 'Client bundle', ['exec', 'tsdown', '--config-loader', 'native', '--env.DSH_BUILD_FACE', 'client'], ['client-src']),
-  ]
+  // slim-r5e: the Client/DeskTop artifact faces are removed; every build is host-only.
+  return host
 }
 
 /**
@@ -200,7 +196,8 @@ export function libraryBuildSteps(root: string, faces: 'host' | 'all', mode: Com
 export function contractSteps(root: string, faces: 'host' | 'all'): LibraryStep[] {
   const host = [compilerStep(root, 'host', 'checked', []), typertStep()]
   if (faces === 'host') return host
-  return [...host, compilerStep(root, 'client', 'checked', ['host-src', 'host-typert'])]
+  // slim-r5e: the Client face is removed; the contract pass is host-only.
+  return host
 }
 
 function runStep(root: string, step: LibraryStep): void {

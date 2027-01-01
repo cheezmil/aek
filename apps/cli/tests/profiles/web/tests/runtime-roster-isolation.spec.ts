@@ -17,22 +17,14 @@ it.each(Object.values(EXPERIMENTAL_PACKAGE_NAME_EXCEPTIONS))('finds retained exp
   writeFileSync(join(directory, 'package.json'), JSON.stringify({ name }))
   const module = pathToFileURL(join(directory, 'index.js')).href
   const subpath = `${name}/client`
-  const external = `${name}/external`
-  const injected = `${name}/injected`
-  const batched = `${name}/batch`
   const roster: RuntimeRoster = {
     entries: [{ id: 'entry', name, state: 1 }],
     plugins: [{ name: 'plugin', owner: subpath, state: 1, modules: [module] }],
     modules: [module],
-    client: {
-      rev: 'fixture',
-      entries: [{ id: 'ordinary-client', url: '/client.js', rev: 'fixture', inject: [injected], external: [external] }],
-      batches: [{ phase: 'application', url: '/batch.js', rev: 'fixture', entries: [batched] }],
-    },
   }
-  expect(experimentalRuntimeReferences(roster)).toEqual([name, subpath, module, external, injected, batched].sort())
+  expect(experimentalRuntimeReferences(roster)).toEqual([name, subpath, module].sort())
   writeFileSync(join(directory, 'package.json'), JSON.stringify({ name: `${name}-unrelated` }))
   expect(experimentalRuntimeReferences({
-    entries: [], plugins: [], modules: [module], client: { rev: 'fixture', entries: [], batches: [] },
+    entries: [], plugins: [], modules: [module],
   })).toEqual([])
 })

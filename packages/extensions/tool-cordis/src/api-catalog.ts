@@ -82,55 +82,6 @@ export interface TypeApiEntry {
 /** Every harness `ctx.<key>` service, sorted by key. */
 export const SERVICE_API: readonly ServiceApiEntry[] = [
   {
-    key: 'clientModules',
-    summary: 'The web plugin table service: incremental `dsh.client` scan + wire composition + bundle route + index injection rows.',
-    description: 'The web plugin table service: incremental `dsh.client` scan + wire composition + bundle route + index injection rows. Construction runs the activation scan synchronously — a malformed declaration or missing bundle among the already-loaded entries aggregates into one loud throw (FAILED fiber; the boot activation audit reports it).',
-    methods: [
-      {
-        signature: 'graph(): WebBootGraph',
-        description: 'Current composed entry graph (stable object between changes).',
-        parameters: [],
-        returns: 'the graph served as `window.__DSH_BOOT__`.',
-      },
-      {
-        signature: 'clientPath(id: string): string | undefined',
-        description: 'Absolute path of an entry\'s client bundle.',
-        parameters: [{ name: 'id', description: 'entry id (package name).' }],
-        returns: 'the path, or undefined for an unknown id.',
-      },
-      {
-        signature: 'async fetchBundle(request: Request): Promise<Response>',
-        description: 'Serve an advertised revisioned bundle or source map without a Web server. Unknown URLs return 404, unsupported methods return 405, and `HEAD` returns the same immutable headers without materializing a body. Each body is built once on its first `GET`; script construction never reads maps.',
-        parameters: [{ name: 'request', description: 'shell-carrier request for a `/plugins` resource.' }],
-        returns: 'the exact response also exposed by the optional Web route.',
-      },
-      {
-        signature: 'artifactBaseline(id: string): ClientArtifactBaseline | undefined',
-        description: 'Filesystem baseline captured before an entry\'s current bytes were read. HMR compares it with the live files when installing a watch, so a write between startup composition and watch installation cannot disappear into the watcher\'s initial state.',
-        parameters: [{ name: 'id', description: 'entry id (package name).' }],
-        returns: 'the path and baseline, or undefined for an unknown id.',
-      },
-      {
-        signature: 'rebuilt(id: string): string | undefined',
-        description: 'Publish one completed bundle generation (the HMR watch\'s registration hook — the only entry point through which build changes reach the graph). Unchanged mtime, ctime and size preserve the graph without reading the bundle.',
-        parameters: [{ name: 'id', description: 'entry id (package name).' }],
-        returns: 'the current artifact rev, or undefined for an unknown id.',
-      },
-      {
-        signature: 'onRebuilt(listener: (id: string, rev: string) => void): () => void',
-        description: 'Subscribe to bundle rebuilds; fires only when artifact metadata changes the rev.',
-        parameters: [{ name: 'listener', description: 'receives the entry id and its new bundle rev.' }],
-        returns: 'the unsubscriber.',
-      },
-      {
-        signature: 'onGraphChanged(listener: () => void): () => void',
-        description: 'Fires after any flush that recomposed the graph (row added/removed, or a rebuilt rev change). Pull model: listeners re-read graph.',
-        parameters: [{ name: 'listener', description: 'notified with no payload.' }],
-        returns: 'the unsubscriber.',
-      },
-    ],
-  },
-  {
     key: 'connection',
     summary: 'Host `ctx.connection` members consumed by transport-independent adapters.',
     description: 'Host `ctx.connection` members consumed by transport-independent adapters.',
@@ -284,61 +235,6 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     ],
   },
   {
-    key: 'fileReferences',
-    summary: 'Host capability for cancellable file-reference discovery.',
-    description: 'Host capability for cancellable file-reference discovery.',
-    methods: [
-      {
-        signature: 'abstract list( agent: Agent, query: string, signal: AbortSignal, ): Promise<FileReferenceCandidate[]>',
-        description: 'List file and directory candidates for one agent\'s working directory.',
-        parameters: [{ name: 'agent', description: 'target agent whose session cwd bounds discovery.' }, { name: 'query', description: 'path text following `@` or `@"`.' }, { name: 'signal', description: 'caller cancellation.' }],
-        returns: 'deterministic path-only candidates.',
-      },
-    ],
-  },
-  {
-    key: 'fileUploads',
-    summary: 'Host service owning upload storage and receipts keyed by each receiving Agent\'s exact Session.',
-    description: 'Host service owning upload storage and receipts keyed by each receiving Agent\'s exact Session.',
-    methods: [
-      {
-        signature: 'registerAgentResolver(resolve: AgentResolver): () => void',
-        description: 'Register the ordinary-Session resolver used when a raw upload addresses a cold Session.',
-        parameters: [{ name: 'resolve', description: 'resolver that returns the exact live Agent or throws a Remote error.' }],
-        returns: 'disposer removing this resolver.',
-      },
-      {
-        signature: '@Remote(\'upload\') upload(agent: Agent, request: EncodedFileUploadRequest, signal: AbortSignal): Promise<FileUploadValue>',
-        description: 'Persist one encoded upload and stage it under the Agent receiver selected by Typert.',
-        parameters: [{ name: 'agent', description: 'receiving Agent resolved from the Remote Agent scope.' }, { name: 'request', description: 'canonical base64 bytes and optional display name.' }, { name: 'signal', description: 'caller cancellation before storage begins.' }],
-        returns: 'the staged receipt and durable file reference.',
-      },
-      {
-        signature: 'async uploadStream(request: { readonly sessionId: SessionId readonly data: AsyncIterable<Uint8Array> readonly signal?: AbortSignal readonly name?: string }): Promise<FileUploadValue>',
-        description: 'Persist raw chunks for one Session without aggregating the upload.',
-        parameters: [{ name: 'request', description: 'Session identity, ordered bytes, cancellation, and optional display name.' }],
-        returns: 'the staged receipt and durable file reference.',
-      },
-      {
-        signature: 'resolve(agent: Agent, receiptId: FileUploadReceiptId): FileAttachmentRef | undefined',
-        description: 'Resolve one staged receipt for the receiving Agent\'s exact Session.',
-        parameters: [{ name: 'agent', description: 'receiving Agent.' }, { name: 'receiptId', description: 'opaque receipt minted for one completed upload.' }],
-        returns: 'durable file reference, or `undefined` for an unknown or foreign receipt.',
-      },
-      {
-        signature: 'bindPrompt( agent: Agent, receiptIds: readonly FileUploadReceiptId[], requestId: string, ): PromptFileBinding',
-        description: 'Bind receipts while one prompt enters an Agent inbox. Disposal restores every prior binding unless the caller commits successful delivery.',
-        parameters: [{ name: 'agent', description: 'receiving Agent.' }, { name: 'receiptIds', description: 'distinct staged receipts referenced by the prompt.' }, { name: 'requestId', description: 'prompt identity later observed in queue or history.' }],
-        returns: 'binding kept after commit until queue or history observation retires its receipts.',
-      },
-      {
-        signature: 'retirePrompt(agent: Agent, requestId: string): void',
-        description: 'Retire every receipt accepted by one removed queue occurrence.',
-        parameters: [{ name: 'agent', description: 'receiving Agent.' }, { name: 'requestId', description: 'prompt identity carried by the queue occurrence.' }],
-      },
-    ],
-  },
-  {
     key: 'jobController',
     summary: 'Host service backing the generated `ctx.remote.job` namespace.',
     description: 'Host service backing the generated `ctx.remote.job` namespace.',
@@ -470,20 +366,6 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         description: 'Unload and remove a profile-owned bundle dependency through dsh plugin\'s pnpm path; a selected name no dependency holds is only deselected.',
         parameters: [{ name: 'name', description: 'Installed dependency or selected bundle name.' }],
         returns: 'Removal diagnostics and the remaining profile state.',
-      },
-    ],
-  },
-  {
-    key: 'pluginRegistryProbe',
-    summary: 'Compares public registry responses on the Host; the Client owns the initial selection.',
-    description: 'Compares public registry responses on the Host; the Client owns the initial selection.',
-    methods: [
-      {
-        signature: '@Remote async fastest(): Promise<string | null>',
-        description: 'Race npm and npmmirror HTTPS ping responses through the Host\'s fetch proxy. Concurrent readers share a probe; a winner cancels and awaits the other request.',
-        parameters: [],
-        returns: 'the first registry with a successful response, or null when disabled or neither responds successfully; results are cached.',
-        throws: ['rejects when the service has been unloaded.'],
       },
     ],
   },
@@ -744,37 +626,6 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     ],
   },
   {
-    key: 'web',
-    summary: 'The web access service.',
-    description: 'The web access service. Registered as `ctx.web` (one instance per context).\n\nSelection semantics (resolved at execution time, never order-dependent):\n\n- A configured id that is registered and `available()` → that provider.\n- A configured id not registered → `WEB_PROVIDER_CONFIGURED_MISSING`.\n- A configured id registered but unavailable → `WEB_PROVIDER_CONFIGURED_UNAVAILABLE`.\n- No id configured, exactly one registered usable provider → that provider.\n- No id configured, multiple usable providers → `WEB_PROVIDER_AMBIGUOUS`.\n- No id configured, no usable provider → `WEB_PROVIDER_UNAVAILABLE`.',
-    methods: [
-      {
-        signature: 'registerSearchProvider(provider: WebSearchProvider): () => void',
-        description: 'Register a search provider. Throws WebError `WEB_DUPLICATE_PROVIDER` if its id is already registered for search. Returns a disposer; disposed with the calling fiber.',
-        parameters: [{ name: 'provider', description: 'the provider; its `id` is the registry key.' }],
-        returns: 'the disposer that unregisters the provider.',
-      },
-      {
-        signature: 'registerFetchProvider(provider: WebFetchProvider): () => void',
-        description: 'Register a fetch provider. Throws WebError `WEB_DUPLICATE_PROVIDER` if its id is already registered for fetch. Returns a disposer; disposed with the calling fiber.',
-        parameters: [{ name: 'provider', description: 'the provider; its `id` is the registry key.' }],
-        returns: 'the disposer that unregisters the provider.',
-      },
-      {
-        signature: 'async search(request: WebSearchRequest, signal?: AbortSignal): Promise<WebSearchResult>',
-        description: 'Run one search through the selected provider. Resolves the provider at call time with the selection rules above; throws WebError when the capability cannot run. The seam enforces `request.maxResults` on the result: if the provider over-returns, `sources[]` is truncated and `truncated` set.',
-        parameters: [{ name: 'request', description: 'the query and optional result limit.' }, { name: 'signal', description: 'optional cancellation signal forwarded to the provider.' }],
-        returns: 'the provider\'s results, capped to `request.maxResults`.',
-      },
-      {
-        signature: 'async fetch(request: WebFetchRequest, signal?: AbortSignal): Promise<WebFetchResult>',
-        description: 'Retrieve one URL through the selected provider. Resolves the provider at call time with the selection rules above; throws WebError when the capability cannot run. A non-2xx response is a result, not a throw.',
-        parameters: [{ name: 'request', description: 'the URL plus retrieval options.' }, { name: 'signal', description: 'optional cancellation signal forwarded to the provider.' }],
-        returns: 'the retrieval outcome; non-2xx responses resolve descriptively.',
-      },
-    ],
-  },
-  {
     key: 'webApp',
     summary: 'The Web GUI this process serves, provided by the `web-runtime` row.',
     description: 'The Web GUI this process serves, provided by the `web-runtime` row.',
@@ -853,22 +704,6 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
 
 /** Every harness event, sorted by name. */
 export const EVENT_API: readonly EventApiEntry[] = [
-  {
-    name: 'agent/created',
-    mode: 'emit',
-    signature: '\'agent/created\'(payload: { agent: Agent; source?: unknown; signal?: AbortSignal }): undefined | Promise<undefined>',
-    summary: 'An agent entered the live registry.',
-    description: 'An agent entered the live registry. Emitted by the registry owner so file-reference listeners can attach pending mentions to the agent.',
-    parameters: [{ name: 'payload', description: 'the created agent plus its registration source and cancellation signal.' }],
-  },
-  {
-    name: 'agent/disposed',
-    mode: 'emit',
-    signature: '\'agent/disposed\'(payload: { agent: Agent }): void',
-    summary: 'An agent left the live registry.',
-    description: 'An agent left the live registry. Listeners should discard cached file-reference state owned by that agent.',
-    parameters: [{ name: 'payload', description: 'the disposed agent.' }],
-  },
   {
     name: 'app-boot/config-reload',
     mode: 'emit',
@@ -976,14 +811,6 @@ export const EVENT_API: readonly EventApiEntry[] = [
   {
     name: 'session/event',
     mode: 'emit',
-    signature: '\'session/event\'(session: { readonly id: string }, event: { readonly type: string }): void',
-    summary: 'A session bus event was observed on the local face.',
-    description: 'A session bus event was observed on the local face. In the slim host the upstream session bus was cut, so this declaration is a stand-in that keeps listener signatures compiling; it never fires.',
-    parameters: [{ name: 'session', description: 'the owning session.' }, { name: 'event', description: 'the observed bus event.' }],
-  },
-  {
-    name: 'session/event',
-    mode: 'emit',
     signature: '\'session/event\': ( session: { readonly id: SessionId }, event: { readonly type: string; readonly data: { readonly mode?: SandboxMode } }, ) => void',
     summary: 'A session bus event observed by the PTC call face, carrying the sandbox-mode change that rebinds in-flight calls.',
     description: 'A session bus event observed by the PTC call face, carrying the sandbox-mode change that rebinds in-flight calls. Stand-in kept from the cut dsh-session bus: the declaration stays so listener types compile, but the event never fires in the slim host.',
@@ -1058,10 +885,6 @@ export const EVENT_API: readonly EventApiEntry[] = [
 /** Shapes of every exported type the Service and Event signatures reference (transitively), sorted by name. */
 export const TYPE_API: readonly TypeApiEntry[] = [
   {
-    name: 'AgentResolver',
-    declaration: 'export type AgentResolver = (sessionId: SessionId) => Promise<Agent>;',
-  },
-  {
     name: 'ApiKeyRecord',
     declaration: 'export interface ApiKeyRecord {\n    readonly kind: \'api-key\';\n    readonly key?: string;\n    readonly env?: Readonly<Record<string, string>>;\n}',
   },
@@ -1084,10 +907,6 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'ChangeResult',
     declaration: 'export interface ChangeResult {\n    changed: boolean;\n    application: \'applied\' | \'restart-required\' | \'overridden\' | \'failed\' | \'cancelled\';\n    restartReason?: RestartReason;\n    stage: \'install\' | \'enable\' | \'remove\';\n    target: string;\n    enabled?: boolean;\n    error?: ManagementError;\n    warnings?: string[];\n    packageResult?: PackageResult;\n    bundle?: string;\n    version?: string;\n    pendingBuilds?: string[];\n    approvedBuilds?: string[];\n    registries?: Registry[];\n    failedAt?: \'registry\' | \'spec-host\';\n}',
-  },
-  {
-    name: 'ClientArtifactBaseline',
-    declaration: 'export interface ClientArtifactBaseline {\n    readonly path: string;\n    readonly mtimeMs: number;\n    readonly ctimeMs: number;\n    readonly size: number;\n}',
   },
   {
     name: 'ConnectionAdmission',
@@ -1226,32 +1045,12 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface DynamicCordisRunRequest {\n    requestId: ApprovalRequestId;\n    agentId: SessionId;\n    pluginId: CordisDynamicPluginId;\n    packageId: CordisDynamicPackageId;\n    mode: CordisDynamicRunMode;\n    name: string;\n    purpose: string;\n    requiresApproval: boolean;\n}',
   },
   {
-    name: 'EncodedFileUploadRequest',
-    declaration: 'export interface EncodedFileUploadRequest {\n    readonly data: string;\n    readonly name?: string;\n}',
-  },
-  {
-    name: 'FileAttachmentRef',
-    declaration: 'export interface FileAttachmentRef {\n    attachmentId: string;\n    name: string;\n    bytes: number;\n}',
-  },
-  {
     name: 'FileDiff',
     declaration: 'export interface FileDiff {\n    path: string;\n    oldText: string | null;\n    newText: string;\n}',
   },
   {
     name: 'FileLocation',
     declaration: 'export interface FileLocation {\n    path: string;\n    line?: number;\n}',
-  },
-  {
-    name: 'FileReferenceCandidate',
-    declaration: 'export interface FileReferenceCandidate {\n    path: string;\n    kind: \'file\' | \'directory\';\n}',
-  },
-  {
-    name: 'FileUploadReceiptId',
-    declaration: 'export type FileUploadReceiptId = Branded<\'file-upload-receipt-id\'>;',
-  },
-  {
-    name: 'FileUploadValue',
-    declaration: 'export interface FileUploadValue {\n    readonly receiptId: FileUploadReceiptId;\n    readonly file: FileAttachmentRef;\n}',
   },
   {
     name: 'GatewayRemoteAccessRequest',
@@ -1472,10 +1271,6 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'ProfilePnpmInvocation',
     declaration: 'export interface ProfilePnpmInvocation {\n    readonly command: string;\n    readonly args: readonly string[];\n    readonly env: Readonly<Record<string, string>>;\n}',
-  },
-  {
-    name: 'PromptFileBinding',
-    declaration: 'export interface PromptFileBinding extends Disposable {\n    commit(): void;\n}',
   },
   {
     name: 'PtcDispatchLog',
@@ -1814,42 +1609,6 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface TypertTypeModel {\n    readonly name: string;\n    readonly declaration: string;\n}',
   },
   {
-    name: 'WebBootBatch',
-    declaration: 'export interface WebBootBatch {\n    phase: WebBootBatchPhase;\n    url: string;\n    rev: string;\n    entries: string[];\n}',
-  },
-  {
-    name: 'WebBootBatchPhase',
-    declaration: 'export type WebBootBatchPhase = \'bootstrap\' | \'application\';',
-  },
-  {
-    name: 'WebBootEntry',
-    declaration: 'export interface WebBootEntry {\n    id: string;\n    url: string;\n    rev: string;\n    inject?: string[];\n    immediately?: boolean;\n    external?: string[];\n}',
-  },
-  {
-    name: 'WebBootGraph',
-    declaration: 'export interface WebBootGraph {\n    rev: string;\n    release?: WebBootRelease;\n    entries: WebBootEntry[];\n    batches: WebBootBatch[];\n}',
-  },
-  {
-    name: 'WebBootRelease',
-    declaration: 'export interface WebBootRelease {\n    version: string;\n    commit?: string;\n}',
-  },
-  {
-    name: 'WebFetchBody',
-    declaration: 'export type WebFetchBody = {\n    readonly kind: \'html\';\n    readonly content: string;\n} | {\n    readonly kind: \'text\';\n    readonly content: string;\n};',
-  },
-  {
-    name: 'WebFetchProvider',
-    declaration: 'export interface WebFetchProvider {\n    readonly id: string;\n    available(): boolean;\n    fetch(request: WebFetchRequest, signal?: AbortSignal): Promise<WebFetchResult>;\n}',
-  },
-  {
-    name: 'WebFetchRequest',
-    declaration: 'export interface WebFetchRequest {\n    readonly url: string;\n}',
-  },
-  {
-    name: 'WebFetchResult',
-    declaration: 'export interface WebFetchResult {\n    readonly url: string;\n    readonly statusCode: number;\n    readonly body: WebFetchBody;\n    readonly truncated: boolean;\n}',
-  },
-  {
     name: 'WebFetchResultView',
     declaration: 'export interface WebFetchResultView {\n    card: \'web\';\n    kind: \'fetch\';\n    title?: string;\n    url: string;\n    statusCode: number;\n    truncated: boolean;\n}',
   },
@@ -1866,24 +1625,8 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type WebRouteKind = \'exact\' | \'prefix\';',
   },
   {
-    name: 'WebSearchProvider',
-    declaration: 'export interface WebSearchProvider {\n    readonly id: string;\n    available(): boolean;\n    search(request: WebSearchRequest, signal?: AbortSignal): Promise<WebSearchResult>;\n}',
-  },
-  {
-    name: 'WebSearchRequest',
-    declaration: 'export interface WebSearchRequest {\n    readonly query: string;\n    readonly maxResults?: number;\n}',
-  },
-  {
-    name: 'WebSearchResult',
-    declaration: 'export interface WebSearchResult {\n    readonly content?: string;\n    readonly sources: readonly WebSearchSource[];\n    readonly truncated: boolean;\n}',
-  },
-  {
     name: 'WebSearchResultView',
     declaration: 'export interface WebSearchResultView {\n    card: \'web\';\n    kind: \'search\';\n    title?: string;\n    sources: WebSource[];\n    answer?: string;\n    truncated: boolean;\n}',
-  },
-  {
-    name: 'WebSearchSource',
-    declaration: 'export interface WebSearchSource {\n    readonly url: string;\n    readonly title?: string;\n    readonly snippet?: string;\n    readonly publishedAt?: string;\n}',
   },
   {
     name: 'WebSource',

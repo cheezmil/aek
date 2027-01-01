@@ -12,7 +12,7 @@ import type { DshBundleManifest } from '../packages/boot/app-boot/src/profile.ts
 import { assertNever } from '../packages/util/values/src/index.ts'
 import { isAgentPresetEntry, isCordisGroupEntry, loadCordisConfig } from './cordis-yaml.ts'
 import { PRODUCT_PACKAGE_POLICY, type ProductPackagePolicy } from './product-package-policy.ts'
-import { collectRuntimeLocalSourceSpecifiers, collectRuntimeSourceSpecifiers } from './verify-client-packages.ts'
+import { collectRuntimeLocalSourceSpecifiers, collectRuntimeSourceSpecifiers } from './verify-source-specifiers.ts'
 
 const PROFILE_SOURCE = 'packages/boot/app-boot/src/profile.ts'
 const ON_DEMAND_SOURCE = 'packages/boot/app-boot/src/official-bundle-packages.ts'

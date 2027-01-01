@@ -7,7 +7,7 @@
  * @module aek-websearch/adapters/http
  */
 
-import { WebError } from '@deepseek-ai/dsh-web'
+import { WebError } from '../web-contract.ts'
 
 /** Attribution header sent on every upstream request. Bump with the package version. */
 const USER_AGENT = 'aek-websearch/0.1.11'

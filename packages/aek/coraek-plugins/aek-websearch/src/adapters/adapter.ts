@@ -7,7 +7,7 @@
  * @module aek-websearch/adapters/adapter
  */
 
-import type { WebSearchResult } from '@deepseek-ai/dsh-web'
+import type { WebSearchResult } from '../web-contract.ts'
 import type { SearchProviderKind } from '../types.ts'
 
 /** The contract every provider adapter implements. */

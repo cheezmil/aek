@@ -7,7 +7,6 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { officialClientBuildEnvironment, writeClientBuildRecord } from '../client-build-environment.ts'
 import { runGate, type Gate } from '../run-gates.ts'
 import { removeFixtureSafely } from '../test-fixture-cleanup.ts'
 import { releaseFamily, tarballName } from './families.ts'
@@ -28,7 +27,6 @@ function pnpmJavaScriptEntry(): string {
 }
 const pnpmEntry = pnpmJavaScriptEntry()
 const roots: string[] = []
-const commit = 'abcdef0'
 
 // pnpm >= 12 (native executor) serializes recursive pack lifecycle scripts
 // regardless of --workspace-concurrency, so the overlap-barrier test (which
@@ -80,7 +78,7 @@ function packGate(root: string, args: string[] = []): Gate {
     command: process.execPath,
     args: [pnpmEntry, '--dir', root, 'exec', process.execPath, '--import', tsxHook, packScript, '--family', 'vendor', '--out', 'packed', ...args],
     env: {
-      npm_execpath: pnpmEntry, DSH_PACK_FIXTURE: root, DSH_CLIENT_COMMIT_HASH: commit,
+      npm_execpath: pnpmEntry, DSH_PACK_FIXTURE: root,
       // pnpm >= 12 (native executor) triggers an implicit dependency-verification
       // install on `pnpm exec`, which runs `prepare` lifecycle hooks on every
       // workspace project and writes hooks.log even when no pack occurs. Disable
@@ -353,7 +351,6 @@ describe('release pack CLI', () => {
     packageFixture(root, 'packages/util/zebra', '@deepseek-ai/zebra', { files: ['lib/index.js', 'src/index.ts'] })
     write(join(root, 'packages/util/zebra/src/index.ts'), 'export const source = 1\n')
     write(join(root, 'apps/web/dist/index.html'), '<main></main>')
-    writeClientBuildRecord(root, officialClientBuildEnvironment(root, { DSH_CLIENT_COMMIT_HASH: commit }))
 
     const result = await runPack(root, ['--family', 'dsh', '--concurrency', '8'])
 
@@ -368,7 +365,6 @@ describe('release pack CLI', () => {
       const root = fixture()
       packageFixture(root, 'packages/util/probe', '@deepseek-ai/dsh-probe', { [section]: { '@deepseek-ai/dsh-library': '^1.2.3' } })
       write(join(root, 'apps/web/dist/index.html'), '<main></main>')
-      writeClientBuildRecord(root, officialClientBuildEnvironment(root, { DSH_CLIENT_COMMIT_HASH: commit }))
       const result = await runPack(root, ['--family', 'dsh'])
       expect(result.status).not.toBe(0)
       expect(result.stderr).toContain(`packed ${section}.@deepseek-ai/dsh-library must equal 1.2.3`)

@@ -5,28 +5,28 @@
  * implies no access to any other.
  * @module @deepseek-ai/dsh-typert-protocol/remote-access
  */
-import type { TypertResourceId, TypertResourceKind, TypertResourceMap } from './types.ts'
+import type { TypertResourceId, TypertResourceKind, TypertResourceMap } from './types.ts';
 /** One resource kind: the built-in `global` kind or a declared kind. */
-export type RemoteAccessResourceKind = 'global' | TypertResourceKind
+export type RemoteAccessResourceKind = 'global' | TypertResourceKind;
 /**
  * One resource a call or forwarded event touches: `global`, or one identity
  * of a declared kind. Identities are wire values, read before any lookup
  * resolves or validates them.
  */
 export type RemoteAccessResource = {
-  readonly kind: 'global'
+    readonly kind: 'global';
 } | {
-  [Kind in TypertResourceKind]: {
-    readonly kind: Kind
-    readonly id: TypertResourceId<TypertResourceMap[Kind]>
-  };
-}[TypertResourceKind]
+    [Kind in TypertResourceKind]: {
+        readonly kind: Kind;
+        readonly id: TypertResourceId<TypertResourceMap[Kind]>;
+    };
+}[TypertResourceKind];
 /**
  * The resource variant of one kind: `{ kind: 'global' }` for `global`, else
  * that kind with its identity.
  * @template K - the resource kind to select.
  */
 export type RemoteAccessResourceOf<K extends RemoteAccessResourceKind> = Extract<RemoteAccessResource, {
-  readonly kind: K
-}>
+    readonly kind: K;
+}>;
 //# sourceMappingURL=remote-access.d.ts.map

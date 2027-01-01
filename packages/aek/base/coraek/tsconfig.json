@@ -1,5 +1,5 @@
 {
-  "extends": "../../../../tsconfig.base.client.json",
+  "extends": "../../../../tsconfig.base.json",
   "compilerOptions": {
     "rootDir": "src",
     "outDir": "lib/types"
@@ -23,16 +23,10 @@
       "path": "../../../../vendor/cosmokit"
     },
     {
-      "path": "../../../client/ui-renderer"
+      "path": "../../../client/connection/tsconfig.host.json"
     },
     {
-      "path": "../../../client/ui-primitives"
-    },
-    {
-      "path": "../../../client/ui-sidebar"
-    },
-    {
-      "path": "../../../client/ui-slots"
+      "path": "../../../host/webserver"
     }
   ]
 }

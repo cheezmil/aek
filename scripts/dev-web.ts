@@ -67,19 +67,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { execa } from 'execa'
 import { build } from 'tsdown'
 import type { TsdownBundle } from 'tsdown'
-import {
-  CLIENT_BUILD_PROFILE_SELECTOR,
-  clientBuildProcessEnvironment,
-  repositoryClientBuildEnvironment,
-} from './client-build-environment.ts'
 import { pnpmInvocation } from './pnpm-invocation.ts'
 import { buildFlagsEnv } from './aek/build-flags.mjs'
 import { devAutoReloadForSlot, writeDevReloadStampForSlot } from './aek/dev-auto-reload.mjs'
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url))
-
-/** Client-face type emit feeding every tsdown lib entry in the watch set. */
-const CLIENT_TYPE_PROGRAM = 'tsconfig.client.json'
 
 /** Console-app workspace whose dist `aek web` serves (B2: the standalone aek-web console, not the dsh shell). */
 const CONSOLE_PACKAGE = '@cheezmil/aek-web'
@@ -89,19 +81,6 @@ const CONSOLE_PACKAGE = '@cheezmil/aek-web'
  * shell's module graph, so it is not a dev-loop artifact.
  */
 const TEST_INFRASTRUCTURE_PREFIX = 'packages/test-support/'
-
-/**
- * Sample one local public environment for every long-lived watcher stage.
- * @param root - repository root supplying version and Git metadata.
- * @param environment - watcher launch environment supplying public extensions.
- * @returns process environment shared by tsdown and spawned watcher stages.
- */
-export function devWebBuildEnvironment(
-  root: string,
-  environment: NodeJS.ProcessEnv = process.env,
-): NodeJS.ProcessEnv {
-  return clientBuildProcessEnvironment(environment, repositoryClientBuildEnvironment(root, environment))
-}
 
 /** Resolved `dev-web` command line: the script's own flags plus the arguments forwarded to `aek web`. */
 export interface DevWebArguments {
@@ -659,31 +638,9 @@ if (isMain && process.env[WATCH_CHILD_ENV] === '1') {
     process.exit(1)
   }
 
-  const buildEnvironment = devWebBuildEnvironment(repoRoot, process.env)
-  for (const name of Object.keys(process.env)) {
-    if (name === CLIENT_BUILD_PROFILE_SELECTOR || name.startsWith('DSH_CLIENT_')) {
-      Reflect.deleteProperty(process.env, name)
-    }
-  }
-  for (const [name, value] of Object.entries(buildEnvironment)) {
-    if (name.startsWith('DSH_CLIENT_') && value !== undefined) process.env[name] = value
-  }
-
   const watchDirs = resolveWatchDirs()
   if (watchDirs === null) process.exit(1)
   const { pluginDirs, libraryDirs } = watchDirs
-
-  // tsc has no polling interval flag, so `--poll` selects its fixed-interval
-  // watchers rather than an interval. Dropping that translation leaves tsc
-  // natively watching on a network mount where inotify never fires: it stops
-  // re-emitting lib/types, and the two later stages then rebuild forever from
-  // stale input without printing anything.
-  spawnStage(supervisor, `tsc -b ${CLIENT_TYPE_PROGRAM} --watch`, 'tsc', [
-    '-b', CLIENT_TYPE_PROGRAM, '--watch', '--preserveWatchOutput',
-    ...options.pollInterval !== undefined
-      ? ['--watchFile', 'fixedPollingInterval', '--watchDirectory', 'fixedPollingInterval']
-      : [],
-  ], true)
 
   // The tsdown initial build must finish before the dist watcher starts so
   // vite's first build reads current lib bundles rather than whatever the
@@ -740,7 +697,7 @@ if (isMain && process.env[WATCH_CHILD_ENV] === '1') {
         `dev-web: watching ${String(pluginDirs.length)} client plugin packages`
         + ` and ${String(libraryDirs.length)} statically linked library packages`
         + (options.pollInterval !== undefined ? ` (polling ${String(options.pollInterval)}ms)` : '')
-        + `, plus tsc -b ${CLIENT_TYPE_PROGRAM} and the ${CONSOLE_PACKAGE} dist build`
+        + `, plus the ${CONSOLE_PACKAGE} dist build`
         + (options.serve ? ', serving through aek web' : '')
         + ':\n  '
         + [...pluginDirs, ...libraryDirs].join('\n  '),

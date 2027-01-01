@@ -17,7 +17,7 @@ import { isAgentPresetEntry, isCordisGroupEntry, loadCordisConfig } from './cord
 import {
   collectRuntimeLocalSourceSpecifiers,
   collectRuntimeSourceSpecifiers,
-} from './verify-client-packages.ts'
+} from './verify-source-specifiers.ts'
 
 import { isExperimentalPackageName } from './experimental-package-policy.ts'
 // The independently published entry package owns platform-engine dependencies.

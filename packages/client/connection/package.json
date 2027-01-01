@@ -18,23 +18,11 @@
       "types": "./lib/types/index.d.ts",
       "default": "./lib/index.js"
     },
-    "./client": {
-      "types": "./lib/types/client/index.d.ts",
-      "node": "./lib/client.node.js",
-      "browser": "./lib/client.browser.js",
-      "default": "./lib/client.browser.js"
-    },
     "./src/*": "./src/*",
     "./package.json": "./package.json",
     "./locale/*.json": "./locale/*.json"
   },
-  "dsh": {
-    "client": {
-      "inject": [],
-      "platform": "web",
-      "immediately": true
-    }
-  },
+  "dsh": {},
   "license": "MIT",
   "dependencies": {
     "@deepseek-ai/dsh-credentials": "workspace:*",
@@ -44,8 +32,6 @@
   "files": [
     "locale/*.json",
     "lib/index.js",
-    "lib/client.browser.js",
-    "lib/client.node.js",
     "lib/types/**/*.d.ts"
   ],
   "peerDependencies": {

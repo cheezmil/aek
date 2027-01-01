@@ -14,7 +14,7 @@
  */
 
 import type { Context } from '@cheezmil/coraek/types'
-import type { WebSearchProvider } from '@deepseek-ai/dsh-web'
+import type { WebSearchProvider } from './web-contract.ts'
 import type { AggregatedSearchConfig } from './types.ts'
 import { AggregatedSearchProvider, AGGREGATED_PROVIDER_ID } from './provider.ts'
 import { Config } from './config.ts'
@@ -31,7 +31,7 @@ export { Config, AGGREGATED_PROVIDER_ID }
 /**
  * Minimal AEK-side contract for the dsh `ctx.web` seam.
  *
- * `@deepseek-ai/dsh-web` augments cordis' `Context` with `web`, but that
+ * ./web-contract.ts augments cordis' `Context` with `web`, but that
  * augmentation does not reach the `Context` re-exported by
  * `@cheezmil/coraek/types` in this package's compilation: the repo tsconfig
  * maps `@deepseek-ai/cordis` to `vendor/cordis/src`, while coraek and the

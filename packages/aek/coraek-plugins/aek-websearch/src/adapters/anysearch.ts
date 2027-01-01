@@ -7,8 +7,8 @@
  * @module aek-websearch/adapters/anysearch
  */
 
-import { WebError } from '@deepseek-ai/dsh-web'
-import type { WebSearchResult, WebSearchSource } from '@deepseek-ai/dsh-web'
+import { WebError } from '../web-contract.ts'
+import type { WebSearchResult, WebSearchSource } from '../web-contract.ts'
 import type { SearchAdapter } from './adapter.ts'
 import { KIND_DEFAULT_BASE_URL } from '../defaults.ts'
 import { jsonRequest, optionalText } from './http.ts'

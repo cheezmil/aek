@@ -9,17 +9,8 @@
  * the Typert declarations that Client compilation imports, without bundling.
  */
 
-import { rmSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import {
-  CLIENT_BUILD_RECORD_PATH,
-  CLIENT_BUILD_PROFILE_SELECTOR,
-  clientBuildProcessEnvironment,
-  repositoryClientBuildEnvironment,
-  resolveClientBuildEnvironment,
-  writeClientBuildRecord,
-} from './client-build-environment.ts'
 import { aggregateBuildArgs, aggregateCheckArgs, contractSteps, libraryBuildSteps } from './compile-referenced-projects.ts'
 import type { LibraryStep } from './compile-referenced-projects.ts'
 import { pnpmCommand } from './release/process.ts'
@@ -91,7 +82,7 @@ export function buildGates(
   const gates: Gate[] = []
   if (scope === 'complete' || scope === 'artifacts') {
     gates.push(pnpmGate('native', 'native addon', ['run', 'build:native-system'], [], env))
-    for (const step of libraryBuildSteps(root, 'all')) {
+    for (const step of libraryBuildSteps(root, 'host')) {
       gates.push(libraryGate(step, step.id === 'host-src' ? ['native'] : step.needs, env))
     }
     // B2: the old `apps/web` dsh shell is deleted, so there is no `build:web`
@@ -100,10 +91,10 @@ export function buildGates(
     // run build`) and by the release bootstrap — not by this gate graph.
   }
   if (scope === 'typecheck') {
-    for (const step of contractSteps(root, 'all')) gates.push(libraryGate(step, step.needs, env))
+    for (const step of contractSteps(root, 'host')) gates.push(libraryGate(step, step.needs, env))
   }
   if (scope !== 'artifacts') {
-    for (const face of ['host', 'client'] as const) {
+    for (const face of ['host'] as const) {
       gates.push({
         id: `${face}-check`,
         label: `${face} aggregate check`,
@@ -143,22 +134,12 @@ function pnpmGate(
   return { id, label, displayCommand: `pnpm ${args.join(' ')}`, command, args: [...prefix, ...args], needs: [...needs], env }
 }
 
-/**
- * Express a complete child environment as an overlay on the parent environment.
- * @param parent - Environment the gate executor merges the overlay into.
- * @param child - Complete environment every step must observe.
- * @returns `child` plus an `undefined` entry for each parent key it omits.
- */
-function environmentOverlay(parent: NodeJS.ProcessEnv, child: NodeJS.ProcessEnv): Record<string, string | undefined> {
-  return { ...Object.fromEntries(Object.keys(parent).map(name => [name, undefined])), ...child }
-}
-
 async function main(): Promise<number> {
   // tsdown.config.ts loads only through Node type stripping (`--config-loader native`); this names the cause before tsdown fails.
   if (!process.features.typescript) {
     throw new Error('build: Node.js TypeScript type stripping is unavailable in this Node.js process; remove --no-experimental-strip-types from NODE_OPTIONS or use a Node.js build with TypeScript support')
   }
-  const { scope, profile } = parseBuildArguments(process.argv.slice(2))
+  const { scope } = parseBuildArguments(process.argv.slice(2))
   const root = resolve(import.meta.dirname, '..')
   const name = scope === 'complete' ? 'build' : scope === 'typecheck' ? 'typecheck' : `build:${scope}`
   const budget = defaultParallelism()
@@ -171,18 +152,8 @@ async function main(): Promise<number> {
     return runAggregate(name, gates, workers(gates))
   }
 
-  const repositoryEnvironment = repositoryClientBuildEnvironment(root, process.env)
-  const clientEnvironment = resolveClientBuildEnvironment(repositoryEnvironment, profile ?? process.env[CLIENT_BUILD_PROFILE_SELECTOR])
-  const environment = environmentOverlay(process.env, clientBuildProcessEnvironment(process.env, clientEnvironment))
-  rmSync(resolve(root, CLIENT_BUILD_RECORD_PATH), { force: true })
-  const gates = buildGates(root, scope, environment)
-  const exitCode = await runAggregate(name, gates, workers(gates))
-  if (exitCode !== 0) return exitCode
-  const record = writeClientBuildRecord(root, clientEnvironment)
-  console.log(
-    `build: recorded ${String(record.artifacts.fileCount)} client artifact(s) with ${String(Object.keys(record.environment).length)} public value(s)`,
-  )
-  return 0
+  const gates = buildGates(root, scope)
+  return runAggregate(name, gates, workers(gates))
 }
 
 if (import.meta.main) process.exitCode = await main()

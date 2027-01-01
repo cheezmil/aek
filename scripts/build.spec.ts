@@ -9,9 +9,6 @@ const artifactGraph = {
   'native': [],
   'host-src': ['native'],
   'host-bundle': ['host-src'],
-  'desktop-bundle': ['host-bundle'],
-  'client-src': ['desktop-bundle'],
-  'client-bundle': ['client-src'],
 }
 
 function graph(gates: ReturnType<typeof buildGates>): Record<string, string[] | undefined> {
@@ -64,10 +61,9 @@ describe('repository build steps', () => {
 
   it('checks both aggregate programs without artifact predecessors', () => {
     const gates = buildGates(root, 'check')
-    expect(graph(gates)).toEqual({ 'host-check': [], 'client-check': [] })
+    expect(graph(gates)).toEqual({ 'host-check': [] })
     expect(gates.map(gate => gate.args.slice(-2))).toEqual([
       ['-p', 'tsconfig.host.json'],
-      ['-p', 'tsconfig.client.json'],
     ])
   })
 
@@ -75,7 +71,6 @@ describe('repository build steps', () => {
     expect(graph(buildGates(root, 'complete'))).toEqual({
       ...artifactGraph,
       'host-check': ['host-src'],
-      'client-check': ['client-src'],
     })
   })
 
@@ -84,14 +79,11 @@ describe('repository build steps', () => {
     expect(graph(gates)).toEqual({
       'host-src': [],
       'host-typert': [],
-      'client-src': ['host-src', 'host-typert'],
       'host-check': ['host-src'],
-      'client-check': ['client-src'],
     })
     expect(gates.find(gate => gate.id === 'host-typert')?.args.at(-1)).toBe(resolve(root, 'scripts/generate-typert.ts'))
     expect(gates.filter(gate => gate.id.endsWith('-check')).map(gate => gate.args.slice(-2))).toEqual([
       ['-b', 'tsconfig.host.json'],
-      ['-b', 'tsconfig.client.json'],
     ])
   })
 

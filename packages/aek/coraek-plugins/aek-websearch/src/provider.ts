@@ -15,8 +15,8 @@
  * @module aek-websearch/provider
  */
 
-import { WebError } from '@deepseek-ai/dsh-web'
-import type { WebSearchProvider, WebSearchRequest, WebSearchResult } from '@deepseek-ai/dsh-web'
+import { WebError } from './web-contract.ts'
+import type { WebSearchProvider, WebSearchRequest, WebSearchResult } from './web-contract.ts'
 import { ADAPTERS } from './adapters/index.ts'
 import { DEFAULT_KEY_REF } from './config.ts'
 import { keyRefLabel, parseApiKeys } from './keys.ts'

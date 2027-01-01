@@ -6,15 +6,12 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import type { Context, Plugin } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/cordis-plugin-loader'
-import type { WebBootGraph } from '@deepseek-ai/dsh-client-modules/client'
-import type {} from '@deepseek-ai/dsh-client-modules'
 
-/** Observed Loader entries, registered plugin instances, loaded modules, and delivered Client entries. */
+/** Observed Loader entries, registered plugin instances, and loaded modules. */
 export interface RuntimeRoster {
   entries: Array<{ id: string; name: string; state: number | undefined }>
   plugins: Array<{ name: string; owner: string | undefined; state: number; modules: string[] }>
   modules: string[]
-  client: WebBootGraph
 }
 
 /**
@@ -72,6 +69,5 @@ export function runtimeRoster(ctx: Context): RuntimeRoster {
       modules: callbacks.get(runtime.callback) ?? [],
     }))),
     modules: [...modules].sort(),
-    client: ctx.clientModules.graph(),
   }
 }

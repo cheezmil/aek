@@ -20,7 +20,7 @@ import {
   collectRuntimeLocalSourceSpecifiers,
   collectRuntimeSourcePackageUses,
   collectSourcePackageUses,
-} from './verify-client-packages.ts'
+} from './verify-source-specifiers.ts'
 
 const GATE = 'verify-package-dependencies'
 const CORDIS = '@deepseek-ai/cordis'

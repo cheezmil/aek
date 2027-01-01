@@ -2,10 +2,6 @@
   {
     insert: [
       {
-        id: 'file-reference-local',
-        name: '@deepseek-ai/dsh-file-reference-local',
-      },
-      {
         id: 'plugin-inventory',
         name: '@deepseek-ai/dsh-host-plugin-inventory',
       },
@@ -72,14 +68,6 @@
         name: '@deepseek-ai/dsh-harness-dev-context',
       },
       {
-        id: 'client-hmr',
-        name: '@deepseek-ai/dsh-client-hmr',
-      },
-      {
-        id: 'modules',
-        name: '@deepseek-ai/dsh-client-modules',
-      },
-      {
         id: 'credentials',
         name: '@deepseek-ai/dsh-credentials-local',
       },
@@ -97,52 +85,8 @@
         },
       },
       {
-        id: 'file-upload',
-        name: '@deepseek-ai/dsh-client-file-upload',
-      },
-      {
         id: 'api-remotes',
         name: '@deepseek-ai/dsh-api-remotes',
-      },
-      {
-        id: 'cordis-client-runner',
-        name: '@deepseek-ai/dsh-cordis-client-runner',
-      },
-      {
-        id: 'locale',
-        name: '@deepseek-ai/dsh-client-locale',
-      },
-      {
-        id: 'shortcuts',
-        name: '@deepseek-ai/dsh-client-shortcuts',
-      },
-      {
-        id: 'ui-theme',
-        name: '@deepseek-ai/dsh-client-ui-theme',
-      },
-      {
-        id: 'ui-layout',
-        name: '@deepseek-ai/dsh-client-ui-layout',
-      },
-      {
-        id: 'ui-renderer',
-        name: '@deepseek-ai/dsh-client-ui-renderer',
-      },
-      {
-        id: 'ui-sidebar',
-        name: '@deepseek-ai/dsh-client-ui-sidebar',
-      },
-      {
-        id: 'ui-settings',
-        name: '@deepseek-ai/dsh-client-ui-settings',
-      },
-      {
-        id: 'ui-plugin-manager',
-        name: '@deepseek-ai/dsh-client-ui-plugin-manager',
-      },
-      {
-        id: 'resources',
-        name: '@deepseek-ai/dsh-client-resources',
       },
     ],
   },

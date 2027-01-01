@@ -245,9 +245,10 @@ describe('shipped locale dictionaries', () => {
     // Guard the discovery itself: an empty or narrowed sweep would pass every
     // assertion below while checking nothing. 336 was the post-slim-r5b count
     // (the cut packages' dictionaries left with them); 326 the post plugin-market
-    // count; 302 is the current count after this round's six dead-package
-    // deletions, so the guard sits just under it.
-    expect(files.length).toBeGreaterThan(301)
+    // count; 302 after the six dead-package deletions; 145 is the current count
+    // after the slim-r5e client-family deletions (independently re-counted), so
+    // the guard sits just under it.
+    expect(files.length).toBeGreaterThan(144)
 
     // Pair within a file first; a dictionary whose counterpart is not in the
     // same module then pairs with a sibling in the same directory. Both shapes
@@ -304,12 +305,16 @@ describe('shipped locale dictionaries', () => {
     }
 
     // The paired-dictionary count tracks the shipped locale surface, which
-    // shrinks when whole packages are removed (minimal-console slim round), so a
-    // fixed "only grows" floor is no longer safe. The guard only needs to catch
-    // a discovery or pairing collapse (the set dropping to nothing), which would
-    // hide real asymmetry — not a fixed historical floor. Post-slim-r5b the
-    // paired count is 6, so the guard sits just under it.
-    expect(comparedPairs).toBeGreaterThan(5)
+    // shrinks when whole packages are removed (minimal-console slim rounds), so
+    // a fixed "only grows" floor is no longer safe. Post-slim-r5b the six
+    // paired inline dictionaries lived in the client-family packages; the
+    // slim-r5e client-family deletion removed them, leaving the two-level
+    // packages/*/*/src domain with zero inline TS locale dictionaries (the
+    // per-package JSON locale/*.json dictionaries are outside this gate's
+    // TS-source sweep). The guard pins the known-correct surface so a
+    // re-addition is deliberate: raise the floor when a package ships pairs
+    // again, and the key-symmetry check above takes over.
+    expect(comparedPairs).toBe(0)
     expect(problems).toEqual([])
   })
 })

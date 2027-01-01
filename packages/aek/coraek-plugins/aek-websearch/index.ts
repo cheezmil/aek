@@ -10,7 +10,6 @@
  */
 
 import type { Context } from '@cheezmil/coraek/types'
-import type {} from '@deepseek-ai/dsh-web'
 import { resolveConfig, snapshotsOf } from './config.ts'
 import type { AggregatedPluginConfig } from './config.ts'
 import { AggregatedSearchProvider } from './provider.ts'
