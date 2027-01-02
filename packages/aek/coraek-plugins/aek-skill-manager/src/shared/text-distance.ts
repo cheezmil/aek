@@ -5,7 +5,7 @@
  */
 
 /** Levenshtein edit distance, case-insensitive — suggestion quality, not exactness. */
-export function editDistance(a: string, b: string): number {
+function editDistance(a: string, b: string): number {
   const left = a.toLowerCase()
   const right = b.toLowerCase()
   // Single-row DP: row[j] = distance(left, right.slice(0, j)).

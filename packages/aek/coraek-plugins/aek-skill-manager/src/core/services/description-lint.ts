@@ -7,7 +7,7 @@
  * deterministic, report-only.
  */
 
-export type LintSeverity = 'error' | 'warn'
+type LintSeverity = 'error' | 'warn'
 export type LintRule = 'missing' | 'too-long' | 'xml-tag' | 'name-format' | 'no-trigger' | 'point-of-view' | 'vague'
 export type LintFinding = { rule: LintRule; severity: LintSeverity; message: string; fix: string }
 export type DescriptionLint = { skill: string; chars: number; score: number; findings: LintFinding[] }

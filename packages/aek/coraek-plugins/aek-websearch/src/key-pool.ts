@@ -513,7 +513,7 @@ export class KeyPool {
  * @param failures - failure count AFTER the just-recorded failure.
  * @returns the cooldown window in milliseconds.
  */
-export function transientCooldownMs(failures: number): number {
+function transientCooldownMs(failures: number): number {
   const step = Math.max(1, Math.min(failures, 12))
   return Math.min(60_000 * 5 ** (step - 1), 3_600_000)
 }

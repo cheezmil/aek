@@ -19,6 +19,3 @@ export const tableMessages = {
 };
 
 export type TableMessages = typeof tableMessages;
-
-/** The resolved translator the root hands to its parts. */
-export type TableTranslate = ReturnType<typeof useMessages<TableMessages>>;

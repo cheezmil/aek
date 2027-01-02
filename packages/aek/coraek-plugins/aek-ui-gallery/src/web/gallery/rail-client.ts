@@ -15,7 +15,7 @@
 import type { ViewSel } from './spec.ts'
 
 /** One host-rail row command the SPA executes when the user interacts. */
-export interface RailCmd {
+interface RailCmd {
   /**
    * `select` = click a style row; `view` = the chip-pool toggle.
    * (M round: the pool-filter search box moved back into the panel's own main
@@ -28,7 +28,7 @@ export interface RailCmd {
 }
 
 /** One row of a host-rail section (label + optional swatch + optional badge). */
-export interface RailRowModel {
+interface RailRowModel {
   /** Stable row id (used as the React key host-side). */
   id: string
   /** Visible label (already localized by the SPA — the host renders it as-is). */
@@ -53,7 +53,7 @@ export interface RailRowModel {
 }
 
 /** One collapsible section of the host rail. */
-export interface RailSectionModel {
+interface RailSectionModel {
   /** Stable section key (React key + collapse-state key). */
   key: string
   /** Section heading label (localized). */
@@ -65,33 +65,9 @@ export interface RailSectionModel {
 }
 
 /** The full rail model the SPA emits up to the host. */
-export interface RailModel {
+interface RailModel {
   sections: RailSectionModel[]
 }
 
 const MSG_RAIL = 'aek-gallery-rail'
 const MSG_CMD = 'aek-gallery-cmd'
-
-/** Emit the rail model up to the embedding console (no-op when standalone). */
-export const postRailModel = (model: RailModel): void => {
-  if (window.parent === window) return
-  window.parent.postMessage({ type: MSG_RAIL, model }, window.location.origin)
-}
-
-/**
- * Listen for the host's rail commands; returns an unsubscribe. The host only
- * ever posts its OWN origin, so a foreign-origin `aek-gallery-cmd` is ignored.
- * @param handler - invoked with each parsed command.
- */
-export const listenRailCmd = (handler: (cmd: RailCmd) => void): (() => void) => {
-  const listener = (e: MessageEvent): void => {
-    if (e.origin !== window.location.origin) return
-    const d = e.data as { type?: unknown; cmd?: unknown } | null
-    if (!d || d.type !== MSG_CMD) return
-    const cmd = d.cmd as RailCmd | undefined
-    if (cmd === undefined || typeof cmd !== 'object' || typeof cmd.action !== 'string') return
-    handler(cmd)
-  }
-  window.addEventListener('message', listener)
-  return () => { window.removeEventListener('message', listener) }
-}

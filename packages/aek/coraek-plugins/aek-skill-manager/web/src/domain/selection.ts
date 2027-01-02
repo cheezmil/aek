@@ -2,7 +2,7 @@
  * Selection mode is a body-level mode with zero persistence: the first check
  * enters it, unchecking the last row (or Esc/取消) exits it leaving no trace.
  */
-export type SelectionState = { active: boolean; names: readonly string[] }
+type SelectionState = { active: boolean; names: readonly string[] }
 
 export const idleSelection: SelectionState = { active: false, names: [] }
 

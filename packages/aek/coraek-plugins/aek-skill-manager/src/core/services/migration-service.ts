@@ -15,13 +15,13 @@ import { type DistributionIndexEntry, type DistributionIndexRecord } from '../mo
 type LegacyIndexEntry = { skill: string; consumer: string; mode: 'symlink' | 'copy'; fingerprint: string; runtimePath: string }
 type LegacyRecord = { id: string; kind: 'user' | 'project'; targetRoot: string; updatedAt: string; entries: LegacyIndexEntry[] }
 
-export type MigrationPlan = {
+type MigrationPlan = {
   agentMapping: Record<string, string[]>
   registryChanges: Array<{ skill: string; from: string[]; to: string[] }>
   indexEntries: number
 }
 
-export type MigrationResult = {
+type MigrationResult = {
   migrated: { registrySkills: string[]; indexEntries: number }
   backupDir: string
 }

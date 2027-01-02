@@ -31,7 +31,7 @@ function subBlockEnd(agentId) {
 //   .github/copilot-instructions.md -> #github@copilot-instructions#md
 //   .cursor/rules/aekpm.md          -> #cursor@rules@aekpm#md
 // 每个 agent 的源 md 收进以其目标相对路径命名的子目录，一眼即可看出提示词生成到哪里。
-export function targetGroupDir(targetRelPath) {
+function targetGroupDir(targetRelPath) {
   return targetRelPath.replace(/\\/g, '/').split('/').join('@').replace(/\./g, '#');
 }
 
@@ -145,11 +145,11 @@ export function prRoot(projectRoot) {
   return join(resolve(projectRoot || process.cwd()), '.aek', 'prompt-manager', PR_ROOT_DIR);
 }
 
-export function prAgentsDir(projectRoot) {
+function prAgentsDir(projectRoot) {
   return join(prRoot(projectRoot), AGENTS_DIR);
 }
 
-export function prScriptsDir(projectRoot) {
+function prScriptsDir(projectRoot) {
   return join(prRoot(projectRoot), SCRIPTS_DIR);
 }
 
@@ -164,18 +164,18 @@ function backupFileName(target, projectRoot) {
   return rel.split(sep).join('/');
 }
 
-export function prAllFile(projectRoot) {
+function prAllFile(projectRoot) {
   return join(prRoot(projectRoot), ALL_AGENT_FILE);
 }
 
-export function prAgentFile(projectRoot, agentId) {
+function prAgentFile(projectRoot, agentId) {
   const agent = findProjectAgent(agentId);
   const base = prAgentsDir(projectRoot);
   // 源 md 文件名与目标文件名风格统一：agent id 大写
   return join(base, targetGroupDir(agent.targets.relPath), `${agentId.toUpperCase()}.md`);
 }
 
-export function prScriptFile(projectRoot, agentId) {
+function prScriptFile(projectRoot, agentId) {
   return join(prScriptsDir(projectRoot), `${agentId}.mjs`);
 }
 
@@ -189,10 +189,6 @@ export function findProjectAgent(id) {
 
 export function projectAgentName(id) {
   return findProjectAgent(id).displayName;
-}
-
-export function projectAgentTargets(agentId, projectRoot) {
-  return findProjectAgent(agentId).targets(projectRoot);
 }
 
 export async function readMaybe(filePath) {
@@ -213,14 +209,6 @@ async function writeIfMissing(filePath, content = '') {
     await writeFile(filePath, content, 'utf8');
     return true;
   }
-}
-
-// 与 agentId 共享同一目标文件（同一分组目录）的所有 agent id，按源文件名 A-Z 排序
-export function groupAgents(agentId) {
-  const agent = findProjectAgent(agentId);
-  return listProjectAgents()
-    .filter((id) => PROJECT_AGENTS[id].targets.relPath === agent.targets.relPath)
-    .sort((a, b) => prAgentSourceName(a).localeCompare(prAgentSourceName(b)));
 }
 
 // 源 md 文件名（agent id 大写 + .md），排序与展示统一用它

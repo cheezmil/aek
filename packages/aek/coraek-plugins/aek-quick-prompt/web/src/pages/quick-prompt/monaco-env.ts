@@ -4,7 +4,7 @@
 // Monaco is loaded lazily (`await import('monaco-editor')`) so the initial
 // chunk stays small; the `?worker` imports below are Vite code-split workers.
 /** The loaded monaco MODULE namespace (a value, not just the types). / 加载后的 monaco 模块命名空间（值）。 */
-export type MonacoModule = typeof import('monaco-editor')
+type MonacoModule = typeof import('monaco-editor')
 import editorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker'
 import jsonWorker from 'monaco-editor/esm/vs/language/json/json.worker?worker'
 import cssWorker from 'monaco-editor/esm/vs/language/css/css.worker?worker'
@@ -40,23 +40,6 @@ export const setupMonacoEnvironment = (): void => {
 }
 
 let monacoPromise: Promise<MonacoModule> | null = null
-
-/**
- * Load the monaco module (once), defining the custom xdx themes on first use.
- * / 加载 monaco 模块（单次），首次时定义自定义 xdx 主题。
- */
-export function loadMonaco(): Promise<MonacoModule> {
-  if (!monacoPromise) {
-    monacoPromise = (async () => {
-      setupMonacoEnvironment()
-      // Lazy import to ensure MonacoEnvironment is set first / 懒加载以确保先设置 MonacoEnvironment
-      const monaco = await import('monaco-editor')
-      defineXdxThemes(monaco)
-      return monaco
-    })()
-  }
-  return monacoPromise
-}
 
 function defineXdxThemes(monaco: MonacoModule): void {
   const rules = [

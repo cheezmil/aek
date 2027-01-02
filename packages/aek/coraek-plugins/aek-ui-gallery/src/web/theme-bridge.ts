@@ -8,7 +8,7 @@
  * sibling tabs in one document).
  */
 
-export interface AekThemeSpec {
+interface AekThemeSpec {
   /** [bg, surface, text, muted, accent, accent2] */
   p: string[]
   radius?: string
@@ -55,7 +55,7 @@ const FONT_STACKS: Record<string, string> = {
 /** Inline the spec's token overrides on `<html>` (wins over :root/.dark).
  *  Pinning a spec also turns OFF host-appearance following — the dark class
  *  belongs to the spec (the user's explicit skin choice) from now on. */
-export function applyAekTheme(spec: AekThemeSpec): void {
+function applyAekTheme(spec: AekThemeSpec): void {
   followingHost = false
   const root = document.documentElement
   if (!Array.isArray(spec.p) || spec.p.length < 6) return
@@ -118,18 +118,6 @@ export function applyAekTheme(spec: AekThemeSpec): void {
   requestAnimationFrame(() => { root.classList.toggle('dark', !!spec.dark) })
 }
 
-/** Undo a prior {@link applyAekTheme}: clear every inline token it can set,
- *  plus `data-aek-mode` and `--font-sans` — the host's CSS-base palette
- *  (:root / .dark in index.css) comes back into view. The dark class is
- *  left alone here: it is owned by the host-appearance follow channel
- *  below (follow mode) or the pinned spec (applyAekTheme). */
-export function clearAekTheme(): void {
-  const root = document.documentElement
-  for (const k of THEME_KEYS) root.style.removeProperty(k)
-  root.style.removeProperty('--font-sans')
-  root.removeAttribute('data-aek-mode')
-}
-
 /**
  * Host base-appearance channel (m01651; host side: apps/aek-web/src/
  * appearance-bridge.ts). The host posts `{ type: 'aek-host-appearance',
@@ -169,21 +157,6 @@ function applyHostAppearance(): void {
   })
 }
 
-/** Switch the SPA between host-follow and spec-pinned dark-class ownership.
- *  Called by App.tsx's spec effect: texture spec → false; null / base spec
- *  → true. */
-export function setAekThemeFollowingHost(on: boolean): void {
-  followingHost = on
-  applyHostAppearance()
-}
-
-/** The host's current base appearance as last broadcast (null = not
- *  received yet — pre-hydration the SPA stays on its ThemeProvider default
- *  until the host's register/load push arrives). */
-export function getHostAppearance(): boolean | null {
-  return hostDark
-}
-
 if (typeof window !== 'undefined') {
   window.addEventListener('message', (e: MessageEvent) => {
     if (e.origin !== window.location.origin) return
@@ -209,17 +182,4 @@ if (typeof window !== 'undefined') {
     }
   })
   mirror.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
-}
-
-/** Listen for the parent's theme messages (same-origin only). */
-export function initAekThemeBridge(): void {
-  window.addEventListener('message', (e: MessageEvent) => {
-    if (e.origin !== window.location.origin) return
-    const d = e.data as { type?: string; spec?: AekThemeSpec } | null
-    if (d && d.type === 'aek-theme' && d.spec) applyAekTheme(d.spec)
-  })
-  // Mount handshake: ask the embedding console to (re)send its current spec,
-  // in case our own load finished after the parent's first post had already
-  // been dropped. The parent answers with `{ type: 'aek-theme', spec }`.
-  window.parent.postMessage({ type: 'aek-art-theme-request' }, window.location.origin)
 }

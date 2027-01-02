@@ -14,7 +14,7 @@
  */
 
 /** One named user group of hub skills. */
-export interface SkillGroup {
+interface SkillGroup {
   id: string
   name: string
   /** The hub skill NAMES in the group. */
@@ -82,7 +82,7 @@ export function parseSkillGroups(raw: unknown): SkillGroupsState | undefined {
 }
 
 /** A fresh, collision-free group id (`sg-1`, `sg-2`, …). */
-export function newSkillGroupId(state: SkillGroupsState): string {
+function newSkillGroupId(state: SkillGroupsState): string {
   const used = new Set(state.groups.map(group => group.id))
   let n = state.groups.length + 1
   while (used.has(`sg-${n}`)) n += 1
@@ -153,9 +153,4 @@ export function pruneSkillNames(state: SkillGroupsState, catalog: readonly strin
   return {
     groups: state.groups.map(group => ({ ...group, skills: group.skills.filter(name => valid.has(name)) })),
   }
-}
-
-/** The named skill groups a skill belongs to. */
-export function groupIdsOfSkill(state: SkillGroupsState, skillName: string): string[] {
-  return state.groups.filter(group => group.skills.includes(skillName)).map(group => group.id)
 }

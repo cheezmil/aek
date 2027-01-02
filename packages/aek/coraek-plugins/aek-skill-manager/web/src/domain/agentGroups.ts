@@ -11,7 +11,7 @@
  */
 
 /** One named user group of catalog agents. */
-export interface AgentGroup {
+interface AgentGroup {
   id: string
   name: string
   /** The catalog agent ids in the group. */

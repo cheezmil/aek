@@ -8,7 +8,7 @@
  * 在 webui 模式下桥可能不存在：所有调用方必须优雅降级（见 host-api.ts）。
  */
 
-export interface AekAuxBridge {
+interface AekAuxBridge {
   getShellMeta(): Promise<{ platform: string; slot: string; version: string }>
   windowControl(cmd: 'minimize' | 'maximize' | 'close' | 'hide'): Promise<void>
   setAlwaysOnTop(on: boolean): Promise<void>

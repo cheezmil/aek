@@ -32,7 +32,7 @@ import type { FileSystemPort } from '../ports/filesystem.js'
 import type { GitPort } from '../ports/git.js'
 import type { ProcessRunnerPort } from '../ports/process-runner.js'
 
-export type CoreServicesOptions = {
+type CoreServicesOptions = {
   skillHomeRoot: string
   projectRoot: string
   fs: FileSystemPort

@@ -4,7 +4,7 @@
  * matching (case-insensitively) somewhere in name, title, category,
  * description, tags, or the source url/type.
  */
-export interface SkillSearchShape {
+interface SkillSearchShape {
   name: string
   category: string
   description: string

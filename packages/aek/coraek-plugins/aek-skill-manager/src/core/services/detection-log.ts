@@ -1,7 +1,7 @@
 import path from 'node:path'
 import type { FileSystemPort } from '../ports/filesystem.js'
 
-export type DetectionFailureEntry = {
+type DetectionFailureEntry = {
   /** Source identity: `owner/repo@ref`, a git URL (with `@ref` when pinned), or a local path. */
   source: string
   /** Every skill row whose detection this failure covers (a GitHub group fans out to its members). */

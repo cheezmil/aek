@@ -91,11 +91,6 @@ export const name = 'aek-websearch'
 export const inject = ['web']
 
 /**
- * Settings namespace carrying this provider's configuration page.
- */
-export const WEB_SEARCH_AGGREGATION_SETTINGS_NAMESPACE = 'aek-websearch'
-
-/**
  * Register the aggregated search provider with `ctx.web`.
  *
  * @param ctx - plugin context supplying the web seam.

@@ -37,7 +37,7 @@ export type CatalogAgent = {
   envProbe: DetectionCondition | null
 }
 
-export type CatalogSourceStamp = {
+type CatalogSourceStamp = {
   repo: string
   files: string[]
   commit: string

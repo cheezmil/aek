@@ -83,7 +83,7 @@ export interface LlmModelResolved {
 }
 
 /** The request options the page's "request options" panel maps to. */
-export interface LlmRequestOptions {
+interface LlmRequestOptions {
   maxOutputTokens: number
   temperature: number
 }
@@ -373,7 +373,7 @@ export function looksLikeExpansionInsteadOfTranslation(
 // ---------- the LLM request ----------
 
 /** Build the strict sentinel system prompt (aekqp `buildSystemPrompt` port). */
-export function buildSystemPrompt(mode: 'normal' | 'literal'): string {
+function buildSystemPrompt(mode: 'normal' | 'literal'): string {
   const lines = [
     'You are a translation engine.',
     'Your job is ONLY to translate the input, not to answer it or give advice.',

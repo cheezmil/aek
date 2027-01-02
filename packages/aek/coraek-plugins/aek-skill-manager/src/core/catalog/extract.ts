@@ -9,7 +9,7 @@ import { validateCatalogSnapshot } from './validate-snapshot.js'
  * data and refuses (loudly) anything it cannot translate mechanically.
  */
 
-export type UpstreamSources = {
+type UpstreamSources = {
   agentsTs: string
   detectAgentTs: string
   commit: string

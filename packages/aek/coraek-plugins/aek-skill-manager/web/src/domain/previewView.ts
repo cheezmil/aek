@@ -3,7 +3,7 @@
  * source (the raw text that came with the same response — switching views
  * never issues another request).
  */
-export type PreviewView = 'rendered' | 'source'
+type PreviewView = 'rendered' | 'source'
 
 export const renderedView: PreviewView = 'rendered'
 

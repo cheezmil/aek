@@ -13,7 +13,7 @@ import { useCallback, useEffect, useState } from 'react'
 export const CONSOLE_FACTS_API = '/api/aek/console/facts'
 
 /** One app entry point. */
-export interface AppEntry {
+interface AppEntry {
   id: string
   packageName: string
   description: string
@@ -42,10 +42,10 @@ export interface AppEntry {
 }
 
 /** The source buckets of the user's disk layout (T round). */
-export type PluginBucket = 'plugins' | 'public' | 'base' | 'extensions'
+type PluginBucket = 'plugins' | 'public' | 'base' | 'extensions'
 
 /** One scanned AEK package. */
-export interface PluginEntry {
+interface PluginEntry {
   id: string
   packageName: string
   version: string
@@ -78,7 +78,7 @@ export interface PluginEntry {
 }
 
 /** One slot's endpoints. */
-export interface SlotEndpoint {
+interface SlotEndpoint {
   slot: string
   productName: string
   url: string
@@ -88,7 +88,7 @@ export interface SlotEndpoint {
 }
 
 /** The read-only fact snapshot. */
-export interface ConsoleFacts {
+interface ConsoleFacts {
   platform: string
   arch: string
   /** The host user's home directory, for the path display-style setting. */
@@ -108,7 +108,7 @@ export interface ConsoleFacts {
 }
 
 /** The live state the panels consume. */
-export interface ConsoleFactsState {
+interface ConsoleFactsState {
   /** `undefined` until the first host response. */
   facts: ConsoleFacts | undefined
   /** Human-readable failure message. */
@@ -122,58 +122,4 @@ export interface ConsoleFactsState {
 /** @param cause - unknown thrown value. @returns a displayable message. */
 function messageOf(cause: unknown): string {
   return cause instanceof Error ? cause.message : String(cause)
-}
-
-/**
- * Fetch console facts once on mount and expose a manual refresh.
- * @param pollMs - optional polling interval in milliseconds (EE round):
- *   when > 0 the hook re-reads the host facts on a timer so the runtime
- *   memory readings keep moving on their own. The host read is a non-blocking
- *   async top sample (DD+ round), so a poll costs no event-loop stall.
- * @returns the live state.
- */
-export function useConsoleFacts(pollMs = 0): ConsoleFactsState {
-  const [facts, setFacts] = useState<ConsoleFacts | undefined>(undefined)
-  const [error, setError] = useState<string | undefined>(undefined)
-  const [loading, setLoading] = useState(true)
-  const [revision, setRevision] = useState(0)
-
-  useEffect(() => {
-    let cancelled = false
-    setLoading(true)
-    void fetch(CONSOLE_FACTS_API, { headers: { accept: 'application/json' } })
-      .then(async (response) => {
-        if (!response.ok) throw new Error(`HTTP ${String(response.status)}`)
-        return await response.json() as ConsoleFacts
-      })
-      .then((data) => {
-        if (cancelled) return
-        setFacts(data)
-        setError(undefined)
-        setLoading(false)
-      })
-      .catch((cause: unknown) => {
-        if (cancelled) return
-        setError(messageOf(cause))
-        setLoading(false)
-      })
-    return () => { cancelled = true }
-  }, [revision])
-
-  // EE round: optional background polling — bump the revision on a timer so
-  // the same fetch path re-reads the host. The timer resets when the
-  // interval changes (the user's 内存检测间隔 input), and an in-flight poll
-  // can never overlap the mount-time one because both ride on `revision`.
-  useEffect(() => {
-    if (pollMs <= 0) return
-    const timer = window.setInterval(() => {
-      setRevision(value => value + 1)
-    }, pollMs)
-    return () => {
-      window.clearInterval(timer)
-    }
-  }, [pollMs])
-
-  const refresh = useCallback(() =>{  setRevision(value => value + 1) }, [])
-  return { facts, error, loading, refresh }
 }

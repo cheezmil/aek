@@ -68,7 +68,7 @@ const MIME: Record<string, string> = {
  * ships as `<pkg>/lib/web-ui.js`, the SPA as `<pkg>/dist/`. Two levels up
  * is the package root — nothing hardcoded.
  */
-export function distRootOf(): string {
+function distRootOf(): string {
   const here = fileURLToPath(import.meta.url)
   return resolve(here, '..', '..', 'dist')
 }

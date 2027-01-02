@@ -23,7 +23,7 @@
 import { KeyPool } from './key-pool.ts'
 
 /** One usable pool key: its real row id plus the in-memory literal. */
-export interface PoolKeyRef {
+interface PoolKeyRef {
   /** Real row id (the `keys` primary key, never `status()`'s 0-based form). */
   id: number
   /** The decrypted literal; lives only as long as one search walk. */
@@ -31,7 +31,7 @@ export interface PoolKeyRef {
 }
 
 /** One host attempt's outcome, as the pool understands it. */
-export type PoolOutcome = 'success' | 'failure'
+type PoolOutcome = 'success' | 'failure'
 
 /**
  * Per-kind key-pool handles for the host runtime. Lazily created, shared by

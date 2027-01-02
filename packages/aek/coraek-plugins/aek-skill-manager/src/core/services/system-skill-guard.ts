@@ -18,7 +18,7 @@ import {
   type SystemSkillManifest,
 } from '../../shared/system-skill-manifest.js'
 
-export type QuarantineResult = {
+type QuarantineResult = {
   moved: string[]
   backupDir: string | null
 }

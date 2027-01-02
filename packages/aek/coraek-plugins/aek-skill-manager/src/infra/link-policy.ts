@@ -32,25 +32,3 @@ export function createDirLink(target: string, linkPath: string): void {
     symlinkSync(rel, linkPath)
   }
 }
-
-/**
- * Compute the relative symlink target from linkPath to targetPath
- * (tc9011 `computeRelativeSymlinkTarget` — kept as the canonical helper for
- * idempotent link checks: a link is healthy iff `readlink` equals this).
- */
-export function computeRelativeSymlinkTarget(linkPath: string, targetPath: string): string {
-  return relative(dirname(linkPath), targetPath) || '.'
-}
-
-/**
- * Normalize a *relative* path for storage in on-disk metadata (asm
- * `toPortableRelativePath`). `path.relative()` returns backslashes on
- * Windows; persisting them verbatim writes machine-specific separators
- * into files meant to be portable. Storing POSIX separators is safe in
- * both directions: `path.join()` on Windows accepts `/` transparently.
- * Only relative paths; absolute Windows paths keep their drive prefix and
- * are not portable anyway.
- */
-export function toPortableRelativePath(relPath: string): string {
-  return relPath.split('\\').join('/')
-}

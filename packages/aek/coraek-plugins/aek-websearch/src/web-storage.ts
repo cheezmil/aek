@@ -39,7 +39,7 @@ const KEY_PATTERN = /^(?:[^\x00-\x1F\x7F]){1,255}$/u
  * @param key - untrusted key.
  * @returns true when the key is storable.
  */
-export function isWebStorageKey(key: unknown): key is string {
+function isWebStorageKey(key: unknown): key is string {
   return typeof key === 'string' && KEY_PATTERN.test(key)
 }
 

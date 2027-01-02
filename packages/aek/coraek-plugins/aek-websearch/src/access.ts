@@ -44,7 +44,7 @@ interface StoredAccess {
 }
 
 /** The API-visible view — never contains a hash. */
-export interface AccessView {
+interface AccessView {
   /** Whether public exposure is on. */
   publicMode: boolean
   /** Extra allowlist entries. */
@@ -83,7 +83,7 @@ const ACCESS_SETTINGS_FILE = 'access-settings.json5'
  * The JSON5 store half migrates a legacy `.json` twin lazily on read.
  * @returns a normalised configuration.
  */
-export function readAccess(): StoredAccess {
+function readAccess(): StoredAccess {
   let parsed: unknown
   try {
     parsed = readJson5Store(ACCESS_SETTINGS_FILE, resolveAekHomeStrict())
@@ -197,7 +197,7 @@ export function writeAccess(update: AccessUpdate): { ok: true; view: AccessView 
  * @param raw - `req.socket.remoteAddress`.
  * @returns a lowercase address string.
  */
-export function normalizeAddress(raw: string | undefined): string {
+function normalizeAddress(raw: string | undefined): string {
   const value = (raw ?? '').trim().toLowerCase()
   if (value.startsWith('::ffff:')) return value.slice(7)
   return value
@@ -271,7 +271,7 @@ function entryMatcher(entry: string): ((address: string, host: string) => boolea
  * @param address - normalised socket address.
  * @returns true for loopback, RFC1918 A/B/C and IPv6 local ranges.
  */
-export function isLocalAddress(address: string): boolean {
+function isLocalAddress(address: string): boolean {
   if (address === '::1' || address === 'localhost') return true
   if (address.startsWith('fc') || address.startsWith('fd') || address.startsWith('fe80:')) return true
   const bits = v4Bits(address)

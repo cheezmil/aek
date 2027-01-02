@@ -247,5 +247,3 @@ const ALL_AGENT_IDS = [
 ];
 
 export const UNSUPPORTED = ALL_AGENT_IDS.filter((id) => !SUPPORTED_IDS.includes(id));
-
-export const PATCH_FILENAME = 'patch.md';

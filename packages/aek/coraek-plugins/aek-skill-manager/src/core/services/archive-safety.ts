@@ -63,7 +63,7 @@ export function forbidden(message: string): SkillsManagerError {
   return new SkillsManagerError('archive_member_forbidden', message)
 }
 
-export function escaped(message: string): SkillsManagerError {
+function escaped(message: string): SkillsManagerError {
   return new SkillsManagerError('archive_symlink_escape', message)
 }
 
@@ -102,7 +102,7 @@ export function resolveMemberPath(destDir: string, name: string): string {
  *  symlink directory is judged by where it really lands. Missing tail
  *  components resolve lexically (nothing is created after this runs, so the
  *  fallback is final). */
-export function resolveReal(fs: FileSystemPort, startPath: string, hopBudget: number): string {
+function resolveReal(fs: FileSystemPort, startPath: string, hopBudget: number): string {
   let hopsLeft = hopBudget
   let current = path.parse(startPath).root
   const pending = startPath.split(/[\\/]+/)

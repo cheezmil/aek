@@ -11,22 +11,13 @@
 // data) reads a live, hot-swappable catalog. No CJK copy ships in the
 // frontend bundle.
 export type ArtLocale = 'zh-CN' | 'en-US'
-export type ArtDict = Record<string, string>
+type ArtDict = Record<string, string>
 
 /**
  * Mutable runtime catalog — populated by `setArtI18nCatalog` (called by
  * i18n.tsx whenever a fetched catalog lands). Empty until the first fetch.
  */
 export const ART_I18N: Record<ArtLocale, ArtDict> = { 'zh-CN': {}, 'en-US': {} }
-
-/**
- * Store one fetched locale catalog into the runtime store.
- * @param locale - the locale the catalog belongs to.
- * @param dict - the parsed catalog (key → translated string).
- */
-export function setArtI18nCatalog(locale: ArtLocale, dict: ArtDict): void {
-  ART_I18N[locale] = { ...dict }
-}
 
 /**
  * Translate one art.* key against the runtime catalog: active locale first,

@@ -17,7 +17,7 @@ export type DetectionContext = {
 }
 
 /** Evaluate one detection condition against injected context. Pure: data in, boolean out. */
-export function evaluateCondition(condition: DetectionCondition, context: DetectionContext): boolean {
+function evaluateCondition(condition: DetectionCondition, context: DetectionContext): boolean {
   switch (condition.kind) {
     case 'env-set':
       return Boolean(context.env[condition.variable]?.trim())

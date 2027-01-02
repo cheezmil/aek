@@ -6,7 +6,7 @@
  */
 import type { DiscoveredSkill, MarketplacePlugin } from './types'
 
-export type PluginGroup = MarketplacePlugin & {
+type PluginGroup = MarketplacePlugin & {
   /** The discovered rows of this plugin, in the plugin's own order. */
   rows: DiscoveredSkill[]
   /** The rows' subpaths — the group select-all's selection unit. */
@@ -33,13 +33,4 @@ export function toggleGroup(selected: readonly string[], subpaths: readonly stri
     return selected.filter(entry => !subpaths.includes(entry))
   }
   return [...new Set([...selected, ...subpaths])]
-}
-
-/** i18n key for why a manifest plugin cannot be consumed (US-17). */
-export function unsupportedReasonKey(reason: NonNullable<MarketplacePlugin['unsupported']>): string {
-  switch (reason) {
-    case 'git-subdir': return 'add.reasonGitSubdir'
-    case 'url': return 'add.reasonUrl'
-    case 'external-source': return 'add.reasonExternal'
-  }
 }

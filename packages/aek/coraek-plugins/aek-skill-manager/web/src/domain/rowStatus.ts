@@ -7,7 +7,7 @@
  */
 import { projectRootsOf, type DistributionTarget } from './distribution'
 
-export type RowStatus =
+type RowStatus =
   | { kind: 'warning' }
   | { kind: 'detectionFailed' }
   | { kind: 'updatable' }

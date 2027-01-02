@@ -17,9 +17,9 @@ const execFileAsync = promisify(execFileCb)
  *  (ls-remote; `null` ref means HEAD). Returns null when the command succeeds
  *  but resolves no head (missing ref); throws on transport failure — the
  *  detection layer turns that into an explicit failed row, never silence. */
-export type RemoteHeadResolver = (url: string, ref: string | null) => Promise<string | null>
+type RemoteHeadResolver = (url: string, ref: string | null) => Promise<string | null>
 
-export async function gitLsRemoteHead(url: string, ref: string | null): Promise<string | null> {
+async function gitLsRemoteHead(url: string, ref: string | null): Promise<string | null> {
   const args = ref ? ['ls-remote', url, ref] : ['ls-remote', url, 'HEAD']
   const { stdout } = await execFileAsync('git', args, { timeout: 15000 })
   return stdout.trim().split('\t')[0] || null
@@ -29,19 +29,19 @@ export async function gitLsRemoteHead(url: string, ref: string | null): Promise<
  *  'failed' means hasUpdate is meaningless (see the hub detection log); 'skipped'
  *  means the row was not part of this detection round (no source, no anchor,
  *  or an upstream path the tree listing no longer contains). */
-export type DetectionStatus = 'ok' | 'failed' | 'skipped'
+type DetectionStatus = 'ok' | 'failed' | 'skipped'
 
-export type DetectionOutcome = { detection: DetectionStatus; hasUpdate: boolean }
+type DetectionOutcome = { detection: DetectionStatus; hasUpdate: boolean }
 
 /** The registry rows detection consumes (a structural slice of what
  *  registry.listSkills returns — CLI and dashboard both satisfy it). */
-export type DetectionSkillRow = {
+type DetectionSkillRow = {
   name: string
   source: SkillSource
 }
 
 /** Core services detection touches (a structural slice of the runtime bundle). */
-export type DetectionServices = {
+type DetectionServices = {
   update: { plan(): { groups: Array<{ skills: Array<{ skill: string }> }> } }
   registry: { editSafeFields(skill: string, patch: { source: SkillSource }): unknown }
   distribute: { fingerprint(skill: string): string | null }
@@ -57,7 +57,7 @@ export type DetectionServices = {
  *  validator, so a Last-Modified never overrides it). Only when neither side
  *  carries an ETag does Last-Modified speak. No validators at all means the
  *  content hash must decide, i.e. re-download. */
-export function urlValidatorsUnchanged(stored: DetectionSkillRow['source'], current: DownloadHeaders): boolean {
+function urlValidatorsUnchanged(stored: DetectionSkillRow['source'], current: DownloadHeaders): boolean {
   if (stored.upstream_etag && current.etag) return stored.upstream_etag === current.etag
   if (stored.upstream_etag || current.etag) return false
   return Boolean(stored.upstream_last_modified && current.lastModified && stored.upstream_last_modified === current.lastModified)
@@ -70,7 +70,7 @@ type GitHubDetectionGroup = {
   skills: Array<{ name: string; subpath: string; anchoredTree: string | null }>
 }
 
-export type DetectionDeps = {
+type DetectionDeps = {
   /** GitHub Trees API port; carries the gh-CLI probe verdict and its own per-owner/repo@ref TTL cache. */
   githubApi: GitHubApiPort
   /** Non-GitHub head resolution; defaults to real `git ls-remote`. */

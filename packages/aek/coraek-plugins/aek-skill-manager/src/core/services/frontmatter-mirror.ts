@@ -37,7 +37,7 @@ const OWNED_METADATA_KEY = /^(github-|skills-manager-)/
  *  evidence, and at which CLI version (freshness pairs with the anchors). */
 const TOOL_IDENTITY = 'skills-manager-cli'
 
-export type FrontmatterMirrorFields = Record<string, string>
+type FrontmatterMirrorFields = Record<string, string>
 
 /** The mirror fields a source's evidence projects to — null when the source
  *  kind carries no mirror at all. Git-like kinds speak gh skill's `github-*`
@@ -46,7 +46,7 @@ export type FrontmatterMirrorFields = Record<string, string>
  *  fields are omitted rather than written as empty anchors; a null cliVersion
  *  (version unreadable at the composition root) omits the version identity
  *  key. */
-export function mirrorFieldsForSource(source: SkillSource, cliVersion: string | null): FrontmatterMirrorFields | null {
+function mirrorFieldsForSource(source: SkillSource, cliVersion: string | null): FrontmatterMirrorFields | null {
   const type = source.type ?? 'local'
   if (!MIRRORED_SOURCE_TYPES.has(type)) return null
   const fields: FrontmatterMirrorFields = {}
@@ -65,7 +65,7 @@ export function mirrorFieldsForSource(source: SkillSource, cliVersion: string | 
   return fields
 }
 
-export type ParsedFrontmatter = {
+type ParsedFrontmatter = {
   data: Record<string, unknown>
   body: string
 }
@@ -92,7 +92,7 @@ export function parseSkillFrontmatter(text: string): ParsedFrontmatter {
  * unchanged. Idempotent: projecting the same fields twice yields
  * byte-identical output.
  */
-export function injectFrontmatterMirror(text: string, fields: FrontmatterMirrorFields | null): string {
+function injectFrontmatterMirror(text: string, fields: FrontmatterMirrorFields | null): string {
   if (!fields) return text
   const { data, body } = parseSkillFrontmatter(text)
   const existingMetadata = data.metadata

@@ -12,7 +12,7 @@
  */
 
 /** The panel ids the shared `panel` preference may hold. */
-export type PanelId =
+type PanelId =
   | 'runtime'
   | 'plugins'
   | 'prompts'
@@ -23,17 +23,3 @@ export type PanelId =
   | 'skillsSettings'
   | 'icons'
   | 'iconsSettings'
-
-/** Every panel id, for the preference validator's allowed set. */
-export const NAV_IDS: readonly PanelId[] = [
-  'runtime',
-  'plugins',
-  'prompts',
-  'promptsSettings',
-  'art',
-  'artSettings',
-  'skills',
-  'skillsSettings',
-  'icons',
-  'iconsSettings',
-]

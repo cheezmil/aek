@@ -23,7 +23,7 @@ export interface ConsoleFacts {
 }
 
 /** The live state the page consumes. */
-export interface ConsoleFactsState {
+interface ConsoleFactsState {
   /** `undefined` until the first host response. */
   facts: ConsoleFacts | undefined
   /** Human-readable failure message. */
@@ -37,42 +37,4 @@ export interface ConsoleFactsState {
 /** @param cause - unknown thrown value. @returns a displayable message. */
 function messageOf(cause: unknown): string {
   return cause instanceof Error ? cause.message : String(cause)
-}
-
-/**
- * Fetch console facts once on mount and expose a manual refresh.
- * @returns the live state.
- */
-export function useConsoleFacts(): ConsoleFactsState {
-  const [facts, setFacts] = useState<ConsoleFacts | undefined>(undefined)
-  const [error, setError] = useState<string | undefined>(undefined)
-  const [loading, setLoading] = useState(true)
-  const [revision, setRevision] = useState(0)
-
-  useEffect(() => {
-    let cancelled = false
-    setLoading(true)
-    void fetch(CONSOLE_FACTS_API, { headers: { accept: 'application/json' } })
-      .then(async (response) => {
-        if (!response.ok) throw new Error(`HTTP ${String(response.status)}`)
-        return (await response.json()) as ConsoleFacts
-      })
-      .then((data) => {
-        if (cancelled) return
-        setFacts(data)
-        setError(undefined)
-        setLoading(false)
-      })
-      .catch((cause: unknown) => {
-        if (cancelled) return
-        setError(messageOf(cause))
-        setLoading(false)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [revision])
-
-  const refresh = useCallback(() => setRevision(value => value + 1), [])
-  return { facts, error, loading, refresh }
 }

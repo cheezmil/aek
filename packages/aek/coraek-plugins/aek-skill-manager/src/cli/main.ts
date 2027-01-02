@@ -768,7 +768,7 @@ const REAL_SECRET_RULES = new Set(['aws_key', 'private_key', 'openai_sk', 'api_k
 // there are excluded from the `aeksm check` security gate (they intentionally
 // run commands). A missing/invalid file falls back to the default (aek-* AEK
 // framework skills). `aeksm audit security-whitelist` shows / writes the file.
-export type SecurityWhitelist = { names: string[]; prefixes: string[]; source: 'file' | 'default'; file: string | null }
+type SecurityWhitelist = { names: string[]; prefixes: string[]; source: 'file' | 'default'; file: string | null }
 
 const DEFAULT_SECURITY_WHITELIST: { names: string[]; prefixes: string[] } = { names: [], prefixes: ['aek-'] }
 

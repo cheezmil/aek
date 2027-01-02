@@ -53,7 +53,7 @@ const BUNDLES = [
 ] as const
 
 /** One scanned app entry (the three product entry points). */
-export interface AppEntry {
+interface AppEntry {
   /** Directory name under `apps/`. */
   id: string
   /** Package name from its package.json, when present. */
@@ -103,7 +103,7 @@ export interface AppEntry {
  * A2-distribution package (in-repo or out-of-repo plugin-roots) lands here,
  * so the three-way split 官方 / 社区 / 独享 reads straight off the bucket.
  */
-export type PluginBucket = 'plugins' | 'public' | 'base' | 'extensions' | 'community' | 'exclusive'
+type PluginBucket = 'plugins' | 'public' | 'base' | 'extensions' | 'community' | 'exclusive'
 
 /**
  * How the RUNNING AEK host was put on this machine (BQ11 round, 2026-11-24):
@@ -113,10 +113,10 @@ export type PluginBucket = 'plugins' | 'public' | 'base' | 'extensions' | 'commu
  * the flat install layout). A host-level fact: every roster row of one host
  * carries the same value.
  */
-export type PluginOrigin = 'dev' | 'built' | 'global'
+type PluginOrigin = 'dev' | 'built' | 'global'
 
 /** One scanned AEK package and its capability tags. */
-export interface PluginEntry {
+interface PluginEntry {
   /** Directory name under the package's bucket. */
   id: string
   /** Package name from package.json. */
@@ -186,7 +186,7 @@ export interface PluginEntry {
  * the console picks the right one from its live locale without ever needing
  * a per-plugin i18n key (which would force an `i18n.tsx` source edit).
  */
-export interface ConsolePanel {
+interface ConsolePanel {
   /** The owning plugin's scanned package id (e.g. `aek-quick-prompt`). */
   plugin: string
   /** Stable panel id, unique across the whole console. */
@@ -228,7 +228,7 @@ export interface ConsolePanel {
 }
 
 /** One slot's reachable endpoints. */
-export interface SlotEndpoint {
+interface SlotEndpoint {
   /** Slot id. */
   slot: string
   /** Product name shown in the Dock / Finder. */
@@ -525,7 +525,7 @@ let shellMemoryCache: { value: ShellMemoryReading; at: number } | undefined
 let shellMemoryInFlight: Promise<ShellMemoryReading> | undefined
 
 /** Kick (or reuse) one sample; concurrent callers share the in-flight run. */
-export function sampleShellMemory(): Promise<ShellMemoryReading> {
+function sampleShellMemory(): Promise<ShellMemoryReading> {
   if (shellMemoryInFlight === undefined) {
     shellMemoryInFlight = shellMemoryOf(resolveSlot()).then((value) => {
       shellMemoryCache = { value, at: Date.now() }
@@ -1032,7 +1032,7 @@ function permissionSnapshot(): Record<string, unknown> {
  * @returns the full read-only fact snapshot (async: the shell memory fact
  * samples `top` in a child process and must not block the event loop).
  */
-export async function readConsoleFacts(): Promise<ConsoleFacts> {
+async function readConsoleFacts(): Promise<ConsoleFacts> {
   const isMac = process.platform === 'darwin'
   return {
     platform: process.platform,

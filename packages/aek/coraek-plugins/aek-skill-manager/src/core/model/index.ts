@@ -9,7 +9,7 @@ export type SkillName = string
  */
 export const LEGACY_CONSUMERS = ['agents', 'claude'] as const
 
-export type SkillSourceType = 'local' | 'git' | 'github' | string
+type SkillSourceType = 'local' | 'git' | 'github' | string
 
 /**
  * What `normalize` dispatched a source input to — the determinant of the
@@ -375,7 +375,7 @@ export type ProvenanceAdoptResult = {
  * operate on; the logical layer (agents) records which catalog agent ids
  * motivated the write and drives reference counting on shared paths.
  */
-export type DistributionIndexError = {
+type DistributionIndexError = {
   code: string
   message: string
   /** ISO timestamp of when the refresh attempt failed. */

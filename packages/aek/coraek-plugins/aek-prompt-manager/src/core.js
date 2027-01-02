@@ -63,7 +63,7 @@ const MAPPING_SOURCE = 'global-prompt-mapping';
 const ONLY_PATCH_SOURCE = 'only-patch';
 export { MAPPING_SOURCE, ONLY_PATCH_SOURCE };
 
-export function sourceRoot(source) {
+function sourceRoot(source) {
   return aekHomePath('prompt-manager', source);
 }
 export function aekDir() {

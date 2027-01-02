@@ -251,8 +251,3 @@ export const hostStorageReady: Promise<void> = (async () => {
   if (imported) flushNow()
   hydrated = true
 })()
-
-/** True once the shared map is live (or the fallback was accepted). */
-export function hostStorageHydrated(): boolean {
-  return hydrated
-}

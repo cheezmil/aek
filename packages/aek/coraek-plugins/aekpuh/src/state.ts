@@ -91,7 +91,7 @@ const LEGACY_PROJECT_NAME_ALIASES: Record<string, string> = {
 // v2: 项目不再固定 10 端口段。项目 = { used: {port: purpose}, span: null | {start, len, at}, at, touched }
 // 端口按需分配：首个端口 = 全局最小可用；后续端口优先贴着项目已有最大端口往后长（frontier 窗口内跳过空洞），
 // 否则回退全局最小可用。span 命令用稠密打包预留 N 个连续端口（monorepo 相邻子服务场景）。
-export function getDefaultConfig(): AekPuhConfig {
+function getDefaultConfig(): AekPuhConfig {
   return {
     version: 2,
     settings: {

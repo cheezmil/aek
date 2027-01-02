@@ -1,6 +1,6 @@
 import { MAX_PORT, type AekPuhConfig, type ProjectRecord } from './state.js'
 
-export type PortContext = {
+type PortContext = {
   available: Uint8Array
   portOwner: Map<number, string>
 }
@@ -44,10 +44,6 @@ export function buildPortContext(config: AekPuhConfig): PortContext {
   }
 
   return { available, portOwner }
-}
-
-export function isPortAvailable(ctx: PortContext, config: AekPuhConfig, port: number): boolean {
-  return Number.isInteger(port) && port >= 1 && port <= MAX_PORT && ctx.available[port] === 1
 }
 
 // 诊断用：某端口当前为何不可用（可用时返回 null）

@@ -21,14 +21,14 @@
 import type { CategoryCount, SkillRow } from '../useSkills.ts'
 
 /** One filter pill (a category vocabulary entry). */
-export interface CategoryPill {
+interface CategoryPill {
   key: string
   label: string
   count: number
 }
 
 /** The link-state pseudo-category filter (one pill row: categories + 未启用/已启用). */
-export type LinkFilterKey = 'all' | 'enabled' | 'disabled'
+type LinkFilterKey = 'all' | 'enabled' | 'disabled'
 
 /** The link-state-filter fields (a view `RowState` minus its identity). */
 export interface LinkableRow {

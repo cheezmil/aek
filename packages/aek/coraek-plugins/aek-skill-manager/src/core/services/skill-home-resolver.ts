@@ -3,7 +3,7 @@ import { aekHomePath } from '@cheezmil/coraek/home'
 import type { FileSystemPort } from '../ports/filesystem.js'
 import { createSkillHome, SkillHomeService } from './skill-home-service.js'
 
-export type SkillHomeResolutionInput = {
+type SkillHomeResolutionInput = {
   explicitHome?: string
   env?: Record<string, string | undefined>
   cwd?: string

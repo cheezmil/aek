@@ -12,7 +12,7 @@ import type { FileSystemPort } from '../core/ports/filesystem.js'
  * `SystemSkillService` classify the skill as `user-managed` and skip every
  * future refresh. See `todos/archive/20261106-aeksm嵌套修复-done.md`.
  */
-export type SkillTreeLayout =
+type SkillTreeLayout =
   /** Normal: `dir/SKILL.md`, no same-named inner skill. */
   | { kind: 'clean' }
   /** `dir/SKILL.md` plus a redundant `dir/<name>/SKILL.md` copy. */

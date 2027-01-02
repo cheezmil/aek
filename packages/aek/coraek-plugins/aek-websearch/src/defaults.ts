@@ -31,22 +31,6 @@ export const KIND_CREDENTIAL_REF: Readonly<Record<ProviderKind, string>> = {
 }
 
 /**
- * Each provider's API-key format, shown as the add-key input's placeholder
- * (the providers' documented key prefixes).
- */
-export const KIND_KEY_PLACEHOLDER: Readonly<Record<ProviderKind, string>> = {
-  anysearch: 'as_sk_xxxx...',
-  tinyfish: 'sk-tinyfish-xxxx...',
-  tavily: 'tvly-xxxx...',
-  brave: 'BSA_xxxx...',
-  exa: 'xxxx...',
-  firecrawl: 'fc-xxxx...',
-  jina: 'jina_xxxx...',
-  serpapi: 'xxxx...',
-  serper: 'xxxx...',
-}
-
-/**
  * Each provider's default endpoint base — the SAME constants the adapters
  * serve as `defaultBaseURL` and the card shows as the Base URL input's
  * placeholder when the entry carries no override.

@@ -35,7 +35,7 @@ export const Config = z.object({
 })
 
 /** The config input face: composition entry or a settings-section value. */
-export type AeksmConfigInput = { home?: string }
+type AeksmConfigInput = { home?: string }
 
 /**
  * The config `apply` receives once the schema resolves: `home` arrives as a

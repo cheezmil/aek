@@ -239,7 +239,7 @@ let pluginsCache: { mtimeMs: number; disabled: Set<string> } | undefined
  * @param id - plugin directory name, e.g. `aek-websearch`.
  * @returns true when that plugin is persisted as disabled.
  */
-export function pluginSwitchedOff(id: string): boolean {
+function pluginSwitchedOff(id: string): boolean {
   const root = aekHome()
   // mtime of the `.json5` store (a legacy `.json` twin migrates lazily on read).
   let mtimeMs = -1
@@ -487,7 +487,7 @@ export function keyRetentionDays(): number {
  * @param kind - provider kind (already validated).
  * @returns the snapshot for the browser.
  */
-export function readKeyPool(kind: string): KeyPoolSnapshot {
+function readKeyPool(kind: string): KeyPoolSnapshot {
   const days = keyRetentionDays()
   try {
     const pool = new KeyPool(kind)
@@ -503,7 +503,7 @@ export function readKeyPool(kind: string): KeyPoolSnapshot {
  * once and permanently drops recycle rows past the retention window.
  * @returns how many rows were purged.
  */
-export function purgeExpiredKeys(): number {
+function purgeExpiredKeys(): number {
   const days = keyRetentionDays()
   let total = 0
   for (const kind of PROVIDER_KINDS) {
@@ -646,7 +646,7 @@ function runArbiter(args: string[], sync: boolean): Record<string, unknown> {
  * only validates input and orchestrates it.
  * @param ctx - the plugin context.
  */
-export function registerRuntime(ctx: Context): void {
+function registerRuntime(ctx: Context): void {
   const server = webServerOf(ctx)
   ctx.effect(() => server.register({
     kind: 'exact',

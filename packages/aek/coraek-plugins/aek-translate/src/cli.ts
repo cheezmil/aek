@@ -45,7 +45,7 @@ interface CliOptions {
 }
 
 /** Parse the argv tail (after the command word) into `CliOptions`. */
-export function parseArgs(argv: string[]): CliOptions {
+function parseArgs(argv: string[]): CliOptions {
   const opts: CliOptions = {
     command: argv[0] ?? '',
     json: false,
@@ -104,7 +104,7 @@ export function parseArgs(argv: string[]): CliOptions {
 }
 
 /** The help text (stable, machine-checkable). */
-export function usage(): string {
+function usage(): string {
   return [
     'aekt — host-side LLM translate (aekqp llm-translate page logic)',
     '',

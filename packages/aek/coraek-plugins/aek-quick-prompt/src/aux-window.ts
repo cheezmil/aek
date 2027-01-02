@@ -30,7 +30,7 @@ import { QUICK_PROMPT_WEB_UI_PATH } from './web-ui.js'
  * the structural spelling always compiles.  The real declaration is still
  * validated by the host registry at `declare()` time.
  */
-export type AuxWindowDeclaration = {
+type AuxWindowDeclaration = {
   /** Stable unique id, e.g. `'aekqg'`. Re-declaring replaces in place. */
   id: string
   /** Window title. */
@@ -75,7 +75,7 @@ export const QUICK_PROMPT_DEFAULT_HOTKEY = 'Alt+Shift+G'
  * - 主键原样大写（`enter`/`f5`/`g`/`5`…）
  * 旧式 title-case（"Alt+Shift+G"）token 大小写不敏感，同样兼容。
  */
-export function toElectronAccelerator(hotkey: string): string {
+function toElectronAccelerator(hotkey: string): string {
   const isDarwin = process.platform === 'darwin'
   const tokens = hotkey
     .toLowerCase()
@@ -113,7 +113,7 @@ const MODIFIER_TOKENS = new Set(['mod', 'meta', 'ctrl', 'control', 'alt', 'optio
  * 例外（BQ35-1）："X+X" 同修饰键对（如 "alt+alt"）不是垃圾值——壳把它路由到
  * HID 事件流双击检测器（双击该修饰键呼出窗口），见 `isDoubleTapHotkey`。
  */
-export function hasPrimaryKey(hotkey: string): boolean {
+function hasPrimaryKey(hotkey: string): boolean {
   return hotkey
     .toLowerCase()
     .split('+')
@@ -129,7 +129,7 @@ export function hasPrimaryKey(hotkey: string): boolean {
  * uiohook HID 事件流双击检测，不进 Carbon 加速器表（不受 OS 级双注册抖动
  * 与无主键限制影响）。
  */
-export function isDoubleTapHotkey(hotkey: string): boolean {
+function isDoubleTapHotkey(hotkey: string): boolean {
   const tokens = hotkey
     .toLowerCase()
     .split('+')

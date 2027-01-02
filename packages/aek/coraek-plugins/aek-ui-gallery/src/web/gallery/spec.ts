@@ -36,7 +36,7 @@ export interface StageSpec {
 }
 
 /** One sidebar/compare row: a builtin style or a skill mapping. */
-export interface GalleryItem {
+interface GalleryItem {
   id: string
   kind: 'style' | 'skill'
   spec: StageSpec
@@ -51,9 +51,6 @@ export interface GalleryItem {
   /** Raw scanned hex colors (may be empty; palette is derived, see paletteOf). */
   colors?: string[]
 }
-
-/** The texture-skin count in stage.css (its 43 `[data-mode]` skin blocks). */
-export const MODE_COUNT = 43
 
 /** The 12 scanned style families (generated data; the reference's kind chips). */
 export const STYLE_KINDS: ArtStyleKind[] = ART_STYLE_KINDS
@@ -362,24 +359,6 @@ export const FAV_KEY = 'aek-art-favorites'
  *  across restarts (independent of the applied global skin key). */
 const CUR_KEY = 'aek-art-cur'
 
-/** The persisted current selection (a spec id); broken storage → null. */
-export const readCurId = (): string | null => {
-  try {
-    return window.localStorage.getItem(CUR_KEY)
-  } catch {
-    return null
-  }
-}
-
-/** Persist the current selection; storage refusals degrade to in-memory. */
-export const writeCurId = (id: string): void => {
-  try {
-    window.localStorage.setItem(CUR_KEY, id)
-  } catch {
-    /* private-mode storage may refuse; the selection stays in-memory */
-  }
-}
-
 /** A radius token like `8` or `0.5rem` → the px-normalized form. */
 export const normRadius = (raw: string): string => (/px|rem|%$/.test(raw) ? raw : `${raw}px`)
 
@@ -417,30 +396,6 @@ export const skillSpecs = (locale: ArtLocale = 'zh-CN'): StageSpec[] =>
 
 /** Every comparable entry, styles first (the reference's order). */
 export const allSpecs = (locale: ArtLocale = 'zh-CN'): StageSpec[] => [...styleSpecs(locale), ...skillSpecs(locale)]
-
-/**
- * The iron rule (stage.css header): inline carries ONLY the raw `--p-*`
- * values; the live `--sg-*` values derive from them and the skins may
- * override.
- */
-export const specStyle = (spec: StageSpec): CSSProperties => {
-  const raw: Record<string, string> = {
-    '--p-bg': spec.p[0],
-    '--p-surface': spec.p[1],
-    '--p-text': spec.p[2],
-    '--p-muted': spec.p[3],
-    '--p-accent': spec.p[4],
-    '--p-accent2': spec.p[5],
-    '--sg-radius': normRadius(spec.radius),
-    '--sg-blur': `${spec.blur}px`,
-  }
-  if (spec.status) {
-    raw['--ok'] = spec.status[0]
-    raw['--bad'] = spec.status[1]
-    raw['--warn'] = spec.status[2]
-  }
-  return raw
-}
 
 /** The CSS snippet the copy button puts on the clipboard. */
 export const cssSnippet = (spec: StageSpec): string =>
@@ -501,7 +456,7 @@ export const usageDoc = (item: GalleryItem, locale: ArtLocale = 'zh-CN'): string
  * flat array is migrated into one default group (empty id + name) on
  * first read, then cleared.
  */
-export interface FavGroup {
+interface FavGroup {
   id: string
   /** '' marks the default group — rendered with the localized default label. */
   name: string
@@ -545,16 +500,6 @@ export const readFavGroups = (): FavGroup[] => {
   return groups
 }
 
-/** Persist the groups; also retires the legacy flat key. Storage refusals degrade to in-memory. */
-export const writeFavGroups = (groups: FavGroup[]): void => {
-  try {
-    window.localStorage.setItem(FAV_GROUPS_KEY, JSON.stringify({ v: 1, groups }))
-    window.localStorage.removeItem(FAV_KEY)
-  } catch {
-    /* private-mode storage may refuse; groups stay in-memory */
-  }
-}
-
 /** The union of every group's items — the "is faved" set all views use. */
 export const favsOfGroups = (groups: FavGroup[]): ReadonlySet<string> => {
   const s = new Set<string>()
@@ -562,16 +507,13 @@ export const favsOfGroups = (groups: FavGroup[]): ReadonlySet<string> => {
   return s
 }
 
-/** The persisted favorites (union over all groups); broken storage degrades to none. */
-export const readFavorites = (): ReadonlySet<string> => favsOfGroups(readFavGroups())
-
 /**
  * BP round (m02138 ⑦): light/dark tone classification for the gallery pools.
  * The automatic tone is the WCAG relative luminance of the spec's background
  * slot; when the classification is wrong the user can click-mark an item, and
  * the override map (TONE_OVERRIDES_KEY, shimmed to the host data root) wins.
  */
-export type Tone = 'light' | 'dark'
+type Tone = 'light' | 'dark'
 
 const TONE_OVERRIDES_KEY = 'aek-art-tone-overrides'
 
@@ -629,25 +571,6 @@ export const readToneOverrides = (): Record<string, Tone> => {
   }
 }
 
-/** Set (or clear with null) the user's tone mark for one item. */
-export const writeToneOverride = (id: string, tone: Tone | null): void => {
-  try {
-    // Rebuild the map instead of `delete all[id]` — the no-dynamic-delete
-    // rule rejects dynamically-computed property deletions.
-    const all = readToneOverrides()
-    const next: Record<string, Tone> = {}
-    for (const [k, v] of Object.entries(all)) if (k !== id) next[k] = v
-    if (tone !== null) next[id] = tone
-    window.localStorage.setItem(TONE_OVERRIDES_KEY, JSON.stringify(next))
-  } catch {
-    /* private-mode storage may refuse; the override stays in-memory */
-  }
-}
-
-/** The effective tone: a user mark beats the automatic classification. */
-export const effectiveToneOf = (item: GalleryItem, overrides: Record<string, Tone>): Tone =>
-  overrides[item.id] ?? autoToneOf(item)
-
 /**
  * BQ4 round (m00001): the sidebar chip row is now a 4-way pool selector —
  * the user banned the 按-Skill top pill and asked the chip container to hold
@@ -677,37 +600,8 @@ export const isUncertainAutoOf = (item: GalleryItem): boolean => {
 }
 
 /**
- * BQ9 round (m04182): membership in the 程序无法分类 review queue = the
- * automatic classification is uncertain AND the user has not yet marked it.
- * (Replaces the old "every unmarked item" pool, which equaled the whole
- * set and contradicted the 浅色/深色 counts.)
- */
-export const inUnclassQueue = (item: GalleryItem, overrides: Record<string, Tone>): boolean =>
-  isUncertainAutoOf(item) && !(item.id in overrides)
-
-/**
  * BQ5 round: the active chip pool (收藏 / 浅色 / 深色 / 程序无法分类) is
  * remembered across restarts — one-line string key, transparently redirected
  * to the host yml by the host-storage shim (never a browser profile).
  */
 const VIEWSEL_KEY = 'aek-art-viewsel'
-
-/** The persisted active chip pool; broken storage → null. */
-export const readViewSel = (): ViewSel | null => {
-  try {
-    const raw = window.localStorage.getItem(VIEWSEL_KEY)
-    if (raw === 'fav' || raw === 'light' || raw === 'dark' || raw === 'unclass') return raw
-    return null
-  } catch {
-    return null
-  }
-}
-
-/** Persist the active chip pool; storage refusals degrade to in-memory. */
-export const writeViewSel = (v: ViewSel): void => {
-  try {
-    window.localStorage.setItem(VIEWSEL_KEY, v)
-  } catch {
-    /* private-mode storage may refuse; the selection stays in-memory */
-  }
-}

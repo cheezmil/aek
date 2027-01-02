@@ -1,15 +1,8 @@
 import type { ReactNode } from "react";
 
-export type ToastStatus = "neutral" | "info" | "loading" | "success" | "error";
-export type ToastPosition =
-  | "top-left"
-  | "top-center"
-  | "top-right"
-  | "bottom-left"
-  | "bottom-center"
-  | "bottom-right";
+type ToastStatus = "neutral" | "info" | "loading" | "success" | "error";
 
-export type AnimatedToastAction = {
+type AnimatedToastAction = {
   /** Text of the action button under the description. */
   label: ReactNode;
   /** Fires when the action button is pressed, with the toast it belongs to. */
@@ -39,29 +32,6 @@ export type AnimatedToast = {
 
 export type ToastInput = Omit<AnimatedToast, "id" | "createdAt"> & {
   id?: string;
-};
-
-export type ToastClassNames = {
-  /** The anchored layer the island sits in. */
-  root?: string;
-  /** One row of the open list. */
-  item?: string;
-  /** The island itself. */
-  surface?: string;
-  /** The round chip around the status icon. */
-  iconWrap?: string;
-  /** The column holding the title, description and action. */
-  content?: string;
-  /** The title text. */
-  title?: string;
-  /** The description text. */
-  description?: string;
-  /** The action button. */
-  action?: string;
-  /** The close button. */
-  close?: string;
-  /** Not applied yet; the toast has no progress bar. */
-  progress?: string;
 };
 
 export interface UseAnimatedToastStackOptions {

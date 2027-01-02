@@ -57,10 +57,3 @@ export function resolvePromptPath(targetPath: string, dataRoot?: string): string
   }
   return resolved
 }
-
-/** True when `resolved` stays inside `dataRoot` (absolute user paths pass). */
-export function isInsideDataRoot(resolved: string, dataRoot: string): boolean {
-  if (isAbsolute(resolved) && !resolved.startsWith(dataRoot)) return false
-  const rel = relative(dataRoot, resolved)
-  return rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel)
-}

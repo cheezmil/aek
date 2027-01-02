@@ -19,7 +19,7 @@ export const SYSTEM_SKILL_SHELF_DIR = 'aek-system-skill'
 /** Backup area for shelf entries not declared in the manifest. */
 export const SYSTEM_SKILL_BACKUP_DIR = '.backups'
 
-export type SystemSkillPackageEntry = {
+type SystemSkillPackageEntry = {
   /** Package directory name, e.g. `aek-websearch`. */
   name: string
   /** Skill directories this package provides under `skills/`. */

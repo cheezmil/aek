@@ -32,7 +32,7 @@ export const PREFERENCES_BACKUP_API_PATH = '/api/aek/preferences/backup'
 /** Puts the backup back over the settings file (undo the restore). */
 export const PREFERENCES_RESTORE_API_PATH = '/api/aek/preferences/restore'
 /** One stored setting value. */
-export type PrefValue = string | number | boolean
+type PrefValue = string | number | boolean
 
 /**
  * A setting key: short, flat, namespaced by the surface that owns it
@@ -42,7 +42,7 @@ export type PrefValue = string | number | boolean
  * @param key - untrusted key.
  * @returns true when the key is storable.
  */
-export function isPrefKey(key: unknown): key is string {
+function isPrefKey(key: unknown): key is string {
   return typeof key === 'string' && /^[a-z0-9._-]{1,64}$/iu.test(key)
 }
 
@@ -90,7 +90,7 @@ export function readPrefs(): Record<string, PrefValue> {
  * @param value - the new value.
  * @returns the written file path.
  */
-export function writePref(key: string, value: PrefValue): string {
+function writePref(key: string, value: PrefValue): string {
   return writePrefs({ [key]: value })
 }
 
@@ -101,7 +101,7 @@ export function writePref(key: string, value: PrefValue): string {
  * @param values - validated key/value pairs.
  * @returns the written file path.
  */
-export function writePrefs(values: Record<string, PrefValue>): string {
+function writePrefs(values: Record<string, PrefValue>): string {
   const file = prefsFile()
   mkdirSync(dirname(file), { recursive: true })
   const current = readPrefs()
@@ -116,7 +116,7 @@ export function writePrefs(values: Record<string, PrefValue>): string {
  * and the reset must be undoable).
  * @returns the backup file path.
  */
-export function backupPrefsFile(): string {
+function backupPrefsFile(): string {
   return `${prefsFile()}.backup`
 }
 
@@ -125,7 +125,7 @@ export function backupPrefsFile(): string {
  * the normal first-run state: nothing to back up, and the call still succeeds.
  * @returns whether a snapshot was written.
  */
-export function backupPrefs(): boolean {
+function backupPrefs(): boolean {
   const target = backupPrefsFile()
   mkdirSync(dirname(target), { recursive: true })
   const current = readPrefs()
@@ -137,7 +137,7 @@ export function backupPrefs(): boolean {
  * Put the backup snapshot back over the live settings file.
  * @returns the restored settings map, or `undefined` when no snapshot exists.
  */
-export function restorePrefs(): Record<string, PrefValue> | undefined {
+function restorePrefs(): Record<string, PrefValue> | undefined {
   const source = backupPrefsFile()
   if (!existsSync(source)) return undefined
   const parsed = JSON.parse(readFileSync(source, 'utf-8')) as unknown

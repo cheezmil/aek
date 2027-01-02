@@ -262,7 +262,7 @@ async function helpCommands(bin: string): Promise<string[]> {
  * Build the catalogue the front end renders.
  * @returns {Promise<object>} catalogue payload.
  */
-export async function readPluginConsole(): Promise<object> {
+async function readPluginConsole(): Promise<object> {
   const metaByName = new Map(readPluginMeta(workspaceRoot() ?? process.cwd()).map(item => [item.packageName, item]))
   const plugins = await Promise.all(PLUGINS.map(async (plugin) => {
     const cli = resolveCli(plugin)

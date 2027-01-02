@@ -13,7 +13,7 @@ export type SkillSourceInfo = {
 }
 
 /** href null ⇒ plain text (local paths cannot be jumped to). */
-export type SourceLink = { href: string | null; label: string }
+type SourceLink = { href: string | null; label: string }
 
 const GITHUB_HTTPS = /^https:\/\/github\.com\/([^/]+)\/([^/]+?)(?:\.git)?\/?$/
 const GITHUB_SSH = /^git@github\.com:([^/]+)\/([^/]+?)(?:\.git)?$/

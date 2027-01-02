@@ -66,7 +66,7 @@ interface WebServerSeam {
 }
 
 /** Which section of the About page a package belongs to. */
-export type InventoryGroup = 'plugin' | 'base'
+type InventoryGroup = 'plugin' | 'base'
 
 /**
  * How this install reached the machine (S round: three honest modes, one
@@ -77,10 +77,10 @@ export type InventoryGroup = 'plugin' | 'base'
  * - `global` — `pnpm add -g` mode: a package-manager install under
  *              `node_modules` (global prefix or a user project).
  */
-export type InstallKind = 'dev' | 'build' | 'global'
+type InstallKind = 'dev' | 'build' | 'global'
 
 /** One package row on the About page. */
-export interface InventoryPackage {
+interface InventoryPackage {
   /** Package id. */
   name: string
   /** Version read from that package's own manifest. */
@@ -92,7 +92,7 @@ export interface InventoryPackage {
 }
 
 /** The snapshot the About page renders. */
-export interface InventorySnapshot {
+interface InventorySnapshot {
   /** Overall install kind, derived from this package's own resolved location. */
   installKind: InstallKind
   /** Short human-readable explanation of how the kind was determined. */

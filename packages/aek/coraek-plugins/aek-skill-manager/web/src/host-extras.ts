@@ -34,7 +34,7 @@ import { useEffect } from 'react'
 const ENVELOPE = 'aek-extras'
 
 /** One serializable row — everything a tree row needs that is plain data. */
-export interface TreeExtrasRow {
+interface TreeExtrasRow {
   /** Stable row id within its group (the host posts it back on `drill`). */
   id: string
   /** Display label (already translated by the publishing panel). */
@@ -52,7 +52,7 @@ export interface TreeExtrasRow {
 }
 
 /** One nested group: a folder under the family, rows underneath. */
-export interface TreeExtrasGroup {
+interface TreeExtrasGroup {
   /** Stable group key within the family (e.g. 'agents'). */
   key: string
   /** Folder title (already translated). Ignored when `flat`. */
@@ -83,63 +83,6 @@ function post(message: BridgeMessage): void {
   window.parent.postMessage(message, window.location.origin)
 }
 
-/**
- * Publish the extras groups for a family. An empty array clears them.
- * The host store shape-dedupes re-publishes with unchanged data.
- * @param family - the host panel id owning the family (e.g. 'skills').
- * @param groups - the replacement row groups (plain data only).
- */
-export function setTreeExtras(family: string, groups: TreeExtrasGroup[]): void {
-  post({ aek: ENVELOPE, op: 'publish', family, groups })
-}
-
-/**
- * Clear a family's rows (teardown): the host drops them as soon as the
- * message lands — dead rows never outlive their publisher.
- * @param family - the host panel id owning the family.
- */
-export function unpublishTreeExtras(family: string): void {
-  post({ aek: ENVELOPE, op: 'unpublish', family })
-}
-
 function isEnvelope(data: unknown): data is BridgeMessage {
   return typeof data === 'object' && data !== null && (data as BridgeMessage).aek === ENVELOPE
-}
-
-/**
- * Subscribe to tree-row clicks the host posts back (`drill`).
- * @param family - only this family's drills are delivered.
- * @param onDrill - receives the clicked row id ('all' for the overview row).
- * @returns the unsubscribe (the effect cleanup).
- */
-export function useExtrasDrill(family: string, onDrill: (rowId: string) => void): void {
-  useEffect(() => {
-    if (!embedded()) return
-    const handler = (event: MessageEvent): void => {
-      if (event.origin !== window.location.origin) return
-      if (!isEnvelope(event.data) || event.data.op !== 'drill' || event.data.family !== family) return
-      onDrill(typeof event.data.rowId === 'string' ? event.data.rowId : 'all')
-    }
-    window.addEventListener('message', handler)
-    return () => window.removeEventListener('message', handler)
-  }, [family, onDrill])
-}
-
-/**
- * Subscribe to the host's `nav-clear` (a rail click / panel switch): the
- * SPA resets its panel-local drill — the same semantics the in-host
- * `railNavSignal` bump had.
- * @param onNavClear - called on every clear.
- */
-export function useExtrasNavClear(onNavClear: () => void): void {
-  useEffect(() => {
-    if (!embedded()) return
-    const handler = (event: MessageEvent): void => {
-      if (event.origin !== window.location.origin) return
-      if (!isEnvelope(event.data) || event.data.op !== 'nav-clear') return
-      onNavClear()
-    }
-    window.addEventListener('message', handler)
-    return () => window.removeEventListener('message', handler)
-  }, [onNavClear])
 }

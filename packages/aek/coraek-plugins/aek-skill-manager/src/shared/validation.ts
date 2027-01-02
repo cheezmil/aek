@@ -77,7 +77,7 @@ export function normalizeTags(value: unknown): string[] {
   return [...new Set(value.map(item => String(item).trim()).filter(Boolean))].sort()
 }
 
-export type SkillMarkdownMetadata = {
+type SkillMarkdownMetadata = {
   name?: string
   title?: string
   description?: string
@@ -109,7 +109,7 @@ export function parseSkillMarkdownMetadata(text: string): SkillMarkdownMetadata 
  * (rejects moving an unparseable skill into the hub), init's per-directory
  * `invalid` report, and the cost ledger (degrades the entry instead of throwing).
  */
-export type SkillFrontmatterCheck =
+type SkillFrontmatterCheck =
   | { ok: true; metadata: SkillMarkdownMetadata }
   | { ok: false; message: string; fileLine: number; fileColumn: number }
 

@@ -42,7 +42,7 @@ export interface WebsearchStatus {
 }
 
 /** Thrown by the readers below when the plugin itself is switched off. */
-export class PluginDisabledError extends Error {
+class PluginDisabledError extends Error {
   constructor() {
     super('aek-websearch is switched off in the plugin manager')
     this.name = 'PluginDisabledError'
@@ -65,7 +65,7 @@ async function throwFor(response: Response): Promise<never> {
 }
 
 /** The live admin state exposed to panels. */
-export interface WebsearchState {
+interface WebsearchState {
   /** Last successful snapshot; `undefined` until the first read completes. */
   status: WebsearchStatus | undefined
   /** True when the plugin is disabled, so its feature routes answer 503. */
@@ -85,7 +85,7 @@ export interface WebsearchState {
  * @returns the status snapshot.
  * @throws when the host does not answer with a usable payload.
  */
-export async function fetchStatus(): Promise<WebsearchStatus> {
+async function fetchStatus(): Promise<WebsearchStatus> {
   const response = await fetch(WEBSEARCH_API, { headers: { accept: 'application/json' } })
   if (!response.ok) await throwFor(response)
   return await response.json() as WebsearchStatus
@@ -111,46 +111,4 @@ export async function writeEnabled(kind: string, enabled: boolean): Promise<Webs
 /** @param cause - an unknown thrown value. @returns a displayable message. */
 function messageOf(cause: unknown): string {
   return cause instanceof Error ? cause.message : String(cause)
-}
-
-/**
- * Read the admin state once on mount and expose refresh / toggle actions.
- * @returns the shared live state.
- */
-export function useWebsearchStatus(): WebsearchState {
-  const [status, setStatus] = useState<WebsearchStatus | undefined>(undefined)
-  const [error, setError] = useState<string | undefined>(undefined)
-  const [pending, setPending] = useState<string | undefined>(undefined)
-  const [disabled, setDisabled] = useState(false)
-  const [revision, setRevision] = useState(0)
-
-  useEffect(() => {
-    let cancelled = false
-    void fetchStatus()
-      .then((snapshot) => { if (!cancelled) { setStatus(snapshot); setDisabled(false); setError(undefined) } })
-      .catch((cause: unknown) => {
-        if (cancelled) return
-        if (cause instanceof PluginDisabledError) {
-          setStatus(undefined)
-          setDisabled(true)
-          setError(undefined)
-          return
-        }
-        setError(messageOf(cause))
-      })
-    return () => { cancelled = true }
-  }, [revision])
-
-  const refresh = useCallback(() =>{  setRevision(value => value + 1) }, [])
-
-  const toggle = useCallback((kind: string, enabled: boolean) => {
-    setPending(kind)
-    setError(undefined)
-    void writeEnabled(kind, enabled)
-      .then((snapshot) => { setStatus(snapshot); setDisabled(false) })
-      .catch((cause: unknown) =>{  setError(messageOf(cause)) })
-      .finally(() =>{  setPending(undefined) })
-  }, [])
-
-  return { status, disabled, error, pending, refresh, toggle }
 }

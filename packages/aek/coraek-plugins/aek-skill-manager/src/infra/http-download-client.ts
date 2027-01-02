@@ -14,7 +14,7 @@ import type { DownloadFailureCode, DownloadRequest, DownloadResult, HttpDownload
  * the size limit aborted on the stream the moment it is exceeded.
  */
 
-export type HttpDownloadClientOptions = {
+type HttpDownloadClientOptions = {
   /** Extra certificate authority to trust for https (PEM). Production runs
    *  with the system roots; tests inject the throwaway local-test CA. */
   ca?: string

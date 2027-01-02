@@ -84,13 +84,13 @@ type ApplyOutcome =
   | { request: DistributeRequest; error: SkillsManagerError; result: null }
 
 /** The kind of unmanaged runtime path a takeover archived before replacing it. */
-export type DistributionForeignKind = 'symlink' | 'directory' | 'file' | 'other'
+type DistributionForeignKind = 'symlink' | 'directory' | 'file' | 'other'
 
 /** A runtime path a `takeOverForeign` (or `force`) request took over: an
  *  unmanaged same-name skill that was archived to the hub's
  *  `.skills/distribute-takeovers/<target>/<ts>/` before the managed entry
  *  replaced it. The archive is a recovery point — never auto-restored. */
-export type DistributionTakenOver = {
+type DistributionTakenOver = {
   skill: SkillName
   agents: string[]
   runtimePath: string
@@ -122,7 +122,7 @@ function applyEntryKey(skill: SkillName, runtimePath: string) {
 }
 
 /** One physical runtime path's outcome of a categories apply (ADR-0015). */
-export type CategoryApplyPathOutcome = {
+type CategoryApplyPathOutcome = {
   runtimeDir: string
   agents: string[]
   distributed: SkillName[]
@@ -133,7 +133,7 @@ export type CategoryApplyPathOutcome = {
   takeovers: SkillName[]
 }
 
-export type CategoryApplyResult = {
+type CategoryApplyResult = {
   agents: string[]
   /** Applied category list; empty when the full managed set was applied (--all). */
   categories: string[]
@@ -143,10 +143,10 @@ export type CategoryApplyResult = {
 }
 
 /** A preset apply's outcome (ADR-0019): the kernel result plus the 档位 name it was run for. */
-export type PresetApplyResult = CategoryApplyResult & { preset: string }
+type PresetApplyResult = CategoryApplyResult & { preset: string }
 
 /** One physical runtime path's filter state (ADR-0015): the applied set and what has drifted since. */
-export type CategorySetStatusPath = {
+type CategorySetStatusPath = {
   runtimeDir: string
   agents: string[]
   /** The applied set — a category list, the `--all` marker, or null when the path was never applied. */

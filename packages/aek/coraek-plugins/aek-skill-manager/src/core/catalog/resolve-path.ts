@@ -1,6 +1,6 @@
 import type { PathVariableSpec } from '../model/catalog.js'
 
-export type TemplateContext = {
+type TemplateContext = {
   variables: readonly PathVariableSpec[]
   homeDir: string
   env: Record<string, string | undefined>

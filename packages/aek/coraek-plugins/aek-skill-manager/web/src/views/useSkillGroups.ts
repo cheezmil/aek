@@ -33,7 +33,7 @@ const parseStored = (raw: unknown): string | undefined => {
  *  `ReturnType<typeof useSkillGroups>`: the self-referential alias leaves the
  *  untyped method params without a contextual type and the lint checker
  *  reports them as implicit `any` (same reasoning as AgentGroupsController). */
-export interface SkillGroupsController {
+interface SkillGroupsController {
   state: SkillGroupsState
   add: (name: string) => void
   /** m02891④: create/merge a named group together with its members

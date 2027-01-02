@@ -30,10 +30,10 @@ import { aekAux, type TriggerClickAutomation } from '../types/host'
  * pages read/write need no per-site casts. / 保持 any 语义：页面读写的约 80 个键
  * 无需逐处断言。
  */
-export type ConfigDoc = Record<string, any>
+type ConfigDoc = Record<string, any>
 
 /** A model entry of the config-llm.json5 document. / config-llm.json5 模型条目。 */
-export interface LlmModelEntry {
+interface LlmModelEntry {
   id?: string
   name?: string
   vendor?: string
@@ -47,7 +47,7 @@ export interface LlmModelEntry {
 }
 
 /** The config-llm.json5 document served by `GET /llm-config`. */
-export interface LlmConfigDoc {
+interface LlmConfigDoc {
   defaultModelId?: string
   baseUrl?: string
   apiKey?: string
@@ -61,7 +61,7 @@ export interface LlmConfigDoc {
  * display convention (the console's `aek-home.pathStyle` preference).
  * 宿主侧事实：数据根 + 宿主 home 目录 + 平台（路径展示惯例与宿主 console 一致）。
  */
-export interface QuickPromptMeta {
+interface QuickPromptMeta {
   protocol: string
   dataRoot: string
   /** Host user home dir (`os.homedir()`); absent in older hosts. */
@@ -73,7 +73,7 @@ export interface QuickPromptMeta {
 }
 
 /** Body of the host-side translate call (aek-translate, BQ19-5). */
-export interface TranslateBody {
+interface TranslateBody {
   sourceText: string
   from?: string
   to?: string
@@ -83,7 +83,7 @@ export interface TranslateBody {
 }
 
 /** Result of the host-side translate call. */
-export interface TranslateResult {
+interface TranslateResult {
   translation: string
   phonetic: string
   raw: string
@@ -92,7 +92,7 @@ export interface TranslateResult {
 }
 
 /** Error thrown for non-2xx translate responses (400/404/422). */
-export class TranslateHttpError extends Error {
+class TranslateHttpError extends Error {
   readonly status: number
   readonly code: string
   constructor(status: number, code: string, message: string) {
@@ -355,8 +355,5 @@ const host = {
     console.log('[aek-quick-prompt] openDevTools is a desktop-shell capability; no-op in webui')
   },
 }
-
-export type HostApi = typeof hostApi
-export type CompatApi = typeof host
 
 export default host

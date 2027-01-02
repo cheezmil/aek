@@ -1,7 +1,7 @@
 // 自动生成自 ui-ux-pro-max-skill styles.csv（88 种 UI 样式）
 // BO round: data ported from the style-gallery reference (P16: data only,
 // the rendering components are aek-web's own).
-export interface StyleTheme {
+interface StyleTheme {
   no: number
   name: string
   mode: string

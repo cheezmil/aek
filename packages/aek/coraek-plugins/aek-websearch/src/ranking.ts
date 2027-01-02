@@ -73,7 +73,7 @@ export interface RankingFilter {
 export interface TierLabel { zh: string; en: string }
 
 /** One tier definition from the remote data file. */
-export interface RankingTier {
+interface RankingTier {
   id: string
   position: number
   label: TierLabel
@@ -121,7 +121,7 @@ export interface RankingGroup {
 }
 
 /** Why a fetch did not produce a classification. */
-export type RankingFailure = '' | 'timeout' | 'http-error' | 'invalid-json' | 'invalid-schema' | 'network-error'
+type RankingFailure = '' | 'timeout' | 'http-error' | 'invalid-json' | 'invalid-schema' | 'network-error'
 
 /** The API snapshot. `classified: false` means "show a flat, ungrouped list". */
 export interface RankingSnapshot {
@@ -161,7 +161,7 @@ export type RankingFetcher = (url: string, init: {
 }) => Promise<{ ok: boolean; status: number; text(): Promise<string> }>
 
 /** Options for {@link loadRanking}; every field has a safe default. */
-export interface RankingOptions {
+interface RankingOptions {
   /** Override the URL (tests / self-hosted mirrors). */
   url?: string
   /** Override the environment (tests). */
@@ -198,7 +198,7 @@ export const RANKING_TTL_MAX_HOURS = 168
 export const RANKING_TTL_DEFAULT_HOURS = 24
 
 /** A guard supplied by `admin.ts` so a switched-off plugin answers 503. */
-export type RankingGuard = (res: ServerResponse) => boolean
+type RankingGuard = (res: ServerResponse) => boolean
 
 /** The narrow web-server seam (same local shape as `admin.ts`). */
 interface RankingWebServer {
@@ -671,7 +671,7 @@ export function filterFromQuery(url: string | undefined): RankingFilter {
  * @param url - a request URL. @param fallbackMs - TTL used when the query says nothing.
  * @returns the success-cache TTL in milliseconds.
  */
-export function ttlMsFromQuery(url: string | undefined, fallbackMs: number = RANKING_TTL_MS): number {
+function ttlMsFromQuery(url: string | undefined, fallbackMs: number = RANKING_TTL_MS): number {
   const query = url === undefined ? new URLSearchParams() : new URL(url, 'http://localhost').searchParams
   const raw = query.get('ttl')
   if (raw === null) return fallbackMs
@@ -682,7 +682,7 @@ export function ttlMsFromQuery(url: string | undefined, fallbackMs: number = RAN
 }
 
 /** @param url - a request URL. @returns whether a fresh fetch was requested. */
-export function forceFromQuery(url: string | undefined): boolean {
+function forceFromQuery(url: string | undefined): boolean {
   const query = url === undefined ? new URLSearchParams() : new URL(url, 'http://localhost').searchParams
   const value = query.get('force')
   return value === '1' || value === 'true'

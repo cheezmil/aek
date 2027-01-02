@@ -63,7 +63,7 @@ export interface AgentInfo {
 }
 
 /** One physical distribution target for a skill (the `DistributionTarget` wire shape). */
-export interface SkillDistributionTarget {
+interface SkillDistributionTarget {
   kind: 'user' | 'project'
   targetRoot: string
   entries: Array<{ runtimePath: string; agents: string[] }>
@@ -117,14 +117,14 @@ export interface DoctorReport {
 }
 
 /** One errored managed entry (a failed refresh). */
-export interface ErroredEntry {
+interface ErroredEntry {
   skill: string
   runtimePath: string
   error: string | null
 }
 
 /** The overview document (`GET /api/aek/skills`). */
-export interface SkillsOverview {
+interface SkillsOverview {
   home: string
   bootstrapped: boolean
   skills: SkillRow[]
@@ -137,7 +137,7 @@ export interface SkillsOverview {
 }
 
 /** One update candidate group, as `updatePlan` returns it. */
-export interface UpdatePlanGroup {
+interface UpdatePlanGroup {
   key: string
   url: string
   ref?: string
@@ -155,14 +155,14 @@ export interface CategoryCount {
 export type CostLedger = DomainCostLedger
 
 /** One hub skill's SKILL.md read (`GET /api/aek/skills/get?skill=`). */
-export interface SkillDetail {
+interface SkillDetail {
   skill: string
   dir: string
   body: string
 }
 
 /** The add-write options (`POST /api/aek/skills/add`). */
-export interface AddOptions {
+interface AddOptions {
   all?: boolean
   skills?: string[]
   overwrite?: boolean
@@ -172,7 +172,7 @@ export interface AddOptions {
 /** One runtime path a distribute took over (`takeOverForeign`): an
  *  unmanaged same-name skill that was archived to the hub's takeover dir
  *  before the managed entry replaced it. */
-export interface DistributeTakenOver {
+interface DistributeTakenOver {
   skill: string
   agents: string[]
   runtimePath: string
@@ -182,7 +182,7 @@ export interface DistributeTakenOver {
 
 /** The host's write-response envelope: `data.takenOver` carries the
  *  distribute takeover report (absent on non-distribute writes). */
-export interface WriteResponseDoc {
+interface WriteResponseDoc {
   ok?: boolean
   message?: string
   code?: string
@@ -217,7 +217,7 @@ export interface AgentAdoptResult {
 }
 
 /** The host write-response envelope for the agent-adopt POST. */
-export interface AgentAdoptWriteDoc {
+interface AgentAdoptWriteDoc {
   ok?: boolean
   message?: string
   code?: string
@@ -225,7 +225,7 @@ export interface AgentAdoptWriteDoc {
 }
 
 /** The live skill-hub state. */
-export interface SkillsState {
+interface SkillsState {
   overview: SkillsOverview | undefined
   cost: CostLedger | undefined
   updatePlan: UpdatePlanGroup[] | undefined

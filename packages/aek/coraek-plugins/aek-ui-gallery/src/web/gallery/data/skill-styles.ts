@@ -11,7 +11,7 @@
  * d : 1 = 深色底
  * tag : 中文风格标签（面板上显示，说明这个 skill 被渲染成什么样子）
  */
-export interface SkillStyle {
+interface SkillStyle {
   /** 质感类，对应 stage.css 的 .aek-stage[data-mode="<m>"] 规则。 */
   m: string
   /** [bg, surface, text, muted, accent, accent2]。 */
@@ -29,7 +29,7 @@ export interface SkillStyle {
   tag?: string
 }
 
-export interface RepoFallback {
+interface RepoFallback {
   /** 展示名。 */
   name: string
   /** 仓库主色。 */

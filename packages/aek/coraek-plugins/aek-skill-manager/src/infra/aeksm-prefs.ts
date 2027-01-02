@@ -25,7 +25,7 @@ export const EXCLUSIVE_DISTRIBUTE_PREF_KEY = 'aek-home.aeksm.exclusiveDistribute
  * @param defaultValue - what a missing / unreadable / non-boolean value yields.
  * @returns the stored boolean, or `defaultValue`.
  */
-export function readAeksmBooleanPref(key: string, defaultValue: boolean): boolean {
+function readAeksmBooleanPref(key: string, defaultValue: boolean): boolean {
   try {
     const file = path.join(strictAekHomePath('preferences'), 'aek-home.json')
     const parsed: unknown = JSON5.parse(readFileSync(file, 'utf8'))

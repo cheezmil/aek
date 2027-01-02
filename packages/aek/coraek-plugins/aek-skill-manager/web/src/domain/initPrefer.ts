@@ -1,8 +1,8 @@
 /** Per-import conflict priority (ADR-0009): ordered sources, identity is the runtime dir (or `hub`). */
 
-export type ScannedAgent = { agentId: string; runtimeDir: string }
+type ScannedAgent = { agentId: string; runtimeDir: string }
 
-export type PreferOption = {
+type PreferOption = {
   value: string
   agentIds: string[]
 }

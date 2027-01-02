@@ -11,7 +11,7 @@ export type BackupInfo = {
   dir: string
 }
 
-export type RestoreResult = {
+type RestoreResult = {
   restored: boolean
   skill: string
   /** Origins that received their displaced original back. */
@@ -101,7 +101,7 @@ export class BackupService {
 }
 
 /** Backup dirs are `<skill>-<iso-timestamp>` (with an optional -N uniqueness suffix); the skill name may itself contain dashes. */
-export function parseBackupName(name: string): { skill: string; timestamp: string } | null {
+function parseBackupName(name: string): { skill: string; timestamp: string } | null {
   const match = /^(.+)-(\d{4}-\d{2}-\d{2}T[\d-]+Z?)(?:-\d+)?$/.exec(name)
   return match ? { skill: match[1], timestamp: match[2] } : null
 }

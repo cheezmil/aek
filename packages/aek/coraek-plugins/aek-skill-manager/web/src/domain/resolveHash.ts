@@ -3,7 +3,7 @@
  * any bookmarked hash (five legacy surfaces, older discover/updates/settings
  * hashes, or anything else) lands on the canonical no-hash location.
  */
-export type ResolvedHash = { redirect: boolean }
+type ResolvedHash = { redirect: boolean }
 
 export function resolveHash(rawHash: string): ResolvedHash {
   return { redirect: rawHash.trim().replace(/^#\/?/, '') !== '' }

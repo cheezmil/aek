@@ -14,7 +14,7 @@ const RAW_BASE = 'https://raw.githubusercontent.com/vercel-labs/skills/main'
 const COMMIT_API = 'https://api.github.com/repos/vercel-labs/skills/commits?path=src/agents.ts&per_page=1'
 const BUNDLED_SNAPSHOT_URL = new URL('../catalog/agent-catalog.json', import.meta.url)
 
-export type CatalogServiceOptions = {
+type CatalogServiceOptions = {
   /** Fixture injection for tests; skips all file loading. */
   snapshot?: CatalogSnapshot
   now?: () => Date
@@ -25,7 +25,7 @@ export type CatalogServiceOptions = {
   fetchText?: (url: string) => Promise<string>
 }
 
-export type CatalogSnapshotInfo = {
+type CatalogSnapshotInfo = {
   source: 'injected' | 'hub' | 'bundled'
   commit: string
   date: string

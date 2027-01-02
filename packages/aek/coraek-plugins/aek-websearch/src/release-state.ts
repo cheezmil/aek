@@ -19,7 +19,7 @@ import { readJson5Store } from '@cheezmil/coraek/json5'
 export const RELEASE_STATE_API_PATH = '/api/aek/release-state'
 
 /** The release-state record `release.mjs` writes into the slot home. */
-export interface ReleaseState {
+interface ReleaseState {
   currentTag?: string
   previousTag?: string
   updatedAt?: string
@@ -34,7 +34,7 @@ export const RELEASE_STATE_FILE = 'release-state.json5'
  * migrates a legacy `.json` twin lazily on read.
  * @returns the state, or an empty record.
  */
-export function readReleaseState(): ReleaseState {
+function readReleaseState(): ReleaseState {
   let parsed: unknown
   try {
     parsed = readJson5Store(RELEASE_STATE_FILE, resolveAekHomeStrict())

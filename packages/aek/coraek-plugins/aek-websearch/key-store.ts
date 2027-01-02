@@ -121,7 +121,7 @@ function migrateIfTxt(provider: string, passphrase: string): void {
 
 // ── KeyStore class ───────────────────────────────────────────────────────────
 
-export interface KeyEntry {
+interface KeyEntry {
   id: number
   key: string            // plaintext (only in memory)
   disabled: boolean

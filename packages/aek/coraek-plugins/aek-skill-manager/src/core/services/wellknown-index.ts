@@ -10,7 +10,7 @@ import { assertSafeSkillName } from '../../shared/validation.js'
  * carry a mandatory sha256 digest that install enforces against the artifact.
  */
 
-export type WellknownIndexEntry = {
+type WellknownIndexEntry = {
   name: string
   description: string
   type: 'skill-md' | 'archive'

@@ -2,7 +2,7 @@ export type Theme = 'light' | 'dark'
 
 export const THEME_KEY = 'skills-manager.prefs.theme'
 
-export type ThemeStore = {
+type ThemeStore = {
   getItem(key: string): string | null
   setItem(key: string, value: string): void
 }

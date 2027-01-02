@@ -382,7 +382,7 @@ function summaryMessage(changes: GitDiffEntry[], skillsAtHead: Set<string>): str
 /** Skill-level classification of one diff — the shared report shape behind
  *  push's commit message and pull's statistics (one counting rule, two
  *  reports). */
-export type SkillDiffSummary = {
+type SkillDiffSummary = {
   /** Skill names whose directory is absent at the diff's base. */
   added: string[]
   /** Skill names present at the base and touched by the diff. */
@@ -502,7 +502,7 @@ export type SyncInitResult = {
 /** One push cycle's outcome. `commit` is null when the tree was clean (nothing
  *  to summarize — no empty commits); `upToDate` is git's own "nothing was
  *  sent" answer, which is what "already in sync" means here (US-8). */
-export type SyncPushResult = {
+type SyncPushResult = {
   /** The origin URL that was pushed to. */
   remote: string
   /** The summary commit made this run, or null when the tree was clean. */
@@ -531,7 +531,7 @@ export type SyncStatusResult =
   }
 
 /** What one pull brought in, on the push summary's counting rules (US-14). */
-export type SyncPullResult = {
+type SyncPullResult = {
   /** The origin URL that was pulled from. */
   remote: string
   /** True when the merge reported nothing to merge (git's own answer). */

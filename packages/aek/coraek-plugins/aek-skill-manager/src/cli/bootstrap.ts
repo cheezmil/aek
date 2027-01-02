@@ -109,7 +109,7 @@ function resolveInstalledPackageRoot(req: NodeRequire, name: string): string | n
  * The manifest itself is found by walking up from THIS module's directory, so
  * `src/cli/` and `lib/cli/` both land on the same package-root file.
  */
-export function systemSkillBundles(): SystemSkillBundle[] {
+function systemSkillBundles(): SystemSkillBundle[] {
   const manifest = loadSystemSkillManifest(path.dirname(fileURLToPath(import.meta.url)))
   const wanted = seedablePackages(manifest)
   if (wanted.length === 0) return []
@@ -151,7 +151,7 @@ export function systemSkillBundles(): SystemSkillBundle[] {
   return results
 }
 
-export type BootstrapOptions = {
+type BootstrapOptions = {
   agent?: string[]
   force?: boolean
 }

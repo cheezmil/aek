@@ -132,7 +132,7 @@ const ICON_URLS: ReadonlyMap<string, string> = new Map(
 )
 
 /** Normalize an aeksm agent id (kebab-case) to the reference snake form. */
-export function normalizeAgentIconKey(agentId: string): string {
+function normalizeAgentIconKey(agentId: string): string {
   return agentId.trim().toLowerCase().replace(/-/g, '_')
 }
 
@@ -142,7 +142,7 @@ export function normalizeAgentIconKey(agentId: string): string {
  * @returns the reference key that owns a glyph, or `null` when the agent
  *          has no brand icon (the caller then renders the globe fallback).
  */
-export function resolveAgentIconKey(agentId: string): string | null {
+function resolveAgentIconKey(agentId: string): string | null {
   const snake = normalizeAgentIconKey(agentId)
   const candidate = AGENT_ICON_ALIASES[snake] ?? snake
   return candidate in AGENT_ICON_FILES ? candidate : null
@@ -153,14 +153,9 @@ export function resolveAgentIconKey(agentId: string): string | null {
  * @param agentId - an aeksm catalog agent id.
  * @returns the hashed asset URL, or `null` when the agent has no glyph.
  */
-export function agentIconUrl(agentId: string): string | null {
+function agentIconUrl(agentId: string): string | null {
   const key = resolveAgentIconKey(agentId)
   if (key === null) return null
   const file = AGENT_ICON_FILES[key]
   return file ? (ICON_URLS.get(file) ?? null) : null
-}
-
-/** @param agentId - an aeksm catalog agent id. @returns whether a glyph exists. */
-export function hasAgentIcon(agentId: string): boolean {
-  return agentIconUrl(agentId) !== null
 }
