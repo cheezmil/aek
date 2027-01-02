@@ -25,7 +25,6 @@ const windowsUnsupportedPackages = process.platform === 'win32'
       // packages/shell/shell — the Service Definition package — running on Windows.
       // OpenSSH multiplexing and Unix-socket helper streams require POSIX endpoints.
       'packages/ssh/*',
-      'packages/sandbox/sandbox-local',
     ]
   : []
 
