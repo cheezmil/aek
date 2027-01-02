@@ -82,7 +82,7 @@ export function parseSkillGroups(raw: unknown): SkillGroupsState | undefined {
 }
 
 /** A fresh, collision-free group id (`sg-1`, `sg-2`, …). */
-function newSkillGroupId(state: SkillGroupsState): string {
+export function newSkillGroupId(state: SkillGroupsState): string {
   const used = new Set(state.groups.map(group => group.id))
   let n = state.groups.length + 1
   while (used.has(`sg-${n}`)) n += 1

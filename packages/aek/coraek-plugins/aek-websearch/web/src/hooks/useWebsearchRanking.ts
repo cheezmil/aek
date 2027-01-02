@@ -200,3 +200,130 @@ const prefetching = new Set<string>()
  * read, so a dead network self-heals while the panel is open.
  */
 export const RANKING_REFRESH_BACKOFF_MS = 30 * 60 * 1000
+
+/**
+ * Read the remote ranking with interval semantics (Q round).
+ *
+ * - A cache hit for the current filter renders INSTANTLY on mount: switching
+ *   back to the Web Search page never re-fetches, so the board neither flickers
+ *   nor causes a layout shift (skeletons show only on the very first read).
+ * - The host re-fetches GitHub at most every `ttlHours` (default 24) — the
+ *   `ttl` query parameter tells it the interval; the background timer below
+ *   only ever RE-READS the host route once that window has passed.
+ * - `forceSignal` (the sidebar refresh button) bumps on every user click and
+ *   triggers a `force=1` read that bypasses every cache.
+ *
+ * @param filter - host-persisted filter (see `preferences.tsx`).
+ * @param options - TTL hours and the external force signal.
+ * @returns the live ranking state.
+ */
+export function useWebsearchRanking(filter: RankingFilter, options: RankingReadOptions = {}): RankingState {
+  const [snapshot, setSnapshot] = useState<RankingSnapshot | undefined>(
+    () => options.enabled === false ? undefined : rankingCache.get(cacheKey(filter))?.snapshot,
+  )
+  const [loading, setLoading] = useState<boolean>(
+    () => options.enabled === false ? false : rankingCache.get(cacheKey(filter)) === undefined,
+  )
+  const [error, setError] = useState<string | undefined>(undefined)
+  // Y round: the host-reported refresh failure for the visible cached board
+  // (undefined = the board is fresh, or no board at all).
+  const [refreshFailed, setRefreshFailed] = useState<RankingSnapshot['refreshFailed']>(
+    () => options.enabled === false ? undefined : rankingCache.get(cacheKey(filter))?.refreshFailed,
+  )
+  const [manualTick, setManualTick] = useState(0)
+  const { free, phone, card } = filter
+  const key = cacheKey({ free, phone, card })
+  const ttlHours = options.ttlHours
+  const forceSignal = options.forceSignal ?? 0
+  const enabled = options.enabled !== false
+
+  useEffect(() => {
+    // Y round: the "不进行任何排行分类" switch — no request on mount, no
+    // background sweep, no forced reads at all.
+    if (!enabled) return
+    const controller = new AbortController()
+    const ttlMs = (ttlHours ?? RANKING_TTL_DEFAULT_HOURS) * 3_600_000
+    const doRead = (opts: { force: boolean; silent: boolean }): void => {
+      if (!opts.silent) setLoading(true)
+      void fetch(rankingQuery({ free, phone, card }, { ttlHours, force: opts.force }), {
+        headers: { accept: 'application/json' },
+        signal: controller.signal,
+      })
+        .then(async (response) => {
+          if (!response.ok) throw new Error(`HTTP ${String(response.status)}`)
+          return await response.json() as RankingSnapshot
+        })
+        .then((data) => {
+          if (controller.signal.aborted) return
+          if (data.ok && data.classified) {
+            // Only a classified board enters the cache and the visible state —
+            // a failed/unclassified read must never reshape the board. Y
+            // round: the host's refresh-failure marker travels WITH the cached
+            // board, so the panel can show the honest "refresh failed" notice.
+            rankingCache.set(key, {
+              snapshot: data,
+              readAtMs: Date.now(),
+              refreshFailed: data.refreshFailed,
+            })
+            setSnapshot(data)
+            setRefreshFailed(data.refreshFailed)
+            setError(undefined)
+          } else {
+            // V round: GitHub unreachable / unclassified payload → keep the
+            // last classified snapshot (or nothing, on the first read ever)
+            // and surface the reason so the panel shows a stale notice
+            // instead of a layout-jumping fallback list.
+            setRefreshFailed(undefined)
+            setError(data.reason || data.message || 'ranking unavailable')
+          }
+          if (!opts.silent) setLoading(false)
+        })
+        .catch((cause: unknown) => {
+          if (controller.signal.aborted) return
+          // V round: transport errors also preserve the visible board — only
+          // the SNAPSHOT state is protected, and the error reason surfaces as
+          // a stale notice next to it.
+          setRefreshFailed(undefined)
+          setError(messageOf(cause))
+          if (!opts.silent) setLoading(false)
+        })
+    }
+    const cached = rankingCache.get(key)
+    const forced = forceSignal > 0 || manualTick > 0
+    if (cached === undefined || forced) {
+      // First read ever, or the user's manual refresh (force bypasses even
+      // the host cache). A filter change to an UNSEEN filter is a cache MISS
+      // by key, so a plain read is enough there.
+      doRead({ force: forced, silent: forced && cached !== undefined })
+    } else {
+      // X round: switching BACK to a filter that was read before is a cache
+      // HIT — the effect used to do nothing, leaving the VISIBLE snapshot on
+      // the previous filter's board ("点筛选怎么都没变化"). Sync the cached
+      // snapshot into the visible state instantly (no network); the
+      // background sweep below handles its TTL.
+      setSnapshot(cached.snapshot)
+      setRefreshFailed(cached.refreshFailed)
+      setError(undefined)
+    }
+    // Background sweep: once the TTL window has passed, re-read SILENTLY —
+    // the visible board stays put until the fresh answer lands. Y round: a
+    // board whose refresh FAILED is retried on the (shorter) backoff clock
+    // instead of sitting on a fake "updating" chip for the whole TTL.
+    const timer = setInterval(() => {
+      const entry = rankingCache.get(key)
+      if (entry === undefined) return
+      if (entry.refreshFailed !== undefined) {
+        if (Date.now() - entry.readAtMs < RANKING_REFRESH_BACKOFF_MS) return
+      } else if (Date.now() - entry.readAtMs < ttlMs) return
+      doRead({ force: true, silent: true })
+    }, STALENESS_CHECK_MS)
+    return () => {
+      controller.abort()
+      clearInterval(timer)
+    }
+  }, [free, phone, card, key, ttlHours, forceSignal, manualTick, enabled])
+
+  /** Manual force read (kept for API compatibility with earlier panels). */
+  const refresh = useCallback(() =>{  setManualTick(value => value + 1) }, [])
+  return { snapshot, loading, error, refreshFailed, refresh }
+}

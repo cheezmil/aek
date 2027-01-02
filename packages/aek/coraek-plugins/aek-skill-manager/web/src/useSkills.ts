@@ -124,7 +124,7 @@ interface ErroredEntry {
 }
 
 /** The overview document (`GET /api/aek/skills`). */
-interface SkillsOverview {
+export interface SkillsOverview {
   home: string
   bootstrapped: boolean
   skills: SkillRow[]
@@ -225,7 +225,7 @@ interface AgentAdoptWriteDoc {
 }
 
 /** The live skill-hub state. */
-interface SkillsState {
+export interface SkillsState {
   overview: SkillsOverview | undefined
   cost: CostLedger | undefined
   updatePlan: UpdatePlanGroup[] | undefined

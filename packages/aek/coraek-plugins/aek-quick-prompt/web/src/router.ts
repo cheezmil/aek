@@ -27,3 +27,42 @@ interface HashRouter {
   path: string
   navigate: (path: string) => void
 }
+
+export function useHashRouter(): HashRouter {
+  const [path, setPath] = useState<string>(() => (typeof window === 'undefined' ? '/' : hashPath()))
+
+  useEffect(() => {
+    const onHashChange = () => setPath(hashPath())
+    window.addEventListener('hashchange', onHashChange)
+    // Save last visited page when the route changes
+    try {
+      localStorage.setItem(LAST_VISITED_PAGE_KEY, path)
+    } catch {
+      /* ignore */
+    }
+    return () => window.removeEventListener('hashchange', onHashChange)
+  }, [path])
+
+  const navigate = useCallback((next: string) => {
+    if (KNOWN_PATHS.includes(next)) {
+      window.location.hash = next
+    }
+  }, [])
+
+  // Restore the last page on initial load, desktop only.
+  // 仅在桌面（aekAux 存在）时恢复；console 嵌入尊重 iframe 里显式指定的 hash。
+  useEffect(() => {
+    if (aekAux() === undefined) return
+    let lastPage = '/'
+    try {
+      lastPage = localStorage.getItem(LAST_VISITED_PAGE_KEY) || '/'
+    } catch {
+      /* ignore */
+    }
+    if (lastPage !== '/' && lastPage !== hashPath() && KNOWN_PATHS.includes(lastPage)) {
+      window.location.hash = lastPage
+    }
+  }, [])
+
+  return { path, navigate }
+}

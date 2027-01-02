@@ -47,7 +47,7 @@ interface LlmModelEntry {
 }
 
 /** The config-llm.json5 document served by `GET /llm-config`. */
-interface LlmConfigDoc {
+export interface LlmConfigDoc {
   defaultModelId?: string
   baseUrl?: string
   apiKey?: string
@@ -61,7 +61,7 @@ interface LlmConfigDoc {
  * display convention (the console's `aek-home.pathStyle` preference).
  * 宿主侧事实：数据根 + 宿主 home 目录 + 平台（路径展示惯例与宿主 console 一致）。
  */
-interface QuickPromptMeta {
+export interface QuickPromptMeta {
   protocol: string
   dataRoot: string
   /** Host user home dir (`os.homedir()`); absent in older hosts. */
@@ -92,7 +92,7 @@ interface TranslateResult {
 }
 
 /** Error thrown for non-2xx translate responses (400/404/422). */
-class TranslateHttpError extends Error {
+export class TranslateHttpError extends Error {
   readonly status: number
   readonly code: string
   constructor(status: number, code: string, message: string) {

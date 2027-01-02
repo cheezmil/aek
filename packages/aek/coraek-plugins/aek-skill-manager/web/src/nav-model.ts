@@ -12,7 +12,7 @@
  */
 
 /** The panel ids the shared `panel` preference may hold. */
-type PanelId =
+export type PanelId =
   | 'runtime'
   | 'plugins'
   | 'prompts'

@@ -153,7 +153,7 @@ function resolveAgentIconKey(agentId: string): string | null {
  * @param agentId - an aeksm catalog agent id.
  * @returns the hashed asset URL, or `null` when the agent has no glyph.
  */
-function agentIconUrl(agentId: string): string | null {
+export function agentIconUrl(agentId: string): string | null {
   const key = resolveAgentIconKey(agentId)
   if (key === null) return null
   const file = AGENT_ICON_FILES[key]

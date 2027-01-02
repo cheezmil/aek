@@ -18,6 +18,10 @@ type PickerMemory = Partial<Record<Scope, string[]>>
 const selectable = (agents: readonly PickerAgent[]) => agents.filter(agent => agent.invalidReason === null)
 const sorted = (ids: readonly string[]) => [...ids].sort()
 
+export function selectableAgents(agents: readonly PickerAgent[]) {
+  return selectable(agents)
+}
+
 /** First open (no memory): the detected, selectable agents. With memory: the remembered apply, filtered to what is still selectable. */
 export function initialSelection(agents: readonly PickerAgent[], remembered: readonly string[] | null): string[] {
   const valid = new Set(selectable(agents).map(agent => agent.id))

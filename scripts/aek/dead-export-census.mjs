@@ -10,7 +10,9 @@
  *   候选面 = packages/** 非测试源码（.ts/.mts/.cts/.js/.mjs/.cjs，排除 node_modules/lib/
  *            dist/out/build/vendor/*.d.ts）的顶层具名 export（含 `export {a as b}` 的 b、
  *            `export {x} from '...'` 再导出、`export * as ns` 的 ns；不含 default）
- *   消费面 = 全仓源码（packages/** + apps/** + scripts/**，含测试）
+ *   消费面 = 全仓源码（packages/** + apps/** + scripts/**，含测试；扩展面 .ts/.mts/.cts/.tsx/
+ *            .js/.mjs/.cjs/.jsx —— #92：React webui 消费面是 .tsx，必须计入，否则 .ts 里仅被
+ *            .tsx 消费的值符号被误判 DEAD 而误删）
  * 判定（保守，宁多勿少——误判活=漏删可再扫；误判死=误删靠双关门拦）：
  *   符号名 S 在文件 C（C≠声明文件）出现标识符词面，且：
  *     同包：C.pkgRoot === 声明包根            → int++
@@ -39,7 +41,7 @@ if (!fs.existsSync(path.join(ROOT, 'packages')) || !fs.existsSync(path.join(ROOT
   process.exit(1)
 }
 
-const SRC_EXTS = new Set(['.ts', '.mts', '.cts', '.js', '.mjs', '.cjs'])
+const SRC_EXTS = new Set(['.ts', '.mts', '.cts', '.tsx', '.js', '.mjs', '.cjs', '.jsx'])
 const DENY_DIRS = new Set(['node_modules', 'lib', 'dist', 'out', 'build', 'vendor', '.git'])
 const ARGS = new Set(process.argv.slice(2))
 const PROBE = process.argv.slice(2).filter(a => a.startsWith('--probe=')).map(a => a.slice('--probe='.length))
@@ -128,7 +130,7 @@ const sfCache = new Map() // abs -> ts.SourceFile
 for (const abs of files) {
   const meta = fileMeta.get(abs)
   meta.text = fs.readFileSync(abs, 'utf8')
-  const kind = /\.(mjs|cjs|js)$/.test(abs) && !abs.endsWith('.ts') ? ts.ScriptKind.JS : ts.ScriptKind.TS
+  const kind = /\.(mjs|cjs|js|jsx)$/.test(abs) && !abs.endsWith('.ts') && !abs.endsWith('.tsx') ? ts.ScriptKind.JS : ts.ScriptKind.TS
   const sf = ts.createSourceFile(abs, meta.text, ts.ScriptTarget.Latest, true, kind)
   sfCache.set(abs, sf)
 
@@ -165,8 +167,9 @@ for (const abs of files) {
   meta.bare = bare
   meta.relResolved = rel
 
-  // 顶层具名导出（候选只收 packages/** 非测试文件）
-  if (abs.startsWith(path.join(ROOT, 'packages')) && !meta.isTest) {
+  // 顶层具名导出（候选只收 packages/** 非测试、且非 .tsx/.jsx —— 本轮候选面限定 .ts/.js 家族，
+  // 消费面含 .tsx/.jsx（React webui）以正确计 int/ext；误判活=漏删可再扫，误判死=误删（#92 教训））
+  if (abs.startsWith(path.join(ROOT, 'packages')) && !meta.isTest && !/\.(tsx|jsx)$/.test(abs)) {
     const decl = (name, node, kindTag) => candidates.push({ name, file: abs, start: node.getStart(sf), kind: kindTag, pkgRoot: meta.pkgRoot, pkgName: meta.pkgName })
     ts.forEachChild(sf, (n) => {
       const isExport = ts.getModifiers(n)?.some(m => m.kind === ts.SyntaxKind.ExportKeyword)

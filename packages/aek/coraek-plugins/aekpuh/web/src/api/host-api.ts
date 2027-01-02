@@ -4,7 +4,7 @@
  * (webui iframe / desktop loadURL), so same-origin fetch needs no auth.
  */
 
-interface AekPuhMeta {
+export interface AekPuhMeta {
   protocol: string
   configFile: string
   settings: AekPuhSettings

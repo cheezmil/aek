@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { TableMessages } from "./messages";
 
-type SortDirection = "asc" | "desc";
+export type SortDirection = "asc" | "desc";
 
 export type SortState = {
   /** `key` of the column the rows are sorted by. */
@@ -29,7 +29,82 @@ export type TableColumn<T> = {
   sortValue?: (row: T) => string | number;
 };
 
-type InsertPosition = "before" | "after";
+export type InsertPosition = "before" | "after";
+
+export interface TableProps<T> {
+  /** Rows to display, one object per row. */
+  data: T[];
+  /** Column definitions, in display order. */
+  columns: TableColumn<T>[];
+  /** Stable id per row, required for correct selection across sorts. Defaults to row index. */
+  getRowId?: (row: T, index: number) => string;
+  /** Render a leading checkbox column with select-all in the header. */
+  selectable?: boolean;
+  /** Ids of the selected rows, for controlled use. */
+  selectedRowIds?: string[];
+  /** Ids of the rows selected at first when uncontrolled. */
+  defaultSelectedRowIds?: string[];
+  /** Called with the selected row ids when the selection changes. */
+  onSelectionChange?: (ids: string[]) => void;
+  /** The active sort, or null for none, for controlled use. */
+  sort?: SortState | null;
+  /** The initial sort when uncontrolled. Default: null */
+  defaultSort?: SortState | null;
+  /** Called with the new sort when a header click cycles asc, desc, then none. */
+  onSortChange?: (sort: SortState | null) => void;
+  /** Allow dragging the right edge of a header to resize that column. */
+  resizable?: boolean;
+  /** Minimum column width in px when resizing. */
+  minColumnWidth?: number;
+  /** Called with the column key and its new width in px when a resize drag ends. */
+  onColumnResize?: (key: string, width: number) => void;
+  /** Allow dragging a header grip to reorder columns. */
+  reorderable?: boolean;
+  /** Called with the column keys in their new order after a reorder drop. */
+  onColumnOrderChange?: (keys: string[]) => void;
+  /** Called when an `editable` cell changes. */
+  onCellEdit?: (rowId: string, columnKey: string, value: string) => void;
+  /** When set, non-sortable headers become editable inputs for the column name. */
+  onColumnRename?: (columnKey: string, value: string) => void;
+  /** Enables the row menu (Insert before / after). Receives the target index. */
+  onInsertRow?: (index: number, position: InsertPosition) => void;
+  /** Enables Delete in the row menu. */
+  onDeleteRow?: (rowId: string, index: number) => void;
+  /** Enables the column menu (Insert before / after). Receives the target column index. */
+  onInsertColumn?: (index: number, position: InsertPosition) => void;
+  /** Enables Delete in the column menu. */
+  onDeleteColumn?: (columnKey: string, index: number) => void;
+  /** Fixed row height in px - required for virtualization. */
+  rowHeight?: number;
+  /**
+   * Height of the header row in px. Default: `rowHeight` (the upstream
+   * beUI behavior - header and data rows share one height). Pass a
+   * smaller value when data rows are taller than a compact header bar.
+   */
+  headerHeight?: number;
+  /** Scroll viewport height in px. */
+  height?: number;
+  /** Rows rendered above/below the viewport. */
+  overscan?: number;
+  /** Fires when the viewport scrolls near the bottom - load the next page. */
+  onEndReached?: () => void;
+  /** Currently fetching - shows skeleton rows and pauses `onEndReached`. */
+  loading?: boolean;
+  /** How many skeleton rows to show while loading more (default 3). */
+  skeletonRows?: number;
+  /** Shown in place of rows when `data` is empty. Default: "No data" */
+  emptyState?: ReactNode;
+  /** Override any built-in string. `{row}` and `{column}` fill the per-row and per-column labels. */
+  labels?: Partial<TableMessages>;
+  /**
+   * Render the trailing filler column that absorbs leftover table space
+   * (default). Pass `false` when one auto-width column should stretch and
+   * own all the remaining space instead of sharing it with the filler.
+   */
+  filler?: boolean;
+  /** Classes merged onto the root element. */
+  className?: string;
+}
 
 /** A data row paired with its stable id. */
 export type TableRow<T> = { row: T; id: string };

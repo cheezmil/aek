@@ -8,7 +8,7 @@
  * sibling tabs in one document).
  */
 
-interface AekThemeSpec {
+export interface AekThemeSpec {
   /** [bg, surface, text, muted, accent, accent2] */
   p: string[]
   radius?: string
@@ -55,7 +55,7 @@ const FONT_STACKS: Record<string, string> = {
 /** Inline the spec's token overrides on `<html>` (wins over :root/.dark).
  *  Pinning a spec also turns OFF host-appearance following — the dark class
  *  belongs to the spec (the user's explicit skin choice) from now on. */
-function applyAekTheme(spec: AekThemeSpec): void {
+export function applyAekTheme(spec: AekThemeSpec): void {
   followingHost = false
   const root = document.documentElement
   if (!Array.isArray(spec.p) || spec.p.length < 6) return
@@ -118,6 +118,18 @@ function applyAekTheme(spec: AekThemeSpec): void {
   requestAnimationFrame(() => { root.classList.toggle('dark', !!spec.dark) })
 }
 
+/** Undo a prior {@link applyAekTheme}: clear every inline token it can set,
+ *  plus `data-aek-mode` and `--font-sans` — the host's CSS-base palette
+ *  (:root / .dark in index.css) comes back into view. The dark class is
+ *  left alone here: it is owned by the host-appearance follow channel
+ *  below (follow mode) or the pinned spec (applyAekTheme). */
+export function clearAekTheme(): void {
+  const root = document.documentElement
+  for (const k of THEME_KEYS) root.style.removeProperty(k)
+  root.style.removeProperty('--font-sans')
+  root.removeAttribute('data-aek-mode')
+}
+
 /**
  * Host base-appearance channel (m01651; host side: apps/aek-web/src/
  * appearance-bridge.ts). The host posts `{ type: 'aek-host-appearance',
@@ -155,6 +167,14 @@ function applyHostAppearance(): void {
     root.classList.toggle('dark', dark)
     applyingHost = false
   })
+}
+
+/** Switch the SPA between host-follow and spec-pinned dark-class ownership.
+ *  Called by App.tsx's spec effect: texture spec → false; null / base spec
+ *  → true. */
+export function setAekThemeFollowingHost(on: boolean): void {
+  followingHost = on
+  applyHostAppearance()
 }
 
 if (typeof window !== 'undefined') {

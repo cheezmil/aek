@@ -32,7 +32,7 @@ export const PREFERENCES_BACKUP_API_PATH = '/api/aek/preferences/backup'
 /** Puts the backup back over the settings file (undo the restore). */
 export const PREFERENCES_RESTORE_API_PATH = '/api/aek/preferences/restore'
 /** One stored setting value. */
-type PrefValue = string | number | boolean
+export type PrefValue = string | number | boolean
 
 /**
  * A setting key: short, flat, namespaced by the surface that owns it

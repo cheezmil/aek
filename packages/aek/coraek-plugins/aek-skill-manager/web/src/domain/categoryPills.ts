@@ -28,7 +28,7 @@ interface CategoryPill {
 }
 
 /** The link-state pseudo-category filter (one pill row: categories + 未启用/已启用). */
-type LinkFilterKey = 'all' | 'enabled' | 'disabled'
+export type LinkFilterKey = 'all' | 'enabled' | 'disabled'
 
 /** The link-state-filter fields (a view `RowState` minus its identity). */
 export interface LinkableRow {
