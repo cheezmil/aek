@@ -84,7 +84,6 @@
     { "path": "./packages/util/launch-environment" },
     { "path": "./packages/util/home-paths" },
     { "path": "./packages/util/timeout" },
-    { "path": "./packages/util/crypto" },
     { "path": "./packages/util/deque" },
     { "path": "./packages/util/values" },
     { "path": "./packages/util/atomic-write" },

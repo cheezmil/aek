@@ -27,7 +27,6 @@
     "packages/typert/registry",
     "packages/util/atomic-write",
     "packages/util/brand",
-    "packages/util/crypto",
     "packages/util/deque",
     "packages/util/home-paths",
     "packages/util/launch-environment",

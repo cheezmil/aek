@@ -1197,9 +1197,6 @@ importers:
       '@deepseek-ai/dsh-typert-registry':
         specifier: workspace:*
         version: link:../../typert/registry
-      '@deepseek-ai/dsh-util-crypto':
-        specifier: workspace:*
-        version: link:../../util/crypto
       '@types/ws':
         specifier: ^8.18.1
         version: 8.18.1
@@ -1784,12 +1781,6 @@ importers:
         version: link:../../../vendor/cordis
 
   packages/util/brand:
-    devDependencies:
-      '@deepseek-ai/cordis':
-        specifier: workspace:~
-        version: link:../../../vendor/cordis
-
-  packages/util/crypto:
     devDependencies:
       '@deepseek-ai/cordis':
         specifier: workspace:~
