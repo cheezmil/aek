@@ -139,6 +139,22 @@ export function createElectronBuilderConfig(slot = resolveSlot()) {
         // self-signed dev identity.
         identity: buildIdentity.identity,
         forceCodeSigning: !ciUnsigned,
+        // BQ-shell-sign: kill the ~11-min deep-signing tail. electron-builder
+        // deep-signs EVERY nested file, and Electron 44 ships ~220 locale
+        // .pak (55+ languages x MASCULINE/FEMININE). Each .pak is a separate
+        // `codesign --timestamp` (network round-trip to Apple's TSA) — that is
+        // the whole 11 minutes. Two levers, both 26.17 official, both keep the
+        // real Cheezmil identity (never adhoc, never unsigned):
+        //   (1) electronLanguages: strip unwanted locales at the prep stage
+        //       (removeUnusedLanguagesIfNeeded runs BEFORE signing), so only
+        //       zh-CN + en-US .lproj remain (~4 files). Matches the i18n
+        //       hard-rule minimum (zh-CN + en-US) and trims Chromium's UI
+        //       locale resources, not the app's own i18n bundles.
+        //   (2) signIgnore (REGEX, not glob): skip the surviving locale .pak
+        //       (pure data, no launch-time signature check). Belt-and-suspenders
+        //       so signing stays fast even if someone later drops (1).
+        electronLanguages: ['zh-CN', 'en-US'],
+        signIgnore: ['.*\\.lproj/locale\\.pak$'],
         // X5 + BQ16-1: arch is conditional on the CI-unsigned profile.
         // Cloud release (AEK_CI_UNSIGNED=1) ships BOTH architectures —
         // the x64 half is the GitHub Actions job's business and the local
